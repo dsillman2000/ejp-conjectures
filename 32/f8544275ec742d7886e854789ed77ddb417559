@@ -1,0 +1,24 @@
+EJP/P25_EJP1465/Spectral.lean
+  s_b96c274eff972a::t_4531f7fe227c60 1-68
+blueprint/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_d46149046a5ddb 5-6
+  s_b96c274eff972a::t_94db9bdc2aa8d9 61-88
+EJP.lean
+  s_b96c274eff972a::t_24f834c7bf6bcb 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "32f8544275ec742d7886e854789ed77ddb417559",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
