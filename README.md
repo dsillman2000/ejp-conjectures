@@ -16,6 +16,6 @@ make docs             # build + blueprint
 make clean            # remove generated artifacts
 ```
 
-If the browser is on a different machine (e.g. a Windows client), do **not** use `localhost` — that points at the browser's machine. Use the LAN URL printed by `make blueprint-url` (for example `http://10.0.0.38:8765/The-finite-layer/`) and ensure the two machines are on the same network.
+If the browser is on a different machine (e.g. a Windows client), do **not** use `localhost` — that points at the browser's machine. Use the LAN URL printed by `make blueprint-url` (for example `http://10.0.0.38:8765/States-and-absorption/`) and ensure the two machines are on the same network.
 
 The blueprint lives in the separate `blueprint/` Lake project (Verso Blueprint, pinned to the `v4.36.0` branch), which depends on this package by path. Equivalent direct commands: `cd blueprint && lake exe vbp build` (add `--serve` to preview).

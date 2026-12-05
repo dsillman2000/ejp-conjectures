@@ -47,8 +47,8 @@ blueprint-serve:
 
 # Print the URL to use from another machine on the same network.
 blueprint-url:
-	@echo "LAN:  http://$$(ipconfig getifaddr en0 2>/dev/null || echo 127.0.0.1):$(PORT)/The-finite-layer/"
-	@echo "Local: http://127.0.0.1:$(PORT)/The-finite-layer/"
+	@echo "LAN:  http://$$(ipconfig getifaddr en0 2>/dev/null || echo 127.0.0.1):$(PORT)/States-and-absorption/"
+	@echo "Local: http://127.0.0.1:$(PORT)/States-and-absorption/"
 
 # Combined doc target: library build, then blueprint generation.
 docs: build blueprint
