@@ -1,3 +1,4 @@
--- This module serves as the root of the `EJP` library.
--- Import modules here that should be built as part of the library.
-import EJP.Basic
+-- Root of the `EJP` library: reusable components and the paper-specific layer.
+import EJP.Lib.FinGraph.Cut
+import EJP.P25_EJP1465.State
+import EJP.P25_EJP1465.Events
