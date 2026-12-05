@@ -1,0 +1,22 @@
+EJP/P25_EJP1465/Spectral.lean
+  s_b96c274eff972a::t_54b0f1056eb4b9 37
+  s_b96c274eff972a::t_adcfc9e79f9093 48
+  s_b96c274eff972a::t_15d55bb72b7411 57
+  s_b96c274eff972a::t_a8d91f35080861 25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "117dd4ba391b54090e6afd610c28dfa298763a89",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
