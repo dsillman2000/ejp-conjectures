@@ -23,8 +23,14 @@ smoke:
 	lake exe smoke_P25_EJP1465
 
 # Generate the Verso Blueprint HTML site into blueprint/_out/site/html-multi/.
+# VersoBlueprint's link template targets main, but reports source paths relative
+# to the blueprint/ subproject (an absolute path for files in the parent repo),
+# so normalize those URLs to repo-relative paths and drop empty end-line anchors.
 blueprint:
 	cd $(BLUEPRINT_DIR) && lake exe vbp build
+	@find $(SITE_DIR) -type f -name '*.html' -exec sed -i '' -E \
+		-e 's#(/blob/main/).*/ejp-conjectures/#\1#g' \
+		-e 's#-L"#"#g' {} +
 
 # Serve the generated site locally at http://localhost:$(PORT) (Ctrl-C to stop; blocking).
 # Builds the site first if it is missing. Uses Python's built-in static server.

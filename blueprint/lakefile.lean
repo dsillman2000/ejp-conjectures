@@ -8,7 +8,14 @@ require EJP from ".."
 
 package EJPBlueprint where
   precompileModules := false
-  leanOptions := #[⟨`experimental.module, true⟩, ⟨`weak.verso.blueprint.project, "EJPBlueprint"⟩]
+  leanOptions := #[
+    ⟨`experimental.module, true⟩,
+    ⟨`weak.verso.blueprint.project, "EJPBlueprint"⟩,
+    -- Use the stable main branch instead of an auto-detected commit SHA, which
+    -- points at a commit before the source files were pushed and 404s.
+    ⟨`verso.blueprint.externalCode.sourceLinkTemplate,
+      "https://github.com/dsillman2000/ejp-conjectures/blob/main/{relpath}#L{line}-L{endLine}"⟩
+  ]
 
 @[default_target]
 lean_lib EJPBlueprint where
