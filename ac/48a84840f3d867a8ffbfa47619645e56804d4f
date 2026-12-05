@@ -1,0 +1,23 @@
+EJP/P25_EJP1465/Series.lean
+  s_b96c274eff972a::t_afdd8f6bdf0cee 33,38,43,48,53,57
+  s_b96c274eff972a::t_aca695b7d63c3c 62,70,136,143,150,154,158,180,202,205,208,234,307
+  s_b96c274eff972a::t_eac938ab3ca04c 20-21
+blueprint/EJPBlueprint/Chapters/FiniteLayer.lean
+  s_b96c274eff972a::t_9c84d1c269d35a 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ac48a84840f3d867a8ffbfa47619645e56804d4f",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
