@@ -1,0 +1,20 @@
+blueprint/EJPBlueprint/Chapters/FiniteLayer.lean
+  s_b96c274eff972a::t_6a0db541bb40d9 7
+  s_b96c274eff972a::t_f6ca4b38266935 68-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6237f37c124dfcea24ec5e8c990c30d2527e76f1",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
