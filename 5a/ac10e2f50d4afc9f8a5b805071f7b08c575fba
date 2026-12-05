@@ -1,0 +1,19 @@
+.gitignore
+  s_025e31d30b1fdc::t_eb13e778a7530d 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5aac10e2f50d4afc9f8a5b805071f7b08c575fba",
+  "prompts": {},
+  "sessions": {
+    "s_025e31d30b1fdc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd8bd12b7ffegGy1BBj3zBBSxb",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
