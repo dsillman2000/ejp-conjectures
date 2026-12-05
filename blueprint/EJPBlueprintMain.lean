@@ -236,6 +236,10 @@ div.corollary_thmcontent {
 .bp_graph_canvas {
   background-color: #0c0c0e;
 }
+.bp_graph_canvas svg g.cluster > text,
+.bp_graph_canvas svg .cluster text {
+  fill: #e5e5ea !important;
+}
 .bp_group_hover_preview,
 .bp_graph_legend_popover,
 .bp_graph_options_popover {

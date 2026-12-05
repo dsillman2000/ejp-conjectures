@@ -36,7 +36,7 @@ blueprint:
 		-e 's#-L"#"#g' \
 		-e 's/bgcolor=\\"white\\"/bgcolor=\\"#0c0c0e\\"/g' \
 		-e 's/color=\\"#6b7280\\"/color=\\"#9ca3af\\"/g' \
-		-e 's/color=\\"#cbd5e1\\"/color=\\"#4b5563\\", fontcolor=\\"#e5e5ea\\"/g' {} +
+		-e 's/color=\\"#cbd5e1\\"/color=\\"#4b5563\\"/g' {} +
 
 # Serve the generated site on all interfaces (Ctrl-C to stop; blocking). Builds first if missing.
 # Use the LAN URL printed by `make blueprint-url` when the browser is on another machine.
