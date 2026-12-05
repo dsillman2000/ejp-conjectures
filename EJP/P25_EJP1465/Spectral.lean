@@ -22,8 +22,8 @@ Conjectures 4.1 and 4.2 remain open; no conjecture is stated or proved in this
 module.
 -/
 
-/-- Substituting the paper laziness $`\alpha=1-q`$ turns a library limit term
-into the corresponding term of the corrected series at $`qx`. -/
+/-- Substituting the paper laziness $\alpha=1-q$ turns a library limit term
+into the corresponding term of the corrected series at $qx$. -/
 theorem limitTerm_one_sub_eq (q x : ℝ) (j : ℕ) :
     EJP.Lib.RandomWalk.limitTerm (1 - q) x j = (4 / Real.pi) * sTerm (q * x) j := by
   unfold EJP.Lib.RandomWalk.limitTerm sTerm
@@ -34,7 +34,7 @@ theorem limitTerm_one_sub_eq (q x : ℝ) (j : ℕ) :
   rw [hexp]
   ring
 
-/-- The library limit series is exactly the corrected survival series at $`qx`. -/
+/-- The library limit series is exactly the corrected survival series at $qx$. -/
 theorem tsum_limitTerm_eq_S (q x : ℝ) :
     (∑' j : ℕ, EJP.Lib.RandomWalk.limitTerm (1 - q) x j) = S (q * x) := by
   rw [show (∑' j : ℕ, EJP.Lib.RandomWalk.limitTerm (1 - q) x j) =
@@ -45,7 +45,7 @@ theorem tsum_limitTerm_eq_S (q x : ℝ) :
   rw [tsum_mul_left]
   rfl
 
-/-- The midpoint survival probability with laziness $`1-q`$ converges to $`S(qx)`. -/
+/-- The midpoint survival probability with laziness $1-q$ converges to $S(qx)$. -/
 theorem tendsto_survProb_midpoint_S (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx : 0 < x) :
     Filter.Tendsto
       (fun M : ℕ => EJP.Lib.RandomWalk.survProb (2 * M) (1 - q)
@@ -54,7 +54,7 @@ theorem tendsto_survProb_midpoint_S (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx 
   have h := EJP.Lib.RandomWalk.tendsto_survProb_midpoint_even (1 - q) x (by linarith) (by linarith) hx
   simpa [tsum_limitTerm_eq_S q x] using h
 
-/-- Rescaling time by $`q` gives convergence to $`S(x)` directly. -/
+/-- Rescaling time by $q$ gives convergence to $S(x)$ directly. -/
 theorem tendsto_survProb_midpoint_S_rescaled (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx : 0 < x) :
     Filter.Tendsto
       (fun M : ℕ => EJP.Lib.RandomWalk.survProb (2 * M) (1 - q)
