@@ -81,7 +81,7 @@ The series printed in equation (3.1) replaces $`(2j+1)^2` with $`(j+1)^2`.
 :::
 
 :::theorem "ovmodel_S_half_gt_b_half" (parent := "series") (lean := "EJP.P25_EJP1465.S_half_gt_b_half")
-At $`x = 1/2` the corrected series strictly exceeds the printed one: $`b(1/2) < S(1/2)`.
+{uses "ovmodel_S"}[] {uses "ovmodel_b"}[] At $`x = 1/2` the corrected series strictly exceeds the printed one: $`b(1/2) < S(1/2)`.
 :::
 
 :::proof "ovmodel_S_half_gt_b_half"

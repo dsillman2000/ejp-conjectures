@@ -17,8 +17,8 @@ namespace EJP.P25_EJP1465
 Paper-specific analytic layer. Equation (3.1) of Eichhorn–Hermann–Seiler gives the
 survival function of the simple random walk killed at $0$ and $N$:
 
-$$`S(x) = \frac4\pi \sum_{j\ge 0} \frac{(-1)^j}{2j+1}
-  e^{-\frac{\pi^2}{2}(2j+1)^2 x}.`$$
+$$S(x) = \frac4\pi \sum_{j\ge 0} \frac{(-1)^j}{2j+1}
+  e^{-\frac{\pi^2}{2}(2j+1)^2 x}.$$
 
 The published paper prints $(j+1)^2$ in place of $(2j+1)^2$; that printed series is
 `b x` below. Only the odd Dirichlet modes survive at the midpoint, so the intended
@@ -30,36 +30,36 @@ neither the stochastic dynamics nor the conjecture itself is formalized here.
 -/
 
 /-- Magnitude of the $j$-th term of the corrected survival series $S(x)$. -/
-@[expose] public noncomputable def sAbs (x : ℝ) (j : ℕ) : ℝ :=
+@[expose] noncomputable def sAbs (x : ℝ) (j : ℕ) : ℝ :=
   Real.exp (-(Real.pi ^ 2 / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * x) /
     ((2 * j + 1 : ℕ) : ℝ)
 
 /-- Magnitude of the $j$-th term of the printed (typo) series $b(x)$. -/
-@[expose] public noncomputable def bAbs (x : ℝ) (j : ℕ) : ℝ :=
+@[expose] noncomputable def bAbs (x : ℝ) (j : ℕ) : ℝ :=
   Real.exp (-(Real.pi ^ 2 / 2) * ((j + 1 : ℕ) : ℝ) ^ 2 * x) /
     ((2 * j + 1 : ℕ) : ℝ)
 
 /-- $j$-th signed term of the corrected series (without the $4/\pi$ prefactor). -/
-@[expose] public noncomputable def sTerm (x : ℝ) (j : ℕ) : ℝ :=
+@[expose] noncomputable def sTerm (x : ℝ) (j : ℕ) : ℝ :=
   (-1 : ℝ) ^ j / ((2 * j + 1 : ℕ) : ℝ) *
     Real.exp (-(Real.pi ^ 2 / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * x)
 
 /-- $j$-th signed term of the printed series (without the $4/\pi$ prefactor). -/
-@[expose] public noncomputable def bTerm (x : ℝ) (j : ℕ) : ℝ :=
+@[expose] noncomputable def bTerm (x : ℝ) (j : ℕ) : ℝ :=
   (-1 : ℝ) ^ j / ((2 * j + 1 : ℕ) : ℝ) *
     Real.exp (-(Real.pi ^ 2 / 2) * ((j + 1 : ℕ) : ℝ) ^ 2 * x)
 
 /-- Intended survival function $S(x)$ of Conjecture 4.2 and Theorem 3.1. -/
-@[expose] public noncomputable def S (x : ℝ) : ℝ :=
+@[expose] noncomputable def S (x : ℝ) : ℝ :=
   (4 / Real.pi) * ∑' j : ℕ, sTerm x j
 
 /-- Printed series $b(x)$ with the mistaken $(j+1)^2$ exponent. -/
-@[expose] public noncomputable def b (x : ℝ) : ℝ :=
+@[expose] noncomputable def b (x : ℝ) : ℝ :=
   (4 / Real.pi) * ∑' j : ℕ, bTerm x j
 
 /-- Generic alternating-series bounds: for an antitone summable sequence, even partial
 sums lie below the infinite sum and odd partial sums lie above it. -/
-public theorem alternating_le_tsum_of_even {a : ℕ → ℝ} (ha_anti : Antitone a)
+theorem alternating_le_tsum_of_even {a : ℕ → ℝ} (ha_anti : Antitone a)
     (hsum : Summable a) (n : ℕ) :
     (∑ j ∈ Finset.range (2 * n), (-1 : ℝ) ^ j * a j) ≤
       ∑' j : ℕ, (-1 : ℝ) ^ j * a j := by
@@ -67,7 +67,7 @@ public theorem alternating_le_tsum_of_even {a : ℕ → ℝ} (ha_anti : Antitone
     (Summable.tendsto_alternating_series_tsum (E := ℝ) hsum) ha_anti n
 
 /-- Generic alternating-series bounds: odd partial sums are upper bounds. -/
-public theorem tsum_le_alternating_of_odd {a : ℕ → ℝ} (ha_anti : Antitone a)
+theorem tsum_le_alternating_of_odd {a : ℕ → ℝ} (ha_anti : Antitone a)
     (hsum : Summable a) (n : ℕ) :
     (∑' j : ℕ, (-1 : ℝ) ^ j * a j) ≤
       ∑ j ∈ Finset.range (2 * n + 1), (-1 : ℝ) ^ j * a j := by
@@ -133,29 +133,29 @@ private lemma bAbs_le_geometric {x : ℝ} (hx : 0 < x) (j : ℕ) :
     (inv_nonneg.mpr (by positivity)) (pow_nonneg (Real.exp_pos _).le (j + 1)))
     (by simpa using pow_succ_le_self (Real.exp_pos _).le (exp_ratio_lt_one hx).le j)
 
-public theorem summable_sAbs {x : ℝ} (hx : 0 < x) : Summable (sAbs x) := by
+theorem summable_sAbs {x : ℝ} (hx : 0 < x) : Summable (sAbs x) := by
   apply Summable.of_norm_bounded (summable_geometric_of_lt_one
     (Real.exp_pos _).le (exp_ratio_lt_one hx))
   intro j
   rw [Real.norm_eq_abs, abs_of_nonneg (by unfold sAbs; positivity)]
   exact sAbs_le_geometric hx j
 
-public theorem summable_bAbs {x : ℝ} (hx : 0 < x) : Summable (bAbs x) := by
+theorem summable_bAbs {x : ℝ} (hx : 0 < x) : Summable (bAbs x) := by
   apply Summable.of_norm_bounded (summable_geometric_of_lt_one
     (Real.exp_pos _).le (exp_ratio_lt_one hx))
   intro j
   rw [Real.norm_eq_abs, abs_of_nonneg (by unfold bAbs; positivity)]
   exact bAbs_le_geometric hx j
 
-public theorem sTerm_eq (x : ℝ) (j : ℕ) : sTerm x j = (-1 : ℝ) ^ j * sAbs x j := by
+theorem sTerm_eq (x : ℝ) (j : ℕ) : sTerm x j = (-1 : ℝ) ^ j * sAbs x j := by
   unfold sTerm sAbs
   ring
 
-public theorem bTerm_eq (x : ℝ) (j : ℕ) : bTerm x j = (-1 : ℝ) ^ j * bAbs x j := by
+theorem bTerm_eq (x : ℝ) (j : ℕ) : bTerm x j = (-1 : ℝ) ^ j * bAbs x j := by
   unfold bTerm bAbs
   ring
 
-public theorem sAbs_antitone {x : ℝ} (hx : 0 < x) : Antitone (sAbs x) := by
+theorem sAbs_antitone {x : ℝ} (hx : 0 < x) : Antitone (sAbs x) := by
   intro j k hjk
   unfold sAbs
   rw [div_eq_mul_inv, div_eq_mul_inv]
@@ -177,7 +177,7 @@ public theorem sAbs_antitone {x : ℝ} (hx : 0 < x) : Antitone (sAbs x) := by
     nlinarith
   exact mul_le_mul hexp hden (inv_nonneg.mpr (by positivity)) (Real.exp_pos _).le
 
-public theorem bAbs_antitone {x : ℝ} (hx : 0 < x) : Antitone (bAbs x) := by
+theorem bAbs_antitone {x : ℝ} (hx : 0 < x) : Antitone (bAbs x) := by
   intro j k hjk
   unfold bAbs
   rw [div_eq_mul_inv, div_eq_mul_inv]
@@ -199,13 +199,13 @@ public theorem bAbs_antitone {x : ℝ} (hx : 0 < x) : Antitone (bAbs x) := by
     nlinarith
   exact mul_le_mul hexp hden (inv_nonneg.mpr (by positivity)) (Real.exp_pos _).le
 
-public theorem summable_sTerm {x : ℝ} (hx : 0 < x) : Summable (sTerm x) := by
+theorem summable_sTerm {x : ℝ} (hx : 0 < x) : Summable (sTerm x) := by
   exact (summable_sAbs hx).alternating.congr (fun j => (sTerm_eq x j).symm)
 
-public theorem summable_bTerm {x : ℝ} (hx : 0 < x) : Summable (bTerm x) := by
+theorem summable_bTerm {x : ℝ} (hx : 0 < x) : Summable (bTerm x) := by
   exact (summable_bAbs hx).alternating.congr (fun j => (bTerm_eq x j).symm)
 
-public theorem S_pos {x : ℝ} (hx : 0 < x) : 0 < S x := by
+theorem S_pos {x : ℝ} (hx : 0 < x) : 0 < S x := by
   unfold S
   have htsum : (∑' j : ℕ, sTerm x j) = ∑' j : ℕ, (-1 : ℝ) ^ j * sAbs x j := by
     congr 1
@@ -231,7 +231,7 @@ public theorem S_pos {x : ℝ} (hx : 0 < x) : 0 < S x := by
   have hsumpos : 0 < ∑' j : ℕ, (-1 : ℝ) ^ j * sAbs x j := lt_of_lt_of_le hpos hbound
   positivity
 
-public theorem S_half_gt_b_half : b (1 / 2) < S (1 / 2) := by
+theorem S_half_gt_b_half : b (1 / 2) < S (1 / 2) := by
   unfold S b
   have hs_tsum : (∑' j : ℕ, sTerm (1 / 2) j) =
       ∑' j : ℕ, (-1 : ℝ) ^ j * sAbs (1 / 2) j := by
@@ -304,7 +304,7 @@ public theorem S_half_gt_b_half : b (1 / 2) < S (1 / 2) := by
   have h4pi : 0 < 4 / Real.pi := by positivity
   exact mul_lt_mul_of_pos_left hlt_tsum h4pi
 
-public theorem continuousOn_S : ContinuousOn S (Set.Ioi 0) := by
+theorem continuousOn_S : ContinuousOn S (Set.Ioi 0) := by
   intro x hx
   have hxpos : 0 < x := hx
   let δ : ℝ := x / 2
