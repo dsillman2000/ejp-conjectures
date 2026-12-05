@@ -10,7 +10,7 @@ Prerequisites: [`elan`](https://github.com/leanprover/elan) (provides `lake`; th
 make build            # lake build EJP
 make smoke            # lake exe smoke_P25_EJP1465 (expects (2,0,0,2,true) ... (216,88,52,76,true))
 make blueprint        # generate the Verso Blueprint site (blueprint/_out/site/html-multi/)
-make blueprint-serve  # serve it at http://localhost:8000 (PORT=9000 to change; Ctrl-C to stop)
+make blueprint-serve  # serve it at http://localhost:8765 (PORT=9000 to change; Ctrl-C to stop)
 make docs             # build + blueprint
 make clean            # remove generated artifacts
 ```

@@ -3,7 +3,7 @@
 
 BLUEPRINT_DIR := blueprint
 SITE_DIR      := $(BLUEPRINT_DIR)/_out/site/html-multi
-PORT          ?= 8000
+PORT          ?= 8765
 
 .PHONY: all help build smoke blueprint blueprint-serve docs clean clean-blueprint
 
@@ -37,7 +37,7 @@ blueprint:
 blueprint-serve:
 	@test -d $(SITE_DIR) || $(MAKE) blueprint
 	@echo "Serving $(SITE_DIR) at http://localhost:$(PORT)"
-	cd $(SITE_DIR) && python3 -m http.server $(PORT)
+	cd $(SITE_DIR) && python3 -m http.server $(PORT) --bind 127.0.0.1
 
 # Combined doc target: library build, then blueprint generation.
 docs: build blueprint
