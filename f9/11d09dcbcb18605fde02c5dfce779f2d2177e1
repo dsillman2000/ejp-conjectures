@@ -1,0 +1,55 @@
+EJP.lean
+  s_b96c274eff972a::t_594efae5572e71 5
+EJP/Lib/RandomWalk/SpectralLimit.lean
+  s_b96c274eff972a::t_483701f4fa9487 204
+  s_b96c274eff972a::t_c1d18fe8eadc45 277-279
+  s_b96c274eff972a::t_ea420845a58fab 120
+  s_b96c274eff972a::t_5c650dcef9af79 354-355
+  s_b96c274eff972a::t_445ec6a17396f0 288-289
+  s_b96c274eff972a::t_0c0ab37f1a741c 1-4,6-8,10-33,35-50,59-66,69-83,88-89,91-96,98-99,104-114,118-119,124,136,537
+  s_b96c274eff972a::t_024bfb07cabd1f 436-441,445-446
+  s_b96c274eff972a::t_eccf8e2734e130 162-165,167-168
+  s_b96c274eff972a::t_ce967f5a4fe275 481-484
+  s_b96c274eff972a::t_36188fd2db225a 515-516
+  s_b96c274eff972a::t_6490c969ed641d 523-532
+  s_b96c274eff972a::t_3de0c897ff9c3f 117
+  s_b96c274eff972a::t_f5e7814d5d793c 295-311,317-318,322-344,346-353,356-370,372-380,382-386
+  s_b96c274eff972a::t_9b5b153df0b240 144-145
+  s_b96c274eff972a::t_d7a1c872f389db 101-103
+  s_b96c274eff972a::t_e4528ca2196d30 312-316,319-321
+  s_b96c274eff972a::t_4ae9641fd7df6c 236,269
+  s_b96c274eff972a::t_44bd5f5dc6760e 275-276
+  s_b96c274eff972a::t_414e83826e16a5 280-281,283-287,290-293
+  s_b96c274eff972a::t_9468b379cd3eb9 5
+  s_b96c274eff972a::t_273db3851eb46f 137-143,146-161,166,169-203,205-235,237-268,270-274,294
+  s_b96c274eff972a::t_fa5cddcb30db19 345
+  s_b96c274eff972a::t_0da981b7d9202f 90
+  s_b96c274eff972a::t_1daefa07416e8a 282
+  s_b96c274eff972a::t_7888e4a61ded62 485-486
+  s_b96c274eff972a::t_0b67ceb6d6c6fb 34,51-58,67-68,84-87,97,100,115-116,121-123,128-135
+  s_b96c274eff972a::t_5da55ee76074bf 519-520,522
+  s_b96c274eff972a::t_a730f8c16c81f6 371,381
+  s_b96c274eff972a::t_44a1917986daa9 387-435,442-444,447-480,487-514,517-518,533-536
+  s_b96c274eff972a::t_821fa8eb08d8df 9
+  s_b96c274eff972a::t_d7e8196a389cec 125-127
+  s_b96c274eff972a::t_fa87918c7c17f8 521
+blueprint/EJPBlueprint/Chapters/FiniteLayer.lean
+  s_b96c274eff972a::t_adab462ef5e31d 7
+  s_b96c274eff972a::t_ab7599ee424dba 193-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f911d09dcbcb18605fde02c5dfce779f2d2177e1",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
