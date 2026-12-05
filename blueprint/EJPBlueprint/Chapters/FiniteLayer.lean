@@ -101,12 +101,12 @@ $`N`.
 :::
 
 :::definition "ejp_lib_survProb" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb")
-$`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` is still in
+{uses "ejp_lib_step"}[] $`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` is still in
 the interior after $`n` steps.
 :::
 
 :::theorem "ejp_lib_survProb_antitone" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb_antitone")
-For $`0 \le \alpha \le 1`, $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` is antitone: survival
+{uses "ejp_lib_survProb"}[] For $`0 \le \alpha \le 1`, $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` is antitone: survival
 probabilities decrease with time.
 :::
 
@@ -116,17 +116,17 @@ gives the claim.
 :::
 
 :::theorem "ejp_lib_step_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_sinMode")
-The discrete Dirichlet sine mode is an eigenvector of $`\mathrm{step}` with eigenvalue
+{uses "ejp_lib_step"}[] The discrete Dirichlet sine mode is an eigenvector of $`\mathrm{step}` with eigenvalue
 $`\alpha + (1-\alpha)\cos(k\pi/N)`.
 :::
 
 :::proof "ejp_lib_step_sinMode"
-Use $`\sin(x-1)+\sin(x+1) = 2\cos\theta\sin x` and the boundary values $`\sin 0 = 0` and
-$`\sin(k\pi) = 0`.
+With $`\theta = k\pi/N`, use $`\sin(\theta(x-1))+\sin(\theta(x+1)) = 2\cos\theta\sin(\theta x)`
+and the boundary values $`\sin 0 = 0` and $`\sin(k\pi) = 0`.
 :::
 
 :::theorem "ejp_lib_step_iterate_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_iterate_sinMode")
-Iterating $`n` steps multiplies the sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
+{uses "ejp_lib_step_sinMode"}[] Iterating $`n` steps multiplies the sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
 :::
 
 :::proof "ejp_lib_step_iterate_sinMode"
