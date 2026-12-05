@@ -2,6 +2,8 @@ import Verso
 import VersoManual
 import VersoBlueprint
 import EJP.Lib.RandomWalk.SpectralLimit
+import EJP.P25_EJP1465.Series
+import EJP.P25_EJP1465.Spectral
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -55,4 +57,32 @@ Bound $`\mathrm{eigval}\le1-2(1-\alpha)t^2` above by $`\exp(-2(1-\alpha)t^2)` vi
 
 :::proof "ejp_lib_tendsto_survProb_midpoint_even"
 Rewrite the finite midpoint sum as a $`\mathbb N`-indexed $`\mathrm{tsum}` and apply dominated convergence with a summable geometric majorant obtained from the two uniform bounds.
+:::
+
+:::group "paper_limit"
+Paper-layer identification of the scaling limit with the corrected survival series.
+:::
+
+:::theorem "ovmodel_tsum_limitTerm_eq_S" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tsum_limitTerm_eq_S")
+{uses "ejp_lib_limitTerm"}[] {uses "ovmodel_S"}[] Setting $`\alpha=1-q` makes the library limit series equal $`S(qx)`, the corrected survival series of Conjecture 4.2 and Theorem 3.1.
+:::
+
+:::proof "ovmodel_tsum_limitTerm_eq_S"
+Substitute $`\alpha=1-q` in $`\mathrm{limitTerm}`; the exponential factor becomes that of $`\mathrm{sTerm}(qx)`, and `tsum_mul_left` pulls out $`4/\pi`.
+:::
+
+:::theorem "ovmodel_tendsto_survProb_midpoint_S" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tendsto_survProb_midpoint_S")
+{uses "ejp_lib_tendsto_survProb_midpoint_even"}[] {uses "ovmodel_tsum_limitTerm_eq_S"}[] For $`0<q<1` and $`x>0`, $`\mathrm{survProb}(2M,1-q,\lfloor4M^2x\rfloor,M)\to S(qx)`.
+:::
+
+:::proof "ovmodel_tendsto_survProb_midpoint_S"
+Instantiate the library limit at $`\alpha=1-q` and rewrite its limit with the series identity.
+:::
+
+:::theorem "ovmodel_tendsto_survProb_midpoint_S_rescaled" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tendsto_survProb_midpoint_S_rescaled")
+{uses "ovmodel_tendsto_survProb_midpoint_S"}[] Rescaling time to $`\lfloor4M^2(x/q)\rfloor` gives convergence to $`S(x)`.
+:::
+
+:::proof "ovmodel_tendsto_survProb_midpoint_S_rescaled"
+Specialize the previous theorem at $`x/q` and use $`q(x/q)=x`.
 :::
