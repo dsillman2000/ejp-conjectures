@@ -27,11 +27,16 @@ smoke:
 # VersoBlueprint's link template targets main, but reports source paths relative
 # to the blueprint/ subproject (an absolute path for files in the parent repo),
 # so normalize those URLs to repo-relative paths and drop empty end-line anchors.
+# Its DOT graph header is hardcoded to a white background; rewrite the embedded
+# DOT payload to the site's dark palette with high-contrast node/edge colors.
 blueprint:
 	cd $(BLUEPRINT_DIR) && lake exe vbp build
 	@find $(SITE_DIR) -type f -name '*.html' -exec sed -i '' -E \
 		-e 's#(/blob/main/).*/ejp-conjectures/#\1#g' \
-		-e 's#-L"#"#g' {} +
+		-e 's#-L"#"#g' \
+		-e 's/bgcolor=\\"white\\"/bgcolor=\\"#0c0c0e\\"/g' \
+		-e 's/color=\\"#6b7280\\"/color=\\"#9ca3af\\"/g' \
+		-e 's/color=\\"#cbd5e1\\"/color=\\"#4b5563\\", fontcolor=\\"#e5e5ea\\"/g' {} +
 
 # Serve the generated site on all interfaces (Ctrl-C to stop; blocking). Builds first if missing.
 # Use the LAN URL printed by `make blueprint-url` when the browser is on another machine.
