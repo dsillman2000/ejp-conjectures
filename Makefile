@@ -5,14 +5,15 @@ BLUEPRINT_DIR := blueprint
 SITE_DIR      := $(BLUEPRINT_DIR)/_out/site/html-multi
 PORT          ?= 8765
 
-.PHONY: all help build smoke blueprint blueprint-serve docs clean clean-blueprint
+.PHONY: all help build smoke blueprint blueprint-serve blueprint-url docs clean clean-blueprint
 
 # Default: build the Lean library and run the smoke test.
 all: build smoke
 
 help:
-	@echo "Targets: build smoke blueprint blueprint-serve docs clean clean-blueprint"
+	@echo "Targets: build smoke blueprint blueprint-serve blueprint-url docs clean clean-blueprint"
 	@echo "  PORT=<n> overrides the blueprint-serve port (default $(PORT))"
+	@echo "  When viewing from another machine, use the LAN URL from 'make blueprint-url'."
 
 # Build the Lean library `EJP` (root: EJP.lean).
 build:
@@ -32,12 +33,17 @@ blueprint:
 		-e 's#(/blob/main/).*/ejp-conjectures/#\1#g' \
 		-e 's#-L"#"#g' {} +
 
-# Serve the generated site locally at http://localhost:$(PORT) (Ctrl-C to stop; blocking).
-# Builds the site first if it is missing. Uses Python's built-in static server.
+# Serve the generated site on all interfaces (Ctrl-C to stop; blocking). Builds first if missing.
+# Use the LAN URL printed by `make blueprint-url` when the browser is on another machine.
 blueprint-serve:
 	@test -d $(SITE_DIR) || $(MAKE) blueprint
-	@echo "Serving $(SITE_DIR) at http://localhost:$(PORT)"
-	cd $(SITE_DIR) && python3 -m http.server $(PORT) --bind 127.0.0.1
+	@$(MAKE) --no-print-directory blueprint-url
+	cd $(SITE_DIR) && python3 -m http.server $(PORT) --bind 0.0.0.0
+
+# Print the URL to use from another machine on the same network.
+blueprint-url:
+	@echo "LAN:  http://$$(ipconfig getifaddr en0 2>/dev/null || echo 127.0.0.1):$(PORT)/The-finite-layer/"
+	@echo "Local: http://127.0.0.1:$(PORT)/The-finite-layer/"
 
 # Combined doc target: library build, then blueprint generation.
 docs: build blueprint

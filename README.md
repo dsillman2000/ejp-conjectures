@@ -10,9 +10,12 @@ Prerequisites: [`elan`](https://github.com/leanprover/elan) (provides `lake`; th
 make build            # lake build EJP
 make smoke            # lake exe smoke_P25_EJP1465 (expects (2,0,0,2,true) ... (216,88,52,76,true))
 make blueprint        # generate the Verso Blueprint site (blueprint/_out/site/html-multi/)
-make blueprint-serve  # serve it at http://localhost:8765 (PORT=9000 to change; Ctrl-C to stop)
+make blueprint-serve  # serve on all interfaces; prints the LAN URL (PORT=9000 to change; Ctrl-C to stop)
+make blueprint-url    # print the LAN URL to open from another machine on the same network
 make docs             # build + blueprint
 make clean            # remove generated artifacts
 ```
+
+If the browser is on a different machine (e.g. a Windows client), do **not** use `localhost` — that points at the browser's machine. Use the LAN URL printed by `make blueprint-url` (for example `http://10.0.0.38:8765/The-finite-layer/`) and ensure the two machines are on the same network.
 
 The blueprint lives in the separate `blueprint/` Lake project (Verso Blueprint, pinned to the `v4.36.0` branch), which depends on this package by path. Equivalent direct commands: `cd blueprint && lake exe vbp build` (add `--serve` to preview).
