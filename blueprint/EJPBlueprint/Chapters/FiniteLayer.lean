@@ -2,6 +2,7 @@ import Verso
 import VersoManual
 import VersoBlueprint
 import EJP.Lib.FinGraph.Cut
+import EJP.Lib.RandomWalk.LazySSRW
 import EJP.P25_EJP1465.State
 import EJP.P25_EJP1465.Events
 import EJP.P25_EJP1465.Series
@@ -87,4 +88,47 @@ The series printed in equation (3.1) replaces $`(2j+1)^2` with $`(j+1)^2`.
 :::proof "ovmodel_S_half_gt_b_half"
 Compare the two-term lower bound for $`S` with the three-term upper bound for $`b`; the common
 $`j=0` terms cancel, and the remaining gap follows from $`\pi > 3`.
+:::
+
+:::group "killed_ssrw"
+Killed lazy walk and sine eigenmodes.
+:::
+
+:::definition "ejp_lib_step" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step")
+One step of the walk on $`\{1,\dots,N-1\}` with laziness $`\alpha`: stay with probability
+$`\alpha`, move to either neighbour with probability $`(1-\alpha)/2`, and be killed at $`0` or
+$`N`.
+:::
+
+:::definition "ejp_lib_survProb" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb")
+$`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` is still in
+the interior after $`n` steps.
+:::
+
+:::theorem "ejp_lib_survProb_antitone" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb_antitone")
+For $`0 \le \alpha \le 1`, $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` is antitone: survival
+probabilities decrease with time.
+:::
+
+:::proof "ejp_lib_survProb_antitone"
+The step operator is monotone and sends the interior indicator below itself; induction on $`n`
+gives the claim.
+:::
+
+:::theorem "ejp_lib_step_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_sinMode")
+The discrete Dirichlet sine mode is an eigenvector of $`\mathrm{step}` with eigenvalue
+$`\alpha + (1-\alpha)\cos(k\pi/N)`.
+:::
+
+:::proof "ejp_lib_step_sinMode"
+Use $`\sin(x-1)+\sin(x+1) = 2\cos\theta\sin x` and the boundary values $`\sin 0 = 0` and
+$`\sin(k\pi) = 0`.
+:::
+
+:::theorem "ejp_lib_step_iterate_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_iterate_sinMode")
+Iterating $`n` steps multiplies the sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
+:::
+
+:::proof "ejp_lib_step_iterate_sinMode"
+Induct on $`n`, using linearity of $`\mathrm{step}` and the eigenvector identity.
 :::
