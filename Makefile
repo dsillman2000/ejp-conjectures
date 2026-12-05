@@ -29,10 +29,13 @@ smoke:
 # so normalize those URLs to repo-relative paths and drop empty end-line anchors.
 # Its DOT graph header is hardcoded to a white background; rewrite the embedded
 # DOT payload to the site's dark palette with high-contrast node/edge colors.
+# The blueprint runtime also loads source links from JSON data files, so the
+# path fix must cover those too. Match only up to the end of one URL (quotes,
+# backslashes and spaces are excluded) so a single-line JSON file is safe.
 blueprint:
 	cd $(BLUEPRINT_DIR) && lake exe vbp build
-	@find $(SITE_DIR) -type f -name '*.html' -exec sed -i '' -E \
-		-e 's#(/blob/main/).*/ejp-conjectures/#\1#g' \
+	@find $(SITE_DIR) -type f \( -name '*.html' -o -name '*.json' \) -exec sed -i '' -E \
+		-e 's#(/blob/main/)[^"\\ ]*/ejp-conjectures/#\1#g' \
 		-e 's#-L"#"#g' \
 		-e 's/bgcolor=\\"white\\"/bgcolor=\\"#0c0c0e\\"/g' \
 		-e 's/color=\\"#6b7280\\"/color=\\"#9ca3af\\"/g' \
