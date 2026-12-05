@@ -1,0 +1,62 @@
+EJP.lean
+  s_b96c274eff972a::t_1283c9ea58e4d2 4
+EJP/Lib/RandomWalk/Spectral.lean
+  s_b96c274eff972a::t_44025a24873ee2 651-654,662,672,674,676
+  s_b96c274eff972a::t_169372287db80a 115
+  s_b96c274eff972a::t_a384a0066957b6 199-205
+  s_b96c274eff972a::t_8e4a67caba4f2f 301,348
+  s_b96c274eff972a::t_b791e7bbf85d3c 446-503,508-509,511-567,573-600,604-613,618-638,640-650,655-661,663-671,677-678
+  s_b96c274eff972a::t_3f8381c73d1f8b 568-572
+  s_b96c274eff972a::t_2b320141b2ff54 639
+  s_b96c274eff972a::t_3c4911358e3d75 1-3,8-40,42-46,49-83,86-90,93-114,116-133,135-136,138,140-143,148,150-151,162,169,175,177,192-194,221,679
+  s_b96c274eff972a::t_ee1087a276d1be 247-248
+  s_b96c274eff972a::t_74fa60bc4d03de 224
+  s_b96c274eff972a::t_fc5dbb683a885f 4
+  s_b96c274eff972a::t_80c816260a66c7 307-312
+  s_b96c274eff972a::t_520f14800ea270 614-617
+  s_b96c274eff972a::t_c1682c7ad59e2f 195
+  s_b96c274eff972a::t_dfe1deed9a1b5f 442-444
+  s_b96c274eff972a::t_6fc3b4b10dcb63 504-507,510
+  s_b96c274eff972a::t_8c30eb6c4490ad 134
+  s_b96c274eff972a::t_f43e57ae37d421 336-337
+  s_b96c274eff972a::t_8252113c60e365 291-293
+  s_b96c274eff972a::t_8cb2c30b9ee489 381-384
+  s_b96c274eff972a::t_ecbc9d7f3f1ad3 222-223,225-229,231-240,245-246,249-266,283-290,294-300,302-305,314-335,338-347,350-380,385-427,429-433,445
+  s_b96c274eff972a::t_6d9734905c399a 673,675
+  s_b96c274eff972a::t_2eb88d16d8aa84 241-244
+  s_b96c274eff972a::t_b458e0e92bb4c3 428
+  s_b96c274eff972a::t_6379cf9d80f8f6 349
+  s_b96c274eff972a::t_291509271ce180 172
+  s_b96c274eff972a::t_5346faf598d950 189,210-211
+  s_b96c274eff972a::t_0b3256469bb8ac 601-603
+  s_b96c274eff972a::t_88eecf1d7b0c44 5-7
+  s_b96c274eff972a::t_fc8031b5b084da 41,48,84-85,92,137,149
+  s_b96c274eff972a::t_04b39f6a27c67e 139,144-147,152-161,164-168,170-171,173-174,176,178-188,190-191,196-198,206-209,212-220
+  s_b96c274eff972a::t_bcfbea84c67528 267-282
+  s_b96c274eff972a::t_660f89f7fae5d6 306
+  s_b96c274eff972a::t_6f4dc658a576e7 313
+  s_b96c274eff972a::t_02b5b79a966797 47,91
+  s_b96c274eff972a::t_82d04c97ce543f 230
+  s_b96c274eff972a::t_04b787d762266d 434-438
+  s_b96c274eff972a::t_82a601b5df0fad 163
+  s_b96c274eff972a::t_a16f092df3f267 439-441
+blueprint/EJPBlueprint/Chapters/FiniteLayer.lean
+  s_b96c274eff972a::t_b85b4b24e25c76 6
+  s_b96c274eff972a::t_6b3833babe3a21 136-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bb24c9fcdb6bf0e9b0978a719978d52dff6c2fc9",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
