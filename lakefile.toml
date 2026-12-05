@@ -1,0 +1,6 @@
+name = "EJP"
+version = "0.1.0"
+defaultTargets = ["EJP"]
+
+[[lean_lib]]
+name = "EJP"
