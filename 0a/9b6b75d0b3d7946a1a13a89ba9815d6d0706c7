@@ -1,0 +1,22 @@
+Makefile
+  s_b96c274eff972a::t_cb06d656db7545 40
+  s_b96c274eff972a::t_ccaf6bed4065cd 6
+README.md
+  s_b96c274eff972a::t_bcdf501841e95d 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0a9b6b75d0b3d7946a1a13a89ba9815d6d0706c7",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
