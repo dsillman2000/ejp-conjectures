@@ -1,0 +1,22 @@
+Makefile
+  s_b96c274eff972a::t_32f19e59933a39 26-28,31-33
+blueprint/lakefile.lean
+  s_b96c274eff972a::t_5f5edc27d1fb5e 11-16,18
+  s_b96c274eff972a::t_39d1fb42617e31 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "71ce29de1000ea7c58db7a76ff09663a38ed42a9",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
