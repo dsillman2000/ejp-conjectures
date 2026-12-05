@@ -1,0 +1,46 @@
+# Local developer shortcuts for the EJP formalization. No CI/deployment is configured.
+# Prerequisites: elan/lake on PATH, network access for first-time dependency fetch.
+
+BLUEPRINT_DIR := blueprint
+SITE_DIR      := $(BLUEPRINT_DIR)/_out/site/html-multi
+PORT          ?= 8000
+
+.PHONY: all help build smoke blueprint blueprint-serve docs clean clean-blueprint
+
+# Default: build the Lean library and run the smoke test.
+all: build smoke
+
+help:
+	@echo "Targets: build smoke blueprint blueprint-serve docs clean clean-blueprint"
+	@echo "  PORT=<n> overrides the blueprint-serve port (default $(PORT))"
+
+# Build the Lean library `EJP` (root: EJP.lean).
+build:
+	lake build EJP
+
+# Run the exhaustive N=1..4 sanity executable (prints partition counts).
+smoke:
+	lake exe smoke_P25_EJP1465
+
+# Generate the Verso Blueprint HTML site into blueprint/_out/site/html-multi/.
+blueprint:
+	cd $(BLUEPRINT_DIR) && lake exe vbp build
+
+# Serve the generated site locally at http://localhost:$(PORT) (Ctrl-C to stop; blocking).
+# Builds the site first if it is missing. Uses Python's built-in static server.
+blueprint-serve:
+	@test -d $(SITE_DIR) || $(MAKE) blueprint
+	@echo "Serving $(SITE_DIR) at http://localhost:$(PORT)"
+	cd $(SITE_DIR) && python3 -m http.server $(PORT)
+
+# Combined doc target: library build, then blueprint generation.
+docs: build blueprint
+
+# Remove generated blueprint output only.
+clean-blueprint:
+	rm -rf $(BLUEPRINT_DIR)/_out
+
+# Remove the generated blueprint output and Lean build artifacts for the main and blueprint projects.
+clean: clean-blueprint
+	lake clean
+	cd $(BLUEPRINT_DIR) && lake clean
