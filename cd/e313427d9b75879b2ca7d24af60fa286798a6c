@@ -1,0 +1,20 @@
+EJP/Lib/RandomWalk/SpectralLimit.lean
+  s_b96c274eff972a::t_67b27804550a17 286,328
+  s_b96c274eff972a::t_dd7acc8879a0ce 90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cde313427d9b75879b2ca7d24af60fa286798a6c",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
