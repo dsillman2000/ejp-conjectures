@@ -1,0 +1,50 @@
+.gitignore
+  s_025e31d30b1fdc::t_178f083208fe21 2-3
+  s_025e31d30b1fdc::t_30ab856bd9dfec 1
+.github/workflows/lean_action_ci.yml
+  s_025e31d30b1fdc::t_6e0340d58d1a30 1-14
+EJP.lean
+  s_025e31d30b1fdc::t_e54ac16f2a1aac 1-3
+EJP/Basic.lean
+  s_025e31d30b1fdc::t_76bcb41c1b5b72 1
+README.md
+  s_025e31d30b1fdc::t_4066b7b7c32ada 1
+david/2412.17091/cosci-litreview-conjecture-1.md
+  s_025e31d30b1fdc::t_5cd02ed1d97d55 1-228
+david/2412.17091/cosci-litreview-conjecture-2.md
+  s_025e31d30b1fdc::t_a1bf32d8a2d664 1-149
+david/2412.17091/gemini-conjecture-detection.md
+  s_025e31d30b1fdc::t_5ab1c44d9011bd 1-44
+david/2501.11648/conj1/candidate-1-hawkes-review.md
+  s_03fe9c26daedfb::t_1258827e0f1797 1-254
+david/2501.11648/gemini01.md
+  s_03fe9c26daedfb::t_787423470f7222 1-22
+lakefile.toml
+  s_025e31d30b1fdc::t_2237b69a4a3336 1-6
+lean-toolchain
+  s_025e31d30b1fdc::t_3270223980077b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "239207d73e3a4b95ee3543f1f63a1ba8f5b6af4e",
+  "prompts": {},
+  "sessions": {
+    "s_025e31d30b1fdc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd8bd12b7ffegGy1BBj3zBBSxb",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_03fe9c26daedfb": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_ddd897e30ffe935JalTF469Lb6",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
