@@ -1,0 +1,22 @@
+EJP/Lib/RandomWalk/Spectral.lean
+  s_b96c274eff972a::t_6cfd63ae2b538a 576
+  s_b96c274eff972a::t_84495cff489e0f 626
+blueprint/EJPBlueprint/Chapters/FiniteLayer.lean
+  s_b96c274eff972a::t_9064c73b6ee380 174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "185dd48fd61a1b00adba7ebe5ac131b2177178b7",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
