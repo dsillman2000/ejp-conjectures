@@ -171,7 +171,7 @@ Dirichlet's sine sum gives $`\cot(k\pi/(2N))=\tan((N-k)\pi/(2N))` for odd $`k`.
 :::
 
 :::proof "ejp_lib_interiorIndicator_eq_sum_sinMode"
-Insert the coefficients, interchange the two finite sums, and apply orthogonality along the mode index. Only the term $`k=x` survives.
+Insert the coefficients, interchange the two finite sums, and apply orthogonality along the mode index. Only the term $`y=x` survives.
 :::
 
 :::theorem "ejp_lib_survProb_eq_spectral_sum" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_eq_spectral_sum")

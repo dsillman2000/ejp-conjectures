@@ -573,7 +573,7 @@ theorem spectralCoeff_odd (N k : ℕ) (hN : 0 < N) (hk0 : 0 < k) (hklt : k < N)
   rw [htan]
 
 /-- The exact finite spectral expansion of the survival probability. -/
-theorem survProb_eq_spectral_sum (N α n x : ℕ) :
+theorem survProb_eq_spectral_sum (N : ℕ) (α : ℝ) (n x : ℕ) :
     survProb N α n x =
       ∑ k ∈ Finset.range N, spectralCoeff N k * (eigval N k α) ^ n * sinMode N k x := by
   unfold survProb
@@ -623,7 +623,7 @@ private theorem sinMode_midpoint_odd (M j : ℕ) (hj : j < M) :
 
 /-- The survival probability at the midpoint of an even interval is an alternating
 sum over the odd sine modes. -/
-theorem survProb_midpoint_even (M α n : ℕ) (hM : 0 < M) :
+theorem survProb_midpoint_even (M : ℕ) (α : ℝ) (n : ℕ) (hM : 0 < M) :
     survProb (2 * M) α n M =
       ∑ j ∈ Finset.range M,
         spectralCoeff (2 * M) (2 * j + 1) * (eigval (2 * M) (2 * j + 1) α) ^ n *
