@@ -87,7 +87,7 @@ private theorem spectralCoeff_odd_eq (M j : ℕ) (hM : 0 < M) (hj : j < M) :
   ring
 
 /-- The odd eigenvalue equals $1-2(1-\alpha)\sin^2\theta$. -/
-private theorem eigval_odd_eq (M j : ℕ) (α : ℝ) (hM : 0 < M) (_hj : j < M) :
+private theorem eigval_odd_eq (M j : ℕ) (α : ℝ) (hM : 0 < M) :
     eigval (2 * M) (2 * j + 1) α = 1 - 2 * (1 - α) * (Real.sin (theta M j)) ^ 2 := by
   unfold eigval
   have hNR : ((2 * M : ℕ) : ℝ) ≠ 0 := by exact_mod_cast (by omega : 2 * M ≠ 0)
@@ -283,7 +283,7 @@ theorem tendsto_eigval_pow_floor (α x : ℝ) (_hα0 : 0 < α) (hα1 : α < 1) (
   calc
     (eigval (2 * M) (2 * j + 1) α) ^ n M
         = (1 - u M) ^ n M := by
-          rw [eigval_odd_eq M j α (by omega) (by omega)]
+          rw [eigval_odd_eq M j α (by omega)]
     _ = Real.exp ((n M : ℝ) * Real.log (1 - u M)) := by
           nth_rewrite 1 [← Real.exp_log hpos]
           rw [← Real.exp_nat_mul]
@@ -325,7 +325,7 @@ $c=\min(2(1-\alpha),2\alpha)>0$ and $t=(2j+1)/(2M)\in(0,1)$. -/
 theorem abs_eigval_odd_le_exp (M j : ℕ) (α : ℝ) (hα0 : 0 < α) (hα1 : α < 1) (hj : j < M) :
     |eigval (2 * M) (2 * j + 1) α| ≤
       Real.exp (- (min (2 * (1 - α)) (2 * α)) * (((2 * j + 1 : ℕ) : ℝ) / (2 * (M : ℝ))) ^ 2) := by
-  rw [eigval_odd_eq M j α (by omega) hj]
+  rw [eigval_odd_eq M j α (by omega)]
   let t : ℝ := ((2 * j + 1 : ℕ) : ℝ) / (2 * (M : ℝ))
   let c : ℝ := min (2 * (1 - α)) (2 * α)
   have hM : 0 < M := by omega
@@ -358,7 +358,6 @@ theorem abs_eigval_odd_le_exp (M j : ℕ) (α : ℝ) (hα0 : 0 < α) (hα1 : α 
     exact lt_min (by nlinarith) (by nlinarith)
   have hcle1 : c ≤ 2 * (1 - α) := by dsimp [c]; exact min_le_left _ _
   have hcle2 : c ≤ 2 * α := by dsimp [c]; exact min_le_right _ _
-  have hexppos : 0 < Real.exp (-c * t ^ 2) := Real.exp_pos _
   rw [abs_le]
   constructor
   · -- lower bound: `-exp(-c t²) ≤ 1 - 2(1-α)sin²θ`
@@ -465,8 +464,6 @@ theorem tendsto_survProb_midpoint_even (α x : ℝ) (hα0 : 0 < α) (hα1 : α <
         norm_num at hMlarge
       have hc_le := abs_spectralCoeff_odd_le M j hM hj
       have he_le := abs_eigval_odd_le_exp M j α hα0 hα1 hj
-      have he_nonneg : 0 ≤ Real.exp (-c * (((2 * j + 1 : ℕ) : ℝ) / (2 * (M : ℝ))) ^ 2) :=
-        le_of_lt (Real.exp_pos _)
       have hnorme : ‖eigval (2 * M) (2 * j + 1) α‖ ≤
           Real.exp (-c * (((2 * j + 1 : ℕ) : ℝ) / (2 * (M : ℝ))) ^ 2) := by
         simpa [Real.norm_eq_abs, c] using he_le
