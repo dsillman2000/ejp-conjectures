@@ -1,0 +1,32 @@
+EJP/P25_EJP1465/Series.lean
+  s_b96c274eff972a::t_3f9c5f1c758e65 1-32,34-37,39-42,44-47,49-65,68-73,76-96,99-113,120-124,127-132,135-137,139-144,146-202,204-205,207-216,226-229,231-252,280,294,301-307,339-340
+  s_b96c274eff972a::t_aceafae627b1b4 217-225,230
+  s_b96c274eff972a::t_fcc82031540c9f 334
+  s_b96c274eff972a::t_09026580129a56 114-119,125,133,138,145
+  s_b96c274eff972a::t_7c96706e552e54 97-98
+  s_b96c274eff972a::t_a1734bb1219343 126,134
+  s_b96c274eff972a::t_eda86b98a7dec0 66,74
+  s_b96c274eff972a::t_4621d97dcad5f8 33,38,43,48
+  s_b96c274eff972a::t_dfd716d53aa8f2 308-333,335-338
+  s_b96c274eff972a::t_72a4bbbd333702 203,206
+  s_b96c274eff972a::t_5eb2384bedda9b 253-279,281-293,295-300
+  s_b96c274eff972a::t_97f8f51170324d 67,75
+EJP.lean
+  s_b96c274eff972a::t_dfbfba8a1b338a 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "210182021b6b9a441cc6dfbd5e92b9b301db3428",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
