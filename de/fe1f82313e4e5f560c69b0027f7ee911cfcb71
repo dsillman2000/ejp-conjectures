@@ -1,0 +1,27 @@
+EJP.lean
+  s_b96c274eff972a::t_de5696c828021f 3
+EJP/Lib/RandomWalk/LazySSRW.lean
+  s_b96c274eff972a::t_f2c8284f4e338b 171,173,175
+  s_b96c274eff972a::t_375f5acf781029 126,130,136,143,145,148,151-152,158,161
+  s_b96c274eff972a::t_5daa396c2d7b72 1-28,30-34,36-107,113-125,127-129,131-135,137-142,149-150,153-157,159-160,162-170,172,174,176-180,183-198
+  s_b96c274eff972a::t_0f7d72917cd3cd 108-112
+  s_b96c274eff972a::t_b5451d76470312 144,146-147
+  s_b96c274eff972a::t_fe1622b28c7134 181-182
+  s_b96c274eff972a::t_e5c67658449796 29,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "defe1f82313e4e5f560c69b0027f7ee911cfcb71",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
