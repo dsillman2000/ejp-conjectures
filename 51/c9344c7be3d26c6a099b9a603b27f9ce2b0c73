@@ -1,0 +1,14 @@
+lake-manifest.json
+  h_4cc74772b10fd4 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "51c9344c7be3d26c6a099b9a603b27f9ce2b0c73",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
