@@ -3,6 +3,7 @@ import VersoManual
 import VersoBlueprint
 import EJP.Lib.FinGraph.Cut
 import EJP.Lib.RandomWalk.LazySSRW
+import EJP.Lib.RandomWalk.Spectral
 import EJP.P25_EJP1465.State
 import EJP.P25_EJP1465.Events
 import EJP.P25_EJP1465.Series
@@ -131,4 +132,60 @@ and the boundary values $`\sin 0 = 0` and $`\sin(k\pi) = 0`.
 
 :::proof "ejp_lib_step_iterate_sinMode"
 Induct on $`n`, using linearity of $`\mathrm{step}` and the eigenvector identity.
+:::
+
+:::group "spectral_expansion"
+Finite sine expansion of the survival probability.
+:::
+
+:::theorem "ejp_lib_sum_sinMode_mul_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.sum_sinMode_mul_sinMode")
+{uses "ejp_lib_step_sinMode"}[] The discrete Dirichlet sine modes are orthogonal on $`\{1,\dots,N-1\}`: $`\sum_x\sin(k\pi x/N)\sin(l\pi x/N)` equals $`N/2` when $`k=l` and $`0` otherwise.
+:::
+
+:::proof "ejp_lib_sum_sinMode_mul_sinMode"
+Use $`\sin a\sin b=(\cos(a-b)-\cos(a+b))/2` and the Dirichlet cosine sums. Symmetry of the sine in $`k` and $`x` gives the same orthogonal family along the mode index.
+:::
+
+:::definition "ejp_lib_spectralCoeff" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff")
+The coefficient of mode $`k` in the sine expansion of the interior indicator is $`(2/N)\sum_{y=1}^{N-1}\sin(k\pi y/N)`.
+:::
+
+:::theorem "ejp_lib_spectralCoeff_even" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff_even")
+{uses "ejp_lib_spectralCoeff"}[] Even modes have coefficient $`0`.
+:::
+
+:::proof "ejp_lib_spectralCoeff_even"
+Pair $`y` with $`N-y`: for even $`k` the two sine values cancel.
+:::
+
+:::theorem "ejp_lib_spectralCoeff_odd" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff_odd")
+{uses "ejp_lib_spectralCoeff"}[] Odd modes have coefficient $`(2/N)\tan((N-k)\pi/(2N))`.
+:::
+
+:::proof "ejp_lib_spectralCoeff_odd"
+Dirichlet's sine sum gives $`\cot(k\pi/(2N))=\tan((N-k)\pi/(2N))` for odd $`k`.
+:::
+
+:::theorem "ejp_lib_interiorIndicator_eq_sum_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.interiorIndicator_eq_sum_sinMode")
+{uses "ejp_lib_spectralCoeff"}[] {uses "ejp_lib_sum_sinMode_mul_sinMode"}[] The interior indicator is the finite sum $`\sum_{k=1}^{N-1}c_k\sin(k\pi x/N)`.
+:::
+
+:::proof "ejp_lib_interiorIndicator_eq_sum_sinMode"
+Insert the coefficients, interchange the two finite sums, and apply orthogonality along the mode index. Only the term $`k=x` survives.
+:::
+
+:::theorem "ejp_lib_survProb_eq_spectral_sum" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_eq_spectral_sum")
+{uses "ejp_lib_survProb"}[] {uses "ejp_lib_step_iterate_sinMode"}[] {uses "ejp_lib_interiorIndicator_eq_sum_sinMode"}[] Iterating $`\mathrm{step}` multiplies each mode by its eigenvalue power: $`\mathrm{survProb}(N,\alpha,n,x)=\sum_k c_k(\alpha+(1-\alpha)\cos(k\pi/N))^n\sin(k\pi x/N)`.
+:::
+
+:::proof "ejp_lib_survProb_eq_spectral_sum"
+Expand the initial indicator, use linearity of the iterate over finite sums and scalar multiplication, then apply the eigenvector identity.
+:::
+
+:::theorem "ejp_lib_survProb_midpoint_even" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_midpoint_even")
+{uses "ejp_lib_survProb_eq_spectral_sum"}[] At $`N=2M` and $`x=M`, only odd modes survive, with sign $`(-1)^j` on mode $`2j+1`.
+:::
+
+:::proof "ejp_lib_survProb_midpoint_even"
+Even modes vanish because $`\sin(i\pi)=0`; the odd mode $`2j+1` gives $`\sin((2j+1)\pi/2)=(-1)^j`. Reindex the odd sites of $`\{0,\dots,2M-1\}` by $`j\in\{0,\dots,M-1\}`.
 :::
