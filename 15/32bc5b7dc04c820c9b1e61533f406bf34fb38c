@@ -1,0 +1,21 @@
+Makefile
+  s_b96c274eff972a::t_c46d8635650770 39
+blueprint/EJPBlueprintMain.lean
+  s_b96c274eff972a::t_fe236e2a85783c 239-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1532bc5b7dc04c820c9b1e61533f406bf34fb38c",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
