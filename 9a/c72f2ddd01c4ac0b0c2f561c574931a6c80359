@@ -1,0 +1,44 @@
+EJP.lean
+  s_b96c274eff972a::t_8286397ad43943 17-18
+  s_b96c274eff972a::t_dc3834d20d8b73 20
+  s_b96c274eff972a::t_42d373b47d1682 12
+  s_b96c274eff972a::t_0ac9e6e07a1a68 16
+  s_b96c274eff972a::t_f73ebfc94ede27 19
+EJP/Lib/FinGraph/ErdosRenyi.lean
+  s_b96c274eff972a::t_2c2c8c9141a93b 90
+  s_b96c274eff972a::t_1a8b63fa96de8a 145
+  s_b96c274eff972a::t_0ac9e6e07a1a68 359-427
+  s_b96c274eff972a::t_37417444ca7886 1-4,6,8-15,17-18,20-21,24,26-42,44-46,72,86-89,91,94-96,100-101,105,123,136,143,169,171,180,197-198,202-203,358,428
+  s_b96c274eff972a::t_42d373b47d1682 5,7,16,19,22-23,25,43,47-71,73-85,92-93,97-99,102-104,107-122,124-135,137-142,144,146-168,170,172-179,181-196,199-201,204-357
+  s_b96c274eff972a::t_90b895fbaac660 106
+EJP/P25_EJP1465/DenseConsensus.lean
+  s_b96c274eff972a::t_dc3834d20d8b73 1-1167
+EJP/Lib/Probability/PMF.lean
+  s_b96c274eff972a::t_85ee5bae32affb 264
+EJP/Lib/Probability/Binomial.lean
+  s_b96c274eff972a::t_0ac9e6e07a1a68 310-379
+  s_b96c274eff972a::t_304fba540d09fd 273-309
+EJP/P25_EJP1465/ErdosRenyiDegrees.lean
+  s_b96c274eff972a::t_0ac9e6e07a1a68 1-130
+EJP/Lib/FinGraph/MinDegree.lean
+  s_b96c274eff972a::t_8286397ad43943 1-37
+EJP/Lib/Probability/Expect.lean
+  s_b96c274eff972a::t_dc3834d20d8b73 138-148
+  s_b96c274eff972a::t_8286397ad43943 1-137,149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9ac72f2ddd01c4ac0b0c2f561c574931a6c80359",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
