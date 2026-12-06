@@ -1,0 +1,25 @@
+EJP/P25_EJP1465/Conjectures.lean
+  s_b96c274eff972a::t_a0ff67cbc43776 1-34
+EJP.lean
+  s_b96c274eff972a::t_a0ff67cbc43776 14
+blueprint/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_a0ff67cbc43776 9,129-156
+EJP/P25_EJP1465/PartialResults.lean
+  s_b96c274eff972a::t_a0ff67cbc43776 1-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "73a6e5942e3874c7d96de387a6992cb26de209e0",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
