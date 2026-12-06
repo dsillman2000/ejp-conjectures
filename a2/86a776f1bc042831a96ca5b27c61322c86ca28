@@ -1,0 +1,22 @@
+EJP/P25_EJP1465/Clock.lean
+  s_b96c274eff972a::t_9be81158a4fd07 1-18,22-23,32,34-36,40-41,45-47,50-51
+  s_b96c274eff972a::t_97bd53b810759b 19-21,24-31,33,37-39,42-44,48-49
+EJP.lean
+  s_b96c274eff972a::t_e32ee4835719a7 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a286a776f1bc042831a96ca5b27c61322c86ca28",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
