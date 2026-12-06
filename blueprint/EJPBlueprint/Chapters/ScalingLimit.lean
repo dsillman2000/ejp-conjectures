@@ -2,6 +2,8 @@ import Verso
 import VersoManual
 import VersoBlueprint
 import EJP.Lib.RandomWalk.SpectralLimit
+import EJP.Lib.Probability.Binomial
+import EJP.Lib.RandomWalk.LazySSRW
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 
@@ -85,4 +87,41 @@ Instantiate the library limit at $`\alpha=1-q` and rewrite its limit with the se
 
 :::proof "ovmodel_tendsto_survProb_midpoint_S_rescaled"
 Specialize the previous theorem at $`x/q` and use $`q(x/q)=x`.
+:::
+
+
+:::group "binomial"
+Finite binomial tails and interval monotonicity of the killed walk.
+:::
+
+:::definition "ejp_lib_binomProb" (parent := "binomial") (lean := "EJP.Lib.Probability.binomProb")
+The binomial mass $`\binom nk p^k(1-p)^{n-k}`.
+:::
+
+:::theorem "ejp_lib_binom_variance" (parent := "binomial") (lean := "EJP.Lib.Probability.binom_variance")
+{uses "ejp_lib_binomProb"}[] The variance of the binomial law is $`np(1-p)`.
+:::
+
+:::proof "ejp_lib_binom_variance"
+Use the factorial second moment, the identity $`k(k-1)\binom nk=n(n-1)\binom{n-2}{k-2}` and the binomial theorem.
+:::
+
+:::theorem "ejp_lib_binom_lower_tail_le" (parent := "binomial") (lean := "EJP.Lib.Probability.binom_lower_tail_le")
+{uses "ejp_lib_binom_variance"}[] For $`m<np`, $`\sum_{k<m}\mathbb P(k)\le np(1-p)/(np-m)^2`.
+:::
+
+:::proof "ejp_lib_binom_lower_tail_le"
+Finite Chebyshev: on $`k<m` we have $`(np-m)^2\le(np-k)^2`, and the full sum of $`(np-k)^2\mathbb P(k)` is the variance.
+:::
+
+:::theorem "ejp_lib_survProb_mono_N" (parent := "binomial") (lean := "EJP.Lib.RandomWalk.survProb_mono_N")
+The killed-walk survival probability is monotone in the interval size.
+:::
+
+:::proof "ejp_lib_survProb_mono_N"
+An interior step keeps the same formula in the larger interval; outside the smaller interior the step is zero.
+:::
+
+:::theorem "ejp_lib_survProb_reflect" (parent := "binomial") (lean := "EJP.Lib.RandomWalk.survProb_reflect")
+The killed walk is symmetric under $`x\mapsto N-x`.
 :::

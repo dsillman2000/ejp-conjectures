@@ -8,4 +8,5 @@ import EJP.P25_EJP1465.Events
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.Lib.Probability.PMF
+import EJP.Lib.Probability.Binomial
 import EJP.P25_EJP1465.Dynamics
