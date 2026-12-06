@@ -193,4 +193,138 @@ theorem step_iterate_sinMode (N k n : ℕ) (α : ℝ) (x : ℕ) :
       rw [hfun, step_smul_apply, step_sinMode]
       ring
 
+/-- Increasing the interval cannot decrease one step of a nonnegative function. -/
+theorem step_le_step_succ_N {N : ℕ} {α : ℝ} (h0 : 0 ≤ α) (h1 : α ≤ 1)
+    {f : ℕ → ℝ} (hf : ∀ x, 0 ≤ f x) (x : ℕ) :
+    step N α f x ≤ step (N + 1) α f x := by
+  unfold step
+  split_ifs with h₁ h₂
+  · rfl
+  · exfalso
+    omega
+  · have hxN : x = N := by omega
+    subst x
+    have hβ : 0 ≤ (1 - α) / 2 := by nlinarith
+    have hstay : 0 ≤ α * f N := mul_nonneg h0 (hf N)
+    have hmove : 0 ≤ ((1 - α) / 2) * (f (N - 1) + f (N + 1)) :=
+      mul_nonneg hβ (add_nonneg (hf (N - 1)) (hf (N + 1)))
+    linarith
+  · rfl
+
+/-- The chain mass stays zero outside the interior. -/
+private theorem iterate_interior_eq_zero_of_ge {N n y : ℕ} {α : ℝ} (hy : N ≤ y) :
+    (step N α)^[n] (interiorIndicator N) y = 0 := by
+  induction n with
+  | zero =>
+      have hnot : ¬ y < N := by omega
+      simp [interiorIndicator, hnot]
+  | succ n ih =>
+      have hnot : ¬ y < N := by omega
+      rw [Function.iterate_succ_apply']
+      simp [step, hnot]
+
+/-- The survival probability is monotone in the interval size. -/
+theorem survProb_mono_N {N n x : ℕ} {α : ℝ} (h0 : 0 ≤ α) (h1 : α ≤ 1) (hx : x ≤ N) :
+    survProb N α n x ≤ survProb (N + 1) α n x := by
+  induction n generalizing x with
+  | zero =>
+      simp only [survProb, Function.iterate_zero_apply]
+      unfold interiorIndicator
+      split_ifs with h₁ h₂
+      · rfl
+      · exfalso
+        omega
+      · simp
+      · rfl
+  | succ n ih =>
+      rw [survProb, Function.iterate_succ_apply', survProb, Function.iterate_succ_apply']
+      let fN := (step N α)^[n] (interiorIndicator N)
+      let fN' := (step (N + 1) α)^[n] (interiorIndicator (N + 1))
+      calc
+        step N α fN x ≤ step N α fN' x := by
+          apply step_mono h0 h1
+          intro y
+          by_cases hybig : y ≤ N + 1
+          · by_cases hy : y ≤ N
+            · exact ih hy
+            · have hyN : y = N + 1 := by omega
+              subst y
+              have hzero : fN (N + 1) = 0 := by
+                dsimp [fN]
+                exact iterate_interior_eq_zero_of_ge (α := α) (by omega)
+              rw [hzero]
+              dsimp [fN']
+              exact survProb_nonneg h0 h1 n (N + 1)
+          · have hzeroN : fN y = 0 := by
+              dsimp [fN]
+              exact iterate_interior_eq_zero_of_ge (α := α) (by omega)
+            have hzeroN' : fN' y = 0 := by
+              dsimp [fN']
+              exact iterate_interior_eq_zero_of_ge (α := α) (by omega)
+            rw [hzeroN, hzeroN']
+        _ ≤ step (N + 1) α fN' x := by
+          apply step_le_step_succ_N h0 h1
+          intro y
+          exact survProb_nonneg h0 h1 n y
+
+/-- Reflection of a function about the midpoint of $\{1,\dots,N-1\}$. -/
+private theorem step_reflect {N : ℕ} {α : ℝ} (f : ℕ → ℝ) (x : ℕ) :
+    step N α (fun y => f (N - y)) x = step N α f (N - x) := by
+  unfold step
+  split_ifs with h₁ h₂
+  · have hNx : 0 < N - x ∧ N - x < N := by omega
+    simp
+    have h1 : N - (x - 1) = N - x + 1 := by omega
+    have h2 : N - (x + 1) = N - x - 1 := by omega
+    rw [h1, h2]
+    left
+    ring_nf
+  · exfalso
+    omega
+  · exfalso
+    omega
+  · rfl
+
+/-- The walk is symmetric under reflection of the interior. -/
+theorem survProb_reflect {N n x : ℕ} {α : ℝ} (hx : x < N) :
+    survProb N α n x = survProb N α n (N - x) := by
+  induction n generalizing x with
+  | zero =>
+      simp only [survProb, Function.iterate_zero_apply]
+      unfold interiorIndicator
+      split_ifs with h₁ h₂
+      · rfl
+      · exfalso
+        omega
+      · exfalso
+        omega
+      · rfl
+  | succ n ih =>
+      rw [survProb, Function.iterate_succ_apply', survProb, Function.iterate_succ_apply']
+      have hfun : (step N α)^[n] (interiorIndicator N) =
+          fun y => ((step N α)^[n] (interiorIndicator N)) (N - y) := by
+        funext y
+        by_cases hy : y < N
+        · exact ih hy
+        · have hy0 : N - y = 0 := by omega
+          rw [hy0]
+          have hzero : ((step N α)^[n] (interiorIndicator N)) 0 = 0 := by
+            induction n with
+            | zero => simp [interiorIndicator]
+            | succ n ih0 =>
+                rw [Function.iterate_succ_apply']
+                simp [step]
+          rw [hzero]
+          have hyzero : ((step N α)^[n] (interiorIndicator N)) y = 0 := by
+            induction n with
+            | zero => simp [interiorIndicator, hy]
+            | succ n ih0 =>
+                rw [Function.iterate_succ_apply']
+                simp [step, hy]
+          rw [hyzero]
+      rw [hfun]
+      trans step N α ((step N α)^[n] (interiorIndicator N)) (N - x)
+      · exact step_reflect ((step N α)^[n] (interiorIndicator N)) x
+      · rw [← hfun]
+
 end EJP.Lib.RandomWalk
