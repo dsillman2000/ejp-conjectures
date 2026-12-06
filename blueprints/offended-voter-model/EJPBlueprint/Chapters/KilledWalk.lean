@@ -24,11 +24,11 @@ One step of the lazy walk on $`\{1,\dots,N-1\}` with laziness $`\alpha`: stay pu
 :::
 
 :::definition "ejp_lib_survProb" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb")
-{uses "ejp_lib_step"}[] $`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` remains in the interior $`\{1,\dots,N-1\}` after $`n` steps.
+For the lazy walk with one-step operator {uses "ejp_lib_step"}[$`\mathrm{step}`], $`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` remains in the interior $`\{1,\dots,N-1\}` after $`n` steps.
 :::
 
 :::theorem "ejp_lib_survProb_antitone" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb_antitone")
-{uses "ejp_lib_survProb"}[] For $`0 \le \alpha \le 1`, the map $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` is antitone: survival probabilities decrease with time.
+For $`0 \le \alpha \le 1`, the map $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` given by {uses "ejp_lib_survProb"}[the survival probability] is antitone: survival probabilities decrease with time.
 :::
 
 :::proof "ejp_lib_survProb_antitone"
@@ -36,7 +36,7 @@ The step operator preserves pointwise order and maps the interior indicator belo
 :::
 
 :::theorem "ejp_lib_step_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_sinMode")
-{uses "ejp_lib_step"}[] Each discrete Dirichlet sine mode $`x \mapsto \sin(k\pi x/N)` is an eigenvector of $`\mathrm{step}` with eigenvalue $`\alpha + (1-\alpha)\cos(k\pi/N)`.
+Each discrete Dirichlet sine mode $`x \mapsto \sin(k\pi x/N)` is an eigenvector of {uses "ejp_lib_step"}[the lazy-walk step operator] with eigenvalue $`\alpha + (1-\alpha)\cos(k\pi/N)`.
 :::
 
 :::proof "ejp_lib_step_sinMode"
@@ -44,7 +44,7 @@ With $`\theta = k\pi/N`, apply the angle-addition identity $`\sin(\theta(x-1)) +
 :::
 
 :::theorem "ejp_lib_step_iterate_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_iterate_sinMode")
-{uses "ejp_lib_step_sinMode"}[] Iterating $`\mathrm{step}` $`n` times multiplies the $`k`-th sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
+By {uses "ejp_lib_step_sinMode"}[the eigenvector identity], iterating $`\mathrm{step}` $`n` times multiplies the $`k`-th sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
 :::
 
 :::proof "ejp_lib_step_iterate_sinMode"
@@ -58,7 +58,7 @@ Sine expansion.
 :::
 
 :::theorem "ejp_lib_sum_sinMode_mul_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.sum_sinMode_mul_sinMode")
-{uses "ejp_lib_step_sinMode"}[] The discrete Dirichlet sine modes are orthogonal on $`\{1,\dots,N-1\}`: $`\sum_{x=1}^{N-1} \sin(k\pi x/N)\sin(l\pi x/N)` equals $`N/2` when $`k = l` and $`0` otherwise.
+The discrete Dirichlet sine modes of {uses "ejp_lib_step_sinMode"}[the step operator] are orthogonal on $`\{1,\dots,N-1\}`: $`\sum_{x=1}^{N-1} \sin(k\pi x/N)\sin(l\pi x/N)` equals $`N/2` when $`k = l` and $`0` otherwise.
 :::
 
 :::proof "ejp_lib_sum_sinMode_mul_sinMode"
@@ -70,7 +70,7 @@ The coefficient of mode $`k` in the sine expansion of the interior indicator is 
 :::
 
 :::theorem "ejp_lib_spectralCoeff_even" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff_even")
-{uses "ejp_lib_spectralCoeff"}[] Even modes have coefficient $`c_k = 0`.
+Even modes have coefficient $`c_k = 0` in {uses "ejp_lib_spectralCoeff"}[the sine expansion of the interior indicator].
 :::
 
 :::proof "ejp_lib_spectralCoeff_even"
@@ -78,7 +78,7 @@ Pair $`y` with $`N - y`: for even $`k`, the two sine values are negatives of eac
 :::
 
 :::theorem "ejp_lib_spectralCoeff_odd" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff_odd")
-{uses "ejp_lib_spectralCoeff"}[] Odd modes have coefficient $`c_k = (2/N)\tan((N-k)\pi/(2N))`.
+Odd modes have coefficient $`c_k = (2/N)\tan((N-k)\pi/(2N))` in {uses "ejp_lib_spectralCoeff"}[the sine expansion of the interior indicator].
 :::
 
 :::proof "ejp_lib_spectralCoeff_odd"
@@ -86,7 +86,7 @@ Dirichlet's sine sum evaluates the sum to $`\cot(k\pi/(2N)) = \tan((N-k)\pi/(2N)
 :::
 
 :::theorem "ejp_lib_interiorIndicator_eq_sum_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.interiorIndicator_eq_sum_sinMode")
-{uses "ejp_lib_spectralCoeff"}[] {uses "ejp_lib_sum_sinMode_mul_sinMode"}[] On $`\{1,\dots,N-1\}`, the interior indicator equals the finite sum $`\sum_{k=1}^{N-1} c_k \sin(k\pi x/N)`.
+On $`\{1,\dots,N-1\}`, the interior indicator equals $`\sum_{k=1}^{N-1} c_k \sin(k\pi x/N)` with coefficients {uses "ejp_lib_spectralCoeff"}[$`c_k`], by {uses "ejp_lib_sum_sinMode_mul_sinMode"}[orthogonality of the sine modes].
 :::
 
 :::proof "ejp_lib_interiorIndicator_eq_sum_sinMode"
@@ -94,7 +94,7 @@ Substitute the definition of $`c_k`, interchange the two finite sums, and apply 
 :::
 
 :::theorem "ejp_lib_survProb_eq_spectral_sum" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_eq_spectral_sum")
-{uses "ejp_lib_survProb"}[] {uses "ejp_lib_step_iterate_sinMode"}[] {uses "ejp_lib_interiorIndicator_eq_sum_sinMode"}[] Iterating $`\mathrm{step}` multiplies each mode by its eigenvalue power: $`\mathrm{survProb}(N,\alpha,n,x) = \sum_{k=1}^{N-1} c_k (\alpha + (1-\alpha)\cos(k\pi/N))^n \sin(k\pi x/N)`.
+Iterating $`\mathrm{step}` multiplies each mode by its eigenvalue power, so {uses "ejp_lib_survProb"}[the survival probability] is $`\mathrm{survProb}(N,\alpha,n,x) = \sum_{k=1}^{N-1} c_k (\alpha + (1-\alpha)\cos(k\pi/N))^n \sin(k\pi x/N)`, using {uses "ejp_lib_interiorIndicator_eq_sum_sinMode"}[the interior-indicator expansion] and {uses "ejp_lib_step_iterate_sinMode"}[the iterated eigenvector identity].
 :::
 
 :::proof "ejp_lib_survProb_eq_spectral_sum"
@@ -102,7 +102,7 @@ Expand the initial interior indicator in the sine basis, use linearity of the $`
 :::
 
 :::theorem "ejp_lib_survProb_midpoint_even" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_midpoint_even")
-{uses "ejp_lib_survProb_eq_spectral_sum"}[] At $`N = 2M` and $`x = M`, only odd modes survive, with alternating sign $`(-1)^j` on mode $`2j+1`.
+Specializing {uses "ejp_lib_survProb_eq_spectral_sum"}[the spectral expansion] to $`N = 2M` and $`x = M`, only odd modes survive, with alternating sign $`(-1)^j` on mode $`2j+1`.
 :::
 
 :::proof "ejp_lib_survProb_midpoint_even"

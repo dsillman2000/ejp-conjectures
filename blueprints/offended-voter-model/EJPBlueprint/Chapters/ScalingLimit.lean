@@ -28,7 +28,7 @@ The limiting term of odd mode $`2j+1` is $`(4/\pi)\frac{(-1)^j}{2j+1}\exp(-(1-\a
 :::
 
 :::theorem "ejp_lib_tendsto_spectralCoeff_odd" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.tendsto_spectralCoeff_odd")
-{uses "ejp_lib_spectralCoeff_odd"}[] For each fixed odd mode $`2j+1`, the spectral coefficient $`c_{2j+1}` converges to $`4/((2j+1)\pi)` as $`M \to \infty`.
+For each fixed odd mode $`2j+1`, the spectral coefficient {uses "ejp_lib_spectralCoeff_odd"}[$`c_{2j+1}`] converges to $`4/((2j+1)\pi)` as $`M \to \infty`.
 :::
 
 :::proof "ejp_lib_tendsto_spectralCoeff_odd"
@@ -36,7 +36,7 @@ Write $`c_{2j+1} = (4/((2j+1)\pi))\cos\theta \cdot (\theta/\sin\theta)` with $`\
 :::
 
 :::theorem "ejp_lib_tendsto_eigval_pow_floor" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.tendsto_eigval_pow_floor")
-{uses "ejp_lib_step_sinMode"}[] For $`0 < \alpha < 1` and $`x > 0`, $`(\alpha + (1-\alpha)\cos((2j+1)\pi/(2M)))^{\lfloor 4M^2 x \rfloor}` converges to $`\exp(-(1-\alpha)\pi^2(2j+1)^2 x/2)`.
+For $`0 < \alpha < 1` and $`x > 0`, the eigenvalue power of {uses "ejp_lib_step_sinMode"}[the sine mode] $`(\alpha + (1-\alpha)\cos((2j+1)\pi/(2M)))^{\lfloor 4M^2 x \rfloor}` converges to $`\exp(-(1-\alpha)\pi^2(2j+1)^2 x/2)`.
 :::
 
 :::proof "ejp_lib_tendsto_eigval_pow_floor"
@@ -44,7 +44,7 @@ Write the eigenvalue as $`1 - u` with $`u = 2(1-\alpha)\sin^2\theta`, use $`\log
 :::
 
 :::theorem "ejp_lib_abs_spectralCoeff_odd_le" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.abs_spectralCoeff_odd_le")
-{uses "ejp_lib_spectralCoeff_odd"}[] Uniformly for all $`M > j`, $`|c_{2j+1}| \le 2/(2j+1)`.
+Uniformly for all $`M > j`, the odd-mode coefficient {uses "ejp_lib_spectralCoeff_odd"}[$`c_{2j+1}`] satisfies $`|c_{2j+1}| \le 2/(2j+1)`.
 :::
 
 :::proof "ejp_lib_abs_spectralCoeff_odd_le"
@@ -52,15 +52,15 @@ Use $`0 \le \cos\theta \le 1` and Jordan's inequality $`\sin\theta \ge (2/\pi)\t
 :::
 
 :::theorem "ejp_lib_abs_eigval_odd_le_exp" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.abs_eigval_odd_le_exp")
-{uses "ejp_lib_step_sinMode"}[] With $`c = \min(2(1-\alpha), 2\alpha) > 0` and $`t = (2j+1)/(2M)`, the eigenvalue satisfies $`|\mathrm{eigval}| \le \exp(-ct^2)` uniformly in $`M > j`.
+With $`c = \min(2(1-\alpha), 2\alpha) > 0` and $`t = (2j+1)/(2M)`, the eigenvalue of {uses "ejp_lib_step_sinMode"}[the sine mode] satisfies $`|\mathrm{eigval}| \le \exp(-ct^2)` uniformly in $`M > j`.
 :::
 
 :::proof "ejp_lib_abs_eigval_odd_le_exp"
 Bound $`\mathrm{eigval} \le 1 - 2(1-\alpha)t^2 \le \exp(-2(1-\alpha)t^2)` above via Jordan's inequality, and bound $`-\mathrm{eigval} \le 1 - 2\alpha \le \exp(-2\alpha t^2)` below.
 :::
 
-:::theorem "ejp_lib_tendsto_survProb_midpoint_even" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.tendsto_survProb_midpoint_even")
-{uses "ejp_lib_survProb_midpoint_even"}[] {uses "ejp_lib_limitTerm"}[] {uses "ejp_lib_tendsto_spectralCoeff_odd"}[] {uses "ejp_lib_tendsto_eigval_pow_floor"}[] {uses "ejp_lib_abs_spectralCoeff_odd_le"}[] {uses "ejp_lib_abs_eigval_odd_le_exp"}[] For $`0 < \alpha < 1` and $`x > 0`, $`\mathrm{survProb}(2M, \alpha, \lfloor 4M^2 x \rfloor, M)` converges to $`\sum_j \mathrm{limitTerm}(\alpha, x, j)`.
+:::theorem "ejp_lib_tendsto_survProb_midpoint_even" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.tendsto_survProb_midpoint_even") (uses := "ejp_lib_survProb_midpoint_even, ejp_lib_limitTerm, ejp_lib_tendsto_spectralCoeff_odd, ejp_lib_tendsto_eigval_pow_floor, ejp_lib_abs_spectralCoeff_odd_le, ejp_lib_abs_eigval_odd_le_exp")
+For $`0 < \alpha < 1` and $`x > 0`, $`\mathrm{survProb}(2M, \alpha, \lfloor 4M^2 x \rfloor, M)` converges to $`\sum_j \mathrm{limitTerm}(\alpha, x, j)`.
 :::
 
 :::proof "ejp_lib_tendsto_survProb_midpoint_even"
@@ -74,7 +74,7 @@ Paper limit.
 :::
 
 :::theorem "ovmodel_tsum_limitTerm_eq_S" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tsum_limitTerm_eq_S")
-{uses "ejp_lib_limitTerm"}[] {uses "ovmodel_S"}[] Setting $`\alpha = 1-q` identifies the library limit series with $`S(qx)`, the corrected survival series of Theorem 3.1 and the corrected Conjecture 4.2.
+Setting $`\alpha = 1-q`, the library {uses "ejp_lib_limitTerm"}[limit term] sums to {uses "ovmodel_S"}[the corrected survival series $`S(qx)`] of Theorem 3.1 and the corrected Conjecture 4.2.
 :::
 
 :::proof "ovmodel_tsum_limitTerm_eq_S"
@@ -82,7 +82,7 @@ Substitute $`\alpha = 1-q` into $`\mathrm{limitTerm}`; the exponential factor ma
 :::
 
 :::theorem "ovmodel_tendsto_survProb_midpoint_S" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tendsto_survProb_midpoint_S")
-{uses "ejp_lib_tendsto_survProb_midpoint_even"}[] {uses "ovmodel_tsum_limitTerm_eq_S"}[] For $`0 < q < 1` and $`x > 0`, $`\mathrm{survProb}(2M, 1-q, \lfloor 4M^2 x \rfloor, M) \to S(qx)`.
+For $`0 < q < 1` and $`x > 0`, the library {uses "ejp_lib_tendsto_survProb_midpoint_even"}[midpoint limit] together with {uses "ovmodel_tsum_limitTerm_eq_S"}[the series identity] give $`\mathrm{survProb}(2M, 1-q, \lfloor 4M^2 x \rfloor, M) \to S(qx)`.
 :::
 
 :::proof "ovmodel_tendsto_survProb_midpoint_S"
@@ -90,7 +90,7 @@ Instantiate the library limit at $`\alpha = 1-q` and rewrite the limit using the
 :::
 
 :::theorem "ovmodel_tendsto_survProb_midpoint_S_rescaled" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tendsto_survProb_midpoint_S_rescaled")
-{uses "ovmodel_tendsto_survProb_midpoint_S"}[] Rescaling time to $`\lfloor 4M^2 (x/q) \rfloor` gives convergence to $`S(x)`.
+Rescaling time to $`\lfloor 4M^2 (x/q) \rfloor` in {uses "ovmodel_tendsto_survProb_midpoint_S"}[the midpoint survival limit] gives convergence to $`S(x)`.
 :::
 
 :::proof "ovmodel_tendsto_survProb_midpoint_S_rescaled"
@@ -108,7 +108,7 @@ The binomial probability mass $`\binom nk p^k (1-p)^{n-k}`.
 :::
 
 :::theorem "ejp_lib_binom_variance" (parent := "binomial") (lean := "EJP.Lib.Probability.binom_variance")
-{uses "ejp_lib_binomProb"}[] The variance of the binomial distribution is $`np(1-p)`.
+The variance of the binomial distribution {uses "ejp_lib_binomProb"}[with mass $`\binom nk p^k (1-p)^{n-k}`] is $`np(1-p)`.
 :::
 
 :::proof "ejp_lib_binom_variance"
@@ -116,7 +116,7 @@ Compute the second factorial moment using $`k(k-1)\binom nk = n(n-1)\binom{n-2}{
 :::
 
 :::theorem "ejp_lib_binom_lower_tail_le" (parent := "binomial") (lean := "EJP.Lib.Probability.binom_lower_tail_le")
-{uses "ejp_lib_binom_variance"}[] For $`m < np`, $`\sum_{k < m} \mathbb{P}(k) \le np(1-p)/(np - m)^2`.
+For $`m < np`, finite Chebyshev based on {uses "ejp_lib_binom_variance"}[the binomial variance] gives $`\sum_{k < m} \mathbb{P}(k) \le np(1-p)/(np - m)^2`.
 :::
 
 :::proof "ejp_lib_binom_lower_tail_le"
@@ -142,7 +142,7 @@ Partial results.
 :::
 
 :::theorem "ovmodel_theorem_3_1_eventually_ge" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1_eventually_ge")
-{uses "ovmodel_probA_ge_survProb_sub_binom"}[] {uses "ovmodel_tendsto_survProb_midpoint_S"}[] {uses "ejp_lib_binom_lower_tail_le"}[] {uses "ovmodel_S"}[] For $`0 < q < 1` and $`\varepsilon > 0`, eventually $`S(q/(2(1-q))) - \varepsilon \le P(A_{2M})`.
+For $`0 < q < 1` and $`\varepsilon > 0`, eventually $`S(q/(2(1-q))) - \varepsilon \le P(A_{2M})`, combining {uses "ovmodel_probA_ge_survProb_sub_binom"}[the coupling lower bound], {uses "ovmodel_tendsto_survProb_midpoint_S"}[the midpoint survival limit], {uses "ejp_lib_binom_lower_tail_le"}[the Chebyshev tail bound] and continuity of {uses "ovmodel_S"}[the corrected series].
 :::
 
 :::proof "ovmodel_theorem_3_1_eventually_ge"
@@ -150,7 +150,7 @@ Set $`x_0 = q/(2(1-q))`. By continuity of $`S`, choose $`x_1 > 1/(2(1-q))` with 
 :::
 
 :::theorem "ovmodel_theorem_3_1" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1")
-{uses "ovmodel_theorem_3_1_eventually_ge"}[] For $`0 < q < 1`, $`S(q/(2(1-q))) \le \liminf_M P(A_{2M})`.
+For $`0 < q < 1`, the eventual lower bound {uses "ovmodel_theorem_3_1_eventually_ge"}[valid for every $`\varepsilon > 0`] yields $`S(q/(2(1-q))) \le \liminf_M P(A_{2M})`.
 :::
 
 :::proof "ovmodel_theorem_3_1"
@@ -158,7 +158,7 @@ Apply the eventual lower bound for every $`\varepsilon > 0`; the bound $`P(A_{2M
 :::
 
 :::theorem "ovmodel_literal_conj_4_2_false" (parent := "partial_results") (lean := "EJP.P25_EJP1465.literal_conj_4_2_false")
-{uses "ovmodel_theorem_3_1_eventually_ge"}[] {uses "ovmodel_S_half_gt_b_half"}[] The literal printed Conjecture 4.2 with the series $`b` is false: at $`q = 1/2`, $`P(A_{2M})` does not converge to $`b(1/2)`.
+The literal printed Conjecture 4.2 with the series $`b` is false: {uses "ovmodel_S_half_gt_b_half"}[the strict gap $`b(1/2) < S(1/2)`] and {uses "ovmodel_theorem_3_1_eventually_ge"}[the eventual lower bound] imply that at $`q = 1/2`, $`P(A_{2M})` does not converge to $`b(1/2)`.
 :::
 
 :::proof "ovmodel_literal_conj_4_2_false"

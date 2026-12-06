@@ -29,7 +29,7 @@ The series printed in equation (3.1) replaces the exponent $`(2j+1)^2` in $`S(x)
 :::
 
 :::theorem "ovmodel_S_half_gt_b_half" (parent := "series") (lean := "EJP.P25_EJP1465.S_half_gt_b_half")
-{uses "ovmodel_S"}[] {uses "ovmodel_b"}[] At $`x = 1/2`, the corrected series strictly exceeds the printed one: $`b(1/2) < S(1/2)`.
+Here {uses "ovmodel_S"}[$`S`] is the correct random-walk survival function of the midpoint walk, and {uses "ovmodel_b"}[$`b`] is the series printed in equation (3.1); at $`x = 1/2` the former strictly exceeds the latter: $`b(1/2) < S(1/2)`.
 :::
 
 :::proof "ovmodel_S_half_gt_b_half"
