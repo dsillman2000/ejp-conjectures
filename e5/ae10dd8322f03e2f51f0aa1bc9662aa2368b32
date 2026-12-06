@@ -1,0 +1,26 @@
+blueprints/offended-voter-model/EJPBlueprint/Blueprint.lean
+  s_b96c274eff972a::t_e6701132df5892 18,34-35
+  s_b96c274eff972a::t_63508a06a14175 10,29-32,37,39,45
+AGENTS.md
+  s_b96c274eff972a::t_fe6083e994a75b 47-48
+  s_b96c274eff972a::t_fa57f7f52e2b4c 22-32
+blueprints/offended-voter-model/EJPBlueprint/Chapters/DenseConsensus.lean
+  s_b96c274eff972a::t_63508a06a14175 1-23,25-61,63-111,113-158
+  s_b96c274eff972a::t_e6701132df5892 24,62,112,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e5ae10dd8322f03e2f51f0aa1bc9662aa2368b32",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
