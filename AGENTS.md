@@ -19,6 +19,17 @@ Lean 4.36 + mathlib formalization of Eichhorn–Hermann–Seiler, *The offended 
 - Blueprint node labels use the article-specific `ovmodel_` prefix; reserve generic `ejp_lib_*`-style names for Lib-only nodes. Group descriptions are plain-text tooltips: no LaTeX there.
 - The published `(j+1)^2` exponent is a typo; keep printed `b` and corrected `S` distinct. Never assert a proof of Conjectures 4.1/4.2; mark them `OPEN_CONJECTURE` if stated.
 
+## Keeping the blueprint in sync with the Lean proofs
+
+The Verso Blueprint is the human-facing record of what has actually been formalized. It is not optional documentation: a proved Lean theorem that has no blueprint node is invisible to readers of the site, and a stale node whose claim no longer matches its Lean declaration is worse than no node at all.
+
+- Whenever a paper-level definition, theorem or lemma is added, strengthened, weakened or renamed, update the corresponding blueprint node in `blueprints/offended-voter-model/EJPBlueprint/` in the same change. Add a node for every new proved result worth showing; update the `lean := "..."` attachment, statement prose and proof sketch when a declaration changes.
+- Add or update the surrounding prose so each chapter reads as a guided argument: an opening question, a transition before each `:::group`, and a closing pointer to the next chapter. Link related nodes with inline `{uses "label"}[descriptive text]` when there is a real dependency, or `{bpref "label"}[descriptive text]` for navigation only; link chapters with `{ref "ch-..."}[...]`.
+- Keep the paper-scoped hierarchy: the root document is the EHS paper, with topic chapters directly beneath it. Extend the root's paper-to-node map and conjecture-status note whenever the proved frontier moves (for example, after Proposition 3.3 or Theorem 3.4).
+- Never present an open conjecture as proved. The blueprint must use the same status language as `Conjectures.lean`: Conjectures 4.1 and the corrected 4.2 are open; only the literal printed Conjecture 4.2 is refuted.
+- Group descriptions are short plain-text tooltips; blueprint math uses ``$`...` `` (dollar + backtick); Verso does not render Markdown tables here, so use bullet lists.
+- Verify blueprint changes with `make blueprint "offended-voter-model"` and inspect the generated graph and links. Run `make clean-blueprint` first if the document hierarchy changed. A doc change is not done until the site builds with all new nodes reachable and no broken hrefs.
+
 ## Delegating to other agents
 
 ### `browse` CLI (browser chat: Gemini, Academia Co-Scientist)
@@ -33,8 +44,8 @@ Lean 4.36 + mathlib formalization of Eichhorn–Hermann–Seiler, *The offended 
 
 - Single-shot, read-only delegation:
   `agy --model gemini-4-neon-low --print --print-timeout=600s --prompt "$(cat /path/to/prompt.md)"`
-- Allow edits:
-  `agy --model claude-sonnet-5-5-medium --dangerously-skip-permissions --print --prompt "$(cat /path/to/prompt.md)"`
+- Allow edits (default model for delegation):
+  `agy --model gemini-4-hydrogen-medium --dangerously-skip-permissions --print --prompt "$(cat /path/to/prompt.md)"`
 - In headless print mode, tool calls are auto-denied without `--dangerously-skip-permissions`. `--mode plan` is read-only and can block commands; prefer omitting it when the agent must verify by running builds.
 - Put the full task context in a prompt file: repo state, exact file paths, constraints, verification commands, and "do not edit" when asking for advice. Always re-run `make build`/`make smoke`/`make blueprint` yourself afterward.
 
