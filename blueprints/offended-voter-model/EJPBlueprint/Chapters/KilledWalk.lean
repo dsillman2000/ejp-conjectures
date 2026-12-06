@@ -13,107 +13,100 @@ open Informal
 tag := "ch-killed-walk"
 %%%
 
-This chapter develops the finite spectral theory of the killed lazy walk. The walk is the shadow process of the coupling in {ref "ch-states"}[the states and absorption chapter]; its survival probability supplies the term that lower-bounds $`P(A_N)`. The odd modes isolated here are precisely those that survive at the midpoint, explaining the summation index $`2j+1` in {ref "ch-series"}[the survival-series chapter].
+How can we express the finite-time survival probability of the shadow lazy walk from {ref "ch-states"}[the states and absorption chapter] in a form that passes cleanly to the diffusive limit? This chapter develops the finite spectral theory of the killed lazy walk on $`\{1,\dots,N-1\}`. Diagonalizing the step operator in the discrete Dirichlet sine basis yields an exact finite sum for the survival probability; at the midpoint $`N = 2M`, $`x = M`, only odd modes survive, explaining the summation index $`2j+1` in {ref "ch-series"}[the survival-series chapter].
 
 :::group "killed_ssrw"
 Lazy walk and modes.
 :::
 
 :::definition "ejp_lib_step" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step")
-One step of the walk on $`\{1,\dots,N-1\}` with laziness $`\alpha`: stay with probability
-$`\alpha`, move to either neighbour with probability $`(1-\alpha)/2`, and be killed at $`0` or
-$`N`.
+One step of the lazy walk on $`\{1,\dots,N-1\}` with laziness $`\alpha`: stay put with probability $`\alpha`, move to either neighbour with probability $`(1-\alpha)/2`, and kill the walk upon hitting $`0` or $`N`.
 :::
 
 :::definition "ejp_lib_survProb" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb")
-{uses "ejp_lib_step"}[] $`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` is still in
-the interior after $`n` steps.
+{uses "ejp_lib_step"}[] $`\mathrm{survProb}(N,\alpha,n,x)` is the probability that the walk started at $`x` remains in the interior $`\{1,\dots,N-1\}` after $`n` steps.
 :::
 
 :::theorem "ejp_lib_survProb_antitone" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.survProb_antitone")
-{uses "ejp_lib_survProb"}[] For $`0 \le \alpha \le 1`, $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` is antitone: survival
-probabilities decrease with time.
+{uses "ejp_lib_survProb"}[] For $`0 \le \alpha \le 1`, the map $`n \mapsto \mathrm{survProb}(N,\alpha,n,x)` is antitone: survival probabilities decrease with time.
 :::
 
 :::proof "ejp_lib_survProb_antitone"
-The step operator is monotone and sends the interior indicator below itself; induction on $`n`
-gives the claim.
+The step operator preserves pointwise order and maps the interior indicator below itself; induction on $`n` yields the antitone bound.
 :::
 
 :::theorem "ejp_lib_step_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_sinMode")
-{uses "ejp_lib_step"}[] The discrete Dirichlet sine mode is an eigenvector of $`\mathrm{step}` with eigenvalue
-$`\alpha + (1-\alpha)\cos(k\pi/N)`.
+{uses "ejp_lib_step"}[] Each discrete Dirichlet sine mode $`x \mapsto \sin(k\pi x/N)` is an eigenvector of $`\mathrm{step}` with eigenvalue $`\alpha + (1-\alpha)\cos(k\pi/N)`.
 :::
 
 :::proof "ejp_lib_step_sinMode"
-With $`\theta = k\pi/N`, use $`\sin(\theta(x-1))+\sin(\theta(x+1)) = 2\cos\theta\sin(\theta x)`
-and the boundary values $`\sin 0 = 0` and $`\sin(k\pi) = 0`.
+With $`\theta = k\pi/N`, apply the angle-addition identity $`\sin(\theta(x-1)) + \sin(\theta(x+1)) = 2\cos\theta\sin(\theta x)` together with the boundary conditions $`\sin 0 = 0` and $`\sin(k\pi) = 0`.
 :::
 
 :::theorem "ejp_lib_step_iterate_sinMode" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step_iterate_sinMode")
-{uses "ejp_lib_step_sinMode"}[] Iterating $`n` steps multiplies the sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
+{uses "ejp_lib_step_sinMode"}[] Iterating $`\mathrm{step}` $`n` times multiplies the $`k`-th sine mode by $`(\alpha + (1-\alpha)\cos(k\pi/N))^n`.
 :::
 
 :::proof "ejp_lib_step_iterate_sinMode"
-Induct on $`n`, using linearity of $`\mathrm{step}` and the eigenvector identity.
+Induct on $`n`, using linearity of $`\mathrm{step}` and the single-step eigenvector identity.
 :::
 
-The step operator is diagonal on the discrete Dirichlet sine modes, but this is useful only because those modes are orthogonal. The next group expands the interior indicator in this basis and iterates the operator term by term, giving an explicit finite formula for {bpref "ejp_lib_survProb"}[the survival probability] — the formula passed to the limit in {ref "ch-scaling-limit"}[the scaling-limit chapter].
+Knowing the eigenvectors of $`\mathrm{step}` is useful only once we can expand the interior indicator in that basis. The sine-expansion results below establish orthogonality of the Dirichlet modes, compute the mode coefficients, and iterate the operator term by term to obtain an explicit finite formula for {bpref "ejp_lib_survProb"}[the survival probability].
 
 :::group "spectral_expansion"
 Sine expansion.
 :::
 
 :::theorem "ejp_lib_sum_sinMode_mul_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.sum_sinMode_mul_sinMode")
-{uses "ejp_lib_step_sinMode"}[] The discrete Dirichlet sine modes are orthogonal on $`\{1,\dots,N-1\}`: $`\sum_x\sin(k\pi x/N)\sin(l\pi x/N)` equals $`N/2` when $`k=l` and $`0` otherwise.
+{uses "ejp_lib_step_sinMode"}[] The discrete Dirichlet sine modes are orthogonal on $`\{1,\dots,N-1\}`: $`\sum_{x=1}^{N-1} \sin(k\pi x/N)\sin(l\pi x/N)` equals $`N/2` when $`k = l` and $`0` otherwise.
 :::
 
 :::proof "ejp_lib_sum_sinMode_mul_sinMode"
-Use $`\sin a\sin b=(\cos(a-b)-\cos(a+b))/2` and the Dirichlet cosine sums. Symmetry of the sine in $`k` and $`x` gives the same orthogonal family along the mode index.
+Apply $`\sin a\sin b = (\cos(a-b) - \cos(a+b))/2` and evaluate the resulting Dirichlet cosine sums. Symmetry of $`\sin(k\pi x/N)` in $`k` and $`x` gives the same orthogonality along the mode index.
 :::
 
 :::definition "ejp_lib_spectralCoeff" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff")
-The coefficient of mode $`k` in the sine expansion of the interior indicator is $`(2/N)\sum_{y=1}^{N-1}\sin(k\pi y/N)`.
+The coefficient of mode $`k` in the sine expansion of the interior indicator is $`c_k = (2/N)\sum_{y=1}^{N-1}\sin(k\pi y/N)`.
 :::
 
 :::theorem "ejp_lib_spectralCoeff_even" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff_even")
-{uses "ejp_lib_spectralCoeff"}[] Even modes have coefficient $`0`.
+{uses "ejp_lib_spectralCoeff"}[] Even modes have coefficient $`c_k = 0`.
 :::
 
 :::proof "ejp_lib_spectralCoeff_even"
-Pair $`y` with $`N-y`: for even $`k` the two sine values cancel.
+Pair $`y` with $`N - y`: for even $`k`, the two sine values are negatives of each other and cancel.
 :::
 
 :::theorem "ejp_lib_spectralCoeff_odd" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.spectralCoeff_odd")
-{uses "ejp_lib_spectralCoeff"}[] Odd modes have coefficient $`(2/N)\tan((N-k)\pi/(2N))`.
+{uses "ejp_lib_spectralCoeff"}[] Odd modes have coefficient $`c_k = (2/N)\tan((N-k)\pi/(2N))`.
 :::
 
 :::proof "ejp_lib_spectralCoeff_odd"
-Dirichlet's sine sum gives $`\cot(k\pi/(2N))=\tan((N-k)\pi/(2N))` for odd $`k`.
+Dirichlet's sine sum evaluates the sum to $`\cot(k\pi/(2N)) = \tan((N-k)\pi/(2N))` for odd $`k`.
 :::
 
 :::theorem "ejp_lib_interiorIndicator_eq_sum_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.interiorIndicator_eq_sum_sinMode")
-{uses "ejp_lib_spectralCoeff"}[] {uses "ejp_lib_sum_sinMode_mul_sinMode"}[] The interior indicator is the finite sum $`\sum_{k=1}^{N-1}c_k\sin(k\pi x/N)`.
+{uses "ejp_lib_spectralCoeff"}[] {uses "ejp_lib_sum_sinMode_mul_sinMode"}[] On $`\{1,\dots,N-1\}`, the interior indicator equals the finite sum $`\sum_{k=1}^{N-1} c_k \sin(k\pi x/N)`.
 :::
 
 :::proof "ejp_lib_interiorIndicator_eq_sum_sinMode"
-Insert the coefficients, interchange the two finite sums, and apply orthogonality along the mode index. Only the term $`y=x` survives.
+Substitute the definition of $`c_k`, interchange the two finite sums, and apply orthogonality along the mode index so that only the $`y = x` term survives.
 :::
 
 :::theorem "ejp_lib_survProb_eq_spectral_sum" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_eq_spectral_sum")
-{uses "ejp_lib_survProb"}[] {uses "ejp_lib_step_iterate_sinMode"}[] {uses "ejp_lib_interiorIndicator_eq_sum_sinMode"}[] Iterating $`\mathrm{step}` multiplies each mode by its eigenvalue power: $`\mathrm{survProb}(N,\alpha,n,x)=\sum_k c_k(\alpha+(1-\alpha)\cos(k\pi/N))^n\sin(k\pi x/N)`.
+{uses "ejp_lib_survProb"}[] {uses "ejp_lib_step_iterate_sinMode"}[] {uses "ejp_lib_interiorIndicator_eq_sum_sinMode"}[] Iterating $`\mathrm{step}` multiplies each mode by its eigenvalue power: $`\mathrm{survProb}(N,\alpha,n,x) = \sum_{k=1}^{N-1} c_k (\alpha + (1-\alpha)\cos(k\pi/N))^n \sin(k\pi x/N)`.
 :::
 
 :::proof "ejp_lib_survProb_eq_spectral_sum"
-Expand the initial indicator, use linearity of the iterate over finite sums and scalar multiplication, then apply the eigenvector identity.
+Expand the initial interior indicator in the sine basis, use linearity of the $`n`-fold iterate over finite sums and scalar multiples, and apply the iterated eigenvector identity.
 :::
 
 :::theorem "ejp_lib_survProb_midpoint_even" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.survProb_midpoint_even")
-{uses "ejp_lib_survProb_eq_spectral_sum"}[] At $`N=2M` and $`x=M`, only odd modes survive, with sign $`(-1)^j` on mode $`2j+1`.
+{uses "ejp_lib_survProb_eq_spectral_sum"}[] At $`N = 2M` and $`x = M`, only odd modes survive, with alternating sign $`(-1)^j` on mode $`2j+1`.
 :::
 
 :::proof "ejp_lib_survProb_midpoint_even"
-Even modes vanish because $`\sin(i\pi)=0`; the odd mode $`2j+1` gives $`\sin((2j+1)\pi/2)=(-1)^j`. Reindex the odd sites of $`\{0,\dots,2M-1\}` by $`j\in\{0,\dots,M-1\}`.
+Even modes vanish because $`\sin(i\pi) = 0`, while the odd mode $`2j+1` evaluates to $`\sin((2j+1)\pi/2) = (-1)^j`. Reindex the odd modes in $`\{1,\dots,2M-1\}` by $`j \in \{0,\dots,M-1\}`.
 :::
 
-The midpoint case is the one the paper needs: at $`N=2M` and $`x=M`, only odd modes survive and they carry the alternating sign $`(-1)^j` — exactly the pattern of {bpref "ovmodel_S"}[the corrected survival series]. Taking $`M\to\infty` is the subject of {ref "ch-scaling-limit"}[the diffusive scaling limit].
+We now have an exact finite alternating sum over odd modes for the midpoint survival probability at $`N = 2M` — matching the structure of {bpref "ovmodel_S"}[the corrected survival series $`S`]. Passing this sum to the limit $`M \to \infty` is the task of {ref "ch-scaling-limit"}[the diffusive scaling limit].

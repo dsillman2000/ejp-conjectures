@@ -17,20 +17,20 @@ open Informal
 tag := "ch-states"
 %%%
 
-This chapter builds the finite-state foundation of the formalization. It defines a state as an opinion set together with the surviving edges, records the three terminal events of Definition 2.1, and proves that every absorbed state lies in exactly one of them. Those results drive the finite dynamics below and, through {bpref "ovmodel_probA_ge_survProb_sub_binom"}[the coupling lower bound], feed into Theorem 3.1 in {ref "ch-scaling-limit"}[the diffusive scaling limit].
+What are the possible terminal outcomes of the offended voter model on $`\Lambda_N`, and how can we bound the probability of segregation $`P(A_N)` from below? This chapter builds the finite-state layer that answers both questions: it formalizes states and the three terminal events of Definition 2.1, proves almost-sure absorption for $`0 < q < 1`, and couples the voter chain to a shadow lazy walk. The resulting {bpref "ovmodel_probA_ge_survProb_sub_binom"}[segregation lower bound] feeds directly into Theorem 3.1 in {ref "ch-scaling-limit"}[the diffusive scaling limit].
 
 :::group "states"
 States and events.
 :::
 
 :::definition "ovmodel_state" (parent := "states") (lean := "EJP.P25_EJP1465.State")
-A state on $`\Lambda_N = \{1,\dots,N\}` consists of the set $`Z` of vertices holding opinion 1 and the set $`E` of edges still present (a subset of the edges of the complete graph $`E_N`, without loops).
+A state on $`\Lambda_N = \{1,\dots,N\}` consists of the set $`Z` of vertices holding opinion 1 and the set $`E` of surviving edges (a loopless subset of the complete graph $`E_N`).
 :::
 
 :::definition "ovmodel_zmin" (parent := "states") (lean := "EJP.P25_EJP1465.State.zMin")
 The minority count is
-$$`Z^{\min}_n = \min(Z_n, N - Z_n).`$$
-Here $`Z_n = |Z \cap \Lambda_N|` is the number of vertices holding opinion 1.
+$$`Z^{\min}_n = \min(Z_n, N - Z_n),`$$
+where $`Z_n = |Z \cap \Lambda_N|` is the number of vertices holding opinion 1.
 :::
 
 :::definition "ovmodel_absorbed" (parent := "states") (lean := "EJP.P25_EJP1465.State.IsAbsorbed")
@@ -38,11 +38,11 @@ A state is absorbed when no discordant edge remains: there is no $`\{x,y\} \in E
 :::
 
 :::definition "ovmodel_events" (parent := "states") (lean := "EJP.P25_EJP1465.EventA, EJP.P25_EJP1465.EventB, EJP.P25_EJP1465.EventC")
-Definition 2.1 of the paper gives three mutually exclusive final states. Segregation $`A_N`: the final graph is disconnected and $`Z^{\min}_\infty > 0`. Disconnected consensus $`B_N`: the final graph is disconnected and $`Z^{\min}_\infty = 0`. Connected consensus $`C_N`: the final graph is connected and $`Z^{\min}_\infty = 0`.
+Definition 2.1 of the paper classifies terminal states into three mutually exclusive events: segregation $`A_N` (final graph disconnected and $`Z^{\min}_\infty > 0`), disconnected consensus $`B_N` (final graph disconnected and $`Z^{\min}_\infty = 0`), and connected consensus $`C_N` (final graph connected and $`Z^{\min}_\infty = 0`).
 :::
 
 :::theorem "ovmodel_cut" (parent := "states") (lean := "EJP.Lib.FinGraph.exists_adj_crossing_of_connected")
-In a connected graph, if some vertex satisfies a predicate $`p` and another does not, some edge joins a vertex satisfying $`p` to one that does not. This is a generic lemma, independent of the voter model.
+In a connected graph, if some vertex satisfies a predicate $`p` and another does not, then some edge joins a vertex satisfying $`p` to one that does not. This is a reusable graph lemma independent of the voter model.
 :::
 
 :::proof "ovmodel_cut"
@@ -54,101 +54,99 @@ Take a walk between the two vertices and stop at the first step where $`p` fails
 :::
 
 :::proof "ovmodel_absorbed_disconnected"
-Otherwise the cut lemma applied to the set of opinion-1 vertices yields a discordant edge, contradicting absorption.
+If the surviving graph were connected, applying the cut lemma to the opinion-1 set would produce a discordant edge, contradicting absorption.
 :::
 
 :::theorem "ovmodel_partition" (parent := "states") (lean := "EJP.P25_EJP1465.absorbed_partition")
-{uses "ovmodel_absorbed_disconnected"}[] Every absorbed state lies in $`A_N`, $`B_N` or $`C_N`.
+{uses "ovmodel_absorbed_disconnected"}[] Every absorbed state lies in $`A_N`, $`B_N`, or $`C_N`.
 :::
 
 :::proof "ovmodel_partition"
-Split on whether $`Z^{\min}=0` and on connectivity.
+Split on whether $`Z^{\min} = 0` and on whether the surviving graph is connected; an absorbed state with $`Z^{\min} > 0` is disconnected by the previous result.
 :::
 
 :::theorem "ovmodel_disjoint" (parent := "states") (lean := "EJP.P25_EJP1465.events_pairwise_disjoint")
-The events $`A_N`, $`B_N`, $`C_N` are pairwise disjoint.
+The events $`A_N`, $`B_N`, and $`C_N` are pairwise disjoint.
 :::
 
 :::proof "ovmodel_disjoint"
-They differ in $`Z^{\min}` being positive or zero, or in connectivity.
+Any two of the three events disagree either on whether $`Z^{\min} = 0` or on connectivity.
 :::
 
-Identifying the final events is not enough: we must also know that the chain reaches one of them. The dynamics group answers this for $`0<q<1`. It starts from a geometric-decay lemma for finite kernels, applies it to {bpref "ovmodel_stepPMF"}[one step of the chain], and obtains {bpref "ovmodel_nonAbsorbed_tendsto_zero"}[almost-sure absorption] and the partition of unity {bpref "ovmodel_prob_partition"}[for the terminal probabilities].
-
+Classifying the absorbed states is only half the story: we must also show that the chain actually reaches an absorbed state. For $`0 < q < 1`, the dynamics layer establishes this by proving a general geometric-decay lemma for finite kernels, applying it to {bpref "ovmodel_stepPMF"}[one step of the chain], and deducing {bpref "ovmodel_nonAbsorbed_tendsto_zero"}[almost-sure absorption] together with {bpref "ovmodel_prob_partition"}[the partition of unity for terminal probabilities].
 
 :::group "dynamics"
 Finite-state dynamics.
 :::
 
 :::definition "ejp_lib_iterateKernel" (parent := "dynamics") (lean := "EJP.Lib.Probability.iterateKernel")
-The `n`-fold iterate of a finite `PMF` kernel, used to describe the chain after $`n` steps.
+The $`n`-fold iterate of a finite `PMF` kernel, giving the distribution of the chain after $`n` steps.
 :::
 
 :::theorem "ejp_lib_prob_not_absorbed_tendsto_zero" (parent := "dynamics") (lean := "EJP.Lib.Probability.prob_not_absorbed_tendsto_zero")
-{uses "ejp_lib_iterateKernel"}[] If every non-absorbed state has uniformly positive one-step chance of absorption, the non-absorbed mass decays to zero geometrically.
+{uses "ejp_lib_iterateKernel"}[] If every non-absorbed state has a uniformly positive one-step probability $`r > 0` of absorption, then the non-absorbed mass decays to zero geometrically.
 :::
 
 :::proof "ejp_lib_prob_not_absorbed_tendsto_zero"
-Condition on the state at each step; the absorbed mass grows by at least $`r` times the non-absorbed mass, giving a geometric bound.
+Condition on the state at each step: the absorbed mass grows by at least $`r` times the remaining non-absorbed mass, so the non-absorbed mass shrinks by at least a factor of $`1-r` per step.
 :::
 
 :::definition "ovmodel_stepPMF" (parent := "dynamics") (lean := "EJP.P25_EJP1465.stepPMF")
-One step of the offended voter chain: on a discordant edge, vote with probability $`q/2` for each opinion or delete the edge with probability $`1-q`.
+One step of the offended voter chain: choose a discordant edge (a canonical choice suffices, since the absorption bound uses only the deletion probability), adopt either endpoint's opinion with probability $`q/2` each, or delete the edge with probability $`1-q`.
 :::
 
 :::theorem "ovmodel_nonAbsorbed_tendsto_zero" (parent := "dynamics") (lean := "EJP.P25_EJP1465.nonAbsorbed_tendsto_zero")
-{uses "ejp_lib_prob_not_absorbed_tendsto_zero"}[] {uses "ovmodel_stepPMF"}[] For $`0<q<1`, the probability that the chain has not yet absorbed tends to zero.
+{uses "ejp_lib_prob_not_absorbed_tendsto_zero"}[] {uses "ovmodel_stepPMF"}[] For $`0 < q < 1`, the probability that the chain has not yet absorbed tends to zero as the step count grows.
 :::
 
 :::proof "ovmodel_nonAbsorbed_tendsto_zero"
-Every deletion lowers the edge count by one; within $`\binom N2+1` steps a full deletion sequence absorbs with probability $`(1-q)^{\binom N2+1}>0`. Apply the generic geometric decay lemma to this macro step.
+Each deletion removes one edge, so within $`\binom N2 + 1` steps a sequence of consecutive deletions forces absorption with probability at least $`(1-q)^{\binom N2 + 1} > 0`. Apply the generic geometric-decay lemma to this macro step.
 :::
 
 :::definition "ovmodel_probA" (parent := "dynamics") (lean := "EJP.P25_EJP1465.probA")
-The terminal probability of segregation $`A_N`, as a finite sum of limiting masses at absorbed states.
+The terminal probability of segregation $`P(A_N)`, defined as the finite sum of limiting masses at absorbed states in $`A_N`.
 :::
 
 :::theorem "ovmodel_probA_ge_chain" (parent := "dynamics") (lean := "EJP.P25_EJP1465.probA_ge_chain")
-{uses "ovmodel_probA"}[] {uses "ovmodel_stepPMF"}[] The chain's mass on absorbed $`A_N` states at any finite time is at most $`P(A_N)`.
+{uses "ovmodel_probA"}[] {uses "ovmodel_stepPMF"}[] At any finite time, the chain's mass on absorbed $`A_N` states is at most $`P(A_N)`.
 :::
 
 :::proof "ovmodel_probA_ge_chain"
-Absorbed states are fixed, so their mass is monotone and bounded by its supremum.
+Absorbed states are fixed by the transition kernel, so their mass is nondecreasing in time and bounded by its supremum.
 :::
 
 :::theorem "ovmodel_prob_partition" (parent := "dynamics") (lean := "EJP.P25_EJP1465.prob_partition")
-{uses "ovmodel_probA"}[] {uses "ovmodel_nonAbsorbed_tendsto_zero"}[] The terminal probabilities satisfy $`P(A_N)+P(B_N)+P(C_N)=1`.
+{uses "ovmodel_probA"}[] {uses "ovmodel_nonAbsorbed_tendsto_zero"}[] The terminal probabilities satisfy $`P(A_N) + P(B_N) + P(C_N) = 1`.
 :::
 
 :::proof "ovmodel_prob_partition"
-The three final-event classes partition the absorbed states; take limits of the finite sums using monotone convergence and the vanishing non-absorbed mass.
+Because $`A_N`, $`B_N`, and $`C_N` partition the absorbed states, taking the limit of the finite-time masses using monotone convergence and the vanishing non-absorbed mass yields total probability $`1`.
 :::
 
-The partition gives $`P(A_N)+P(B_N)+P(C_N)=1` but no numerical bound on $`P(A_N)`. The clock group supplies the missing ingredient: it couples the voter chain to a shadow lazy walk, so that a walk path which stays interior and deletes enough edges must end in $`A_N`. Its output, {bpref "ovmodel_probA_ge_survProb_sub_binom"}[the lower bound on the segregation probability], is the bridge to {ref "ch-scaling-limit"}[the scaling-limit chapter].
-
+The identity $`P(A_N) + P(B_N) + P(C_N) = 1` confirms that absorption occurs, but it does not bound $`P(A_N)` away from zero. To obtain a quantitative lower bound, the walk–deletion coupling below pairs the voter chain with a shadow lazy walk and a deletion counter: if the walk stays in the interior long enough for all $`\binom N2` edges to be deleted, the chain must end in $`A_N`. Its main output, {bpref "ovmodel_probA_ge_survProb_sub_binom"}[the segregation lower bound], is the bridge to {ref "ch-scaling-limit"}[the diffusive scaling limit].
 
 :::group "clock"
 Walk–deletion coupling.
 :::
 
 :::definition "ovmodel_coupledChain" (parent := "clock") (lean := "EJP.P25_EJP1465.coupledChain")
-A finite coupling of the voter chain with a shadow lazy walk and a deletion counter.
+A finite coupling of the voter chain with a shadow lazy walk on $`\{0,\dots,N\}` and a deletion counter.
 :::
 
 :::theorem "ovmodel_coupled_support_invariant" (parent := "clock") (lean := "EJP.P25_EJP1465.coupled_support_invariant")
-{uses "ovmodel_coupledChain"}[] Along every support state, the shadow walk equals the minority count before absorption, $`\mathrm{edges}+d=\binom N2`, and an absorbed state with an interior shadow lies in $`A_N`.
+{uses "ovmodel_coupledChain"}[] Along every state in the support of the coupled chain, the shadow walk agrees with the minority count prior to absorption, the surviving edge count plus the deletion counter $`d` equals $`\binom N2`, and any absorbed state with an interior shadow lies in $`A_N`.
 :::
 
 :::proof "ovmodel_coupled_support_invariant"
-Induct on the number of steps using the support characterisation of `bind`; the three outcomes are the adopt-one, adopt-zero and delete moves.
+Induct on the step count using the support characterization of `bind`, checking the three transition outcomes: adopt opinion 1, adopt opinion 0, and delete an edge.
 :::
 
 :::theorem "ovmodel_probA_ge_survProb_sub_binom" (parent := "clock") (lean := "EJP.P25_EJP1465.probA_ge_survProb_sub_binom")
-{uses "ovmodel_coupled_support_invariant"}[] {uses "ovmodel_probA"}[] For every $`n`, $`P(A_N)\ge \mathrm{survProb}(N,1-q,n,N/2)-\sum_{k<\binom N2}\mathrm{Bin}(n,1-q,k)`.
+{uses "ovmodel_coupled_support_invariant"}[] {uses "ovmodel_probA"}[] For every $`n`, $`P(A_N) \ge \mathrm{survProb}(N, 1-q, n, N/2) - \sum_{k < \binom N2} \mathrm{Bin}(n, 1-q, k)`.
 :::
 
 :::proof "ovmodel_probA_ge_survProb_sub_binom"
-A walk path that stays interior and deletes at least $`\binom N2` edges ends in $`A_N`; bound the complement of the latter by the finite binomial tail.
+If the shadow walk stays in the interior for $`n` steps and at least $`\binom N2` deletions occur, the invariant forces the chain to have absorbed in $`A_N`; subtracting the finite binomial lower tail bounds the probability that fewer than $`\binom N2` deletions occur.
 :::
 
-This completes the finite-state layer. The shadow walk introduced here is analysed spectrally in {ref "ch-killed-walk"}[the killed lazy walk chapter], while the series it converges to is defined in {ref "ch-series"}[the survival-series chapter].
+With the finite-state layer complete, two analytic tasks remain: expressing the shadow walk's survival probability spectrally in {ref "ch-killed-walk"}[the killed lazy walk chapter], and defining the limiting survival series in {ref "ch-series"}[the survival-series chapter].
