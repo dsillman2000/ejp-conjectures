@@ -6,6 +6,7 @@ import EJP.Lib.Probability.Binomial
 import EJP.Lib.RandomWalk.LazySSRW
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
+import EJP.P25_EJP1465.PartialResults
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -124,4 +125,32 @@ An interior step keeps the same formula in the larger interval; outside the smal
 
 :::theorem "ejp_lib_survProb_reflect" (parent := "binomial") (lean := "EJP.Lib.RandomWalk.survProb_reflect")
 The killed walk is symmetric under $`x\mapsto N-x`.
+:::
+
+:::group "partial_results"
+Theorem 3.1 in even-$`N` form and the failure of the literal printed Conjecture 4.2; the open conjectures themselves are not part of the blueprint's proved statements.
+:::
+
+:::theorem "ovmodel_theorem_3_1_eventually_ge" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1_eventually_ge")
+{uses "ovmodel_probA_ge_survProb_sub_binom"}[] {uses "ovmodel_tendsto_survProb_midpoint_S"}[] {uses "ejp_lib_binom_lower_tail_le"}[] {uses "ovmodel_S"}[] For $`0<q<1` and $`\varepsilon>0`, eventually $`S(q/(2(1-q)))-\varepsilon\le P(A_{2M})`.
+:::
+
+:::proof "ovmodel_theorem_3_1_eventually_ge"
+By continuity of $`S` pick $`x_1>1/(2(1-q))` with $`S(qx_1)\ge S(x_0)-\varepsilon/4`. Apply the clock lower bound with $`n=\lfloor4M^2x_1\rfloor`; the survival term tends to $`S(qx_1)`, and finite Chebyshev bounds the binomial tail by $`O(1/M^2)`.
+:::
+
+:::theorem "ovmodel_theorem_3_1" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1")
+{uses "ovmodel_theorem_3_1_eventually_ge"}[] $`S(q/(2(1-q)))\le\liminf_M P(A_{2M})`.
+:::
+
+:::proof "ovmodel_theorem_3_1"
+Apply the eventual bound for every $`\varepsilon>0`; $`P(A_N)\le1` makes the liminf well behaved.
+:::
+
+:::theorem "ovmodel_literal_conj_4_2_false" (parent := "partial_results") (lean := "EJP.P25_EJP1465.literal_conj_4_2_false")
+{uses "ovmodel_theorem_3_1_eventually_ge"}[] {uses "ovmodel_S_half_gt_b_half"}[] The literal printed Conjecture 4.2 with the series $`b` is false: $`P(A_{2M})` at $`q=1/2` does not converge to $`b(1/2)`.
+:::
+
+:::proof "ovmodel_literal_conj_4_2_false"
+Take $`\varepsilon=(S(1/2)-b(1/2))/2`. Convergence to $`b(1/2)` would force $`P(A_{2M})<b(1/2)+\varepsilon`, contradicting $`P(A_{2M})\ge S(1/2)-\varepsilon=b(1/2)+\varepsilon`.
 :::

@@ -11,3 +11,4 @@ import EJP.Lib.Probability.PMF
 import EJP.Lib.Probability.Binomial
 import EJP.P25_EJP1465.Dynamics
 import EJP.P25_EJP1465.Clock
+import EJP.P25_EJP1465.PartialResults
