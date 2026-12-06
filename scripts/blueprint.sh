@@ -40,6 +40,10 @@ build_site() {
     -e 's/bgcolor=\\"white\\"/bgcolor=\\"#0c0c0e\\"/g' \
     -e 's/color=\\"#6b7280\\"/color=\\"#9ca3af\\"/g' \
     -e 's/color=\\"#cbd5e1\\"/color=\\"#4b5563\\"/g' {} +
+  # VersoBlueprint injects a floating "Style" selector on every page. Drop the
+  # calls that install it; the saved theme is still applied to the document.
+  find "$SITE" -type f -name '*.html' -exec sed -i '' -E \
+    '/^[[:space:]]*installSwitcher\(\);[[:space:]]*$/d' {} +
 }
 
 case "$MODE" in
