@@ -1,21 +1,25 @@
 # EJP
 
-Partial Lean 4 formalization of the finite, combinatorial layer of Eichhorn–Hermann–Seiler, "The offended voter model", Electron. J. Probab. 31 (2026), paper 4 ([arXiv:2502.18619](https://arxiv.org/abs/2502.18619)). It covers states, discordant edges, absorption, `Z_n`/`Z^{min}_n`, and the events `A_N`, `B_N`, `C_N` with their partition/disjointness lemmas. The stochastic dynamics and the paper's conjectures are **not** formalized or proved.
+Partial Lean 4 formalization of results from Eichhorn–Hermann–Seiler, "The offended voter model", Electron. J. Probab. 31 (2026), paper 4 ([arXiv:2502.18619](https://arxiv.org/abs/2502.18619)). It covers states, discordant edges, absorption, `Z_n`/`Z^{min}_n`, the events `A_N`/`B_N`/`C_N` with their partition lemmas, the survival series and its published typo, the finite spectral theory of the killed lazy walk, the diffusive scaling limit, the coupled walk–deletion lower bound, Theorem 3.1 and the refutation of the literal printed Conjecture 4.2.
+
+Conjectures 4.1 and the corrected Conjecture 4.2 remain **open**; no proof is claimed. The literal printed `(j+1)^2` version of Conjecture 4.2 is refuted at `q = 1/2`.
 
 ## Local development
 
-Prerequisites: [`elan`](https://github.com/leanprover/elan) (provides `lake`; the toolchain is pinned in `lean-toolchain`), `make`, `python3` (only for serving the blueprint), and network access the first time to fetch Mathlib and the Verso Blueprint dependencies. Everything is local; no CI or hosting is set up.
+Prerequisites: [`elan`](https://github.com/leanprover/elan) (provides `lake`; the toolchain is pinned in `lean-toolchain`), `make`, `python3` (only for serving a blueprint), and network access the first time to fetch Mathlib and the Verso Blueprint dependencies. Everything is local; no CI or hosting is set up.
 
 ```bash
-make build            # lake build EJP
-make smoke            # lake exe smoke_P25_EJP1465 (expects (2,0,0,2,true) ... (216,88,52,76,true))
-make blueprint        # generate the Verso Blueprint site (blueprint/_out/site/html-multi/)
-make blueprint-serve  # serve on all interfaces; prints the LAN URL (PORT=9000 to change; Ctrl-C to stop)
-make blueprint-url    # print the LAN URL to open from another machine on the same network
-make docs             # build + blueprint
-make clean            # remove generated artifacts
+make build                              # lake build EJP
+make smoke                              # lake exe smoke_P25_EJP1465 (expects four tuples below)
+make blueprint "<Paper>"                # build that paper's Verso Blueprint site
+make blueprint-serve "<Paper>"          # serve on all interfaces (Ctrl-C to stop)
+make blueprint-url "<Paper>"            # print the LAN URL
+make docs "<Paper>"                     # build + blueprint
+make clean                              # remove generated artifacts
 ```
 
-If the browser is on a different machine (e.g. a Windows client), do **not** use `localhost` — that points at the browser's machine. Use the LAN URL printed by `make blueprint-url` (for example `http://10.0.0.38:8765/States-and-absorption/`) and ensure the two machines are on the same network.
+The `<Paper>` argument selects a paper-specific project under `blueprints/`. Currently the only paper is `offended-voter-model`; `make help` lists the available names. If exactly one paper exists, the argument may be omitted. `PORT=<n>` overrides the serve port (default `8765`).
 
-The blueprint lives in the separate `blueprint/` Lake project (Verso Blueprint, pinned to the `v4.36.0` branch), which depends on this package by path. Equivalent direct commands: `cd blueprint && lake exe vbp build` (add `--serve` to preview).
+If the browser is on a different machine (e.g. a Windows client), do **not** use `localhost` — that points at the browser's machine. Use the LAN URL printed by `make blueprint-url "<Paper>"` and ensure the two machines are on the same network.
+
+Each blueprint is an independent Lake project under `blueprints/<Paper>/` (Verso Blueprint, pinned to the `v4.36.0` branch) that depends on this package by path. Its generated site is `blueprints/<Paper>/_out/site/html-multi/`; the root page is `/`.

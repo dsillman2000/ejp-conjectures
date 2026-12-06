@@ -15,7 +15,7 @@ open Informal
 #doc (Manual) "States and absorption" =>
 
 :::group "states"
-States, absorption, and final events.
+States and events.
 :::
 
 :::definition "ovmodel_state" (parent := "states") (lean := "EJP.P25_EJP1465.State")
@@ -70,7 +70,7 @@ They differ in $`Z^{\min}` being positive or zero, or in connectivity.
 
 
 :::group "dynamics"
-Finite-state dynamics and absorption of the offended voter chain.
+Finite-state dynamics.
 :::
 
 :::definition "ejp_lib_iterateKernel" (parent := "dynamics") (lean := "EJP.Lib.Probability.iterateKernel")
@@ -119,7 +119,7 @@ The three final-event classes partition the absorbed states; take limits of the 
 
 
 :::group "clock"
-Coupled walk–deletion comparison and the lower bound on $`P(A_N)`.
+Walk–deletion coupling.
 :::
 
 :::definition "ovmodel_coupledChain" (parent := "clock") (lean := "EJP.P25_EJP1465.coupledChain")

@@ -1,19 +1,24 @@
 # Local developer shortcuts for the EJP formalization. No CI/deployment is configured.
 # Prerequisites: elan/lake on PATH, network access for first-time dependency fetch.
 
-BLUEPRINT_DIR := blueprint
-SITE_DIR      := $(BLUEPRINT_DIR)/_out/site/html-multi
+PAPERS        := $(patsubst blueprints/%/lakefile.lean,%,$(wildcard blueprints/*/lakefile.lean))
+PAPER_ARGS    := $(filter $(PAPERS),$(MAKECMDGOALS))
+PAPER         ?=
 PORT          ?= 8765
 
-.PHONY: all help build smoke blueprint blueprint-serve blueprint-url docs clean clean-blueprint
+.DEFAULT_GOAL := all
+.PHONY: all help build smoke blueprint blueprint-serve blueprint-url docs clean clean-blueprint $(PAPERS)
 
 # Default: build the Lean library and run the smoke test.
 all: build smoke
 
 help:
 	@echo "Targets: build smoke blueprint blueprint-serve blueprint-url docs clean clean-blueprint"
-	@echo "  PORT=<n> overrides the blueprint-serve port (default $(PORT))"
-	@echo "  When viewing from another machine, use the LAN URL from 'make blueprint-url'."
+	@echo "  make blueprint \"<Paper>\"        build one paper's blueprint (default: the only paper)"
+	@echo "  make blueprint-serve \"<Paper>\"  serve it on all interfaces (Ctrl-C to stop)"
+	@echo "  make blueprint-url \"<Paper>\"    print the LAN URL"
+	@echo "  Available papers: $(PAPERS)"
+	@echo "  PORT=<n> overrides the blueprint port (default $(PORT))"
 
 # Build the Lean library `EJP` (root: EJP.lean).
 build:
@@ -23,44 +28,32 @@ build:
 smoke:
 	lake exe smoke_P25_EJP1465
 
-# Generate the Verso Blueprint HTML site into blueprint/_out/site/html-multi/.
-# VersoBlueprint's link template targets main, but reports source paths relative
-# to the blueprint/ subproject (an absolute path for files in the parent repo),
-# so normalize those URLs to repo-relative paths and drop empty end-line anchors.
-# Its DOT graph header is hardcoded to a white background; rewrite the embedded
-# DOT payload to the site's dark palette with high-contrast node/edge colors.
-# The blueprint runtime also loads source links from JSON data files, so the
-# path fix must cover those too. Match only up to the end of one URL (quotes,
-# backslashes and spaces are excluded) so a single-line JSON file is safe.
+# Build one paper's Verso Blueprint site into blueprints/<Paper>/_out/site/html-multi/.
+# Pass the paper name as an argument, e.g. make blueprint "offended-voter-model".
+# scripts/blueprint.sh also normalizes source links and the dark DOT palette.
 blueprint:
-	cd $(BLUEPRINT_DIR) && lake exe vbp build
-	@find $(SITE_DIR) -type f \( -name '*.html' -o -name '*.json' \) -exec sed -i '' -E \
-		-e 's#(/blob/main/)[^"\\ ]*/ejp-conjectures/#\1#g' \
-		-e 's#-L"#"#g' \
-		-e 's/bgcolor=\\"white\\"/bgcolor=\\"#0c0c0e\\"/g' \
-		-e 's/color=\\"#6b7280\\"/color=\\"#9ca3af\\"/g' \
-		-e 's/color=\\"#cbd5e1\\"/color=\\"#4b5563\\"/g' {} +
+	@bash scripts/blueprint.sh build $(PAPER_ARGS)
 
-# Serve the generated site on all interfaces (Ctrl-C to stop; blocking). Builds first if missing.
-# Use the LAN URL printed by `make blueprint-url` when the browser is on another machine.
+# Serve the generated site on all interfaces; build first if missing.
 blueprint-serve:
-	@test -d $(SITE_DIR) || $(MAKE) blueprint
-	@$(MAKE) --no-print-directory blueprint-url
-	cd $(SITE_DIR) && python3 -m http.server $(PORT) --bind 0.0.0.0
+	@bash scripts/blueprint.sh serve $(PAPER_ARGS)
 
 # Print the URL to use from another machine on the same network.
 blueprint-url:
-	@echo "LAN:  http://$$(ipconfig getifaddr en0 2>/dev/null || echo 127.0.0.1):$(PORT)/States-and-absorption/"
-	@echo "Local: http://127.0.0.1:$(PORT)/States-and-absorption/"
+	@bash scripts/blueprint.sh url $(PAPER_ARGS)
 
-# Combined doc target: library build, then blueprint generation.
+# The paper name may also appear as a command-line goal; make it a no-op target.
+$(PAPERS):
+	@:
+
+# Combined doc target: library build, then the blueprint of the default paper.
 docs: build blueprint
 
 # Remove generated blueprint output only.
 clean-blueprint:
-	rm -rf $(BLUEPRINT_DIR)/_out
+	rm -rf $(addprefix blueprints/,$(addsuffix /_out,$(PAPERS)))
 
-# Remove the generated blueprint output and Lean build artifacts for the main and blueprint projects.
+# Remove generated blueprint output and Lean build artifacts for all projects.
 clean: clean-blueprint
 	lake clean
-	cd $(BLUEPRINT_DIR) && lake clean
+	@for p in $(PAPERS); do (cd blueprints/$$p && lake clean); done

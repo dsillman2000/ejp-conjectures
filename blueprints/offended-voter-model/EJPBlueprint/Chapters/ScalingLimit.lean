@@ -15,7 +15,7 @@ open Informal
 #doc (Manual) "The diffusive scaling limit" =>
 
 :::group "scaling_limit"
-Diffusive scaling limit of the midpoint survival probability by dominated convergence.
+Scaling limit.
 :::
 
 :::definition "ejp_lib_limitTerm" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.limitTerm")
@@ -63,7 +63,7 @@ Rewrite the finite midpoint sum as a $`\mathbb N`-indexed $`\mathrm{tsum}` and a
 :::
 
 :::group "paper_limit"
-Paper-layer identification of the scaling limit with the corrected survival series.
+Paper limit.
 :::
 
 :::theorem "ovmodel_tsum_limitTerm_eq_S" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tsum_limitTerm_eq_S")
@@ -92,7 +92,7 @@ Specialize the previous theorem at $`x/q` and use $`q(x/q)=x`.
 
 
 :::group "binomial"
-Finite binomial tails and interval monotonicity of the killed walk.
+Binomial tails.
 :::
 
 :::definition "ejp_lib_binomProb" (parent := "binomial") (lean := "EJP.Lib.Probability.binomProb")
@@ -128,7 +128,7 @@ The killed walk is symmetric under $`x\mapsto N-x`.
 :::
 
 :::group "partial_results"
-Theorem 3.1 in even-$`N` form and the failure of the literal printed Conjecture 4.2; the open conjectures themselves are not part of the blueprint's proved statements.
+Partial results.
 :::
 
 :::theorem "ovmodel_theorem_3_1_eventually_ge" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1_eventually_ge")

@@ -11,7 +11,7 @@ open Informal
 #doc (Manual) "The killed lazy walk: finite spectral theory" =>
 
 :::group "killed_ssrw"
-Killed lazy walk and sine eigenmodes.
+Lazy walk and modes.
 :::
 
 :::definition "ejp_lib_step" (parent := "killed_ssrw") (lean := "EJP.Lib.RandomWalk.step")
@@ -54,7 +54,7 @@ Induct on $`n`, using linearity of $`\mathrm{step}` and the eigenvector identity
 :::
 
 :::group "spectral_expansion"
-Finite sine expansion of the survival probability.
+Sine expansion.
 :::
 
 :::theorem "ejp_lib_sum_sinMode_mul_sinMode" (parent := "spectral_expansion") (lean := "EJP.Lib.RandomWalk.sum_sinMode_mul_sinMode")

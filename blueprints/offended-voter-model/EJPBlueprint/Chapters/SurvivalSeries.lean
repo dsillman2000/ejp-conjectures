@@ -10,7 +10,7 @@ open Informal
 #doc (Manual) "The survival series and the published typo" =>
 
 :::group "series"
-Survival series and the published typo.
+Survival series.
 :::
 
 :::definition "ovmodel_S" (parent := "series") (lean := "EJP.P25_EJP1465.S")
