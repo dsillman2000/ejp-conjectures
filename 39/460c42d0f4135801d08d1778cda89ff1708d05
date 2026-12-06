@@ -1,0 +1,29 @@
+blueprints/offended-voter-model/EJPBlueprint/Blueprint.lean
+  s_b96c274eff972a::t_ce2f38b88d023b 17,19,21,23-29,31,33
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_ce2f38b88d023b 20,27,31,35,39,43,47,51,55,59,63,67,70,77,81,85,89,93,97,100,107,111,115,119,123,127,131,135,138,145,149,153,157,161,165,168
+blueprints/offended-voter-model/EJPBlueprint/Chapters/SurvivalSeries.lean
+  s_b96c274eff972a::t_ce2f38b88d023b 15,22,28,32,36,39
+blueprints/offended-voter-model/EJPBlueprint/Chapters/States.lean
+  s_b96c274eff972a::t_535b069272fd57 95
+  s_b96c274eff972a::t_ce2f38b88d023b 20,27,32-33,41,45,57,61,65,69,73,76,83,87,91,99,103,107,111,115,119,123,126,133,137,141,145,149,152
+blueprints/offended-voter-model/EJPBlueprint/Chapters/KilledWalk.lean
+  s_b96c274eff972a::t_ce2f38b88d023b 16,23,27,31,39,43,47,51,54,61,65,69,73,77,81,85,89,93,97,101,105,109,112
+  s_b96c274eff972a::t_9efd238211732e 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39460c42d0f4135801d08d1778cda89ff1708d05",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
