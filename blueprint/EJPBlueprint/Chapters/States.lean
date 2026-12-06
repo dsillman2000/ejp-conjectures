@@ -6,6 +6,7 @@ import EJP.P25_EJP1465.State
 import EJP.P25_EJP1465.Events
 import EJP.Lib.Probability.PMF
 import EJP.P25_EJP1465.Dynamics
+import EJP.P25_EJP1465.Clock
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -114,4 +115,29 @@ Absorbed states are fixed, so their mass is monotone and bounded by its supremum
 
 :::proof "ovmodel_prob_partition"
 The three final-event classes partition the absorbed states; take limits of the finite sums using monotone convergence and the vanishing non-absorbed mass.
+:::
+
+
+:::group "clock"
+Coupled walk–deletion comparison and the lower bound on $`P(A_N)`.
+:::
+
+:::definition "ovmodel_coupledChain" (parent := "clock") (lean := "EJP.P25_EJP1465.coupledChain")
+A finite coupling of the voter chain with a shadow lazy walk and a deletion counter.
+:::
+
+:::theorem "ovmodel_coupled_support_invariant" (parent := "clock") (lean := "EJP.P25_EJP1465.coupled_support_invariant")
+{uses "ovmodel_coupledChain"}[] Along every support state, the shadow walk equals the minority count before absorption, $`\mathrm{edges}+d=\binom N2`, and an absorbed state with an interior shadow lies in $`A_N`.
+:::
+
+:::proof "ovmodel_coupled_support_invariant"
+Induct on the number of steps using the support characterisation of `bind`; the three outcomes are the adopt-one, adopt-zero and delete moves.
+:::
+
+:::theorem "ovmodel_probA_ge_survProb_sub_binom" (parent := "clock") (lean := "EJP.P25_EJP1465.probA_ge_survProb_sub_binom")
+{uses "ovmodel_coupled_support_invariant"}[] {uses "ovmodel_probA"}[] For every $`n`, $`P(A_N)\ge \mathrm{survProb}(N,1-q,n,N/2)-\sum_{k<\binom N2}\mathrm{Bin}(n,1-q,k)`.
+:::
+
+:::proof "ovmodel_probA_ge_survProb_sub_binom"
+A walk path that stays interior and deletes at least $`\binom N2` edges ends in $`A_N`; bound the complement of the latter by the finite binomial tail.
 :::

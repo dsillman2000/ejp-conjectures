@@ -3,6 +3,7 @@ module
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Basic
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 public import Mathlib.Data.Finset.Card
+public import Mathlib.Data.Fintype.Fin
 public import Mathlib.Data.Sym.Sym2
 
 public section
@@ -150,6 +151,12 @@ theorem completeEdges_card (N : ℕ) : (completeEdges N).card = Nat.choose N 2 :
   ones := Finset.univ.filter (fun i : Fin N => i.val < N / 2)
   edges := completeEdges N
   loopless _e he := (Finset.mem_filter.mp he).2
+
+/-- The balanced start has exactly $\lfloor N/2\rfloor$ opinion-1 vertices. -/
+theorem balancedInit_zCount (N : ℕ) : zCount (balancedInit N) = N / 2 := by
+  unfold zCount balancedInit
+  rw [Fin.card_filter_val_lt]
+  exact min_eq_right (Nat.div_le_self N 2)
 
 /-- Voting step (probability $q/2$ in the paper): both endpoints of $e$ adopt opinion $1$;
 the edge remains. -/
