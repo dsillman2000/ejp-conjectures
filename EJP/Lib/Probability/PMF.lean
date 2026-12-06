@@ -248,4 +248,80 @@ the absorbed mass at `a` over the chain. -/
     (absorbed : α → Prop) [DecidablePred absorbed] (a₀ : α) (a : α) : ℝ :=
   sSup ((fun n : ℕ => ((iterateKernel K n a₀) a).toReal) '' Set.univ)
 
+/-! ### Uniform choice on a finite set -/
+
+/-- The uniform PMF on a nonempty finite set. -/
+@[expose] noncomputable def uniformOfFinset {α : Type*} [DecidableEq α] (s : Finset α)
+    (h : s.Nonempty) : PMF α :=
+  PMF.ofFinset (fun a => if a ∈ s then (s.card : ENNReal)⁻¹ else 0) s (by
+    rw [Finset.sum_ite_mem, Finset.inter_self, Finset.sum_const, nsmul_eq_mul]
+    have h0 : (s.card : ENNReal) ≠ 0 := by
+      exact_mod_cast h.card_pos.ne'
+    exact ENNReal.mul_inv_cancel h0 ENNReal.coe_ne_top
+  ) (by intro a ha; simp [ha])
+
+private theorem sum_inv_card_eq_one {α : Type*} (s : Finset α) (hs : s.Nonempty) :
+    (∑ e ∈ s, (s.card : ℝ)⁻¹) = 1 := by
+  rw [Finset.sum_const, nsmul_eq_mul]
+  have h0 : (s.card : ℝ) ≠ 0 := by exact_mod_cast hs.card_pos.ne'
+  exact mul_inv_cancel₀ h0
+
+theorem uniformOfFinset_apply {α : Type*} [DecidableEq α] (s : Finset α) (h : s.Nonempty) (a : α) :
+    (uniformOfFinset s h a).toReal = if a ∈ s then (s.card : ℝ)⁻¹ else 0 := by
+  unfold uniformOfFinset
+  by_cases ha : a ∈ s <;> simp [ha]
+
+theorem mem_support_uniformOfFinset {α : Type*} [DecidableEq α] (s : Finset α) (h : s.Nonempty) (a : α) :
+    a ∈ (uniformOfFinset s h).support ↔ a ∈ s := by
+  simp [uniformOfFinset]
+
+/-- Mass of a finite set after binding the uniform choice with a kernel. -/
+theorem massOf_uniformOfFinset_bind {α β : Type*} [DecidableEq α] [Fintype α] [Fintype β]
+    (s : Finset α) (hs : s.Nonempty) (K : α → PMF β) (t : Finset β) :
+    massOf ((uniformOfFinset s hs).bind K) t =
+      ∑ e ∈ s, (s.card : ℝ)⁻¹ * massOf (K e) t := by
+  rw [massOf_bind]
+  calc
+    ∑ x : α, ((uniformOfFinset s hs) x).toReal * massOf (K x) t =
+        ∑ x ∈ s, ((uniformOfFinset s hs) x).toReal * massOf (K x) t := by
+      symm
+      apply Finset.sum_subset (by simp)
+      intro x _ hxs
+      have hzero : (uniformOfFinset s hs x).toReal = 0 := by
+        simp [uniformOfFinset, hxs]
+      simp [hzero]
+    _ = ∑ e ∈ s, (s.card : ℝ)⁻¹ * massOf (K e) t := by
+      apply Finset.sum_congr rfl
+      intro e he
+      rw [uniformOfFinset_apply]
+      simp [he]
+
+/-- A pointwise lower bound on each branch is inherited by the uniform mixture. -/
+theorem massOf_uniformOfFinset_bind_ge {α β : Type*} [DecidableEq α] [Fintype α] [Fintype β]
+    (s : Finset α) (hs : s.Nonempty) (K : α → PMF β) (t : Finset β) (r : ℝ)
+    (hpoint : ∀ e ∈ s, r ≤ massOf (K e) t) :
+    r ≤ massOf ((uniformOfFinset s hs).bind K) t := by
+  rw [massOf_uniformOfFinset_bind]
+  have hw : (∑ e ∈ s, (s.card : ℝ)⁻¹) = 1 := sum_inv_card_eq_one s hs
+  calc
+    r = ∑ e ∈ s, (s.card : ℝ)⁻¹ * r := by rw [← Finset.sum_mul, hw, one_mul]
+    _ ≤ ∑ e ∈ s, (s.card : ℝ)⁻¹ * massOf (K e) t := by
+      apply Finset.sum_le_sum
+      intro e he
+      exact mul_le_mul_of_nonneg_left (hpoint e he) (by positivity)
+
+/-- A pointwise upper bound on each branch is inherited by the uniform mixture. -/
+theorem massOf_uniformOfFinset_bind_le {α β : Type*} [DecidableEq α] [Fintype α] [Fintype β]
+    (s : Finset α) (hs : s.Nonempty) (K : α → PMF β) (t : Finset β) (r : ℝ)
+    (hpoint : ∀ e ∈ s, massOf (K e) t ≤ r) :
+    massOf ((uniformOfFinset s hs).bind K) t ≤ r := by
+  rw [massOf_uniformOfFinset_bind]
+  have hw : (∑ e ∈ s, (s.card : ℝ)⁻¹) = 1 := sum_inv_card_eq_one s hs
+  calc
+    ∑ e ∈ s, (s.card : ℝ)⁻¹ * massOf (K e) t ≤ ∑ e ∈ s, (s.card : ℝ)⁻¹ * r := by
+      apply Finset.sum_le_sum
+      intro e he
+      exact mul_le_mul_of_nonneg_left (hpoint e he) (by positivity)
+    _ = r := by rw [← Finset.sum_mul, hw, one_mul]
+
 end EJP.Lib.Probability

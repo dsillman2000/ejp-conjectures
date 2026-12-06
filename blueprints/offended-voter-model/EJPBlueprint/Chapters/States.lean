@@ -92,7 +92,7 @@ Condition on the state at each step: the absorbed mass grows by at least $`r` ti
 :::
 
 :::definition "ovmodel_stepPMF" (parent := "dynamics") (lean := "EJP.P25_EJP1465.stepPMF")
-One step of the offended voter chain: choose a discordant edge (a canonical choice suffices, since the absorption bound uses only the deletion probability), adopt either endpoint's opinion with probability $`q/2` each, or delete the edge with probability $`1-q`.
+One step of the offended voter chain: choose a discordant edge uniformly at random, adopt either endpoint's opinion with probability $`q/2` each, or delete the edge with probability $`1-q`. The one-step absorption estimates hold for every discordant edge, so they survive averaging over this uniform choice.
 :::
 
 :::theorem "ovmodel_nonAbsorbed_tendsto_zero" (parent := "dynamics") (lean := "EJP.P25_EJP1465.nonAbsorbed_tendsto_zero")

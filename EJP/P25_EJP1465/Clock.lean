@@ -36,12 +36,12 @@ abbrev Coupled (N : ℕ) := State N × Fin (N + 1) × Fin (Nat.choose N 2 + 1)
     else
       let hne : s.discordantEdges.Nonempty := Finset.nonempty_iff_ne_empty.mpr (by
         simpa [State.IsAbsorbed] using hs)
-      let e := Classical.choose hne
-      (outcomePMF q hq0 hq1).bind (fun i =>
-        PMF.pure (match i with
-          | 0 => (s.adoptOne e, ⟨min N (w.1 + 1), by omega⟩, d)
-          | 1 => (s.adoptZero e, ⟨w.1 - 1, by omega⟩, d)
-          | _ => (s.deleteEdge e, w, ⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩)))
+      (EJP.Lib.Probability.uniformOfFinset s.discordantEdges hne).bind (fun e =>
+        (outcomePMF q hq0 hq1).bind (fun i =>
+          PMF.pure (match i with
+            | 0 => (s.adoptOne e, ⟨min N (w.1 + 1), by omega⟩, d)
+            | 1 => (s.adoptZero e, ⟨w.1 - 1, by omega⟩, d)
+            | _ => (s.deleteEdge e, w, ⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩))))
 
 /-- The coupled chain after `n` steps. -/
 @[expose] noncomputable def coupledChain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
@@ -139,35 +139,29 @@ theorem coupledStep_absorbed {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     coupledStep q hq0 hq1 (s, w, d) = PMF.pure (s, w, d) := by
   simp [coupledStep, hs]
 
-/-- The discordant edge chosen at a non-absorbed state. -/
-noncomputable def chosenEdge {N : ℕ} (s : State N) (hs : ¬ s.IsAbsorbed) : Sym2 (Fin N) :=
-  Classical.choose (Finset.nonempty_iff_ne_empty.mpr (by
-    simpa [State.IsAbsorbed] using hs) : s.discordantEdges.Nonempty)
-
-theorem chosenEdge_mem {N : ℕ} (s : State N) (hs : ¬ s.IsAbsorbed) :
-    chosenEdge s hs ∈ s.discordantEdges :=
-  Classical.choose_spec (Finset.nonempty_iff_ne_empty.mpr (by
-    simpa [State.IsAbsorbed] using hs) : s.discordantEdges.Nonempty)
-
 theorem coupledStep_nonabsorbed {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (s : State N) (w d) (hs : ¬ s.IsAbsorbed) :
     coupledStep q hq0 hq1 (s, w, d) =
-      (outcomePMF q hq0 hq1).bind (fun i =>
-        PMF.pure (match i with
-          | 0 => (s.adoptOne (chosenEdge s hs), (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)
-          | 1 => (s.adoptZero (chosenEdge s hs), (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)
-          | _ => (s.deleteEdge (chosenEdge s hs), w,
-              (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))))) := by
+      (EJP.Lib.Probability.uniformOfFinset s.discordantEdges
+        (Finset.nonempty_iff_ne_empty.mpr (by simpa [State.IsAbsorbed] using hs))).bind (fun e =>
+        (outcomePMF q hq0 hq1).bind (fun i =>
+          PMF.pure (match i with
+            | 0 => (s.adoptOne e, (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)
+            | 1 => (s.adoptZero e, (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)
+            | _ => (s.deleteEdge e, w,
+                (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1)))))) := by
   simp [coupledStep, hs]
-  rfl
 
 theorem stepPMF_nonabsorbed {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (s : State N) (hs : ¬ s.IsAbsorbed) :
-    stepPMF q hq0 hq1 s = (outcomePMF q hq0 hq1).bind (fun i =>
-        PMF.pure (match i with
-          | 0 => s.adoptOne (chosenEdge s hs)
-          | 1 => s.adoptZero (chosenEdge s hs)
-          | _ => s.deleteEdge (chosenEdge s hs))) := by
+    stepPMF q hq0 hq1 s =
+      (EJP.Lib.Probability.uniformOfFinset s.discordantEdges
+        (Finset.nonempty_iff_ne_empty.mpr (by simpa [State.IsAbsorbed] using hs))).bind (fun e =>
+        (outcomePMF q hq0 hq1).bind (fun i =>
+          PMF.pure (match i with
+            | 0 => s.adoptOne e
+            | 1 => s.adoptZero e
+            | _ => s.deleteEdge e))) := by
   have hne : s.discordantEdges.Nonempty := Finset.nonempty_iff_ne_empty.mpr (by
     simpa [State.IsAbsorbed] using hs)
   simp [stepPMF, hne]
@@ -179,6 +173,9 @@ theorem coupledStep_map_fst {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) 
   by_cases hs : s.IsAbsorbed
   · rw [coupledStep_absorbed q hq0 hq1 s w d hs, PMF.pure_map, stepPMF_fixed_of_absorbed q hq0 hq1 s hs]
   · rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs, PMF.map_bind, stepPMF_nonabsorbed q hq0 hq1 s hs]
+    congr 1
+    funext e
+    rw [PMF.map_bind]
     congr 1
     funext i
     rw [PMF.pure_map]
@@ -217,29 +214,33 @@ theorem coupledInv_step {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     exact ⟨hz, fun h => absurd hs h⟩
   · have hcard' := hcard hs
     rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs, PMF.mem_support_bind_iff] at hc'
-    obtain ⟨i, _, hi⟩ := hc'
+    obtain ⟨e, he_supp, hi⟩ := hc'
+    have he : e ∈ s.discordantEdges :=
+      (EJP.Lib.Probability.mem_support_uniformOfFinset s.discordantEdges
+        (Finset.nonempty_iff_ne_empty.mpr (by simpa [State.IsAbsorbed] using hs)) e).mp he_supp
+    rw [PMF.mem_support_bind_iff] at hi
+    obtain ⟨i, _, hi⟩ := hi
     rw [PMF.mem_support_pure_iff] at hi
-    have he := chosenEdge_mem s hs
-    have heE : chosenEdge s hs ∈ s.edges := (Finset.mem_filter.mp he).1
-    have heD : s.isDiscordant (chosenEdge s hs) = true := (Finset.mem_filter.mp he).2
+    have heE : e ∈ s.edges := (Finset.mem_filter.mp he).1
+    have heD : s.isDiscordant e = true := (Finset.mem_filter.mp he).2
     obtain ⟨hpos, hltN⟩ := zCount_interior_of_discordant s heD
     have hcardpos : 0 < s.edges.card := Finset.card_pos.mpr ⟨_, heE⟩
     fin_cases i
-    · have hi' : c' = (s.adoptOne (chosenEdge s hs),
+    · have hi' : c' = (s.adoptOne e,
           (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d) := hi
       subst hi'
       refine ⟨?_, fun _ => ?_⟩
       · show (s.adoptOne _).zCount = min N (w.1 + 1)
         rw [State.zCount_adoptOne s heD]; omega
       · exact hcard'
-    · have hi' : c' = (s.adoptZero (chosenEdge s hs),
+    · have hi' : c' = (s.adoptZero e,
           (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d) := hi
       subst hi'
       refine ⟨?_, fun _ => ?_⟩
       · show (s.adoptZero _).zCount = w.1 - 1
         rw [State.zCount_adoptZero s heD]; omega
       · exact hcard'
-    · have hi' : c' = (s.deleteEdge (chosenEdge s hs), w,
+    · have hi' : c' = (s.deleteEdge e, w,
           (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))) := hi
       subst hi'
       refine ⟨hz, fun _ => ?_⟩
@@ -323,39 +324,42 @@ theorem coupled_walk_ge {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n :
       exact le_trans (EJP.Lib.RandomWalk.survProb_antitone (by linarith) (by linarith) _
         (Nat.le_succ n)) (ih (s, w, d))
     · rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs, PMF.bind_bind]
+      apply EJP.Lib.Probability.massOf_uniformOfFinset_bind_ge
+      intro e _
+      rw [PMF.bind_bind]
       simp only [PMF.pure_bind]
       rw [EJP.Lib.Probability.massOf_bind, Fin.sum_univ_three]
       show EJP.Lib.RandomWalk.survProb N (1 - q) (n + 1) w.1 ≤
         (outcomePMF q hq0 hq1 0).toReal * EJP.Lib.Probability.massOf
           (EJP.Lib.Probability.iterateKernel (coupledStep q hq0 hq1) n
-            (s.adoptOne (chosenEdge s hs),
+            (s.adoptOne e,
               (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)) (wInterior N) +
         (outcomePMF q hq0 hq1 1).toReal * EJP.Lib.Probability.massOf
           (EJP.Lib.Probability.iterateKernel (coupledStep q hq0 hq1) n
-            (s.adoptZero (chosenEdge s hs),
+            (s.adoptZero e,
               (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)) (wInterior N) +
         (outcomePMF q hq0 hq1 2).toReal * EJP.Lib.Probability.massOf
           (EJP.Lib.Probability.iterateKernel (coupledStep q hq0 hq1) n
-            (s.deleteEdge (chosenEdge s hs), w,
+            (s.deleteEdge e, w,
               (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))))
           (wInterior N)
-      have h0 := ih (s.adoptOne (chosenEdge s hs), (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)
-      have h1 := ih (s.adoptZero (chosenEdge s hs), (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)
-      have h2 := ih (s.deleteEdge (chosenEdge s hs), w,
+      have h0 := ih (s.adoptOne e, (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)
+      have h1 := ih (s.adoptZero e, (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)
+      have h2 := ih (s.deleteEdge e, w,
         (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1)))
       simp only at h0 h1 h2
       rw [outcomePMF_zero, outcomePMF_one, outcomePMF_two, survProb_succ_eq]
       have hm0 := EJP.Lib.Probability.massOf_nonneg
         (EJP.Lib.Probability.iterateKernel (coupledStep q hq0 hq1) n
-          (s.adoptOne (chosenEdge s hs),
+          (s.adoptOne e,
             (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)) (wInterior N)
       have hm1 := EJP.Lib.Probability.massOf_nonneg
         (EJP.Lib.Probability.iterateKernel (coupledStep q hq0 hq1) n
-          (s.adoptZero (chosenEdge s hs),
+          (s.adoptZero e,
             (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)) (wInterior N)
       have hm2 := EJP.Lib.Probability.massOf_nonneg
         (EJP.Lib.Probability.iterateKernel (coupledStep q hq0 hq1) n
-          (s.deleteEdge (chosenEdge s hs), w,
+          (s.deleteEdge e, w,
             (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))))
         (wInterior N)
       have hqh : 0 ≤ q / 2 := by positivity
@@ -452,16 +456,18 @@ theorem coupledStep_notAbsAt_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤
     have h1 : (s, w, d) ∉ notAbsAt N j := by rw [mem_notAbsAt]; exact fun h => h.1 hs
     have h2 : (s, w, d) ∉ notAbsBelow N j := by rw [mem_notAbsBelow]; exact fun h => h.1 hs
     simp [h1, h2]
-  · rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs, EJP.Lib.Probability.massOf_bind,
-      Fin.sum_univ_three]
+  · rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs]
+    apply EJP.Lib.Probability.massOf_uniformOfFinset_bind_le
+    intro e _
+    rw [EJP.Lib.Probability.massOf_bind, Fin.sum_univ_three]
     show (outcomePMF q hq0 hq1 0).toReal * EJP.Lib.Probability.massOf (PMF.pure
-          (s.adoptOne (chosenEdge s hs),
+          (s.adoptOne e,
             (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)) (notAbsAt N j) +
         (outcomePMF q hq0 hq1 1).toReal * EJP.Lib.Probability.massOf (PMF.pure
-          (s.adoptZero (chosenEdge s hs),
+          (s.adoptZero e,
             (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)) (notAbsAt N j) +
         (outcomePMF q hq0 hq1 2).toReal * EJP.Lib.Probability.massOf (PMF.pure
-          (s.deleteEdge (chosenEdge s hs), w,
+          (s.deleteEdge e, w,
             (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))))
           (notAbsAt N j) ≤ _
     rw [outcomePMF_zero, outcomePMF_one, outcomePMF_two, massOf_pure_eq, massOf_pure_eq,
@@ -471,7 +477,7 @@ theorem coupledStep_notAbsAt_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤
     by_cases hd : d.1 = j
     · have hmem : (s, w, d) ∈ notAbsAt N j := by rw [mem_notAbsAt]; exact ⟨hs, hd⟩
       have hnb : (s, w, d) ∉ notAbsBelow N j := by rw [mem_notAbsBelow]; intro h; have h2 := h.2; simp only at h2; omega
-      have hx2 : (s.deleteEdge (chosenEdge s hs), w,
+      have hx2 : (s.deleteEdge e, w,
             (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))) ∉
             notAbsAt N j := by
         rw [mem_notAbsAt]; intro h
@@ -481,17 +487,17 @@ theorem coupledStep_notAbsAt_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤
       simp only [hmem, hnb, hx2, ite_true, ite_false]
       split_ifs <;> nlinarith
     · have hmem : (s, w, d) ∉ notAbsAt N j := by rw [mem_notAbsAt]; intro h; exact hd h.2
-      have hx0 : (s.adoptOne (chosenEdge s hs),
+      have hx0 : (s.adoptOne e,
             (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d) ∉ notAbsAt N j := by
         rw [mem_notAbsAt]; intro h; exact hd h.2
-      have hx1 : (s.adoptZero (chosenEdge s hs),
+      have hx1 : (s.adoptZero e,
             (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d) ∉ notAbsAt N j := by
         rw [mem_notAbsAt]; intro h; exact hd h.2
       simp only [hmem, hx0, hx1, ite_false]
       by_cases hb : (s, w, d) ∈ notAbsBelow N j
       · simp only [hb, ite_true]
         split_ifs <;> nlinarith
-      · have hx2 : (s.deleteEdge (chosenEdge s hs), w,
+      · have hx2 : (s.deleteEdge e, w,
             (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))) ∉
             notAbsAt N j := by
           rw [mem_notAbsAt]; intro h
@@ -580,8 +586,10 @@ theorem coupledChain_walk_ge {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
 
 theorem edges_card_pos_of_not_absorbed {N : ℕ} (s : State N) (hs : ¬ s.IsAbsorbed) :
     0 < s.edges.card := by
-  have he := chosenEdge_mem s hs
-  exact Finset.card_pos.mpr ⟨_, (Finset.mem_filter.mp he).1⟩
+  have hne : s.discordantEdges.Nonempty := Finset.nonempty_iff_ne_empty.mpr (by
+    simpa [State.IsAbsorbed] using hs)
+  obtain ⟨e, he⟩ := hne
+  exact Finset.card_pos.mpr ⟨e, (Finset.mem_filter.mp he).1⟩
 
 /-- The unabsorbed mass is at most the binomial lower tail. -/
 theorem coupledChain_notAbsorbed_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ) :

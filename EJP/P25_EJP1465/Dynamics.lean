@@ -23,11 +23,11 @@ noncomputable instance (N : ℕ) : DecidablePred (@EventC N) := fun _ => Classic
 /-!
 # Offended voter dynamics (P25_EJP1465)
 
-The finite-state Markov chain of the paper: on a discordant edge, with probability
-$q/2$ each endpoint adopts the other's opinion, and with probability $1-q$ the edge
-is deleted. Any discordant edge may be chosen; the absorption bound uses only the
-deletion probability $1-q$, so a canonical choice suffices. Absorption is proved
-with finite `PMF` sums and a decreasing edge-count rank.
+The finite-state Markov chain of the paper: a discordant edge is chosen uniformly
+at random, then with probability $q/2$ each endpoint adopts the other's opinion,
+and with probability $1-q$ the edge is deleted. Absorption is proved with finite
+`PMF` sums and a decreasing edge-count rank; the one-step estimates hold for every
+discordant edge, so they survive averaging over the uniform choice.
 -/
 
 /-- The three-outcome distribution on `Fin 3` with weights $q/2$, $q/2$, $1-q$. -/
@@ -57,12 +57,12 @@ theorem outcomePMF_two (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
 @[expose] noncomputable def stepPMF {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (s : State N) : PMF (State N) :=
   if h : s.discordantEdges.Nonempty then
-    let e := Classical.choose h
-    (outcomePMF q hq0 hq1).bind (fun i =>
-      PMF.pure (match i with
-        | 0 => s.adoptOne e
-        | 1 => s.adoptZero e
-        | _ => s.deleteEdge e))
+    (EJP.Lib.Probability.uniformOfFinset s.discordantEdges h).bind (fun e =>
+      (outcomePMF q hq0 hq1).bind (fun i =>
+        PMF.pure (match i with
+          | 0 => s.adoptOne e
+          | 1 => s.adoptZero e
+          | _ => s.deleteEdge e)))
   else PMF.pure s
 
 /-- The chain after `n` steps. -/
@@ -105,19 +105,23 @@ theorem stepPMF_reached_mass {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
       · exact False.elim (habs h)
     have hne : t.discordantEdges.Nonempty := Finset.nonempty_iff_ne_empty.mpr (by
       simpa [State.IsAbsorbed] using habs)
-    let e := Classical.choose hne
+    have hstep : stepPMF q hq0 hq1 t =
+        (EJP.Lib.Probability.uniformOfFinset t.discordantEdges hne).bind (fun e =>
+          (outcomePMF q hq0 hq1).bind (fun i =>
+            PMF.pure (match i with
+              | 0 => t.adoptOne e
+              | 1 => t.adoptZero e
+              | _ => t.deleteEdge e))) := by
+      simp [stepPMF, hne]
+    rw [hstep]
+    apply EJP.Lib.Probability.massOf_uniformOfFinset_bind_ge
+    intro e he
     by_cases hslack : t.edges.card + (k + 1) ≤ s₀.edges.card
-    · have hstep : stepPMF q hq0 hq1 t = (outcomePMF q hq0 hq1).bind (fun i =>
-          PMF.pure (if i = 0 then t.adoptOne e
-            else if i = 1 then t.adoptZero e else t.deleteEdge e)) := by
-          simp [stepPMF, hne, e]
-          congr 1
-          funext i
-          fin_cases i <;> simp
-      rw [hstep]
-      rw [EJP.Lib.Probability.massOf_bind (p := outcomePMF q hq0 hq1)
-        (K := fun i => PMF.pure (if i = 0 then t.adoptOne e
-          else if i = 1 then t.adoptZero e else t.deleteEdge e)) (s := reachedSet s₀ (k + 1))]
+    · rw [EJP.Lib.Probability.massOf_bind (p := outcomePMF q hq0 hq1)
+        (K := fun i => PMF.pure (match i with
+          | 0 => t.adoptOne e
+          | 1 => t.adoptZero e
+          | _ => t.deleteEdge e)) (s := reachedSet s₀ (k + 1))]
       rw [Fin.sum_univ_three]
       norm_num
       have h0nonneg : 0 ≤ (outcomePMF q hq0 hq1 (0 : Fin 3)).toReal *
@@ -127,8 +131,7 @@ theorem stepPMF_reached_mass {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
       have h2le : (outcomePMF q hq0 hq1 (2 : Fin 3)).toReal *
           EJP.Lib.Probability.massOf (PMF.pure (t.deleteEdge e)) (reachedSet s₀ (k + 1)) = 1 - q := by
         rw [outcomePMF_two]
-        have he_mem : e ∈ t.discordantEdges := Classical.choose_spec hne
-        have he_edges : e ∈ t.edges := (Finset.mem_filter.mp he_mem).1
+        have he_edges : e ∈ t.edges := (Finset.mem_filter.mp he).1
         have hdel_card : (t.deleteEdge e).edges.card = t.edges.card - 1 :=
           State.edges_card_deleteEdge t he_edges
         have hmem : t.deleteEdge e ∈ reachedSet s₀ (k + 1) := by
@@ -149,8 +152,7 @@ theorem stepPMF_reached_mass {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
         add_nonneg h0nonneg h1nonneg
       linarith
     · have htight : t.edges.card + k = s₀.edges.card := by omega
-      have he_mem : e ∈ t.discordantEdges := Classical.choose_spec hne
-      have he_edges : e ∈ t.edges := (Finset.mem_filter.mp he_mem).1
+      have he_edges : e ∈ t.edges := (Finset.mem_filter.mp he).1
       have hcardpos : 0 < t.edges.card := Finset.card_pos.mpr ⟨e, he_edges⟩
       have hdel_card : (t.deleteEdge e).edges.card = t.edges.card - 1 :=
         State.edges_card_deleteEdge t he_edges
@@ -159,17 +161,11 @@ theorem stepPMF_reached_mass {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
         left
         rw [hdel_card]
         omega
-      have hstep : stepPMF q hq0 hq1 t = (outcomePMF q hq0 hq1).bind (fun i =>
-          PMF.pure (if i = 0 then t.adoptOne e
-            else if i = 1 then t.adoptZero e else t.deleteEdge e)) := by
-          simp [stepPMF, hne, e]
-          congr 1
-          funext i
-          fin_cases i <;> simp
-      rw [hstep]
       rw [EJP.Lib.Probability.massOf_bind (p := outcomePMF q hq0 hq1)
-        (K := fun i => PMF.pure (if i = 0 then t.adoptOne e
-          else if i = 1 then t.adoptZero e else t.deleteEdge e)) (s := reachedSet s₀ (k + 1))]
+        (K := fun i => PMF.pure (match i with
+          | 0 => t.adoptOne e
+          | 1 => t.adoptZero e
+          | _ => t.deleteEdge e)) (s := reachedSet s₀ (k + 1))]
       rw [Fin.sum_univ_three]
       norm_num
       have h0nonneg : 0 ≤ (outcomePMF q hq0 hq1 (0 : Fin 3)).toReal *
