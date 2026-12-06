@@ -1,0 +1,38 @@
+EJP/P25_EJP1465/Dynamics.lean
+  s_b96c274eff972a::t_a9e9dba8d7ee93 111-114,121-124,165-168
+  s_b96c274eff972a::t_1d290b1f37dd67 60-65
+  s_b96c274eff972a::t_eb62b9b8d16549 108-110,115-118,120,134,155
+  s_b96c274eff972a::t_3bed8679b0a069 26-30
+EJP/P25_EJP1465/Clock.lean
+  s_b96c274eff972a::t_9cf8812161379d 329
+  s_b96c274eff972a::t_c885acb824fac7 177-178
+  s_b96c274eff972a::t_783fecfbe2f2e2 145-152,157-164
+  s_b96c274eff972a::t_205cae446b91e6 229,236,243,328,335,339,343,346-348,354,358,362,461,464,467,470,480,490,493,500,589-592
+  s_b96c274eff972a::t_31afa86915c0c6 459-460,462
+  s_b96c274eff972a::t_73ec9972306288 39-44
+  s_b96c274eff972a::t_168f9e277667c2 217-222,224-225
+  s_b96c274eff972a::t_2ad53b31c23ccb 327
+  s_b96c274eff972a::t_65eec18fa21485 176
+blueprints/offended-voter-model/EJPBlueprint/Chapters/States.lean
+  s_b96c274eff972a::t_e1c3820c7105d4 95
+EJP/Lib/Probability/PMF.lean
+  s_b96c274eff972a::t_7b5172942c5faa 251-262,269-275,277-304,306-318,320-326
+  s_b96c274eff972a::t_5673746e064011 263-268,305,319
+  s_b96c274eff972a::t_98b95974cfdfd5 276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0ba7ad77d04b52aaefcd368273af96b0d6e6dfad",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
