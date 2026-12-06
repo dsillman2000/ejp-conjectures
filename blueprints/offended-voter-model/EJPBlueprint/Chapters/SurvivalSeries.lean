@@ -8,6 +8,11 @@ open Verso.Genre.Manual
 open Informal
 
 #doc (Manual) "The survival series and the published typo" =>
+%%%
+tag := "ch-series"
+%%%
+
+Equation (3.1) of the paper contains a typo whose effect propagates to Conjecture 4.2: it uses the exponent $`(j+1)^2` where the midpoint analysis of {ref "ch-killed-walk"}[the killed lazy walk] produces $`(2j+1)^2`. We keep the two series apart. {bpref "ovmodel_S"}[The corrected series] is the object of the open conjecture, whereas {bpref "ovmodel_b"}[the printed series] appears here only to demonstrate that the literal conjecture is false.
 
 :::group "series"
 Survival series.
@@ -31,3 +36,5 @@ The series printed in equation (3.1) replaces $`(2j+1)^2` with $`(j+1)^2`.
 Compare the two-term lower bound for $`S` with the three-term upper bound for $`b`; the common
 $`j=0` terms cancel, and the remaining gap follows from $`\pi > 3`.
 :::
+
+This strict gap is used once, in {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed conjecture]. For everything else the relevant object is $`S`: its identification as the diffusive limit is {bpref "ovmodel_tendsto_survProb_midpoint_S"}[proved in the scaling-limit chapter].

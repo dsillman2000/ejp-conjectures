@@ -13,6 +13,11 @@ open Verso.Genre.Manual
 open Informal
 
 #doc (Manual) "The diffusive scaling limit" =>
+%%%
+tag := "ch-scaling-limit"
+%%%
+
+This chapter assembles the earlier layers. The spectral expansion of {ref "ch-killed-walk"}[the killed lazy walk] is passed to the diffusive limit, the resulting series is identified with {bpref "ovmodel_S"}[the corrected survival series] from {ref "ch-series"}[the survival-series chapter], and the coupling lower bound of {ref "ch-states"}[the states chapter] converts the limit into Theorem 3.1. The binomial group supplies the finite tail estimate needed to control the deletion error.
 
 :::group "scaling_limit"
 Scaling limit.
@@ -62,6 +67,8 @@ Bound $`\mathrm{eigval}\le1-2(1-\alpha)t^2` above by $`\exp(-2(1-\alpha)t^2)` vi
 Rewrite the finite midpoint sum as a $`\mathbb N`-indexed $`\mathrm{tsum}` and apply dominated convergence with a summable geometric majorant obtained from the two uniform bounds.
 :::
 
+The limit is still phrased in terms of the abstract library term $`\mathrm{limitTerm}`. The paper layer specialises the laziness to $`\alpha=1-q` and rescales time, so that the limit becomes the series of {ref "ch-series"}[the survival-series chapter].
+
 :::group "paper_limit"
 Paper limit.
 :::
@@ -90,6 +97,7 @@ Instantiate the library limit at $`\alpha=1-q` and rewrite its limit with the se
 Specialize the previous theorem at $`x/q` and use $`q(x/q)=x`.
 :::
 
+The other half of the coupling bound is an error term. It is controlled by finite Chebyshev estimates for the binomial deletion count, together with two elementary symmetries of the killed walk that allow intervals to be compared.
 
 :::group "binomial"
 Binomial tails.
@@ -127,6 +135,8 @@ An interior step keeps the same formula in the larger interval; outside the smal
 The killed walk is symmetric under $`x\mapsto N-x`.
 :::
 
+All ingredients are now available: the walk limit {bpref "ovmodel_tendsto_survProb_midpoint_S"}[converges to the corrected series], the coupling bound {bpref "ovmodel_probA_ge_survProb_sub_binom"}[controls segregation from below], and the tail estimate {bpref "ejp_lib_binom_lower_tail_le"}[vanishes in the limit]. The last group combines them into Theorem 3.1 and into the refutation of the printed Conjecture 4.2.
+
 :::group "partial_results"
 Partial results.
 :::
@@ -154,3 +164,5 @@ Apply the eventual bound for every $`\varepsilon>0`; $`P(A_N)\le1` makes the lim
 :::proof "ovmodel_literal_conj_4_2_false"
 Take $`\varepsilon=(S(1/2)-b(1/2))/2`. Convergence to $`b(1/2)` would force $`P(A_{2M})<b(1/2)+\varepsilon`, contradicting $`P(A_{2M})\ge S(1/2)-\varepsilon=b(1/2)+\varepsilon`.
 :::
+
+Conjectures 4.1 and the corrected 4.2 remain open; neither is asserted among the proved nodes above. What the formalization establishes is the lower bound of {bpref "ovmodel_theorem_3_1"}[Theorem 3.1] and the inconsistency of the series printed in equation (3.1).

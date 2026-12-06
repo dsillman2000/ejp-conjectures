@@ -13,6 +13,11 @@ open Verso.Genre.Manual
 open Informal
 
 #doc (Manual) "States and absorption" =>
+%%%
+tag := "ch-states"
+%%%
+
+This chapter builds the finite-state foundation of the formalization. It defines a state as an opinion set together with the surviving edges, records the three terminal events of Definition 2.1, and proves that every absorbed state lies in exactly one of them. Those results drive the finite dynamics below and, through {bpref "ovmodel_probA_ge_survProb_sub_binom"}[the coupling lower bound], feed into Theorem 3.1 in {ref "ch-scaling-limit"}[the diffusive scaling limit].
 
 :::group "states"
 States and events.
@@ -68,6 +73,8 @@ The events $`A_N`, $`B_N`, $`C_N` are pairwise disjoint.
 They differ in $`Z^{\min}` being positive or zero, or in connectivity.
 :::
 
+Identifying the final events is not enough: we must also know that the chain reaches one of them. The dynamics group answers this for $`0<q<1`. It starts from a geometric-decay lemma for finite kernels, applies it to {bpref "ovmodel_stepPMF"}[one step of the chain], and obtains {bpref "ovmodel_nonAbsorbed_tendsto_zero"}[almost-sure absorption] and the partition of unity {bpref "ovmodel_prob_partition"}[for the terminal probabilities].
+
 
 :::group "dynamics"
 Finite-state dynamics.
@@ -117,6 +124,8 @@ Absorbed states are fixed, so their mass is monotone and bounded by its supremum
 The three final-event classes partition the absorbed states; take limits of the finite sums using monotone convergence and the vanishing non-absorbed mass.
 :::
 
+The partition gives $`P(A_N)+P(B_N)+P(C_N)=1` but no numerical bound on $`P(A_N)`. The clock group supplies the missing ingredient: it couples the voter chain to a shadow lazy walk, so that a walk path which stays interior and deletes enough edges must end in $`A_N`. Its output, {bpref "ovmodel_probA_ge_survProb_sub_binom"}[the lower bound on the segregation probability], is the bridge to {ref "ch-scaling-limit"}[the scaling-limit chapter].
+
 
 :::group "clock"
 Walk–deletion coupling.
@@ -141,3 +150,5 @@ Induct on the number of steps using the support characterisation of `bind`; the 
 :::proof "ovmodel_probA_ge_survProb_sub_binom"
 A walk path that stays interior and deletes at least $`\binom N2` edges ends in $`A_N`; bound the complement of the latter by the finite binomial tail.
 :::
+
+This completes the finite-state layer. The shadow walk introduced here is analysed spectrally in {ref "ch-killed-walk"}[the killed lazy walk chapter], while the series it converges to is defined in {ref "ch-series"}[the survival-series chapter].

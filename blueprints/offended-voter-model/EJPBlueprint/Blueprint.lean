@@ -28,7 +28,7 @@ Paper-to-node map.
 - Conjecture 4.2, printed — $`P(A_{2M}) \to b(1/2)` at $`q=1/2`: `ovmodel_literal_conj_4_2_false` (refuted).
 - Conjectures 4.1 and 4.2, corrected — sharpness and convergence to $`S`: open.
 
-The four sections below follow the formalization tiers: finite-state dynamics and absorption, the survival series and the typo, finite spectral theory for the killed lazy walk, and the diffusive scaling limit.
+The four sections below follow the formalization tiers: {ref "ch-states"}[finite-state dynamics and absorption], {ref "ch-series"}[the survival series and the typo], {ref "ch-killed-walk"}[finite spectral theory for the killed lazy walk], and {ref "ch-scaling-limit"}[the diffusive scaling limit].
 
 Reading the dependency graph. Clusters correspond to topic groups (`states`, `dynamics`, `clock`, `series`, `killed_ssrw`, `spectral_expansion`, `scaling_limit`, `paper_limit`, `binomial`, `partial_results`). Read from top to bottom along two branches — finite-state coupling (`states` → `dynamics` → `clock`) and the spectral scaling limit (`killed_ssrw` → `spectral_expansion` → `scaling_limit` → `paper_limit`) — which meet at `partial_results` in `ovmodel_theorem_3_1` and `ovmodel_literal_conj_4_2_false`.
 

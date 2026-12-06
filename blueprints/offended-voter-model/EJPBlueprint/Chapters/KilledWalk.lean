@@ -9,6 +9,11 @@ open Verso.Genre.Manual
 open Informal
 
 #doc (Manual) "The killed lazy walk: finite spectral theory" =>
+%%%
+tag := "ch-killed-walk"
+%%%
+
+This chapter develops the finite spectral theory of the killed lazy walk. The walk is the shadow process of the coupling in {ref "ch-states"}[the states and absorption chapter]; its survival probability supplies the term that lower-bounds $`P(A_N)`. The odd modes isolated here are precisely those that survive at the midpoint, explaining the summation index $`2j+1` in {ref "ch-series"}[the survival-series chapter].
 
 :::group "killed_ssrw"
 Lazy walk and modes.
@@ -52,6 +57,8 @@ and the boundary values $`\sin 0 = 0` and $`\sin(k\pi) = 0`.
 :::proof "ejp_lib_step_iterate_sinMode"
 Induct on $`n`, using linearity of $`\mathrm{step}` and the eigenvector identity.
 :::
+
+The step operator is diagonal on the discrete Dirichlet sine modes, but this is useful only because those modes are orthogonal. The next group expands the interior indicator in this basis and iterates the operator term by term, giving an explicit finite formula for {bpref "ejp_lib_survProb"}[the survival probability] — the formula passed to the limit in {ref "ch-scaling-limit"}[the scaling-limit chapter].
 
 :::group "spectral_expansion"
 Sine expansion.
@@ -108,3 +115,5 @@ Expand the initial indicator, use linearity of the iterate over finite sums and 
 :::proof "ejp_lib_survProb_midpoint_even"
 Even modes vanish because $`\sin(i\pi)=0`; the odd mode $`2j+1` gives $`\sin((2j+1)\pi/2)=(-1)^j`. Reindex the odd sites of $`\{0,\dots,2M-1\}` by $`j\in\{0,\dots,M-1\}`.
 :::
+
+The midpoint case is the one the paper needs: at $`N=2M` and $`x=M`, only odd modes survive and they carry the alternating sign $`(-1)^j` — exactly the pattern of {bpref "ovmodel_S"}[the corrected survival series]. Taking $`M\to\infty` is the subject of {ref "ch-scaling-limit"}[the diffusive scaling limit].
