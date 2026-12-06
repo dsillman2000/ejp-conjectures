@@ -1,0 +1,21 @@
+EJP/P25_EJP1465/State.lean
+  s_b96c274eff972a::t_93fd2bf1529eb1 158
+  s_b96c274eff972a::t_2a86067c21821b 155-157,159-160
+  s_b96c274eff972a::t_9f6b2dd151694e 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "57771465f301c2b45ab2be534a246845310c0eda",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
