@@ -1,0 +1,52 @@
+EJP.lean
+  s_b96c274eff972a::t_1a89e007d6e364 11
+blueprint/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_898c550a8a6c57 5-6,91-127
+EJP/Lib/Probability/Binomial.lean
+  s_b96c274eff972a::t_3617686bced13f 272-273
+  s_b96c274eff972a::t_f5cdf57cd0cb83 29-36,45-47,57-58,64-65,69-72,82-95,97-100,102-105
+  s_b96c274eff972a::t_c4d1738161785c 77
+  s_b96c274eff972a::t_f8778f9e45347d 239-242
+  s_b96c274eff972a::t_3e04e580949d31 208-209,215,268
+  s_b96c274eff972a::t_d2c83fb9d4453f 78
+  s_b96c274eff972a::t_1a89e007d6e364 101
+  s_b96c274eff972a::t_c69ce2728821b6 130-131,135-136
+  s_b96c274eff972a::t_3e68b107bbceb2 219,256-259
+  s_b96c274eff972a::t_856ad8b34ac4fc 129,134,141-142
+  s_b96c274eff972a::t_04c402c24bc0d7 1-28,37-44,49-56,59-63,66-68,75-76,96,106,108-109
+  s_b96c274eff972a::t_a04011b0a11ddd 210-214
+  s_b96c274eff972a::t_00fa537889e994 191-207,216-218,220-238,243-255,260-267,269-271
+  s_b96c274eff972a::t_73506a3e966e18 48,143
+  s_b96c274eff972a::t_51d4280db8a631 117,127-128,132,138-139,183
+  s_b96c274eff972a::t_2e56504e88d4d6 110-116,118-126,133,137,140,144-182,184-190
+  s_b96c274eff972a::t_164f10242abd2a 73-74,79-81,107
+EJP/Lib/RandomWalk/LazySSRW.lean
+  s_b96c274eff972a::t_e551a29da92331 218-220,222
+  s_b96c274eff972a::t_eb73c5c742519d 197-198,241-246,265-268,311,317-318,324
+  s_b96c274eff972a::t_c10b6038e35d1e 224,281
+  s_b96c274eff972a::t_06673c3e7cdacf 276,316,323
+  s_b96c274eff972a::t_ca0fdef1678b3b 214-217,221,223,225,247-258,260-264,328
+  s_b96c274eff972a::t_2d41e48bc4f280 201-212,233-238,274,282-286,295-301
+  s_b96c274eff972a::t_41ad2dece4aa35 259
+  s_b96c274eff972a::t_bb1bd3ae47da6c 279
+  s_b96c274eff972a::t_f26b00632e47f1 280
+  s_b96c274eff972a::t_b42f75fca60cde 231-232,293-294
+  s_b96c274eff972a::t_6862e6e6f36428 196,199-200,213,226-230,239-240,269-273,275,277-278,287-292,302-310,312-315,319-322,325,329
+  s_b96c274eff972a::t_97073f29edd73b 326-327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce2ab4ef340cb9b1ca58c9de19dadf11bbcf0e90",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
