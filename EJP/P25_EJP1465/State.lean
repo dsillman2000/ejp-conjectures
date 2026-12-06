@@ -145,6 +145,21 @@ theorem completeEdges_card (N : ℕ) : (completeEdges N).card = Nat.choose N 2 :
   simp at hall
   omega
 
+/-- Initial state: complete graph $E_N$ on $\Lambda_N$ with arbitrary opinion-1 set `ones`. -/
+@[expose] def completeInit (N : ℕ) (ones : Finset (Fin N)) : State N where
+  ones := ones
+  edges := completeEdges N
+  loopless _e he := (Finset.mem_filter.mp he).2
+
+/-- The complete-graph start has `zCount = ones.card`. -/
+theorem completeInit_zCount (N : ℕ) (ones : Finset (Fin N)) :
+    zCount (completeInit N ones) = ones.card := rfl
+
+/-- The complete-graph start has $\binom N2$ edges. -/
+theorem completeInit_edges_card (N : ℕ) (ones : Finset (Fin N)) :
+    (completeInit N ones).edges.card = Nat.choose N 2 :=
+  completeEdges_card N
+
 /-- Initial state: complete graph $E_N$ on $\Lambda_N$ with a balanced start, $\lfloor N/2
 \rfloor$ vertices holding opinion 1 (those with index $< N/2$). -/
 @[expose] def balancedInit (N : ℕ) : State N where
@@ -216,6 +231,156 @@ theorem zCount_adoptZero (s : State N) {e : Sym2 (Fin N)} (he : s.isDiscordant e
     rw [Sym2.toFinset_mk_eq]
     rw [Finset.card_sdiff]
     simp [hu, hv]
+
+/-- The product of opinion-class sizes equals $Z^{\min}(N - Z^{\min})$. -/
+theorem zCount_mul_sub_eq_zMin (s : State N) :
+    s.ones.card * (N - s.ones.card) = s.zMin * (N - s.zMin) := by
+  unfold zMin
+  have hle : s.ones.card ≤ N := by
+    simpa using Finset.card_le_univ s.ones
+  by_cases h : s.ones.card ≤ N - s.ones.card
+  · simp [min_eq_left h]
+  · have h' : N - s.ones.card ≤ s.ones.card := by omega
+    rw [min_eq_right h', show N - (N - s.ones.card) = s.ones.card by omega, Nat.mul_comm]
+
+/-- In an absorbed state, no edge connects `s.ones` to `s.onesᶜ`, so at least
+$Z^{\min}(N - Z^{\min})$ edges of the complete graph are missing. -/
+theorem edges_card_add_zMin_le_of_absorbed (s : State N) (habs : s.IsAbsorbed) :
+    s.edges.card + s.zMin * (N - s.zMin) ≤ Nat.choose N 2 := by
+  rw [← completeEdges_card N, ← zCount_mul_sub_eq_zMin s]
+  let cross : Finset (Sym2 (Fin N)) :=
+    (s.ones ×ˢ s.onesᶜ).image (fun p => s(p.1, p.2))
+  have hsub_edges : s.edges ⊆ completeEdges N := by
+    intro e he
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, s.loopless e he⟩
+  have hsub_cross : cross ⊆ completeEdges N := by
+    intro e he
+    rcases Finset.mem_image.mp he with ⟨⟨u, v⟩, huv, rfl⟩
+    have hu : u ∈ s.ones := (Finset.mem_product.mp huv).1
+    have hv : v ∉ s.ones := by
+      simpa using (Finset.mem_product.mp huv).2
+    have hne : u ≠ v := fun h => hv (h ▸ hu)
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, by simp [hne]⟩
+  have hdisj : Disjoint s.edges cross := by
+    rw [Finset.disjoint_left]
+    intro e heE heC
+    rcases Finset.mem_image.mp heC with ⟨⟨u, v⟩, huv, rfl⟩
+    have hu : u ∈ s.ones := (Finset.mem_product.mp huv).1
+    have hv : v ∉ s.ones := by
+      simpa using (Finset.mem_product.mp huv).2
+    have hdisc : s.isDiscordant s(u, v) = true := by
+      simp [isDiscordant_mk, hu, hv]
+    have hmem : s(u, v) ∈ s.discordantEdges :=
+      Finset.mem_filter.mpr ⟨heE, hdisc⟩
+    have hempty : s.discordantEdges = ∅ := habs
+    rw [hempty] at hmem
+    exact Finset.notMem_empty _ hmem
+  have hcard_cross : cross.card = s.ones.card * (N - s.ones.card) := by
+    rw [Finset.card_image_of_injOn]
+    · rw [Finset.card_product, Finset.card_compl, Fintype.card_fin]
+    · intro p hp q hq hpq
+      have hp1 : p.1 ∈ s.ones := (Finset.mem_product.mp hp).1
+      have hp2 : p.2 ∉ s.ones := by simpa using (Finset.mem_product.mp hp).2
+      have hq1 : q.1 ∈ s.ones := (Finset.mem_product.mp hq).1
+      have hq2 : q.2 ∉ s.ones := by simpa using (Finset.mem_product.mp hq).2
+      have hpair := Sym2.eq_iff.mp hpq
+      rcases hpair with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · exact Prod.ext h1 h2
+      · exfalso; exact hp2 (h2 ▸ hq1)
+  have hunion : s.edges ∪ cross ⊆ completeEdges N := Finset.union_subset hsub_edges hsub_cross
+  have hle := Finset.card_le_card hunion
+  rw [Finset.card_union_of_disjoint hdisj, hcard_cross] at hle
+  exact hle
+
+/-- Minimum vertex degree $D^{\min}$ of the graph `s.toSimpleGraph` (or `0` if `N = 0`). -/
+@[expose] def minDegree (s : State N) : ℕ :=
+  if h : (Finset.univ : Finset (Fin N)).Nonempty then
+    Finset.inf' Finset.univ h (fun v => s.toSimpleGraph.degree v)
+  else 0
+
+/-- Every vertex has degree at least `s.minDegree`. -/
+theorem minDegree_le_degree (s : State N) (v : Fin N) :
+    s.minDegree ≤ s.toSimpleGraph.degree v := by
+  unfold minDegree
+  have hne : (Finset.univ : Finset (Fin N)).Nonempty := ⟨v, Finset.mem_univ v⟩
+  simp only [hne, ↓reduceDIte]
+  exact Finset.inf'_le (fun u => s.toSimpleGraph.degree u) (Finset.mem_univ v)
+
+/-- Lower bound on discordant edges in terms of $Z^{\min}$ and $D^{\min}$:
+$|E_d(s)| \ge Z^{\min}(s)\,(D^{\min}(s) - Z^{\min}(s))$. -/
+theorem discordantEdges_card_ge_zMin_mul_minDegree (s : State N) :
+    s.zMin * (s.minDegree - s.zMin) ≤ s.discordantEdges.card := by
+  let A : Finset (Fin N) :=
+    if s.ones.card ≤ N - s.ones.card then s.ones else s.onesᶜ
+  have hA_card : A.card = s.zMin := by
+    unfold zMin A
+    split_ifs with h
+    · exact (min_eq_left h).symm
+    · have hle : N - s.ones.card ≤ s.ones.card := by omega
+      rw [Finset.card_compl, Fintype.card_fin]
+      exact (min_eq_right hle).symm
+  have hA_disc : ∀ u v : Fin N, u ∈ A → v ∉ A → s.isDiscordant s(u, v) = true := by
+    intro u v hu hv
+    unfold A at hu hv
+    split_ifs at hu hv
+    · simp [isDiscordant_mk, hu, hv]
+    · have hu' : u ∉ s.ones := by simpa using hu
+      have hv' : v ∈ s.ones := by simpa using hv
+      simp [isDiscordant_mk, hu', hv']
+  let pairs : Finset ((u : Fin N) × Fin N) :=
+    A.sigma (fun u => s.toSimpleGraph.neighborFinset u \ A)
+  let f : ((u : Fin N) × Fin N) → Sym2 (Fin N) := fun p => s(p.1, p.2)
+  have hf_sub : pairs.image f ⊆ s.discordantEdges := by
+    intro e he
+    rcases Finset.mem_image.mp he with ⟨⟨u, v⟩, huv, rfl⟩
+    have hu : u ∈ A := (Finset.mem_sigma.mp huv).1
+    have hv_mem : v ∈ s.toSimpleGraph.neighborFinset u \ A := (Finset.mem_sigma.mp huv).2
+    have hv_nbr : v ∈ s.toSimpleGraph.neighborFinset u := (Finset.mem_sdiff.mp hv_mem).1
+    have hv_notA : v ∉ A := (Finset.mem_sdiff.mp hv_mem).2
+    have hadj : s.toSimpleGraph.Adj u v := (SimpleGraph.mem_neighborFinset _ _ _).mp hv_nbr
+    have heE : s(u, v) ∈ s.edges := hadj
+    exact Finset.mem_filter.mpr ⟨heE, hA_disc u v hu hv_notA⟩
+  have hf_inj : Set.InjOn f pairs := by
+    intro p hp q hq hpq
+    have hp1 : p.1 ∈ A := (Finset.mem_sigma.mp hp).1
+    have hp2 : p.2 ∉ A := (Finset.mem_sdiff.mp (Finset.mem_sigma.mp hp).2).2
+    have hq1 : q.1 ∈ A := (Finset.mem_sigma.mp hq).1
+    rcases Sym2.eq_iff.mp hpq with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · exact Sigma.ext h1 (heq_of_eq h2)
+    · exfalso; exact hp2 (h2 ▸ hq1)
+  have hcard_pairs : s.zMin * (s.minDegree - s.zMin) ≤ pairs.card := by
+    rw [Finset.card_sigma, ← hA_card]
+    have hsum_le : ∀ (T : Finset (Fin N)) (k : ℕ) (g : Fin N → ℕ),
+        (∀ u ∈ T, k ≤ g u) → T.card * k ≤ ∑ u ∈ T, g u := by
+      intro T k g hg
+      induction T using Finset.induction_on with
+      | empty => simp
+      | @insert a T ha ih =>
+        rw [Finset.card_insert_of_notMem ha, Finset.sum_insert ha, Nat.add_mul, Nat.one_mul]
+        have := hg a (Finset.mem_insert_self a T)
+        have := ih (fun u hu => hg u (Finset.mem_insert_of_mem hu))
+        omega
+    apply hsum_le
+    intro u _
+    have h1 : s.toSimpleGraph.degree u - A.card ≤
+        (s.toSimpleGraph.neighborFinset u \ A).card := by
+      rw [← SimpleGraph.card_neighborFinset_eq_degree]
+      have hsub : s.toSimpleGraph.neighborFinset u ⊆
+          (s.toSimpleGraph.neighborFinset u \ A) ∪ A := by
+        intro v hv
+        by_cases hvA : v ∈ A
+        · exact Finset.mem_union_right _ hvA
+        · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hv, hvA⟩)
+      have hle := le_trans (Finset.card_le_card hsub)
+        (Finset.card_union_le (s.toSimpleGraph.neighborFinset u \ A) A)
+      omega
+    have h2 : s.minDegree - A.card ≤ s.toSimpleGraph.degree u - A.card :=
+      Nat.sub_le_sub_right (s.minDegree_le_degree u) A.card
+    omega
+  calc s.zMin * (s.minDegree - s.zMin)
+      ≤ pairs.card := hcard_pairs
+    _ = (pairs.image f).card := (Finset.card_image_of_injOn hf_inj).symm
+    _ ≤ s.discordantEdges.card := Finset.card_le_card hf_sub
 
 end State
 

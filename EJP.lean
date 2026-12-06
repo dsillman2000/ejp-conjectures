@@ -9,6 +9,12 @@ import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.Lib.Probability.PMF
 import EJP.Lib.Probability.Binomial
+import EJP.Lib.FinGraph.ErdosRenyi
 import EJP.P25_EJP1465.Dynamics
 import EJP.P25_EJP1465.Clock
 import EJP.P25_EJP1465.PartialResults
+import EJP.P25_EJP1465.ErdosRenyiDegrees
+import EJP.Lib.Probability.Expect
+import EJP.Lib.FinGraph.MinDegree
+import EJP.P25_EJP1465.Delayed
+import EJP.P25_EJP1465.DenseConsensus

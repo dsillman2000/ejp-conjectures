@@ -270,4 +270,111 @@ theorem binom_lower_tail_le (n : ℕ) (p : ℝ) (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
   rw [← Finset.mul_sum] at hsum_le
   exact (le_div_iff₀ hpos).2 (by simpa [mul_comm, mul_left_comm, mul_assoc] using hsum_le)
 
+/-- Finite Chebyshev bound on the upper tail of the binomial distribution. -/
+theorem binom_upper_tail_le (n : ℕ) (p : ℝ) (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
+    (m : ℕ) (hm : (n : ℝ) * p < (m : ℝ)) :
+    (∑ k ∈ Finset.Ico m (n + 1), binomProb n p k) ≤
+      ((n : ℝ) * p * (1 - p)) / (((m : ℝ) - (n : ℝ) * p) ^ 2) := by
+  have hpos : 0 < ((m : ℝ) - (n : ℝ) * p) ^ 2 := sq_pos_of_ne_zero (by linarith)
+  have hpoint : ∀ k ∈ Finset.Ico m (n + 1),
+      (((m : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k ≤
+        (((k : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k := by
+    intro k hk
+    have hkge : (m : ℝ) ≤ (k : ℝ) := by exact_mod_cast (Finset.mem_Ico.mp hk).1
+    have hnonneg : 0 ≤ binomProb n p k := by
+      unfold binomProb
+      positivity
+    have habs : ((m : ℝ) - (n : ℝ) * p) ^ 2 ≤ ((k : ℝ) - (n : ℝ) * p) ^ 2 := by
+      nlinarith
+    exact mul_le_mul_of_nonneg_right habs hnonneg
+  have hsum_le : (∑ k ∈ Finset.Ico m (n + 1),
+      (((m : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k) ≤
+      ∑ k ∈ Finset.range (n + 1), (((k : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k := by
+    calc
+      (∑ k ∈ Finset.Ico m (n + 1), (((m : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k)
+          ≤ ∑ k ∈ Finset.Ico m (n + 1), (((k : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k :=
+            Finset.sum_le_sum hpoint
+      _ ≤ ∑ k ∈ Finset.range (n + 1), (((k : ℝ) - (n : ℝ) * p) ^ 2) * binomProb n p k := by
+            apply Finset.sum_le_sum_of_subset_of_nonneg
+            · intro k hk
+              exact Finset.mem_range.mpr (Finset.mem_Ico.mp hk).2
+            · intro k hk _
+              have hnonneg : 0 ≤ binomProb n p k := by
+                unfold binomProb
+                positivity
+              exact mul_nonneg (sq_nonneg _) hnonneg
+  rw [binom_variance n p] at hsum_le
+  rw [← Finset.mul_sum] at hsum_le
+  exact (le_div_iff₀ hpos).2 (by simpa [mul_comm, mul_left_comm, mul_assoc] using hsum_le)
+
+/-- The binomial probability generating function: $\sum_k \mathbb P(k)x^k=(1-p+px)^n$. -/
+theorem sum_binomProb_mul_pow (n : ℕ) (p x : ℝ) :
+    (∑ k ∈ Finset.range (n + 1), binomProb n p k * x ^ k) = (1 - p + p * x) ^ n := by
+  unfold binomProb
+  rw [show 1 - p + p * x = p * x + (1 - p) by ring, add_pow]
+  apply Finset.sum_congr rfl
+  intro k hk
+  rw [mul_pow]
+  ring
+
+/-- A quadratic upper bound for the decaying exponential: $e^{-\lambda}\le 1-\lambda+\lambda^2/2$ for
+$\lambda\ge 0$. -/
+theorem exp_neg_le_one_sub_add_sq_div_two {l : ℝ} (hl : 0 ≤ l) :
+    Real.exp (-l) ≤ 1 - l + l ^ 2 / 2 := by
+  have h1 := Real.quadratic_le_exp_of_nonneg hl
+  have hpos : 0 < 1 + l + l ^ 2 / 2 := by positivity
+  rw [Real.exp_neg]
+  have hexp : 0 < Real.exp l := Real.exp_pos l
+  rw [inv_le_comm₀ hexp (by nlinarith [sq_nonneg l, sq_nonneg (l ^ 2)])]
+  have : 1 ≤ (1 - l + l ^ 2 / 2) * (1 + l + l ^ 2 / 2) := by
+    nlinarith [sq_nonneg (l ^ 2)]
+  have hq : 0 < 1 - l + l ^ 2 / 2 := by nlinarith [sq_nonneg (l - 1)]
+  calc (1 - l + l ^ 2 / 2)⁻¹ ≤ 1 + l + l ^ 2 / 2 := by
+        rw [inv_le_iff_one_le_mul₀ hq]; linarith
+    _ ≤ Real.exp l := h1
+
+/-- Chernoff lower-tail bound: for every $\lambda\ge0$ and real threshold `m`,
+$\mathbb P(X\le m)\le\exp(\lambda m-np(\lambda-\lambda^2/2))$. -/
+theorem binom_lower_tail_chernoff (n : ℕ) (p : ℝ) (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
+    (m l : ℝ) (hl : 0 ≤ l) :
+    (∑ k ∈ (Finset.range (n + 1)).filter (fun k : ℕ => (k : ℝ) ≤ m), binomProb n p k) ≤
+      Real.exp (l * m - (n : ℝ) * p * (l - l ^ 2 / 2)) := by
+  have hnn : ∀ k, 0 ≤ binomProb n p k := fun k => by
+    unfold binomProb
+    have : 0 ≤ 1 - p := by linarith
+    positivity
+  have hstep : (∑ k ∈ (Finset.range (n + 1)).filter (fun k : ℕ => (k : ℝ) ≤ m), binomProb n p k) ≤
+      Real.exp (l * m) * ∑ k ∈ Finset.range (n + 1), binomProb n p k * Real.exp (-l) ^ k := by
+    rw [Finset.mul_sum]
+    calc _ ≤ ∑ k ∈ (Finset.range (n + 1)).filter (fun k : ℕ => (k : ℝ) ≤ m),
+            Real.exp (l * m) * (binomProb n p k * Real.exp (-l) ^ k) := by
+          apply Finset.sum_le_sum
+          intro k hk
+          have hkm : (k : ℝ) ≤ m := (Finset.mem_filter.mp hk).2
+          have hexp : 1 ≤ Real.exp (l * m) * Real.exp (-l) ^ k := by
+            rw [← Real.exp_nat_mul, ← Real.exp_add, ← Real.exp_zero]
+            apply Real.exp_le_exp.2
+            nlinarith
+          nlinarith [hnn k]
+      _ ≤ _ := by
+          apply Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _)
+          intro k _ _
+          have := hnn k
+          positivity
+  rw [sum_binomProb_mul_pow] at hstep
+  have hq : 0 ≤ 1 - p + p * Real.exp (-l) := by
+    have : 0 ≤ 1 - p := by linarith
+    positivity
+  have hb : 1 - p + p * Real.exp (-l) ≤ Real.exp (-(p * (l - l ^ 2 / 2))) := by
+    have h2 := exp_neg_le_one_sub_add_sq_div_two hl
+    have h3 := Real.add_one_le_exp (-(p * (l - l ^ 2 / 2)))
+    nlinarith
+  calc _ ≤ _ := hstep
+    _ ≤ Real.exp (l * m) * (Real.exp (-(p * (l - l ^ 2 / 2)))) ^ n := by
+        gcongr
+    _ = _ := by
+        rw [← Real.exp_nat_mul, ← Real.exp_add]
+        congr 1
+        ring
+
 end EJP.Lib.Probability

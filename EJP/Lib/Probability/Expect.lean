@@ -1,0 +1,149 @@
+module
+
+public import EJP.Lib.Probability.PMF
+public import Mathlib.Analysis.SpecialFunctions.Exp
+
+open scoped BigOperators ENNReal
+
+public section
+
+namespace EJP.Lib.Probability
+
+/-!
+# Finite expectations (generic library layer)
+
+Real-valued expectations under a `PMF` on a finite type, with the bind/pure rules and the
+exponential Markov (Chernoff) inequality used for supermartingale-style tail bounds.
+-/
+
+/-- The expectation of `f` under a `PMF` on a finite type. -/
+@[expose] noncomputable def expect {α : Type*} [Fintype α] (p : PMF α) (f : α → ℝ) : ℝ :=
+  ∑ a, (p a).toReal * f a
+
+theorem expect_pure {α : Type*} [Fintype α] [DecidableEq α] (a : α) (f : α → ℝ) :
+    expect (PMF.pure a) f = f a := by
+  unfold expect
+  rw [Finset.sum_eq_single a]
+  · simp [PMF.pure_apply]
+  · intro b _ hb
+    simp [PMF.pure_apply, hb]
+  · simp
+
+theorem expect_const {α : Type*} [Fintype α] (p : PMF α) (c : ℝ) :
+    expect p (fun _ => c) = c := by
+  unfold expect
+  rw [← Finset.sum_mul]
+  have := massOf_univ p
+  unfold massOf at this
+  rw [this, one_mul]
+
+theorem expect_mono {α : Type*} [Fintype α] (p : PMF α) {f g : α → ℝ} (h : ∀ a, f a ≤ g a) :
+    expect p f ≤ expect p g :=
+  Finset.sum_le_sum fun a _ => mul_le_mul_of_nonneg_left (h a) ENNReal.toReal_nonneg
+
+theorem expect_nonneg {α : Type*} [Fintype α] (p : PMF α) {f : α → ℝ} (h : ∀ a, 0 ≤ f a) :
+    0 ≤ expect p f :=
+  Finset.sum_nonneg fun a _ => mul_nonneg ENNReal.toReal_nonneg (h a)
+
+theorem expect_const_mul {α : Type*} [Fintype α] (p : PMF α) (c : ℝ) (f : α → ℝ) :
+    expect p (fun a => c * f a) = c * expect p f := by
+  unfold expect
+  rw [Finset.mul_sum]
+  exact Finset.sum_congr rfl fun a _ => by ring
+
+theorem expect_bind {α β : Type*} [Fintype α] [Fintype β] (p : PMF α) (K : α → PMF β)
+    (f : β → ℝ) :
+    expect (p.bind K) f = ∑ x : α, (p x).toReal * expect (K x) f := by
+  unfold expect
+  simp only [PMF.bind_apply]
+  calc
+    ∑ b : β, (∑' x : α, p x * K x b).toReal * f b
+        = ∑ b : β, ∑ x : α, (p x).toReal * ((K x b).toReal * f b) := by
+          apply Finset.sum_congr rfl
+          intro b _
+          rw [tsum_fintype (L := SummationFilter.unconditional α)]
+          rw [ENNReal.toReal_sum (fun x _ =>
+            ENNReal.mul_ne_top (PMF.apply_ne_top p x) (PMF.apply_ne_top (K x) b))]
+          rw [Finset.sum_mul]
+          apply Finset.sum_congr rfl
+          intro x _
+          rw [ENNReal.toReal_mul]
+          ring
+    _ = ∑ x : α, ∑ b : β, (p x).toReal * ((K x b).toReal * f b) := Finset.sum_comm
+    _ = ∑ x : α, (p x).toReal * ∑ b : β, (K x b).toReal * f b := by
+          apply Finset.sum_congr rfl
+          intro x _
+          rw [Finset.mul_sum]
+
+/-- Expectation after binding the uniform choice on a finite set with a kernel. -/
+theorem expect_uniformOfFinset_bind {α β : Type*} [DecidableEq α] [Fintype α] [Fintype β]
+    (s : Finset α) (hs : s.Nonempty) (K : α → PMF β) (f : β → ℝ) :
+    expect ((uniformOfFinset s hs).bind K) f = ∑ e ∈ s, (s.card : ℝ)⁻¹ * expect (K e) f := by
+  rw [expect_bind]
+  calc
+    ∑ x : α, ((uniformOfFinset s hs) x).toReal * expect (K x) f =
+        ∑ x ∈ s, ((uniformOfFinset s hs) x).toReal * expect (K x) f := by
+      symm
+      apply Finset.sum_subset (by simp)
+      intro x _ hxs
+      have hzero : (uniformOfFinset s hs x).toReal = 0 := by
+        simp [uniformOfFinset, hxs]
+      simp [hzero]
+    _ = ∑ e ∈ s, (s.card : ℝ)⁻¹ * expect (K e) f := by
+      apply Finset.sum_congr rfl
+      intro e he
+      rw [uniformOfFinset_apply]
+      simp [he]
+
+/-- Mass of an event is the expectation of its indicator. -/
+theorem massOf_filter_eq_expect {α : Type*} [Fintype α] (p : PMF α) (P : α → Prop)
+    [DecidablePred P] :
+    massOf p (Finset.univ.filter P) = expect p (fun a => if P a then 1 else 0) := by
+  unfold massOf expect
+  rw [Finset.sum_filter]
+  exact Finset.sum_congr rfl fun a _ => by split_ifs with h <;> simp [h]
+
+/-- Event masses are monotone for events ordered on the support. -/
+theorem massOf_filter_mono_support {α : Type*} [Fintype α] (p : PMF α) (P Q : α → Prop)
+    [DecidablePred P] [DecidablePred Q] (h : ∀ x ∈ p.support, P x → Q x) :
+    massOf p (Finset.univ.filter P) ≤ massOf p (Finset.univ.filter Q) := by
+  unfold massOf
+  rw [Finset.sum_filter, Finset.sum_filter]
+  apply Finset.sum_le_sum
+  intro x _
+  by_cases hx : x ∈ p.support
+  · by_cases hP : P x
+    · simp [hP, h x hx hP]
+    · simp only [hP, ↓reduceIte]
+      split_ifs <;> simp
+  · have : p x = 0 := by simpa [PMF.mem_support_iff] using hx
+    simp [this]
+
+/-- Exponential Markov inequality for a lower tail. -/
+theorem massOf_lt_le_exp_mul_expect {α : Type*} [Fintype α] (p : PMF α) (g : α → ℝ) (m l : ℝ)
+    (hl : 0 ≤ l) [DecidablePred fun a => g a < m] :
+    massOf p (Finset.univ.filter (fun a => g a < m)) ≤
+      Real.exp (l * m) * expect p (fun a => Real.exp (-(l * g a))) := by
+  rw [massOf_filter_eq_expect, ← expect_const_mul]
+  apply expect_mono
+  intro a
+  split_ifs with h
+  · have : 1 ≤ Real.exp (l * m) * Real.exp (-(l * g a)) := by
+      rw [← Real.exp_add]
+      apply Real.one_le_exp
+      nlinarith
+    linarith
+  · exact (mul_nonneg (Real.exp_pos _).le (Real.exp_pos _).le)
+
+/-- Markov's inequality for a nonnegatively valued function. -/
+theorem massOf_ge_le_expect_div {α : Type*} [Fintype α] (p : PMF α) (f : α → ℝ) (c : ℝ)
+    (hf : ∀ a, 0 ≤ f a) (hc : 0 < c) [DecidablePred fun a => c ≤ f a] :
+    massOf p (Finset.univ.filter (fun a => c ≤ f a)) ≤ expect p f / c := by
+  rw [le_div_iff₀ hc, mul_comm, massOf_filter_eq_expect, ← expect_const_mul]
+  apply expect_mono
+  intro a
+  split_ifs with h
+  · linarith
+  · simpa using hf a
+
+end EJP.Lib.Probability

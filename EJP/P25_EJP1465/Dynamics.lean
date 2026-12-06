@@ -395,6 +395,120 @@ theorem nonAbsorbed_tendsto_zero {N : ℕ} (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1)
   exact ∑ s ∈ Finset.univ.filter (fun s : State N => s.IsAbsorbed ∧ EventC s),
     terminalStatePMF q hq0 hq1 (State.balancedInit N) s
 
+/-- $\varepsilon$-consensus $C_N^\varepsilon$: minority count $Z^{\min} \le \varepsilon N$. -/
+@[expose] def EventCEps {N : ℕ} (ε : ℝ) (s : State N) : Prop :=
+  (s.zMin : ℝ) ≤ ε * (N : ℝ)
+
+/-- The absorbed states in $C_N^\varepsilon$. -/
+@[expose] noncomputable def absCEps (N : ℕ) (ε : ℝ) : Finset (State N) := by
+  classical
+  exact Finset.univ.filter (fun s : State N => s.IsAbsorbed ∧ EventCEps ε s)
+
+/-- Dense connected consensus $C_N \cap \{D^{\min}_\infty \ge \kappa N\}$ (Theorem 3.4). -/
+@[expose] def EventCDense {N : ℕ} (κ : ℝ) (s : State N) : Prop :=
+  EventC s ∧ κ * (N : ℝ) ≤ (s.minDegree : ℝ)
+
+/-- The absorbed states in dense connected consensus. -/
+@[expose] noncomputable def absCDense (N : ℕ) (κ : ℝ) : Finset (State N) := by
+  classical
+  exact Finset.univ.filter (fun s : State N => s.IsAbsorbed ∧ EventCDense κ s)
+
+/-- Probability of dense connected consensus in the terminal state, starting from the
+complete graph with initial opinion-1 set `ones`. -/
+@[expose] noncomputable def probCDense (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ones : Finset (Fin N)) (κ : ℝ) : ℝ :=
+  ∑ s ∈ absCDense N κ, terminalStatePMF q hq0 hq1 (State.completeInit N ones) s
+
+/-- Probability of $\varepsilon$-consensus $C_N^\varepsilon$ in the terminal state, starting
+from the complete graph with initial opinion-1 set `ones`. -/
+@[expose] noncomputable def probEpsConsensus (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ones : Finset (Fin N)) (ε : ℝ) : ℝ :=
+  ∑ s ∈ absCEps N ε, terminalStatePMF q hq0 hq1 (State.completeInit N ones) s
+
+/-- The chain's mass on absorbed $\varepsilon$-consensus states is below `probEpsConsensus`. -/
+theorem probEpsConsensus_ge_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ones : Finset (Fin N)) (ε : ℝ) (n : ℕ) :
+    EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.completeInit N ones) n)
+      (absCEps N ε) ≤
+    probEpsConsensus N q hq0 hq1 ones ε := by
+  classical
+  unfold probEpsConsensus
+  apply Finset.sum_le_sum
+  intro s _
+  let f : ℕ → ℝ := fun n => ((chainPMF q hq0 hq1 (State.completeInit N ones) n) s).toReal
+  have hbdd : BddAbove (f '' Set.univ) := by
+    refine ⟨1, ?_⟩
+    rintro y ⟨m, -, rfl⟩
+    have hle : EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.completeInit N ones) m) {s} ≤
+        EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.completeInit N ones) m) Finset.univ :=
+      EJP.Lib.Probability.massOf_le_massOf _ (by simp)
+    unfold f
+    unfold EJP.Lib.Probability.massOf at hle
+    simp at hle
+    have huniv := EJP.Lib.Probability.massOf_univ (chainPMF q hq0 hq1 (State.completeInit N ones) m)
+    unfold EJP.Lib.Probability.massOf at huniv
+    linarith
+  have hmem : f n ∈ f '' Set.univ := ⟨n, Set.mem_univ n, rfl⟩
+  change ((chainPMF q hq0 hq1 (State.completeInit N ones) n) s).toReal ≤ sSup (f '' Set.univ)
+  exact le_csSup hbdd hmem
+
+/-- `probEpsConsensus` is at most $1$. -/
+theorem probEpsConsensus_le_one {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ones : Finset (Fin N)) (ε : ℝ) :
+    probEpsConsensus N q hq0 hq1 ones ε ≤ 1 := by
+  classical
+  let s₀ := State.completeInit N ones
+  let f : State N → ℕ → ℝ := fun s n => ((chainPMF q hq0 hq1 s₀ n) s).toReal
+  have hmono : ∀ s : State N, s.IsAbsorbed → Monotone (f s) := by
+    intro s hs
+    refine monotone_nat_of_le_succ ?_
+    intro n
+    have hm := EJP.Lib.Probability.massOf_mono_of_fixed (stepPMF q hq0 hq1)
+      ({s} : Finset (State N))
+      (by intro a ha; simp at ha; subst a; exact stepPMF_fixed_of_absorbed q hq0 hq1 s hs)
+      s₀ n
+    unfold EJP.Lib.Probability.massOf at hm
+    simp at hm
+    simpa [chainPMF, f] using hm
+  have hbdd : ∀ s : State N, BddAbove (Set.range (f s)) := by
+    intro s
+    refine ⟨1, ?_⟩
+    rintro y ⟨n, rfl⟩
+    have hle := EJP.Lib.Probability.massOf_le_massOf
+      (chainPMF q hq0 hq1 s₀ n) (by simp : ({s} : Finset (State N)) ⊆ Finset.univ)
+    unfold EJP.Lib.Probability.massOf at hle
+    simp at hle
+    have huniv := EJP.Lib.Probability.massOf_univ (chainPMF q hq0 hq1 s₀ n)
+    unfold EJP.Lib.Probability.massOf at huniv
+    linarith
+  have htend : ∀ s ∈ absCEps N ε,
+      Filter.Tendsto (f s) Filter.atTop (nhds (terminalStatePMF q hq0 hq1 s₀ s)) := by
+    intro s hs
+    have habs : s.IsAbsorbed := (by simpa [absCEps] using hs : s.IsAbsorbed ∧ EventCEps ε s).1
+    apply tendsto_atTop_isLUB (hmono s habs)
+    simpa [terminalStatePMF, f] using (isLUB_csSup (Set.range_nonempty (f s)) (hbdd s))
+  have htend_sum : Filter.Tendsto (fun n : ℕ => ∑ s ∈ absCEps N ε, f s n) Filter.atTop
+      (nhds (∑ s ∈ absCEps N ε, terminalStatePMF q hq0 hq1 s₀ s)) := by
+    have hsubset : ∀ t : Finset (State N), t ⊆ absCEps N ε →
+        Filter.Tendsto (fun n : ℕ => ∑ s ∈ t, f s n) Filter.atTop
+          (nhds (∑ s ∈ t, terminalStatePMF q hq0 hq1 s₀ s)) := by
+      intro t ht
+      induction t using Finset.induction_on with
+      | empty => simp
+      | @insert a t ha ih =>
+        simp only [Finset.sum_insert ha]
+        exact (htend a (ht (Finset.mem_insert_self a t))).add
+          (ih (Finset.Subset.trans (Finset.subset_insert a t) ht))
+    exact hsubset (absCEps N ε) Finset.Subset.rfl
+  have hle_one : ∀ n : ℕ, ∑ s ∈ absCEps N ε, f s n ≤ 1 := by
+    intro n
+    have hle := EJP.Lib.Probability.massOf_le_massOf
+      (chainPMF q hq0 hq1 s₀ n) (Finset.subset_univ (absCEps N ε))
+    have huniv := EJP.Lib.Probability.massOf_univ (chainPMF q hq0 hq1 s₀ n)
+    unfold EJP.Lib.Probability.massOf at hle huniv
+    simpa [f] using le_trans hle (le_of_eq huniv)
+  exact le_of_tendsto htend_sum (Filter.Eventually.of_forall hle_one)
+
 /-- The chain's mass on absorbed $A_N$ states is below the terminal probability. -/
 theorem probA_ge_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ) :
     EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n)

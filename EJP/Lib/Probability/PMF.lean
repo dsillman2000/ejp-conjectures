@@ -261,7 +261,7 @@ the absorbed mass at `a` over the chain. -/
   ) (by intro a ha; simp [ha])
 
 private theorem sum_inv_card_eq_one {α : Type*} (s : Finset α) (hs : s.Nonempty) :
-    (∑ e ∈ s, (s.card : ℝ)⁻¹) = 1 := by
+    (∑ _e ∈ s, (s.card : ℝ)⁻¹) = 1 := by
   rw [Finset.sum_const, nsmul_eq_mul]
   have h0 : (s.card : ℝ) ≠ 0 := by exact_mod_cast hs.card_pos.ne'
   exact mul_inv_cancel₀ h0
