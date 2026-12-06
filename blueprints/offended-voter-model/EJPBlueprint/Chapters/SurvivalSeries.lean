@@ -20,7 +20,7 @@ Survival series.
 
 :::definition "ovmodel_S" (parent := "series") (lean := "EJP.P25_EJP1465.S")
 The intended survival function of Theorem 3.1 and the corrected Conjecture 4.2 is
-$$`S(x) = \frac4\pi\sum_{j\ge0}\frac{(-1)^j}{2j+1}e^{-\frac{\pi^2}{2}(2j+1)^2x}.`$$
+$$`S(x) = \frac4\pi\sum_{j\ge0}\frac{(-1)^j}{2j+1}e^{-\frac{\pi^2}{2}(2j+1)^2x}.`
 Only odd Dirichlet modes survive at the midpoint.
 :::
 

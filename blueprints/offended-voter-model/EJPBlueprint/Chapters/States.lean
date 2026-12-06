@@ -29,7 +29,7 @@ A state on $`\Lambda_N = \{1,\dots,N\}` consists of the set $`Z` of vertices hol
 
 :::definition "ovmodel_zmin" (parent := "states") (lean := "EJP.P25_EJP1465.State.zMin")
 The minority count is
-$$`Z^{\min}_n = \min(Z_n, N - Z_n),`$$
+$$`Z^{\min}_n = \min(Z_n, N - Z_n),`
 where $`Z_n = |Z \cap \Lambda_N|` is the number of vertices holding opinion 1.
 :::
 
