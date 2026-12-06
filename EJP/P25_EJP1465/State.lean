@@ -49,6 +49,24 @@ structure State (N : ℕ) where
   loopless : ∀ e ∈ edges, ¬ e.IsDiag
   deriving DecidableEq
 
+/-- A state is determined by its two finite fields; the loopless proof is a proposition. -/
+instance (N : ℕ) : Finite (State N) := by
+  let f : State N → Finset (Fin N) × Finset (Sym2 (Fin N)) := fun s => (s.ones, s.edges)
+  exact Finite.of_injective f (by
+    intro a b h
+    cases a with
+    | mk ao ae al =>
+      cases b with
+      | mk bo be bl =>
+        simp [f] at h
+        rcases h with ⟨h1, h2⟩
+        subst bo
+        subst be
+        rfl)
+
+/-- A finite enumeration of the states. -/
+noncomputable instance (N : ℕ) : Fintype (State N) := Fintype.ofFinite (State N)
+
 namespace State
 
 variable {N : ℕ}
@@ -97,6 +115,35 @@ vertices share one opinion (consensus). -/
 @[expose] def completeEdges (N : ℕ) : Finset (Sym2 (Fin N)) :=
   Finset.univ.filter (fun e => ¬ e.IsDiag)
 
+/-- The complete graph has $`\binom N2`$ edges. -/
+theorem completeEdges_card (N : ℕ) : (completeEdges N).card = Nat.choose N 2 := by
+  unfold completeEdges
+  have hdiagset : (Finset.univ.filter (fun e : Sym2 (Fin N) => e.IsDiag)) =
+      Finset.univ.image Sym2.diag := by
+    ext e
+    constructor
+    · intro he
+      have hdiag : e.IsDiag := (Finset.mem_filter.mp he).2
+      exact Finset.mem_image.mpr ⟨e.diagElem hdiag, by simp, Sym2.diag_diagElem hdiag⟩
+    · intro he
+      rcases Finset.mem_image.mp he with ⟨a, ha, rfl⟩
+      simp [Sym2.diag_isDiag]
+  have hcarddiag : (Finset.univ.filter (fun e : Sym2 (Fin N) => e.IsDiag)).card = N := by
+    rw [hdiagset, Finset.card_image_of_injective _ Sym2.diag_injective]
+    simp
+  have hall := Finset.card_filter_add_card_filter_not
+    (s := (Finset.univ : Finset (Sym2 (Fin N)))) (fun e => e.IsDiag)
+  have hcardall : Fintype.card (Sym2 (Fin N)) = Nat.choose (N + 1) 2 := by
+    rw [← Finset.card_univ]
+    rw [← show (Finset.univ.sym2 : Finset (Sym2 (Fin N))) = Finset.univ by ext z; simp]
+    rw [Finset.card_sym2]
+    simp
+  rw [hcarddiag] at hall
+  rw [Finset.card_univ, hcardall] at hall
+  rw [Nat.choose_succ_succ] at hall
+  simp at hall
+  omega
+
 /-- Initial state: complete graph $E_N$ on $\Lambda_N$ with a balanced start, $\lfloor N/2
 \rfloor$ vertices holding opinion 1 (those with index $< N/2$). -/
 @[expose] def balancedInit (N : ℕ) : State N where
@@ -124,6 +171,44 @@ unchanged. -/
   ones := s.ones
   edges := s.edges.erase e
   loopless e' he' := s.loopless e' (Finset.mem_of_mem_erase he')
+
+/-- Deleting an edge that is present decreases the edge count by one. -/
+theorem edges_card_deleteEdge (s : State N) {e : Sym2 (Fin N)} (he : e ∈ s.edges) :
+    (s.deleteEdge e).edges.card = s.edges.card - 1 := by
+  unfold deleteEdge
+  rw [Finset.card_erase_of_mem he]
+
+/-- Adopting opinion 1 on a discordant edge increases $Z$ by exactly one. -/
+theorem zCount_adoptOne (s : State N) {e : Sym2 (Fin N)} (he : s.isDiscordant e = true) :
+    (s.adoptOne e).zCount = s.zCount + 1 := by
+  revert he
+  refine Sym2.ind ?_ e
+  intro u v he
+  simp only [isDiscordant_mk] at he
+  by_cases hu : u ∈ s.ones <;> by_cases hv : v ∈ s.ones <;> simp [hu, hv] at he ⊢
+  · unfold adoptOne zCount
+    rw [Sym2.toFinset_mk_eq]
+    simp [hu, hv]
+  · unfold adoptOne zCount
+    rw [Sym2.toFinset_mk_eq]
+    simp [hu, hv]
+
+/-- Adopting opinion 0 on a discordant edge decreases $Z$ by exactly one. -/
+theorem zCount_adoptZero (s : State N) {e : Sym2 (Fin N)} (he : s.isDiscordant e = true) :
+    (s.adoptZero e).zCount = s.zCount - 1 := by
+  revert he
+  refine Sym2.ind ?_ e
+  intro u v he
+  simp only [isDiscordant_mk] at he
+  by_cases hu : u ∈ s.ones <;> by_cases hv : v ∈ s.ones <;> simp [hu, hv] at he ⊢
+  · unfold adoptZero zCount
+    rw [Sym2.toFinset_mk_eq]
+    rw [Finset.card_sdiff]
+    simp [hu, hv]
+  · unfold adoptZero zCount
+    rw [Sym2.toFinset_mk_eq]
+    rw [Finset.card_sdiff]
+    simp [hu, hv]
 
 end State
 

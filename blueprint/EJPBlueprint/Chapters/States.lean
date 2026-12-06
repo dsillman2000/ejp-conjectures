@@ -4,6 +4,8 @@ import VersoBlueprint
 import EJP.Lib.FinGraph.Cut
 import EJP.P25_EJP1465.State
 import EJP.P25_EJP1465.Events
+import EJP.Lib.Probability.PMF
+import EJP.P25_EJP1465.Dynamics
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -63,4 +65,53 @@ The events $`A_N`, $`B_N`, $`C_N` are pairwise disjoint.
 
 :::proof "ovmodel_disjoint"
 They differ in $`Z^{\min}` being positive or zero, or in connectivity.
+:::
+
+
+:::group "dynamics"
+Finite-state dynamics and absorption of the offended voter chain.
+:::
+
+:::definition "ejp_lib_iterateKernel" (parent := "dynamics") (lean := "EJP.Lib.Probability.iterateKernel")
+The `n`-fold iterate of a finite `PMF` kernel, used to describe the chain after $`n` steps.
+:::
+
+:::theorem "ejp_lib_prob_not_absorbed_tendsto_zero" (parent := "dynamics") (lean := "EJP.Lib.Probability.prob_not_absorbed_tendsto_zero")
+{uses "ejp_lib_iterateKernel"}[] If every non-absorbed state has uniformly positive one-step chance of absorption, the non-absorbed mass decays to zero geometrically.
+:::
+
+:::proof "ejp_lib_prob_not_absorbed_tendsto_zero"
+Condition on the state at each step; the absorbed mass grows by at least $`r` times the non-absorbed mass, giving a geometric bound.
+:::
+
+:::definition "ovmodel_stepPMF" (parent := "dynamics") (lean := "EJP.P25_EJP1465.stepPMF")
+One step of the offended voter chain: on a discordant edge, vote with probability $`q/2` for each opinion or delete the edge with probability $`1-q`.
+:::
+
+:::theorem "ovmodel_nonAbsorbed_tendsto_zero" (parent := "dynamics") (lean := "EJP.P25_EJP1465.nonAbsorbed_tendsto_zero")
+{uses "ejp_lib_prob_not_absorbed_tendsto_zero"}[] {uses "ovmodel_stepPMF"}[] For $`0<q<1`, the probability that the chain has not yet absorbed tends to zero.
+:::
+
+:::proof "ovmodel_nonAbsorbed_tendsto_zero"
+Every deletion lowers the edge count by one; within $`\binom N2+1` steps a full deletion sequence absorbs with probability $`(1-q)^{\binom N2+1}>0`. Apply the generic geometric decay lemma to this macro step.
+:::
+
+:::definition "ovmodel_probA" (parent := "dynamics") (lean := "EJP.P25_EJP1465.probA")
+The terminal probability of segregation $`A_N`, as a finite sum of limiting masses at absorbed states.
+:::
+
+:::theorem "ovmodel_probA_ge_chain" (parent := "dynamics") (lean := "EJP.P25_EJP1465.probA_ge_chain")
+{uses "ovmodel_probA"}[] {uses "ovmodel_stepPMF"}[] The chain's mass on absorbed $`A_N` states at any finite time is at most $`P(A_N)`.
+:::
+
+:::proof "ovmodel_probA_ge_chain"
+Absorbed states are fixed, so their mass is monotone and bounded by its supremum.
+:::
+
+:::theorem "ovmodel_prob_partition" (parent := "dynamics") (lean := "EJP.P25_EJP1465.prob_partition")
+{uses "ovmodel_probA"}[] {uses "ovmodel_nonAbsorbed_tendsto_zero"}[] The terminal probabilities satisfy $`P(A_N)+P(B_N)+P(C_N)=1`.
+:::
+
+:::proof "ovmodel_prob_partition"
+The three final-event classes partition the absorbed states; take limits of the finite sums using monotone convergence and the vanishing non-absorbed mass.
 :::
