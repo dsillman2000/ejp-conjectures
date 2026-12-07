@@ -1,0 +1,23 @@
+scripts/blueprint-export.sh
+  s_b96c274eff972a::t_793767d120926b 1-144
+Makefile
+  s_b96c274eff972a::t_3d05f2964429e9 40-45
+  s_b96c274eff972a::t_37b896acd28147 17,19,24
+  s_b96c274eff972a::t_b36747faa2727f 8,11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b8f2be7390acd114986ccefd2ff35098b352f57",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "subq-savant-1.4-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
