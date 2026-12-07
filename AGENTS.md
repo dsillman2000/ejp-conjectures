@@ -18,6 +18,7 @@ Lean 4.36 + mathlib formalization of Eichhorn–Hermann–Seiler, *The offended 
 - In Lean **doc comments**, math is `$A_N$`, `$Z^{\min}_n$` (dollar-delimited). In **blueprint prose** (`.lean` under `blueprint/`), math is ``$`A_N` `` (dollar + backtick). Using the wrong form renders raw backslashes.
 - Blueprint node labels use the article-specific `ovmodel_` prefix; reserve generic `ejp_lib_*`-style names for Lib-only nodes. Group descriptions are plain-text tooltips: no LaTeX there.
 - The published `(j+1)^2` exponent is a typo; keep printed `b` and corrected `S` distinct. Never assert a proof of Conjectures 4.1/4.2; mark them `OPEN_CONJECTURE` if stated.
+- `EJP/P25_EJP1465/Conjectures.lean` only *states* Conjectures 4.1 and 4.2 (corrected) as `Prop`-valued definitions and proves the reduction to `1 - S(q/(2(1-q))) ≤ liminf probC`; it contains no axioms or `sorry`s and is imported at the root. Never add axioms there.
 
 ## Keeping the blueprint in sync with the Lean proofs
 

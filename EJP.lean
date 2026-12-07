@@ -18,3 +18,4 @@ import EJP.Lib.Probability.Expect
 import EJP.Lib.FinGraph.MinDegree
 import EJP.P25_EJP1465.Delayed
 import EJP.P25_EJP1465.DenseConsensus
+import EJP.P25_EJP1465.Conjectures

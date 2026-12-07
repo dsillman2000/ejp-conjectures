@@ -19,14 +19,15 @@ printed Conjecture 4.2 (with the printed series $b$) is false at $q=1/2$. No con
 assumed here; the open conjectures live in a separate module that nothing imports.
 -/
 
-/-- Chebyshev bound for the deletion count: the lower binomial tail below $\binom{2M}{2}$ is
-$O(1/M^2)$ when the number of trials is $\lfloor 4M^2x\rfloor$ with $x$ above the critical value. -/
-theorem tendsto_binom_tail_zero (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {x : ℝ}
+/-- Chebyshev bound for the deletion count at arbitrary `N`: the lower binomial tail below
+`choose N 2` is `O(1/N^2)` when the number of trials is `⌊N^2 x⌋` with `x` above the critical
+value `1/(2(1-q))`. -/
+theorem tendsto_binom_tail_zero_all_N (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {x : ℝ}
     (hx : 1 / (2 * (1 - q)) < x) :
     ∃ B : ℕ → ℝ, Tendsto B atTop (𝓝 0) ∧
-      ∀ᶠ M : ℕ in atTop,
-        (∑ k ∈ Finset.range (Nat.choose (2 * M) 2),
-          EJP.Lib.Probability.binomProb ⌊((2 * M : ℕ) : ℝ) ^ 2 * x⌋₊ (1 - q) k) ≤ B M := by
+      ∀ᶠ N : ℕ in atTop,
+        (∑ k ∈ Finset.range (Nat.choose N 2),
+          EJP.Lib.Probability.binomProb ⌊(N : ℝ) ^ 2 * x⌋₊ (1 - q) k) ≤ B N := by
   have h1q : 0 < 1 - q := by linarith
   set e : ℝ := 4 * (1 - q) * (x - 1 / (2 * (1 - q))) with he
   have hepos : 0 < e := by
@@ -35,65 +36,91 @@ theorem tendsto_binom_tail_zero (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {x : ℝ}
   have he' : e = 4 * (1 - q) * x - 2 := by
     rw [he]; field_simp; ring
   have hxpos : 0 < x := lt_trans (by positivity) hx
-  refine ⟨fun M => 16 * x / (e ^ 2 * (M : ℝ) ^ 2), ?_, ?_⟩
-  · have h2 : Tendsto (fun M : ℕ => (e ^ 2) * (M : ℝ) ^ 2) atTop atTop :=
+  refine ⟨fun N => 64 * x / (e ^ 2 * (N : ℝ) ^ 2), ?_, ?_⟩
+  · have h2 : Tendsto (fun N : ℕ => (e ^ 2) * (N : ℝ) ^ 2) atTop atTop :=
       Tendsto.const_mul_atTop (by positivity)
         (tendsto_pow_atTop (two_ne_zero) |>.comp tendsto_natCast_atTop_atTop)
     exact tendsto_const_nhds.div_atTop h2
   · filter_upwards [eventually_ge_atTop 1,
-      eventually_ge_atTop (⌈2 / e⌉₊ + 1)] with M hM1 hM2
-    have hMr : (1 : ℝ) ≤ M := by exact_mod_cast hM1
-    have hMe : 2 / e ≤ (M : ℝ) := by
-      have : (⌈2 / e⌉₊ : ℝ) + 1 ≤ M := by exact_mod_cast hM2
-      linarith [Nat.le_ceil (2 / e)]
-    have hM2e : 2 ≤ e * (M : ℝ) ^ 2 := by
-      have : 2 ≤ e * M := by
-        calc 2 = e * (2 / e) := by field_simp
-          _ ≤ e * M := by gcongr
+      eventually_ge_atTop (⌈8 * (1 - q) / e⌉₊ + 1)] with N hN1 hN2
+    have hNr : (1 : ℝ) ≤ N := by exact_mod_cast hN1
+    have hNe : 8 * (1 - q) / e ≤ (N : ℝ) := by
+      have h' : ((⌈8 * (1 - q) / e⌉₊ : ℝ) + 1) ≤ (N : ℝ) := by exact_mod_cast hN2
+      linarith [Nat.le_ceil (8 * (1 - q) / e)]
+    have hN2e : 8 * (1 - q) ≤ e * (N : ℝ) ^ 2 := by
+      have hmul : 8 * (1 - q) ≤ e * (N : ℝ) := by
+        simpa [mul_comm] using (div_le_iff₀ hepos).mp hNe
+      have hmono : e * 1 ≤ e * (N : ℝ) := mul_le_mul_of_nonneg_left hNr hepos.le
       nlinarith
-    set n := ⌊((2 * M : ℕ) : ℝ) ^ 2 * x⌋₊ with hn
-    have hcast : ((2 * M : ℕ) : ℝ) ^ 2 * x = 4 * (M : ℝ) ^ 2 * x := by push_cast; ring
-    have hnle : (n : ℝ) ≤ 4 * (M : ℝ) ^ 2 * x := by
-      rw [← hcast]; exact Nat.floor_le (by positivity)
-    have hnge : 4 * (M : ℝ) ^ 2 * x - 1 ≤ n := by
-      rw [← hcast]; linarith [Nat.lt_floor_add_one (((2 * M : ℕ) : ℝ) ^ 2 * x)]
-    have hm : ((Nat.choose (2 * M) 2 : ℕ) : ℝ) ≤ 2 * (M : ℝ) ^ 2 := by
-      have h := Nat.div_mul_le_self ((2 * M) * (2 * M - 1)) 2
+    set n := ⌊(N : ℝ) ^ 2 * x⌋₊ with hn
+    have hnle : (n : ℝ) ≤ (N : ℝ) ^ 2 * x := Nat.floor_le (by positivity)
+    have hnge : (N : ℝ) ^ 2 * x - 1 ≤ n := by
+      linarith [Nat.lt_floor_add_one ((N : ℝ) ^ 2 * x)]
+    have hm : ((Nat.choose N 2 : ℕ) : ℝ) ≤ (N : ℝ) ^ 2 / 2 := by
+      have h := Nat.div_mul_le_self (N * (N - 1)) 2
       rw [← Nat.choose_two_right] at h
-      have h' : Nat.choose (2 * M) 2 * 2 ≤ (2 * M) * (2 * M) :=
+      have h' : Nat.choose N 2 * 2 ≤ N * N :=
         h.trans (Nat.mul_le_mul_left _ (Nat.sub_le _ _))
-      have : ((Nat.choose (2 * M) 2 : ℕ) : ℝ) * 2 ≤ (2 * M) * (2 * M) := by exact_mod_cast h'
+      have : ((Nat.choose N 2 : ℕ) : ℝ) * 2 ≤ (N : ℝ) * N := by exact_mod_cast h'
       nlinarith
-    have hmean : (e / 2) * (M : ℝ) ^ 2 ≤ (n : ℝ) * (1 - q) - (Nat.choose (2 * M) 2 : ℕ) := by
-      have : (n : ℝ) * (1 - q) ≥ (4 * (M : ℝ) ^ 2 * x - 1) * (1 - q) := by gcongr
-      have h3 : (4 * (M : ℝ) ^ 2 * x - 1) * (1 - q) = (M : ℝ) ^ 2 * (e + 2) - (1 - q) := by
-        rw [he']; ring
+    have hmean : e / 4 * (N : ℝ) ^ 2 - (1 - q) ≤
+        (n : ℝ) * (1 - q) - (Nat.choose N 2 : ℕ) := by
+      have hxq : x * (1 - q) = e / 4 + 1 / 2 := by rw [he']; ring
+      have h1 : ((N : ℝ) ^ 2 * x - 1) * (1 - q) =
+          (N : ℝ) ^ 2 * (e / 4 + 1 / 2) - (1 - q) := by
+        rw [show ((N : ℝ) ^ 2 * x - 1) * (1 - q) =
+            (N : ℝ) ^ 2 * (x * (1 - q)) - (1 - q) by ring, hxq]
+      have h2 : ((N : ℝ) ^ 2 * x - 1) * (1 - q) ≤ (n : ℝ) * (1 - q) :=
+        mul_le_mul_of_nonneg_right hnge h1q.le
       nlinarith
-    have hmpos : ((Nat.choose (2 * M) 2 : ℕ) : ℝ) < (n : ℝ) * (1 - q) := by
-      have : 0 < (e / 2) * (M : ℝ) ^ 2 := by positivity
+    have hgap : (e / 8) * (N : ℝ) ^ 2 ≤
+        (n : ℝ) * (1 - q) - (Nat.choose N 2 : ℕ) := by
+      have h1 : (e / 8) * (N : ℝ) ^ 2 ≤ e / 4 * (N : ℝ) ^ 2 - (1 - q) := by nlinarith
       linarith
-    refine (EJP.Lib.Probability.binom_lower_tail_le n (1 - q) h1q.le (by linarith) _ hmpos).trans ?_
-    have hnum : (n : ℝ) * (1 - q) * (1 - (1 - q)) ≤ 4 * (M : ℝ) ^ 2 * x := by
+    have hmpos : ((Nat.choose N 2 : ℕ) : ℝ) < (n : ℝ) * (1 - q) := by
+      have hpos : 0 < (e / 8) * (N : ℝ) ^ 2 := by positivity
+      linarith
+    refine (EJP.Lib.Probability.binom_lower_tail_le n (1 - q) h1q.le (by linarith) _
+      hmpos).trans ?_
+    have hnum : (n : ℝ) * (1 - q) * (1 - (1 - q)) ≤ (N : ℝ) ^ 2 * x := by
       have hpq : (1 - q) * (1 - (1 - q)) ≤ 1 := by nlinarith
       calc (n : ℝ) * (1 - q) * (1 - (1 - q)) = n * ((1 - q) * (1 - (1 - q))) := by ring
         _ ≤ n * 1 := by gcongr
         _ ≤ _ := by linarith
-    have hden : (e / 2 * (M : ℝ) ^ 2) ^ 2 ≤ ((n : ℝ) * (1 - q) - (Nat.choose (2 * M) 2 : ℕ)) ^ 2 := by
+    have hden : ((e / 8) * (N : ℝ) ^ 2) ^ 2 ≤
+        ((n : ℝ) * (1 - q) - (Nat.choose N 2 : ℕ)) ^ 2 := by
       gcongr
-    have hdpos : 0 < (e / 2 * (M : ℝ) ^ 2) ^ 2 := by positivity
-    calc (n : ℝ) * (1 - q) * (1 - (1 - q)) / (((n : ℝ) * (1 - q) - (Nat.choose (2 * M) 2 : ℕ)) ^ 2)
-        ≤ (4 * (M : ℝ) ^ 2 * x) / ((e / 2 * (M : ℝ) ^ 2) ^ 2) := by
+    have hdpos : 0 < ((e / 8) * (N : ℝ) ^ 2) ^ 2 := by positivity
+    calc (n : ℝ) * (1 - q) * (1 - (1 - q)) /
+          (((n : ℝ) * (1 - q) - (Nat.choose N 2 : ℕ)) ^ 2)
+        ≤ ((N : ℝ) ^ 2 * x) / (((e / 8) * (N : ℝ) ^ 2) ^ 2) := by
           apply div_le_div₀ (by positivity) hnum hdpos hden
-      _ = 16 * x / (e ^ 2 * (M : ℝ) ^ 2) := by
-          have : (M : ℝ) ≠ 0 := by positivity
+      _ = 64 * x / (e ^ 2 * (N : ℝ) ^ 2) := by
+          have hNne : (N : ℝ) ≠ 0 := by positivity
           field_simp
           ring
 
-/-- **Theorem 3.1 (even-$N$ form).** For $x_0=q/(2(1-q))$ and every $\varepsilon>0$, eventually
-$S(x_0)-\varepsilon\le P(A_{2M})$. -/
-theorem theorem_3_1_eventually_ge (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ M : ℕ in Filter.atTop,
-      S (q / (2 * (1 - q))) - ε ≤ probA (2 * M) q hq0.le hq1.le := by
+/-- Chebyshev bound for the deletion count: the lower binomial tail below $\binom{2M}{2}$ is
+$O(1/M^2)$ when the number of trials is $\lfloor 4M^2x\rfloor$ with $x$ above the critical value. -/
+theorem tendsto_binom_tail_zero (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {x : ℝ}
+    (hx : 1 / (2 * (1 - q)) < x) :
+    ∃ B : ℕ → ℝ, Tendsto B atTop (𝓝 0) ∧
+      ∀ᶠ M : ℕ in atTop,
+        (∑ k ∈ Finset.range (Nat.choose (2 * M) 2),
+          EJP.Lib.Probability.binomProb ⌊((2 * M : ℕ) : ℝ) ^ 2 * x⌋₊ (1 - q) k) ≤ B M := by
+  obtain ⟨B, hB0, hBle⟩ := tendsto_binom_tail_zero_all_N q hq0 hq1 hx
+  have h2M : Tendsto (fun M : ℕ => 2 * M) atTop atTop := by
+    rw [tendsto_atTop_atTop]
+    intro b
+    exact ⟨b, fun n hn => by omega⟩
+  exact ⟨fun M => B (2 * M), hB0.comp h2M, h2M.eventually hBle⟩
+
+/-- **Theorem 3.1 (all-`N` form).** For $x_0=q/(2(1-q))$ and every $\varepsilon>0$, eventually
+$S(x_0)-\varepsilon\le P(A_N)$, for every $N$ (both parities). -/
+theorem theorem_3_1_eventually_ge_all_N (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      S (q / (2 * (1 - q))) - ε ≤ probA N q hq0.le hq1.le := by
   have h1q : 0 < 1 - q := by linarith
   set x0 : ℝ := q / (2 * (1 - q)) with hx0
   have hx0pos : 0 < x0 := by positivity
@@ -115,34 +142,67 @@ theorem theorem_3_1_eventually_ge (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {ε : �
     have : x0 * 1 < y := by rw [hy]; linarith
     have e1 : 1 / (2 * (1 - q)) * q = x0 := by rw [hx0]; field_simp
     linarith
-  have hlim := tendsto_survProb_midpoint_S q x1 hq0 hq1 hx1pos
+  have hlim := tendsto_survProb_midpoint_S_all_N q x1 hq0 hq1 hx1pos
   have hqx : q * x1 = y := by rw [hx1]; field_simp
   rw [hqx] at hlim
-  obtain ⟨B, hB0, hBle⟩ := tendsto_binom_tail_zero q hq0 hq1 hcrit
-  have ev1 : ∀ᶠ M : ℕ in atTop,
-      S y - ε / 4 < EJP.Lib.RandomWalk.survProb (2 * M) (1 - q) ⌊((2 * M : ℕ) : ℝ) ^ 2 * x1⌋₊ M :=
+  obtain ⟨B, hB0, hBle⟩ := tendsto_binom_tail_zero_all_N q hq0 hq1 hcrit
+  have ev1 : ∀ᶠ N : ℕ in atTop,
+      S y - ε / 4 < EJP.Lib.RandomWalk.survProb N (1 - q) ⌊(N : ℝ) ^ 2 * x1⌋₊ (N / 2) :=
     hlim.eventually (lt_mem_nhds (by linarith))
-  have ev2 : ∀ᶠ M : ℕ in atTop, B M < ε / 4 := hB0.eventually (gt_mem_nhds (by positivity))
-  filter_upwards [ev1, ev2, hBle] with M h1 h2 h3
-  have hlow := probA_ge_survProb_sub_binom (N := 2 * M) q hq0.le hq1.le
-    ⌊((2 * M : ℕ) : ℝ) ^ 2 * x1⌋₊
-  have hhalf : 2 * M / 2 = M := by omega
-  rw [hhalf] at hlow
+  have ev2 : ∀ᶠ N : ℕ in atTop, B N < ε / 4 := hB0.eventually (gt_mem_nhds (by positivity))
+  filter_upwards [ev1, ev2, hBle] with N h1 h2 h3
+  have hlow := probA_ge_survProb_sub_binom (N := N) q hq0.le hq1.le
+    ⌊(N : ℝ) ^ 2 * x1⌋₊
   linarith
+
+/-- **Theorem 3.1 (even-`N` form).** For $x_0=q/(2(1-q))$ and every $\varepsilon>0$, eventually
+$S(x_0)-\varepsilon\le P(A_{2M})$. -/
+theorem theorem_3_1_eventually_ge (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ M : ℕ in Filter.atTop,
+      S (q / (2 * (1 - q))) - ε ≤ probA (2 * M) q hq0.le hq1.le := by
+  have h2M : Filter.Tendsto (fun M : ℕ => 2 * M) Filter.atTop Filter.atTop := by
+    rw [Filter.tendsto_atTop_atTop]
+    intro b
+    exact ⟨b, fun n hn => by omega⟩
+  exact h2M.eventually (theorem_3_1_eventually_ge_all_N q hq0 hq1 hε)
+
+/-- The segregation probability is nonnegative. -/
+theorem probA_nonneg (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    0 ≤ probA N q hq0 hq1 := by
+  unfold probA
+  refine Finset.sum_nonneg fun _ _ => ?_
+  unfold terminalStatePMF
+  exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
+
+/-- The disconnected-consensus probability is nonnegative. -/
+theorem probB_nonneg (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    0 ≤ probB N q hq0 hq1 := by
+  unfold probB
+  refine Finset.sum_nonneg fun _ _ => ?_
+  unfold terminalStatePMF
+  exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
+
+/-- The connected-consensus probability is nonnegative. -/
+theorem probC_nonneg (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    0 ≤ probC N q hq0 hq1 := by
+  unfold probC
+  refine Finset.sum_nonneg fun _ _ => ?_
+  unfold terminalStatePMF
+  exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
 
 theorem probA_le_one (N : ℕ) (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) :
     probA N q hq0.le hq1.le ≤ 1 := by
   have h := prob_partition (N := N) q hq0 hq1
-  have hB : 0 ≤ probB N q hq0.le hq1.le := by
-    unfold probB
-    refine Finset.sum_nonneg fun _ _ => ?_
-    unfold terminalStatePMF
-    exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
-  have hC : 0 ≤ probC N q hq0.le hq1.le := by
-    unfold probC
-    refine Finset.sum_nonneg fun _ _ => ?_
-    unfold terminalStatePMF
-    exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
+  have hB := probB_nonneg N q hq0.le hq1.le
+  have hC := probC_nonneg N q hq0.le hq1.le
+  linarith
+
+/-- The connected-consensus probability is at most one. -/
+theorem probC_le_one (N : ℕ) (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) :
+    probC N q hq0.le hq1.le ≤ 1 := by
+  have h := prob_partition (N := N) q hq0 hq1
+  have hA := probA_nonneg N q hq0.le hq1.le
+  have hB := probB_nonneg N q hq0.le hq1.le
   linarith
 
 /-- **Theorem 3.1 (even-$N$ liminf form).** $S(q/(2(1-q)))\le\liminf_M P(A_{2M})$. -/
@@ -153,6 +213,17 @@ theorem theorem_3_1 (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) :
   have hev := theorem_3_1_eventually_ge q hq0 hq1 hε
   have hbdd : IsBoundedUnder (· ≤ ·) atTop (fun M : ℕ => probA (2 * M) q hq0.le hq1.le) :=
     isBoundedUnder_of ⟨1, fun M : ℕ => probA_le_one (2 * M) q hq0 hq1⟩
+  have := le_liminf_of_le hbdd.isCoboundedUnder_ge hev
+  linarith
+
+/-- **Theorem 3.1 (all-`N` liminf form).** $S(q/(2(1-q)))\le\liminf_N P(A_N)$. -/
+theorem theorem_3_1_all_N (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) :
+    S (q / (2 * (1 - q))) ≤
+      Filter.liminf (fun N : ℕ => probA N q hq0.le hq1.le) Filter.atTop := by
+  refine le_of_forall_pos_le_add fun ε hε => ?_
+  have hev := theorem_3_1_eventually_ge_all_N q hq0 hq1 hε
+  have hbdd : IsBoundedUnder (· ≤ ·) atTop (fun N : ℕ => probA N q hq0.le hq1.le) :=
+    isBoundedUnder_of ⟨1, fun N : ℕ => probA_le_one N q hq0 hq1⟩
   have := le_liminf_of_le hbdd.isCoboundedUnder_ge hev
   linarith
 

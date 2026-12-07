@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
@@ -530,5 +531,214 @@ theorem tendsto_survProb_midpoint_even (α x : ℝ) (hα0 : 0 < α) (hα1 : α <
   · intro j hjnot
     have : ¬ j < M := by simpa using hjnot
     simp [F, this]
+
+/-! ### Continuity of the limit series and the all-`N` midpoint limit -/
+
+/-- The limit series $x\mapsto\sum_j\mathrm{limitTerm}(\alpha,x,j)$ is continuous at every
+$x>0$; this is the dominated-convergence companion of
+`tendsto_survProb_midpoint_even`. -/
+theorem continuousAt_tsum_limitTerm (α x : ℝ) (hα0 : 0 < α) (hα1 : α < 1) (hx : 0 < x) :
+    ContinuousAt (fun y : ℝ => ∑' j : ℕ, limitTerm α y j) x := by
+  let c : ℝ := min (2 * (1 - α)) (2 * α)
+  have hcpos : 0 < c := by
+    dsimp [c]
+    exact lt_min (by nlinarith) (by nlinarith)
+  have hc_le : c ≤ (1 - α) * Real.pi ^ 2 := by
+    have h1 : c ≤ 2 * (1 - α) := by dsimp [c]; exact min_le_left _ _
+    have h2 : (2 : ℝ) ≤ Real.pi ^ 2 := by nlinarith [Real.pi_gt_three]
+    have hmul : 2 * (1 - α) ≤ Real.pi ^ 2 * (1 - α) :=
+      mul_le_mul_of_nonneg_right h2 (by linarith)
+    linarith
+  set δ : ℝ := x / 2 with hδ
+  have hδpos : 0 < δ := by rw [hδ]; linarith
+  have hδx : δ < x := by rw [hδ]; linarith
+  have hcont : ContinuousOn (fun y : ℝ => ∑' j : ℕ, limitTerm α y j) (Set.Ici δ) := by
+    refine continuousOn_tsum
+      (u := fun j : ℕ => 2 * Real.exp (-(c * δ / 2)) * (Real.exp (-(c * δ))) ^ j) ?_ ?_ ?_
+    · intro j
+      unfold limitTerm
+      fun_prop
+    · exact summable_majorant c δ hcpos hδpos
+    · intro j y hy
+      have hyδ : δ ≤ y := hy
+      have hcoef : (4 / Real.pi) * (1 / ((2 * j + 1 : ℕ) : ℝ)) ≤ 2 := by
+        have h1 : (1 / ((2 * j + 1 : ℕ) : ℝ)) ≤ 1 := by
+          rw [div_le_one (by positivity)]
+          exact_mod_cast (by omega : 1 ≤ 2 * j + 1)
+        have h2 : (4 : ℝ) / Real.pi ≤ 2 := by
+          rw [div_le_iff₀ Real.pi_pos]
+          linarith [Real.pi_gt_three]
+        calc (4 / Real.pi) * (1 / ((2 * j + 1 : ℕ) : ℝ)) ≤ 2 * 1 :=
+              mul_le_mul h2 h1 (by positivity) (by norm_num)
+          _ = 2 := by norm_num
+      have hexp : ((1 - α) * Real.pi ^ 2 / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * y ≥
+          (c / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * δ := by
+        have hcy : c * δ ≤ ((1 - α) * Real.pi ^ 2) * y := by
+          have h1 : c * δ ≤ ((1 - α) * Real.pi ^ 2) * δ :=
+            mul_le_mul_of_nonneg_right hc_le hδpos.le
+          have h2 : ((1 - α) * Real.pi ^ 2) * δ ≤ ((1 - α) * Real.pi ^ 2) * y :=
+            mul_le_mul_of_nonneg_left hyδ (by nlinarith)
+          linarith
+        have hsq : (0 : ℝ) ≤ ((2 * j + 1 : ℕ) : ℝ) ^ 2 := by positivity
+        nlinarith
+      have hnorm : ‖limitTerm α y j‖ = (4 / Real.pi) * (1 / ((2 * j + 1 : ℕ) : ℝ)) *
+          Real.exp (-(((1 - α) * Real.pi ^ 2 / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * y)) := by
+        unfold limitTerm
+        rw [norm_mul, norm_mul]
+        have h4 : ‖(4 : ℝ) / Real.pi‖ = 4 / Real.pi := by
+          rw [Real.norm_eq_abs, abs_of_pos]
+          positivity
+        have hj : ‖((-1 : ℝ) ^ j / ((2 * j + 1 : ℕ) : ℝ))‖ =
+            1 / ((2 * j + 1 : ℕ) : ℝ) := by
+          rw [norm_div, norm_pow]
+          rw [show ‖(-1 : ℝ)‖ = 1 by simp, one_pow, Real.norm_eq_abs,
+            abs_of_pos (by positivity : (0 : ℝ) < ((2 * j + 1 : ℕ) : ℝ))]
+        have he : ‖Real.exp (-(((1 - α) * Real.pi ^ 2 / 2) *
+              ((2 * j + 1 : ℕ) : ℝ) ^ 2 * y))‖ =
+            Real.exp (-(((1 - α) * Real.pi ^ 2 / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * y)) := by
+          rw [Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+        rw [h4, hj, he]
+      calc
+        ‖limitTerm α y j‖
+            = (4 / Real.pi) * (1 / ((2 * j + 1 : ℕ) : ℝ)) *
+                Real.exp (-(((1 - α) * Real.pi ^ 2 / 2) * ((2 * j + 1 : ℕ) : ℝ) ^ 2 * y)) :=
+              hnorm
+        _ ≤ 2 * Real.exp (-(((1 - α) * Real.pi ^ 2 / 2) *
+              ((2 * j + 1 : ℕ) : ℝ) ^ 2 * y)) :=
+              mul_le_mul_of_nonneg_right hcoef (le_of_lt (Real.exp_pos _))
+        _ ≤ 2 * Real.exp (-c * δ * ((2 * j + 1 : ℕ) : ℝ) ^ 2 / 2) := by
+              apply mul_le_mul_of_nonneg_left _ (by norm_num)
+              apply Real.exp_le_exp.mpr
+              linarith
+        _ ≤ 2 * Real.exp (-(c * δ / 2)) * (Real.exp (-(c * δ))) ^ j :=
+              majorant_le c δ hcpos hδpos j
+  exact hcont.continuousAt (Ici_mem_nhds hδx)
+
+/-- A sequence converges if both its even and odd subsequences converge to the same limit. -/
+theorem tendsto_atTop_of_tendsto_even_odd {f : ℕ → ℝ} {l : ℝ}
+    (he : Filter.Tendsto (fun M : ℕ => f (2 * M)) Filter.atTop (nhds l))
+    (ho : Filter.Tendsto (fun M : ℕ => f (2 * M + 1)) Filter.atTop (nhds l)) :
+    Filter.Tendsto f Filter.atTop (nhds l) := by
+  rw [Metric.tendsto_atTop] at he ho ⊢
+  intro ε hε
+  obtain ⟨Me, heM⟩ := he ε hε
+  obtain ⟨Mo, hoM⟩ := ho ε hε
+  refine ⟨2 * max Me Mo, fun N hN => ?_⟩
+  have hhalf : max Me Mo ≤ N / 2 := by omega
+  rcases Nat.mod_two_eq_zero_or_one N with h | h
+  · have hN' : N = 2 * (N / 2) := by omega
+    rw [hN']
+    exact heM (N / 2) (le_trans (le_max_left _ _) hhalf)
+  · have hN' : N = 2 * (N / 2) + 1 := by omega
+    rw [hN']
+    exact hoM (N / 2) (le_trans (le_max_right _ _) hhalf)
+
+/-- The odd-`N` midpoint survival limit: for `N = 2M+1` started at `M`, the survival
+probability after `⌊N^2x⌋` steps converges to the same sine series as the even case. -/
+theorem tendsto_survProb_midpoint_odd (α x : ℝ) (hα0 : 0 < α) (hα1 : α < 1) (hx : 0 < x) :
+    Filter.Tendsto
+      (fun M : ℕ => survProb (2 * M + 1) α ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ M)
+      Filter.atTop (nhds (∑' j : ℕ, limitTerm α x j)) := by
+  have hL := continuousAt_tsum_limitTerm α x hα0 hα1 hx
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  obtain ⟨δ, hδpos, hδ⟩ := Metric.continuousAt_iff.mp hL (ε / 2) (by positivity)
+  set δ' : ℝ := min δ (x / 2) with hδ'def
+  have hδ'pos : 0 < δ' := lt_min hδpos (by linarith)
+  have hδ'le : δ' ≤ δ := min_le_left _ _
+  have hδ'x : δ' < x := lt_of_le_of_lt (min_le_right _ _) (by linarith)
+  set y : ℝ := x - δ' / 2 with hydef
+  set z : ℝ := x + δ' / 2 with hzdef
+  have hypos : 0 < y := by rw [hydef]; linarith
+  have hylt : y < x := by rw [hydef]; linarith
+  have hxlt : x < z := by rw [hzdef]; linarith
+  have hLy : |(∑' j : ℕ, limitTerm α y j) - (∑' j : ℕ, limitTerm α x j)| < ε / 2 := by
+    have h := hδ (x := y) (by
+      rw [Real.dist_eq, hydef]
+      rw [abs_of_neg (by linarith)]
+      linarith)
+    simpa [Real.dist_eq] using h
+  have hLz : |(∑' j : ℕ, limitTerm α z j) - (∑' j : ℕ, limitTerm α x j)| < ε / 2 := by
+    have h := hδ (x := z) (by
+      rw [Real.dist_eq, hzdef]
+      rw [abs_of_pos (by linarith)]
+      linarith)
+    simpa [Real.dist_eq] using h
+  have hevz : ∀ᶠ M : ℕ in Filter.atTop,
+      (∑' j : ℕ, limitTerm α z j) - ε / 2 <
+        survProb (2 * M) α ⌊((2 * M : ℕ) : ℝ) ^ 2 * z⌋₊ M := by
+    have hz := tendsto_survProb_midpoint_even α z hα0 hα1 (by linarith)
+    exact hz.eventually (lt_mem_nhds (by linarith))
+  have hevy : ∀ᶠ M : ℕ in Filter.atTop,
+      survProb (2 * (M + 1)) α ⌊((2 * (M + 1) : ℕ) : ℝ) ^ 2 * y⌋₊ (M + 1) <
+        (∑' j : ℕ, limitTerm α y j) + ε / 2 := by
+    have hy := tendsto_survProb_midpoint_even α y hα0 hα1 hypos
+    have hy' := hy.comp (Filter.tendsto_add_atTop_nat 1)
+    exact hy'.eventually (gt_mem_nhds (by linarith))
+  have hz_bound : ∀ᶠ M : ℕ in Filter.atTop,
+      ((2 * M + 1 : ℕ) : ℝ) ^ 2 * x ≤ ((2 * M : ℕ) : ℝ) ^ 2 * z := by
+    have hgap : 0 < z - x := by linarith
+    filter_upwards [Filter.eventually_ge_atTop (⌈5 * x / (4 * (z - x))⌉₊ + 1)] with M hM
+    have hM1 : 1 ≤ M := by omega
+    have hMr : (1 : ℝ) ≤ (M : ℝ) := by exact_mod_cast hM1
+    have hMge : 5 * x / (4 * (z - x)) ≤ (M : ℝ) := by
+      have h' : ((⌈5 * x / (4 * (z - x))⌉₊ : ℝ) + 1) ≤ (M : ℝ) := by exact_mod_cast hM
+      linarith [Nat.le_ceil (5 * x / (4 * (z - x)))]
+    have hmul : 5 * x ≤ (M : ℝ) * (4 * (z - x)) :=
+      (div_le_iff₀ (by positivity : (0 : ℝ) < 4 * (z - x))).mp hMge
+    have hx0 : 0 ≤ x := le_of_lt hx
+    push_cast
+    nlinarith
+  have hy_bound : ∀ᶠ M : ℕ in Filter.atTop,
+      ((2 * (M + 1) : ℕ) : ℝ) ^ 2 * y ≤ ((2 * M + 1 : ℕ) : ℝ) ^ 2 * x := by
+    have hgap : 0 < x - y := by linarith
+    filter_upwards [Filter.eventually_ge_atTop (⌈7 * y / (4 * (x - y))⌉₊ + 1)] with M hM
+    have hM1 : 1 ≤ M := by omega
+    have hMr : (1 : ℝ) ≤ (M : ℝ) := by exact_mod_cast hM1
+    have hMge : 7 * y / (4 * (x - y)) ≤ (M : ℝ) := by
+      have h' : ((⌈7 * y / (4 * (x - y))⌉₊ : ℝ) + 1) ≤ (M : ℝ) := by exact_mod_cast hM
+      linarith [Nat.le_ceil (7 * y / (4 * (x - y)))]
+    have hmul : 7 * y ≤ (M : ℝ) * (4 * (x - y)) :=
+      (div_le_iff₀ (by positivity : (0 : ℝ) < 4 * (x - y))).mp hMge
+    have hy0 : 0 ≤ y := le_of_lt hypos
+    push_cast
+    nlinarith
+  filter_upwards [hevz, hevy, hz_bound, hy_bound] with M hzM hyM hzb hyb
+  have hnz : ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ ≤ ⌊((2 * M : ℕ) : ℝ) ^ 2 * z⌋₊ :=
+    Nat.floor_mono hzb
+  have hny : ⌊((2 * (M + 1) : ℕ) : ℝ) ^ 2 * y⌋₊ ≤ ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ :=
+    Nat.floor_mono hyb
+  have hlow : survProb (2 * M) α ⌊((2 * M : ℕ) : ℝ) ^ 2 * z⌋₊ M ≤
+      survProb (2 * M + 1) α ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ M :=
+    (survProb_antitone hα0.le hα1.le M hnz).trans
+      (survProb_mono_N hα0.le hα1.le (by omega : M ≤ 2 * M))
+  have hrefl : survProb (2 * M + 1) α ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ M =
+      survProb (2 * M + 1) α ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ (M + 1) := by
+    have h := survProb_reflect (N := 2 * M + 1) (n := ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊)
+      (x := M) (α := α) (by omega : M < 2 * M + 1)
+    rwa [show 2 * M + 1 - M = M + 1 by omega] at h
+  have hup : survProb (2 * M + 1) α ⌊((2 * M + 1 : ℕ) : ℝ) ^ 2 * x⌋₊ M ≤
+      survProb (2 * (M + 1)) α ⌊((2 * (M + 1) : ℕ) : ℝ) ^ 2 * y⌋₊ (M + 1) := by
+    rw [hrefl]
+    refine (survProb_mono_N (N := 2 * M + 1) hα0.le hα1.le (by omega : M + 1 ≤ 2 * M + 1)).trans ?_
+    exact survProb_antitone hα0.le hα1.le (M + 1) hny
+  have hz1 := (abs_lt.mp hLz).1
+  have hy2 := (abs_lt.mp hLy).2
+  rw [Real.dist_eq]
+  rw [abs_lt]
+  constructor <;> linarith
+
+/-- **All-`N` midpoint survival limit.** For `0 < α < 1` and `x > 0`, the survival
+probability on `{1,…,N-1}` started at the central point `N/2` after `⌊N^2x⌋` steps converges
+to the sine series `∑ j, limitTerm α x j`, for both parities of `N`. -/
+theorem tendsto_survProb_midpoint (α x : ℝ) (hα0 : 0 < α) (hα1 : α < 1) (hx : 0 < x) :
+    Filter.Tendsto
+      (fun N : ℕ => survProb N α ⌊(N : ℝ) ^ 2 * x⌋₊ (N / 2))
+      Filter.atTop (nhds (∑' j : ℕ, limitTerm α x j)) := by
+  refine tendsto_atTop_of_tendsto_even_odd ?_ ?_
+  · have h := tendsto_survProb_midpoint_even α x hα0 hα1 hx
+    simpa [show ∀ M : ℕ, 2 * M / 2 = M from fun M => by omega] using h
+  · have h := tendsto_survProb_midpoint_odd α x hα0 hα1 hx
+    simpa [show ∀ M : ℕ, (2 * M + 1) / 2 = M from fun M => by omega] using h
 
 end EJP.Lib.RandomWalk

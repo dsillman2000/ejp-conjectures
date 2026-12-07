@@ -7,6 +7,7 @@ import EJP.Lib.RandomWalk.LazySSRW
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.P25_EJP1465.PartialResults
+import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -67,6 +68,22 @@ For $`0 < \alpha < 1` and $`x > 0`, $`\mathrm{survProb}(2M, \alpha, \lfloor 4M^2
 Rewrite the finite midpoint sum as an $`\mathbb{N}`-indexed `tsum` and apply dominated convergence, using the two uniform bounds to construct a summable geometric majorant.
 :::
 
+:::theorem "ejp_lib_continuousAt_tsum_limitTerm" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.continuousAt_tsum_limitTerm")
+For $`0 < \alpha < 1`, the limit series $`x \mapsto \sum_j \mathrm{limitTerm}(\alpha,x,j)` is continuous at every $`x > 0`.
+:::
+
+:::proof "ejp_lib_continuousAt_tsum_limitTerm"
+On $`[x/2,\infty)` bound $`|\mathrm{limitTerm}(\alpha,y,j)|` by the summable geometric majorant $`2e^{-cx/4}(e^{-cx/2})^j` and apply the Weierstrass $`M`-test in the form `continuousOn_tsum`.
+:::
+
+:::theorem "ejp_lib_tendsto_survProb_midpoint" (parent := "scaling_limit") (lean := "EJP.Lib.RandomWalk.tendsto_survProb_midpoint") (uses := "ejp_lib_tendsto_survProb_midpoint_even, ejp_lib_continuousAt_tsum_limitTerm, ejp_lib_survProb_mono_N, ejp_lib_survProb_reflect, ejp_lib_survProb_antitone")
+For every $`N` (both parities of $`N`), the midpoint survival probability $`\mathrm{survProb}(N,\alpha,\lfloor N^2x\rfloor,N/2)` converges to $`\sum_j \mathrm{limitTerm}(\alpha,x,j)` as $`N \to \infty`.
+:::
+
+:::proof "ejp_lib_tendsto_survProb_midpoint"
+The even subsequence is {uses "ejp_lib_tendsto_survProb_midpoint_even"}[the even midpoint limit]. For odd $`N = 2M+1` started at $`M`, {uses "ejp_lib_survProb_mono_N"}[monotonicity in the interval] and {uses "ejp_lib_survProb_reflect"}[reflection] trap the survival probability between the even walks on $`2M` and $`2M+2`; {uses "ejp_lib_survProb_antitone"}[antitonicity in time] converts the parameter shifts $`x \pm \delta/2` into step-count comparisons, and {uses "ejp_lib_continuousAt_tsum_limitTerm"}[continuity of the limit series] lets $`\delta \to 0`. The even and odd subsequences have the same limit.
+:::
+
 At this point the limit is still stated in terms of the generic library term $`\mathrm{limitTerm}`. Specializing the laziness parameter to $`\alpha = 1-q` and rescaling time identifies this limit with {bpref "ovmodel_S"}[the corrected survival series $`S`] from {ref "ch-series"}[the survival-series chapter].
 
 :::group "paper_limit"
@@ -87,6 +104,15 @@ For $`0 < q < 1` and $`x > 0`, the library {uses "ejp_lib_tendsto_survProb_midpo
 
 :::proof "ovmodel_tendsto_survProb_midpoint_S"
 Instantiate the library limit at $`\alpha = 1-q` and rewrite the limit using the series identity.
+:::
+
+:::theorem "ovmodel_tendsto_survProb_midpoint_S_all_N" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tendsto_survProb_midpoint_S_all_N") (uses := "ejp_lib_tendsto_survProb_midpoint, ovmodel_tsum_limitTerm_eq_S")
+For $`0 < q < 1` and $`x > 0`, the all-`N` midpoint survival probability with laziness $`1-q` converges to $`S(qx)`:
+$`\mathrm{survProb}(N,1-q,\lfloor N^2x\rfloor,N/2) \to S(qx)` as $`N \to \infty`.
+:::
+
+:::proof "ovmodel_tendsto_survProb_midpoint_S_all_N"
+Instantiate {uses "ejp_lib_tendsto_survProb_midpoint"}[the all-N library limit] at $`\alpha = 1-q` and rewrite the limit using {uses "ovmodel_tsum_limitTerm_eq_S"}[the series identity].
 :::
 
 :::theorem "ovmodel_tendsto_survProb_midpoint_S_rescaled" (parent := "paper_limit") (lean := "EJP.P25_EJP1465.tendsto_survProb_midpoint_S_rescaled")
@@ -132,13 +158,25 @@ On the smaller interior the step operator agrees with that of the larger interva
 :::
 
 :::theorem "ejp_lib_survProb_reflect" (parent := "binomial") (lean := "EJP.Lib.RandomWalk.survProb_reflect")
-The killed walk is symmetric under spatial reflection $`x \mapsto N - x`.
+The killed walk is symmetric under spatial reflection $`x \mapsto N - x`: for $`x < N`, $`\mathrm{survProb}(N,\alpha,n,x) = \mathrm{survProb}(N,\alpha,n,N-x)`.
+:::
+
+:::proof "ejp_lib_survProb_reflect"
+The interior indicator is invariant under $`x \mapsto N - x`, and the step operator commutes with reflection because the two neighbours are exchanged. Induction on $`n` therefore transports the identity through the iterated operator.
 :::
 
 Every ingredient is now in place: {bpref "ovmodel_tendsto_survProb_midpoint_S"}[the midpoint walk limit] converges to the corrected series $`S`, {bpref "ovmodel_probA_ge_survProb_sub_binom"}[the coupling bound] controls $`P(A_{2M})` from below, and {bpref "ejp_lib_binom_lower_tail_le"}[the Chebyshev tail estimate] vanishes in the limit. Combining them yields Theorem 3.1 for even $`N` and refutes the literal printed Conjecture 4.2.
 
 :::group "partial_results"
 Partial results.
+:::
+
+:::theorem "ovmodel_probA_le_one" (parent := "partial_results") (lean := "EJP.P25_EJP1465.probA_le_one") (uses := "ovmodel_prob_partition, ovmodel_probA")
+The segregation probability satisfies $`P(A_N) \le 1`, since it is one term of {uses "ovmodel_prob_partition"}[the terminal partition $`P(A_N)+P(B_N)+P(C_N)=1`] with nonnegative summands.
+:::
+
+:::proof "ovmodel_probA_le_one"
+The probabilities $`P(B_N)` and $`P(C_N)` are finite sums of nonnegative terminal masses, so $`P(A_N) = 1 - P(B_N) - P(C_N) \le 1`.
 :::
 
 :::theorem "ovmodel_theorem_3_1_eventually_ge" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1_eventually_ge")
@@ -149,12 +187,28 @@ For $`0 < q < 1` and $`\varepsilon > 0`, eventually $`S(q/(2(1-q))) - \varepsilo
 Set $`x_0 = q/(2(1-q))`. By continuity of $`S`, choose $`x_1 > 1/(2(1-q))` with $`S(qx_1) \ge S(x_0) - \varepsilon/4`. Apply the coupling lower bound at $`n = \lfloor 4M^2 x_1 \rfloor`: the survival term converges to $`S(qx_1)`, while finite Chebyshev bounds the binomial tail by $`O(1/M^2)`.
 :::
 
+:::theorem "ovmodel_theorem_3_1_eventually_ge_all_N" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1_eventually_ge_all_N") (uses := "ovmodel_probA_ge_survProb_sub_binom, ovmodel_tendsto_survProb_midpoint_S_all_N, ejp_lib_binom_lower_tail_le, ovmodel_S")
+For $`0 < q < 1` and $`\varepsilon > 0`, eventually $`S(q/(2(1-q))) - \varepsilon \le P(A_N)` at *every* $`N`, both even and odd.
+:::
+
+:::proof "ovmodel_theorem_3_1_eventually_ge_all_N"
+Repeat the even-$`N` argument with {uses "ovmodel_tendsto_survProb_midpoint_S_all_N"}[the all-N midpoint survival limit] and the general Chebyshev tail bound $`O(1/N^2)` below $`\binom{N}{2}`; the coupling lower bound {uses "ovmodel_probA_ge_survProb_sub_binom"}[walk–deletion lower bound] applies verbatim at $`N/2`.
+:::
+
 :::theorem "ovmodel_theorem_3_1" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1")
 For $`0 < q < 1`, the eventual lower bound {uses "ovmodel_theorem_3_1_eventually_ge"}[valid for every $`\varepsilon > 0`] yields $`S(q/(2(1-q))) \le \liminf_M P(A_{2M})`.
 :::
 
 :::proof "ovmodel_theorem_3_1"
 Apply the eventual lower bound for every $`\varepsilon > 0`; the bound $`P(A_{2M}) \le 1` ensures the `liminf` is well behaved.
+:::
+
+:::theorem "ovmodel_theorem_3_1_all_N" (parent := "partial_results") (lean := "EJP.P25_EJP1465.theorem_3_1_all_N") (uses := "ovmodel_theorem_3_1_eventually_ge_all_N, ovmodel_probA_le_one")
+For $`0 < q < 1`, the all-`N` eventual lower bound gives $`S(q/(2(1-q))) \le \liminf_N P(A_N)`.
+:::
+
+:::proof "ovmodel_theorem_3_1_all_N"
+Apply {uses "ovmodel_theorem_3_1_eventually_ge_all_N"}[the eventual lower bound] for every $`\varepsilon > 0`; the bound $`P(A_N) \le 1` from the terminal partition ensures the `liminf` is well behaved.
 :::
 
 :::theorem "ovmodel_literal_conj_4_2_false" (parent := "partial_results") (lean := "EJP.P25_EJP1465.literal_conj_4_2_false")
@@ -165,4 +219,36 @@ The literal printed Conjecture 4.2 with the series $`b` is false: {uses "ovmodel
 Take $`\varepsilon = (S(1/2) - b(1/2))/2 > 0`. Convergence to $`b(1/2)` would eventually force $`P(A_{2M}) < b(1/2) + \varepsilon`, contradicting the eventual bound $`P(A_{2M}) \ge S(1/2) - \varepsilon = b(1/2) + \varepsilon`.
 :::
 
-Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1"}[Theorem 3.1] (for even $`N`) together with {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
+The lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[the all-N Theorem 3.1], together with {bpref "ovmodel_prob_partition"}[the terminal partition], reduces the two open conjectures to a single lower bound on the connected-consensus probability.
+
+:::group "conjectures"
+Open conjectures.
+:::
+
+:::definition "ovmodel_Conjecture_4_1" (parent := "conjectures") (lean := "EJP.P25_EJP1465.Conjecture_4_1")
+`OPEN_CONJECTURE`. Conjecture 4.1 of Eichhorn–Hermann–Seiler, stated as a proposition: for fixed $`q`, the disconnected-consensus probability {uses "ovmodel_events"}[$`P(B_N)`] tends to $`0` as $`N \to \infty`. This is a `Prop`-valued definition, not an axiom; nothing here asserts it.
+:::
+
+:::definition "ovmodel_Conjecture_4_2_corrected" (parent := "conjectures") (lean := "EJP.P25_EJP1465.Conjecture_4_2_corrected")
+`OPEN_CONJECTURE`. Conjecture 4.2 in its intended (corrected) form, stated as a proposition: {uses "ovmodel_S"}[$`P(A_N) \to S(q/(2(1-q)))`]. The printed series $`b` with exponent $`(j+1)^2` is deliberately not used. This is a `Prop`-valued definition, not an axiom.
+:::
+
+:::theorem "ovmodel_conj_4_1_and_4_2_iff_liminf_probC" (parent := "conjectures") (lean := "EJP.P25_EJP1465.conj_4_1_and_4_2_iff_liminf_probC") (uses := "ovmodel_Conjecture_4_1, ovmodel_Conjecture_4_2_corrected, ovmodel_theorem_3_1_all_N, ovmodel_prob_partition")
+For $`q \in (0,1)`, the conjunction of {uses "ovmodel_Conjecture_4_1"}[Conjecture 4.1] and {uses "ovmodel_Conjecture_4_2_corrected"}[the corrected Conjecture 4.2] is equivalent to
+$`1 - S(q/(2(1-q))) \le \liminf_N P(C_N)`.
+This is the formal attack surface: proving either side proves both conjectures.
+:::
+
+:::proof "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"
+Forward: if $`P(A_N) \to S` and $`P(B_N) \to 0`, the partition gives $`P(C_N) \to 1-S`. Converse: from $`\liminf_N P(C_N) \ge 1-S` we get, for every $`\varepsilon>0` and eventually, $`P(C_N) \ge 1-S-\varepsilon`; {uses "ovmodel_theorem_3_1_all_N"}[the all-N Theorem 3.1] supplies $`P(A_N) \ge S-\varepsilon/2`, and the partition with $`P(B_N) \ge 0` then gives $`P(A_N) \le S+\varepsilon/2` and $`P(B_N) \le \varepsilon`. Hence $`P(A_N) \to S` and $`P(B_N) \to 0`.
+:::
+
+:::theorem "ovmodel_conj_4_1_and_4_2_of_eventually_ge_probC" (parent := "conjectures") (lean := "EJP.P25_EJP1465.conj_4_1_and_4_2_of_eventually_ge_probC") (uses := "ovmodel_conj_4_1_and_4_2_iff_liminf_probC, ovmodel_theorem_3_1_eventually_ge_all_N, ovmodel_prob_partition")
+Eventual ($`\varepsilon`-form) reduction matching {uses "ovmodel_theorem_3_1_eventually_ge_all_N"}[the eventual Theorem 3.1]: if for every $`\varepsilon > 0` eventually $`1 - S(q/(2(1-q))) - \varepsilon \le P(C_N)`, then both conjectures hold.
+:::
+
+:::proof "ovmodel_conj_4_1_and_4_2_of_eventually_ge_probC"
+Convert the eventual bound into $`1 - S(q/(2(1-q))) \le \liminf_N P(C_N)` with `le_liminf_of_le` and apply {uses "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[the liminf reduction].
+:::
+
+Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

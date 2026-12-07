@@ -54,6 +54,14 @@ theorem tendsto_survProb_midpoint_S (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx 
   have h := EJP.Lib.RandomWalk.tendsto_survProb_midpoint_even (1 - q) x (by linarith) (by linarith) hx
   simpa [tsum_limitTerm_eq_S q x] using h
 
+/-- The all-`N` midpoint survival probability with laziness `1-q` converges to `S(qx)`. -/
+theorem tendsto_survProb_midpoint_S_all_N (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx : 0 < x) :
+    Filter.Tendsto
+      (fun N : ℕ => EJP.Lib.RandomWalk.survProb N (1 - q) ⌊(N : ℝ) ^ 2 * x⌋₊ (N / 2))
+      Filter.atTop (nhds (S (q * x))) := by
+  have h := EJP.Lib.RandomWalk.tendsto_survProb_midpoint (1 - q) x (by linarith) (by linarith) hx
+  simpa [tsum_limitTerm_eq_S q x] using h
+
 /-- Rescaling time by $q$ gives convergence to $S(x)$ directly. -/
 theorem tendsto_survProb_midpoint_S_rescaled (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx : 0 < x) :
     Filter.Tendsto
