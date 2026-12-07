@@ -44,6 +44,39 @@ build_site() {
   # calls that install it; the saved theme is still applied to the document.
   find "$SITE" -type f -name '*.html' -exec sed -i '' -E \
     '/^[[:space:]]*installSwitcher\(\);[[:space:]]*$/d' {} +
+  # Bundle the site fonts locally and replace the generator's Times New Roman /
+  # Consolas / Menlo stacks with Source Serif 4 and Roboto Mono.
+  python3 - "$SITE" "$PAPER_DIR" <<'PY'
+import pathlib, shutil, sys
+site, paper = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+fontdir = site / 'fonts'
+fontdir.mkdir(parents=True, exist_ok=True)
+for name in ('serif-normal.woff2', 'serif-italic.woff2', 'mono-normal.woff2'):
+    shutil.copyfile(paper / 'fonts' / name, fontdir / name)
+style = """<style id="bp-site-fonts">
+@font-face{font-family:'Source Serif 4';font-style:normal;font-weight:400 700;font-display:swap;src:url('/fonts/serif-normal.woff2') format('woff2')}
+@font-face{font-family:'Source Serif 4';font-style:italic;font-weight:400 700;font-display:swap;src:url('/fonts/serif-italic.woff2') format('woff2')}
+@font-face{font-family:'Roboto Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url('/fonts/mono-normal.woff2') format('woff2')}
+:root{--verso-text-font-family:'Source Serif 4',Georgia,serif;--verso-structure-font-family:'Source Serif 4',Georgia,serif;--verso-code-font-family:'Roboto Mono',ui-monospace,monospace;--bp-font-mono:'Roboto Mono',ui-monospace,monospace}
+body{font-family:var(--verso-text-font-family)}
+</style>
+"""
+mono_old = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace'
+mono_new = "'Roboto Mono', ui-monospace, monospace"
+mono_fallback_old = 'var(--bp-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)'
+mono_fallback_new = "var(--bp-font-mono, 'Roboto Mono', ui-monospace, monospace)"
+for page in site.rglob('*.html'):
+    s = page.read_text()
+    s = s.replace(', \'Times New Roman\'', '')
+    s = s.replace(mono_old, mono_new).replace(mono_fallback_old, mono_fallback_new)
+    if 'id="bp-site-fonts"' not in s:
+        s = s.replace('</head>', style + '</head>', 1)
+    page.write_text(s)
+katex = site / '-verso-data' / 'katex' / 'katex.css'
+if katex.exists():
+    s = katex.read_text().replace('KaTeX_Main,Times New Roman,serif', "KaTeX_Main,'Source Serif 4',serif")
+    katex.write_text(s)
+PY
 }
 
 case "$MODE" in
