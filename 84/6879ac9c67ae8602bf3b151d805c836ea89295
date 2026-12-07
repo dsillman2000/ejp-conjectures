@@ -1,0 +1,56 @@
+EJP.lean
+  s_b96c274eff972a::t_cd4c10452e6b5d 21
+EJP/Lib/RandomWalk/SpectralLimit.lean
+  s_b96c274eff972a::t_cc88db30171a62 626
+  s_b96c274eff972a::t_fdf07f34fa43c4 535-593,596-608,610-625,627-642,645-655,657-661,663-706,708-724,726-735,737-743
+  s_b96c274eff972a::t_3a23c9182f0f1c 725
+  s_b96c274eff972a::t_a41a6d0c08819c 707
+  s_b96c274eff972a::t_033ab53d5d06bc 4,594
+  s_b96c274eff972a::t_7a6fc1b25e1d3c 595,609
+  s_b96c274eff972a::t_37f80c975b2dc3 643-644,656,662,736
+README.md
+  s_b96c274eff972a::t_13a8f6cf5f159d 3,5,17
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_d37ae5b03dc84e 10,71-86,161-165
+  s_b96c274eff972a::t_cc88db30171a62 222,236,246-247
+  s_b96c274eff972a::t_6630ac92391a61 174-181
+  s_b96c274eff972a::t_1da3fd302668b6 251-254
+  s_b96c274eff972a::t_c4f47f77028c3b 115,195,229,233,243
+  s_b96c274eff972a::t_9454801eab79c3 109-114,116-117,190-194,196-197,206-212,223-228,230-232,234-235,237-242,244-245,248-250
+  s_b96c274eff972a::t_50ad9919765287 213
+EJP/P25_EJP1465/Spectral.lean
+  s_b96c274eff972a::t_130429670b7f7d 57-64
+AGENTS.md
+  s_b96c274eff972a::t_13a8f6cf5f159d 21
+EJP/P25_EJP1465/Conjectures.lean
+  s_b96c274eff972a::t_adad7570e8cc56 111
+  s_b96c274eff972a::t_cc88db30171a62 32-34,43-45
+  s_b96c274eff972a::t_068df879ffbaab 3-4,10-11,13,15-19,21-25,28-31,35-42,46-48,51-104,108-110,112-129
+  s_b96c274eff972a::t_c2107db76ac7e1 105-107
+  s_b96c274eff972a::t_5ea262924b4614 130
+EJP/P25_EJP1465/PartialResults.lean
+  s_b96c274eff972a::t_42d32a53af7de1 22-25,28-30,39-40,45-50,53,55-60,62,64,66-74,76-81,83-85,90-91,93-96,98-99,103-116
+  s_b96c274eff972a::t_62be371c592c76 118-123,145,148-150,152-155,158-167
+  s_b96c274eff972a::t_130429670b7f7d 51-52
+  s_b96c274eff972a::t_63f11548b37e7f 169-192,196-205,219-226,228
+  s_b96c274eff972a::t_463e0ea3d0e834 117,168,227,229
+blueprints/offended-voter-model/EJPBlueprint/Blueprint.lean
+  s_b96c274eff972a::t_b8138631a6d3e4 22,28,34-36
+  s_b96c274eff972a::t_cc88db30171a62 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "846879ac9c67ae8602bf3b151d805c836ea89295",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
