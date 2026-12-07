@@ -3,6 +3,7 @@ module
 public import Mathlib.Topology.Algebra.InfiniteSum.Basic
 public import Mathlib.Data.Nat.Choose.Sum
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Probability.Distributions.Binomial
 
 open scoped BigOperators
 
@@ -21,6 +22,26 @@ finite Chebyshev inequality used to control deletion counts in the voter model.
 /-- The binomial mass at $k$. -/
 @[expose] noncomputable def binomProb (n : ℕ) (p : ℝ) (k : ℕ) : ℝ :=
   (Nat.choose n k : ℝ) * p ^ k * (1 - p) ^ (n - k)
+
+/-- Pascal recursion for binomial masses. -/
+theorem binomProb_succ_succ (n : ℕ) (p : ℝ) (k : ℕ) :
+    binomProb (n + 1) p (k + 1) =
+      p * binomProb n p k + (1 - p) * binomProb n p (k + 1) := by
+  unfold binomProb
+  rw [Nat.choose_succ_succ, Nat.cast_add]
+  rcases lt_trichotomy k n with h | h | h
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_lt h
+    have e1 : k + m + 1 + 1 - (k + 1) = m + 1 := by omega
+    have e2 : k + m + 1 - k = m + 1 := by omega
+    have e3 : k + m + 1 - (k + 1) = m := by omega
+    rw [e1, e2, e3]
+    ring
+  · subst h
+    simp
+    ring
+  · have h1 : Nat.choose n k = 0 := Nat.choose_eq_zero_of_lt h
+    have h2 : Nat.choose n (k + 1) = 0 := Nat.choose_eq_zero_of_lt (by omega)
+    simp [h1, h2]
 
 /-- The binomial masses sum to one. -/
 theorem sum_binomProb (n : ℕ) (p : ℝ) :
@@ -376,5 +397,11 @@ theorem binom_lower_tail_chernoff (n : ℕ) (p : ℝ) (hp0 : 0 ≤ p) (hp1 : p �
         rw [← Real.exp_nat_mul, ← Real.exp_add]
         congr 1
         ring
+
+/-- The real mass of mathlib's binomial distribution agrees with `binomProb`. -/
+theorem binomProb_eq_binomial_real (n k : ℕ) (p : ℝ) (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
+    binomProb n p k = (ProbabilityTheory.binomial n ⟨p, hp0, hp1⟩).real {k} := by
+  rw [ProbabilityTheory.binomial_real_singleton]
+  simp [binomProb]
 
 end EJP.Lib.Probability

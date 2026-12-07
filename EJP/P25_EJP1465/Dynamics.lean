@@ -45,6 +45,22 @@ discordant edge, so they survive averaging over the uniform choice.
   change (q / 2) + (q / 2) + (1 - q) = (1 : ℝ)
   ring
 
+/-- The `0` outcome has mass $q/2$. -/
+theorem outcomePMF_zero (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    (outcomePMF q hq0 hq1 (0 : Fin 3)).toReal = q / 2 := by
+  unfold outcomePMF
+  simp
+  change ((NNReal.mk (q / 2) (by positivity) : NNReal) : ENNReal).toReal = q / 2
+  exact ENNReal.coe_toReal _
+
+/-- The `1` outcome has mass $q/2$. -/
+theorem outcomePMF_one (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    (outcomePMF q hq0 hq1 (1 : Fin 3)).toReal = q / 2 := by
+  unfold outcomePMF
+  simp
+  change ((NNReal.mk (q / 2) (by positivity) : NNReal) : ENNReal).toReal = q / 2
+  exact ENNReal.coe_toReal _
+
 /-- The deletion outcome has mass $1-q$. -/
 theorem outcomePMF_two (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
     (outcomePMF q hq0 hq1 (2 : Fin 3)).toReal = 1 - q := by

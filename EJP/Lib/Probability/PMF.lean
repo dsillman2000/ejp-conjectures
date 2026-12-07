@@ -324,4 +324,12 @@ theorem massOf_uniformOfFinset_bind_le {α β : Type*} [DecidableEq α] [Fintype
       exact mul_le_mul_of_nonneg_left (hpoint e he) (by positivity)
     _ = r := by rw [← Finset.sum_mul, hw, one_mul]
 
+/-- The finite mass equals the `toReal` of mathlib's outer-measure mass, with no
+measurability instances required. -/
+theorem massOf_eq_toOuterMeasure_toReal {α : Type*} [Fintype α] (p : PMF α) (s : Finset α) :
+    massOf p s = (p.toOuterMeasure (s : Set α)).toReal := by
+  rw [PMF.toOuterMeasure_apply_finset]
+  unfold massOf
+  rw [ENNReal.toReal_sum (fun a _ => PMF.apply_ne_top p a)]
+
 end EJP.Lib.Probability

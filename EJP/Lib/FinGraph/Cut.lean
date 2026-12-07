@@ -22,17 +22,13 @@ instantiation lives in `EJP.P25_EJP1465.Events`
 -/
 
 /-- **Generic (Lib).** Any walk from a vertex satisfying $p$ to one failing $p$ crosses an edge
-$x \sim y$ with $p(x)$ and $\neg p(y)$. Proved by induction on the walk. No EHS-specific
-vocabulary; the paper's discordant edge is the special case $p = (\cdot \in Z)$. -/
+$x \sim y$ with $p(x)$ and $\neg p(y)$. This is mathlib's `Walk.exists_boundary_dart` with
+the boundary set $\{x \mid p x\}$; the paper's discordant edge is $p = (\cdot \in Z)$. -/
 theorem exists_adj_crossing_walk {V : Type*} (G : SimpleGraph V) (p : V → Prop)
     {u v : V} (w : G.Walk u v) (hu : p u) (hv : ¬ p v) :
     ∃ x y : V, G.Adj x y ∧ p x ∧ ¬ p y := by
-  induction w with
-  | nil => exact absurd hu hv
-  | @cons x y z hxy w' ih =>
-      by_cases hy : p y
-      · exact ih hy hv
-      · exact ⟨x, y, hxy, hu, hy⟩
+  obtain ⟨d, hd, hx, hy⟩ := w.exists_boundary_dart {x | p x} hu hv
+  exact ⟨d.toProd.1, d.toProd.2, d.adj, hx, hy⟩
 
 /-- **Generic (Lib).** Connected-graph version of `exists_adj_crossing_walk`: if $p$ holds
 somewhere and fails somewhere in a connected graph, some edge crosses the boundary of $p$.

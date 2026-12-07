@@ -99,22 +99,6 @@ theorem massOf_le_of_support {α : Type*} [Fintype α] [DecidableEq α] (p : PMF
         Finset.sum_le_sum_of_subset_of_nonneg (fun a ha => (Finset.mem_filter.mp ha).2)
           (fun a _ _ => ENNReal.toReal_nonneg)
 
-/-- The `0` outcome has mass $q/2$. -/
-theorem outcomePMF_zero (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
-    (outcomePMF q hq0 hq1 (0 : Fin 3)).toReal = q / 2 := by
-  unfold outcomePMF
-  simp
-  change ((NNReal.mk (q / 2) (by positivity) : NNReal) : ENNReal).toReal = q / 2
-  exact ENNReal.coe_toReal _
-
-/-- The `1` outcome has mass $q/2$. -/
-theorem outcomePMF_one (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
-    (outcomePMF q hq0 hq1 (1 : Fin 3)).toReal = q / 2 := by
-  unfold outcomePMF
-  simp
-  change ((NNReal.mk (q / 2) (by positivity) : NNReal) : ENNReal).toReal = q / 2
-  exact ENNReal.coe_toReal _
-
 /-! ### Step structure and support invariant -/
 
 /-- A nonempty discordant-edge set forces both opinions to be present. -/
@@ -393,29 +377,6 @@ theorem binomProb_succ_zero (n : ℕ) (p : ℝ) :
   simp [EJP.Lib.Probability.binomProb, pow_succ]
   ring
 
-theorem binomProb_succ_succ (n : ℕ) (p : ℝ) (j : ℕ) :
-    EJP.Lib.Probability.binomProb (n + 1) p (j + 1) =
-      p * EJP.Lib.Probability.binomProb n p j +
-        (1 - p) * EJP.Lib.Probability.binomProb n p (j + 1) := by
-  unfold EJP.Lib.Probability.binomProb
-  rw [Nat.choose_succ_succ, Nat.cast_add]
-  by_cases h : j + 1 ≤ n
-  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le h
-    have e1 : j + 1 + m - j = m + 1 := by omega
-    have e2 : j + 1 + m - (j + 1) = m := by omega
-    have e3 : j + 1 + m + 1 - (j + 1) = m + 1 := by omega
-    rw [e1, e2, e3]
-    ring
-  · have hc : Nat.choose n (j + 1) = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    have e3 : n + 1 - (j + 1) = n - j := by omega
-    rw [hc, e3]
-    by_cases hjn : j = n
-    · subst hjn
-      simp [pow_succ]
-      ring
-    · have : Nat.choose n j = 0 := Nat.choose_eq_zero_of_lt (by omega)
-      simp [this]
-
 /-! ### Deletion counter lower tail -/
 
 /-- Not-yet-absorbed coupled states whose deletion counter equals `j`. -/
@@ -568,7 +529,7 @@ theorem notAbsAt_mass_le_binom {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 
     | succ j =>
       have heq : notAbsBelow N (j + 1) = notAbsAt N j := by
         ext c; simp [mem_notAbsBelow, mem_notAbsAt]
-      rw [heq, binomProb_succ_succ]
+      rw [heq, EJP.Lib.Probability.binomProb_succ_succ]
       have a := mul_le_mul_of_nonneg_left (ih (j + 1) hj) hqq
       have b := mul_le_mul_of_nonneg_left (ih j (by omega)) h1q
       have e : 1 - (1 - q) = q := by ring
@@ -959,7 +920,7 @@ theorem coupled_delGe_le_binom {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 
               ((1 - q) * EJP.Lib.Probability.binomProb n (1 - q) x +
                 q * EJP.Lib.Probability.binomProb n (1 - q) (x + 1)) := by
           apply Finset.sum_congr rfl; intro x _
-          rw [binomProb_succ_succ]
+          rw [EJP.Lib.Probability.binomProb_succ_succ]
           have e : 1 - (1 - q) = q := by ring
           rw [e]
         rw [hsplit, Finset.sum_add_distrib]

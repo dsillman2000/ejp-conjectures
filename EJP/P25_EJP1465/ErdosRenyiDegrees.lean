@@ -29,18 +29,16 @@ theorem incidentEdges_subset (N : ℕ) (v : Fin N) : incidentEdges N v ⊆ compl
 
 /-- Each vertex of $K_N$ is incident to $N-1$ edges. -/
 theorem incidentEdges_card (N : ℕ) (v : Fin N) : (incidentEdges N v).card = N - 1 := by
-  have h : incidentEdges N v = (Finset.univ.erase v).image (fun w => s(v, w)) := by
+  have h : incidentEdges N v = (⊤ : SimpleGraph (Fin N)).incidenceFinset v := by
     ext e
-    simp only [incidentEdges, completeEdges, Finset.mem_filter, Finset.mem_univ, true_and,
-      Finset.mem_image, Finset.mem_erase]
-    constructor
-    · rintro ⟨hd, hv⟩
-      obtain ⟨w, rfl⟩ := Sym2.mem_iff_exists.mp hv
-      exact ⟨w, ⟨fun h => hd (by simp [h]), trivial⟩, rfl⟩
-    · rintro ⟨w, ⟨hw, -⟩, rfl⟩
-      exact ⟨by simpa using Ne.symm hw, Sym2.mem_mk_left _ _⟩
-  rw [h, Finset.card_image_of_injective _ (fun a b hab => Sym2.congr_right.mp hab)]
-  simp
+    induction e using Sym2.ind with
+    | _ u w => simp [incidentEdges, completeEdges, SimpleGraph.incidenceSet]
+  rw [h, SimpleGraph.card_incidenceFinset_eq_degree]
+  have hdeg : (⊤ : SimpleGraph (Fin N)).neighborFinset v = Finset.univ.erase v := by
+    ext w
+    simp [ne_comm]
+  rw [← SimpleGraph.card_neighborFinset_eq_degree, hdeg,
+    Finset.card_erase_of_mem (Finset.mem_univ v), Finset.card_fin]
 
 end State
 

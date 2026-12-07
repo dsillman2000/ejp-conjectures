@@ -190,20 +190,6 @@ theorem deletionGraph_subset_state {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q 
 
 /-! ### One-step expectations for the deletion graph -/
 
-theorem outcomePMF_zero (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
-    (outcomePMF q hq0 hq1 (0 : Fin 3)).toReal = q / 2 := by
-  unfold outcomePMF
-  simp
-  change ((NNReal.mk (q / 2) (by positivity) : NNReal) : ENNReal).toReal = q / 2
-  exact ENNReal.coe_toReal _
-
-theorem outcomePMF_one (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
-    (outcomePMF q hq0 hq1 (1 : Fin 3)).toReal = q / 2 := by
-  unfold outcomePMF
-  simp
-  change ((NNReal.mk (q / 2) (by positivity) : NNReal) : ENNReal).toReal = q / 2
-  exact ENNReal.coe_toReal _
-
 /-- One-step expectation of the deletion graph kernel (for $N \ge 2$). -/
 theorem deletionGraphStep_expect {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (hN : (State.completeEdges N).Nonempty) (E : Finset (Sym2 (Fin N)))

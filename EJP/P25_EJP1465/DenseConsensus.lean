@@ -490,11 +490,9 @@ theorem minDegree_ge_of_goodEdges {κ' : ℝ} {N : ℕ} (hN : 1 ≤ N) {s : Stat
     {E : Finset (Sym2 (Fin N))} (hsub : E ⊆ s.edges) (hgood : goodEdges κ' N E) :
     κ' * (N : ℝ) ≤ (s.minDegree : ℝ) := by
   have hgood_s := goodEdges_mono hsub hgood
-  have hne : (Finset.univ : Finset (Fin N)).Nonempty := ⟨⟨0, hN⟩, Finset.mem_univ _⟩
-  obtain ⟨v, _, hv⟩ := Finset.exists_mem_eq_inf' hne (fun v : Fin N => s.toSimpleGraph.degree v)
-  have hmin : s.minDegree = s.toSimpleGraph.degree v := by
-    unfold State.minDegree
-    simp [hne.ne_empty, hv]
+  have : Nonempty (Fin N) := ⟨⟨0, hN⟩⟩
+  obtain ⟨v, hv⟩ := s.toSimpleGraph.exists_minimal_degree_vertex
+  have hmin : s.minDegree = s.toSimpleGraph.degree v := hv
   rw [hmin, toSimpleGraph_degree_eq]
   exact hgood_s v
 

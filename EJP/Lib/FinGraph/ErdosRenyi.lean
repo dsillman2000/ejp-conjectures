@@ -229,27 +229,6 @@ theorem erPMF_two_mem_mass {α : Type*} [Fintype α] [DecidableEq α] (s : Finse
   rw [e]
   exact this
 
-/-- Pascal recursion for binomial masses. -/
-theorem binomProb_succ_succ (n : ℕ) (p : ℝ) (k : ℕ) :
-    EJP.Lib.Probability.binomProb (n + 1) p (k + 1) =
-      p * EJP.Lib.Probability.binomProb n p k +
-        (1 - p) * EJP.Lib.Probability.binomProb n p (k + 1) := by
-  unfold EJP.Lib.Probability.binomProb
-  rw [Nat.choose_succ_succ, Nat.cast_add]
-  rcases lt_trichotomy k n with h | h | h
-  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_lt h
-    have e1 : k + m + 1 + 1 - (k + 1) = m + 1 := by omega
-    have e2 : k + m + 1 - k = m + 1 := by omega
-    have e3 : k + m + 1 - (k + 1) = m := by omega
-    rw [e1, e2, e3]
-    ring
-  · subst h
-    simp
-    ring
-  · have h1 : Nat.choose n k = 0 := Nat.choose_eq_zero_of_lt h
-    have h2 : Nat.choose n (k + 1) = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    simp [h1, h2]
-
 /-- The number of present elements of `t ⊆ l` has the binomial distribution. -/
 theorem massOf_erPMFList_card_filter {α : Type*} [Fintype α] [DecidableEq α] (l : List α)
     (hnd : l.Nodup) (p : ℝ) (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (t : Finset α)
@@ -335,7 +314,7 @@ theorem massOf_erPMFList_card_filter {α : Type*} [Fintype α] [DecidableEq α] 
             have h2' : EJP.Lib.Probability.massOf (erPMFList r p hp0 hp1)
                 (Finset.univ.filter (fun E : Finset α => (E.filter (· ∈ t)).card = k + 1)) =
                 EJP.Lib.Probability.binomProb (t.erase b).card p (k + 1) := h2
-            rw [h1, h2', hcard, binomProb_succ_succ]
+            rw [h1, h2', hcard, EJP.Lib.Probability.binomProb_succ_succ]
       · have ht' : t ⊆ r.toFinset := by
           intro x hx
           have hxb : x ≠ b := fun h => hb (h ▸ hx)

@@ -2,6 +2,7 @@ module
 
 public import Mathlib.Combinatorics.SimpleGraph.Walk.Basic
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
+public import Mathlib.Combinatorics.SimpleGraph.Finite
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.Fintype.Fin
 public import Mathlib.Data.Sym.Sym2
@@ -118,32 +119,11 @@ vertices share one opinion (consensus). -/
 
 /-- The complete graph has $`\binom N2`$ edges. -/
 theorem completeEdges_card (N : ℕ) : (completeEdges N).card = Nat.choose N 2 := by
-  unfold completeEdges
-  have hdiagset : (Finset.univ.filter (fun e : Sym2 (Fin N) => e.IsDiag)) =
-      Finset.univ.image Sym2.diag := by
+  have h : completeEdges N = (⊤ : SimpleGraph (Fin N)).edgeFinset := by
     ext e
-    constructor
-    · intro he
-      have hdiag : e.IsDiag := (Finset.mem_filter.mp he).2
-      exact Finset.mem_image.mpr ⟨e.diagElem hdiag, by simp, Sym2.diag_diagElem hdiag⟩
-    · intro he
-      rcases Finset.mem_image.mp he with ⟨a, ha, rfl⟩
-      simp [Sym2.diag_isDiag]
-  have hcarddiag : (Finset.univ.filter (fun e : Sym2 (Fin N) => e.IsDiag)).card = N := by
-    rw [hdiagset, Finset.card_image_of_injective _ Sym2.diag_injective]
-    simp
-  have hall := Finset.card_filter_add_card_filter_not
-    (s := (Finset.univ : Finset (Sym2 (Fin N)))) (fun e => e.IsDiag)
-  have hcardall : Fintype.card (Sym2 (Fin N)) = Nat.choose (N + 1) 2 := by
-    rw [← Finset.card_univ]
-    rw [← show (Finset.univ.sym2 : Finset (Sym2 (Fin N))) = Finset.univ by ext z; simp]
-    rw [Finset.card_sym2]
-    simp
-  rw [hcarddiag] at hall
-  rw [Finset.card_univ, hcardall] at hall
-  rw [Nat.choose_succ_succ] at hall
-  simp at hall
-  omega
+    induction e using Sym2.ind with
+    | _ u v => simp [completeEdges]
+  rw [h, SimpleGraph.card_edgeFinset_top_eq_card_choose_two, Fintype.card_fin]
 
 /-- Initial state: complete graph $E_N$ on $\Lambda_N$ with arbitrary opinion-1 set `ones`. -/
 @[expose] def completeInit (N : ℕ) (ones : Finset (Fin N)) : State N where
@@ -294,17 +274,12 @@ theorem edges_card_add_zMin_le_of_absorbed (s : State N) (habs : s.IsAbsorbed) :
 
 /-- Minimum vertex degree $D^{\min}$ of the graph `s.toSimpleGraph` (or `0` if `N = 0`). -/
 @[expose] def minDegree (s : State N) : ℕ :=
-  if h : (Finset.univ : Finset (Fin N)).Nonempty then
-    Finset.inf' Finset.univ h (fun v => s.toSimpleGraph.degree v)
-  else 0
+  s.toSimpleGraph.minDegree
 
 /-- Every vertex has degree at least `s.minDegree`. -/
 theorem minDegree_le_degree (s : State N) (v : Fin N) :
-    s.minDegree ≤ s.toSimpleGraph.degree v := by
-  unfold minDegree
-  have hne : (Finset.univ : Finset (Fin N)).Nonempty := ⟨v, Finset.mem_univ v⟩
-  simp only [hne, ↓reduceDIte]
-  exact Finset.inf'_le (fun u => s.toSimpleGraph.degree u) (Finset.mem_univ v)
+    s.minDegree ≤ s.toSimpleGraph.degree v :=
+  s.toSimpleGraph.minDegree_le_degree v
 
 /-- Lower bound on discordant edges in terms of $Z^{\min}$ and $D^{\min}$:
 $|E_d(s)| \ge Z^{\min}(s)\,(D^{\min}(s) - Z^{\min}(s))$. -/

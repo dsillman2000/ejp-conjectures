@@ -2,6 +2,7 @@ module
 
 public import EJP.Lib.Probability.PMF
 public import Mathlib.Analysis.SpecialFunctions.Exp
+public import Mathlib.Probability.ProbabilityMassFunction.Integrals
 
 open scoped BigOperators ENNReal
 
@@ -145,5 +146,14 @@ theorem massOf_ge_le_expect_div {α : Type*} [Fintype α] (p : PMF α) (f : α �
   split_ifs with h
   · linarith
   · simpa using hf a
+
+/-- The finite expectation agrees with mathlib's Bochner expectation under
+`p.toMeasure` when the ambient instances are available. -/
+theorem expect_eq_integral [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
+    (p : PMF α) (f : α → ℝ) :
+    expect p f = ∫ a, f a ∂p.toMeasure := by
+  rw [PMF.integral_eq_sum]
+  unfold expect
+  simp [smul_eq_mul]
 
 end EJP.Lib.Probability
