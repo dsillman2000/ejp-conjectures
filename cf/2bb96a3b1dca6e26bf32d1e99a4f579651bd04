@@ -1,0 +1,20 @@
+scripts/blueprint.sh
+  s_b96c274eff972a::t_f5f35840196f9a 61
+  s_b96c274eff972a::t_f902483a471683 47-60,62-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cf2bb96a3b1dca6e26bf32d1e99a4f579651bd04",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "hy4-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
