@@ -245,6 +245,149 @@ theorem phiMatrix_mul_T0 (p : ℝ) (hN : 0 < N) (s : Fin N → ℝ) :
     T0_symmetric, phiMatrix_transpose, T0_mul_phiMatrix p hN s,
     Matrix.transpose_smul, phiMatrix_transpose]
 
+/-- The expanded drift of `φ_n φ_nᵀ`, with `L_A = T_0 + ΔL` already substituted. -/
+noncomputable def phiDriftExpanded (p q : ℝ) (A : ℕ → Matrix (Fin N) (Fin N) ℝ)
+    (s : ℕ → Fin N → ℝ) (d : ℕ → ℝ) (diagTerm : ℕ → Matrix (Fin N) (Fin N) ℝ)
+    (n : ℕ) : Matrix (Fin N) (Fin N) ℝ :=
+  (-(q * p * N) / d n) • phiMatrix (s n)
+    - (q / (2 * d n)) •
+        (deltaL (A n) p * phiMatrix (s n) + phiMatrix (s n) * deltaL (A n) p)
+    + (2 * q / d n) • diagTerm n
+
+/-- **`B_phi` telescoping (cross-multiplied form).** -/
+theorem Bphi_telescoping (p q : ℝ) (hL : 0 < L)
+    (A : ℕ → Matrix (Fin N) (Fin N) ℝ) (s : ℕ → Fin N → ℝ) (d : ℕ → ℝ)
+    (diagTerm mart : ℕ → Matrix (Fin N) (Fin N) ℝ)
+    (hstep : ∀ n < L, phiMatrix (s (n + 1)) - phiMatrix (s n) =
+      phiDriftExpanded p q A s d diagTerm n + mart n) :
+    (q * p * N * L) • phiAverage L d s =
+      -(phiMatrix (s L) - phiMatrix (s 0))
+      + (∑ n ∈ Finset.range L, mart n)
+      + (2 * q) • (∑ n ∈ Finset.range L, (d n)⁻¹ • diagTerm n)
+      - (q / 2) •
+          (∑ n ∈ Finset.range L, (d n)⁻¹ •
+            (deltaL (A n) p * phiMatrix (s n) + phiMatrix (s n) * deltaL (A n) p)) := by
+  have hL0 : (L : ℝ) ≠ 0 := by exact_mod_cast Nat.pos_iff_ne_zero.mp hL
+  have htel : phiMatrix (s L) - phiMatrix (s 0) =
+      ∑ n ∈ Finset.range L, (phiDriftExpanded p q A s d diagTerm n + mart n) := by
+    rw [← Finset.sum_range_sub (fun n => phiMatrix (s n)) L]
+    exact Finset.sum_congr rfl fun n hn => hstep n (Finset.mem_range.mp hn)
+  have hc1 : ∀ n, (q * p * (N : ℝ) * (L : ℝ)) * ((L : ℝ)⁻¹ * (d n)⁻¹) =
+      (q * p * (N : ℝ)) / d n := by
+    intro n
+    rw [div_eq_mul_inv]
+    calc
+      (q * p * (N : ℝ) * (L : ℝ)) * ((L : ℝ)⁻¹ * (d n)⁻¹)
+          = (q * p * (N : ℝ)) * ((L : ℝ) * (L : ℝ)⁻¹) * (d n)⁻¹ := by ring
+      _ = (q * p * (N : ℝ)) * (d n)⁻¹ := by rw [mul_inv_cancel₀ hL0, mul_one]
+  have hc2 : ∀ n, (2 * q) * (d n)⁻¹ = 2 * q / d n := fun n => (div_eq_mul_inv _ _).symm
+  have hc3 : ∀ n, (q / 2) * (d n)⁻¹ = q / (2 * d n) := by
+    intro n
+    rw [← div_eq_mul_inv, div_div]
+  rw [htel, phiAverage, Finset.smul_sum, Finset.smul_sum, Finset.smul_sum,
+    ← Finset.sum_neg_distrib, ← Finset.sum_add_distrib,
+    ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun n _ => ?_
+  simp only [phiDriftExpanded, smul_smul, hc1, hc2, hc3, neg_div, neg_smul]
+  abel
+
+/-- Abstract submultiplicative seminorm on matrices, used to state the `B_phi` norm
+bound independently of Mathlib's default `linftyOpNorm`/spectral-norm choice. -/
+structure MatrixSeminorm (N : ℕ) where
+  toFun : Matrix (Fin N) (Fin N) ℝ → ℝ
+  nonneg : ∀ X, 0 ≤ toFun X
+  add_le : ∀ X Y, toFun (X + Y) ≤ toFun X + toFun Y
+  smul_eq : ∀ (c : ℝ) X, toFun (c • X) = |c| * toFun X
+  mul_le : ∀ X Y, toFun (X * Y) ≤ toFun X * toFun Y
+
+namespace MatrixSeminorm
+
+variable {N : ℕ} (ν : MatrixSeminorm N)
+
+theorem neg_eq (X : Matrix (Fin N) (Fin N) ℝ) : ν.toFun (-X) = ν.toFun X := by
+  have h : -X = (-1 : ℝ) • X := by simp
+  rw [h, ν.smul_eq]
+  norm_num
+
+theorem sub_le (X Y : Matrix (Fin N) (Fin N) ℝ) :
+    ν.toFun (X - Y) ≤ ν.toFun X + ν.toFun Y := by
+  have h : X - Y = X + (-1 : ℝ) • Y := by
+    rw [sub_eq_add_neg]
+    congr 1
+    simp
+  rw [h]
+  calc
+    ν.toFun (X + (-1 : ℝ) • Y) ≤ ν.toFun X + ν.toFun ((-1 : ℝ) • Y) := ν.add_le _ _
+    _ = ν.toFun X + ν.toFun Y := by rw [ν.smul_eq]; norm_num
+
+end MatrixSeminorm
+
+/-- **`B_phi` norm bound.** Conditional on the four term bounds, any abstract
+submultiplicative seminorm obeys the cross-multiplied estimate. -/
+theorem Bphi_norm_bound (ν : MatrixSeminorm N) (p q : ℝ) (hL : 0 < L)
+    (A : ℕ → Matrix (Fin N) (Fin N) ℝ) (s : ℕ → Fin N → ℝ) (d : ℕ → ℝ)
+    (diagTerm mart : ℕ → Matrix (Fin N) (Fin N) ℝ)
+    (hstep : ∀ n < L, phiMatrix (s (n + 1)) - phiMatrix (s n) =
+      phiDriftExpanded p q A s d diagTerm n + mart n)
+    {B M D G : ℝ}
+    (hB : ν.toFun (phiMatrix (s L) - phiMatrix (s 0)) ≤ B)
+    (hM : ν.toFun (∑ n ∈ Finset.range L, mart n) ≤ M)
+    (hD : ν.toFun (∑ n ∈ Finset.range L, (d n)⁻¹ • diagTerm n) ≤ D)
+    (hG : ν.toFun (∑ n ∈ Finset.range L, (d n)⁻¹ •
+      (deltaL (A n) p * phiMatrix (s n) + phiMatrix (s n) * deltaL (A n) p)) ≤ G)
+    (hq : q ≠ 0) (hp : p ≠ 0) (hN : 0 < N) :
+    ν.toFun (phiAverage L d s) ≤
+      (B + M + 2 * |q| * D + |q| / 2 * G) / |q * p * N * L| := by
+  have h := Bphi_telescoping p q hL A s d diagTerm mart hstep
+  have hpos : 0 < |q * p * N * L| := by
+    have hq0 : 0 < |q| := abs_pos.mpr hq
+    have hp0 : 0 < |p| := abs_pos.mpr hp
+    have hN0 : 0 < (N : ℝ) := by exact_mod_cast hN
+    have hL0 : 0 < (L : ℝ) := by exact_mod_cast hL
+    positivity
+  have hle : ν.toFun ((q * p * N * L) • phiAverage L d s) ≤
+      B + M + 2 * |q| * D + |q| / 2 * G := by
+    rw [h]
+    calc
+      ν.toFun (-(phiMatrix (s L) - phiMatrix (s 0))
+            + (∑ n ∈ Finset.range L, mart n)
+            + (2 * q) • (∑ n ∈ Finset.range L, (d n)⁻¹ • diagTerm n)
+            - (q / 2) • (∑ n ∈ Finset.range L, (d n)⁻¹ •
+              (deltaL (A n) p * phiMatrix (s n) + phiMatrix (s n) * deltaL (A n) p)))
+          ≤ ν.toFun (-(phiMatrix (s L) - phiMatrix (s 0))
+              + (∑ n ∈ Finset.range L, mart n)
+              + (2 * q) • (∑ n ∈ Finset.range L, (d n)⁻¹ • diagTerm n))
+            + ν.toFun ((q / 2) • (∑ n ∈ Finset.range L, (d n)⁻¹ •
+              (deltaL (A n) p * phiMatrix (s n) + phiMatrix (s n) * deltaL (A n) p))) := by
+            rw [sub_eq_add_neg]
+            exact ν.sub_le _ _
+        _ ≤ (ν.toFun (-(phiMatrix (s L) - phiMatrix (s 0))
+              + (∑ n ∈ Finset.range L, mart n))
+            + ν.toFun ((2 * q) • (∑ n ∈ Finset.range L, (d n)⁻¹ • diagTerm n)))
+            + ν.toFun ((q / 2) • (∑ n ∈ Finset.range L, (d n)⁻¹ •
+              (deltaL (A n) p * phiMatrix (s n) + phiMatrix (s n) * deltaL (A n) p))) := by
+            gcongr
+            exact ν.add_le _ _
+        _ ≤ ((ν.toFun (-(phiMatrix (s L) - phiMatrix (s 0)))
+              + ν.toFun (∑ n ∈ Finset.range L, mart n))
+            + |2 * q| * D)
+            + |q / 2| * G := by
+            gcongr
+            · exact ν.add_le _ _
+            · rw [ν.smul_eq]
+              gcongr
+            · rw [ν.smul_eq]
+              gcongr
+        _ ≤ B + M + 2 * |q| * D + |q| / 2 * G := by
+            rw [ν.neg_eq]
+            have h2q : |2 * q| = 2 * |q| := by rw [abs_mul]; norm_num
+            have hq2 : |q / 2| = |q| / 2 := by rw [abs_div]; norm_num
+            rw [h2q, hq2] at *
+            linarith
+  rw [ν.smul_eq] at hle
+  rw [le_div_iff₀ hpos]
+  simpa [mul_comm] using hle
+
 /-- `M (s sᵀ) = (M s) sᵀ`. -/
 theorem mul_spinMatrix (M : Matrix (Fin N) (Fin N) ℝ) (s : Fin N → ℝ) :
     M * spinMatrix s = rankOne (Matrix.mulVec M s) s := by

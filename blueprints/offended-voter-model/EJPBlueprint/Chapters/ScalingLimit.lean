@@ -402,6 +402,15 @@ The spin-product matrix $`P = s s^T`, together with the all-ones matrix, the gra
 The weighted centered spin-product average $`B_\phi = \sum_n w_n\,\phi_n\phi_n^T`, with $`\phi_n = s_n - \mu_n 1` and weights $`w_n = 1/(L d_n)`; the module also defines $`B_Q` and $`\Psi = \sum_n w_n\mu_n\phi_n`.
 :::
 
+:::theorem "ovmodel_Bphi_telescoping" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi_telescoping") (uses := "ovmodel_Bphi, ovmodel_spinProduct")
+**`B_φ` telescoping (cross-multiplied form).** If the one-step spin-product difference is the expanded drift plus a martingale increment, then
+$`(q p N L)\,B_\phi = -\text{boundary} + M + 2q\,\text{diagonal} - (q/2)\,\Delta L`.
+:::
+
+:::theorem "ovmodel_Bphi_norm_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi_norm_bound") (uses := "ovmodel_Bphi_telescoping")
+**`B_φ` norm bound.** For any abstract submultiplicative seminorm, the telescoping identity gives the conditional four-term estimate underlying Lemma 6.5.
+:::
+
 :::theorem "ovmodel_BQ_eq_Bphi_add" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.BQ_eq_Bphi_add") (uses := "ovmodel_Bphi, ovmodel_spinProduct")
 **Weighted decomposition.** $`B_Q = B_\phi + 1\Psi^T + \Psi 1^T`.
 :::
