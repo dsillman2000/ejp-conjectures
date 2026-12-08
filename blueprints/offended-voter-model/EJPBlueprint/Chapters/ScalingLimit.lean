@@ -7,6 +7,7 @@ import EJP.Lib.RandomWalk.LazySSRW
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.P25_EJP1465.PartialResults
+import EJP.P25_EJP1465.NearBoundary
 import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
@@ -334,6 +335,52 @@ corrected Conjecture 4.2 hold.
 The `limsup` bound of {uses "ovmodel_limsup_probA_add_probB_le_S"}[the reduction] and the all-`N` lower
 bound of {uses "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] sandwich the `liminf` and `limsup` of
 $`P(A_N)` at $`S(q/(2(1-q)))`; hence $`P(A_N)\to S` and $`P(B_N)\to0` by the partition.
+:::
+
+The remaining input for {bpref "ovmodel_NoDenseDisconnection"}[`NoDenseDisconnection`] splits into a dense-phase quasi-randomness estimate and a near-boundary exit estimate. The deterministic graph core of the exit is formalized here: if a state has a cut margin larger than the number of remaining deletions, then the graph is connected after those deletions. The probabilistic statement that this margin holds with probability $`1-o(1)`$ up to the boundary time is still open and is not asserted.
+
+:::group "near_boundary"
+Near-boundary deterministic exit.
+:::
+
+:::definition "ejp_lib_cutEdges" (parent := "near_boundary") (lean := "EJP.Lib.FinGraph.cutEdges")
+The cut edges of a finite simple graph $`G` across a vertex set $`S`: edges with exactly one endpoint in $`S`.
+:::
+
+:::theorem "ejp_lib_cutEdges_sdiff_subset_deleted" (parent := "near_boundary") (lean := "EJP.Lib.FinGraph.cutEdges_sdiff_subset_deleted")
+Cut edges lost after deleting edges are among the deleted edges.
+:::
+
+:::theorem "ejp_lib_connected_of_forall_cutEdges_nonempty" (parent := "near_boundary") (lean := "EJP.Lib.FinGraph.connected_of_forall_cutEdges_nonempty") (uses := "ejp_lib_cutEdges")
+A finite nonempty graph is connected if every nonempty proper vertex set has a crossing edge.
+:::
+
+:::definition "ovmodel_NearBoundaryRegular" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.State.NearBoundaryRegular") (uses := "ejp_lib_cutEdges")
+A state is near-boundary regular for an exit window of $`T` deletions if $`Z^{\min} \le \eta N`, the surviving graph has at least $`\varepsilon\binom N2` edges, and every nonempty proper cut has more than $`T` edges.
+:::
+
+:::theorem "ovmodel_connected_of_cut_card_gt_deleted" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.State.connected_of_cut_card_gt_deleted") (uses := "ejp_lib_connected_of_forall_cutEdges_nonempty, ejp_lib_cutEdges_sdiff_subset_deleted")
+If every nonempty proper cut of $`s` has more than $`T` surviving edges, and at most $`T` edges are deleted to reach $`t`, then $`t` is connected.
+:::
+
+:::proof "ovmodel_connected_of_cut_card_gt_deleted"
+If a cut of $`t` were empty, all its edges in $`s` would be among the deleted edges, so its size in $`s` would be at most $`T`, contradicting the margin. Hence every cut of $`t` is nonempty, and {uses "ejp_lib_connected_of_forall_cutEdges_nonempty"}[the cut criterion] gives connectivity.
+:::
+
+:::theorem "ovmodel_nearBoundary_connected_of_deletions" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.State.nearBoundary_connected_of_deletions") (uses := "ovmodel_NearBoundaryRegular, ovmodel_connected_of_cut_card_gt_deleted")
+**Part C, deterministic core.** From a {uses "ovmodel_NearBoundaryRegular"}[near-boundary regular state], any later state obtained by at most $`T` edge deletions is connected.
+:::
+
+:::proof "ovmodel_nearBoundary_connected_of_deletions"
+Apply {uses "ovmodel_connected_of_cut_card_gt_deleted"}[the cut-margin theorem] to the cut condition in the regularity hypothesis. The probabilistic estimate that near-boundary regularity holds with probability $`1-o(1)`$ is the remaining open input.
+:::
+
+:::theorem "ovmodel_eventC_of_nearBoundary_absorbed" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.State.eventC_of_nearBoundary_absorbed") (uses := "ovmodel_nearBoundary_connected_of_deletions, ovmodel_partition")
+**Part C, terminal form.** If `t` is absorbed and is reached from a {bpref "ovmodel_NearBoundaryRegular"}[near-boundary regular state] by at most $`T` edge deletions, then `t` is connected consensus (`C_N`); in particular it is neither in $`A_N` nor in $`B_N`.
+:::
+
+:::proof "ovmodel_eventC_of_nearBoundary_absorbed"
+The graph is connected by {uses "ovmodel_nearBoundary_connected_of_deletions"}[the deterministic exit]. Since `t` is absorbed, {uses "ovmodel_partition"}[the absorbed-state partition] lists the possibilities $`A_N`, $`B_N`, $`C_N`; the first two contain disconnectedness, so only $`C_N` remains.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
