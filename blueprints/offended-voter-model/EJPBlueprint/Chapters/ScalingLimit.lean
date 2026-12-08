@@ -9,6 +9,7 @@ import EJP.P25_EJP1465.Spectral
 import EJP.P25_EJP1465.PartialResults
 import EJP.P25_EJP1465.NearBoundary
 import EJP.P25_EJP1465.SpinProduct
+import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
@@ -405,6 +406,18 @@ The weighted centered spin-product average $`B_\phi = \sum_n w_n\,\phi_n\phi_n^T
 :::theorem "ovmodel_Bphi_telescoping" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi_telescoping") (uses := "ovmodel_Bphi, ovmodel_spinProduct")
 **`B_φ` telescoping (cross-multiplied form).** If the one-step spin-product difference is the expanded drift plus a martingale increment, then
 $`(q p N L)\,B_\phi = -\text{boundary} + M + 2q\,\text{diagonal} - (q/2)\,\Delta L`.
+:::
+
+:::theorem "ovmodel_l2_opNorm_hadamard_rankOne_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_hadamard_rankOne_le") (uses := "ovmodel_spinProduct")
+**Rank-one spectral Schur bound.** For the rank-one matrix $`w s^T`, $`\|A \odot (w s^T)\| \le \|A\|\,\|w\|\,\|s\|` in the $`\ell^2\to\ell^2` operator norm. This is the rank-one specialization of the general Schur multiplier bound in `google-deepmind/formal-papers` (`PaperLib/Analysis/Matrix/HadamardProduct.lean`, commit `e40841e`), whose proof depends on TauCeti; the rank-one case is proved here from `Matrix.l2_opNorm_diagonal` and `Matrix.l2_opNorm_mul`.
+:::
+
+:::theorem "ovmodel_l2_opNorm_hadamard_deltaL_Q_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_hadamard_deltaL_Q_le") (uses := "ovmodel_l2_opNorm_hadamard_rankOne_le, ovmodel_deltaL_mul_Q")
+**`C_H` rank-one estimate.** Since $`\Delta L\,Q = w s^T`, the spectral norm of $`A \odot (\Delta L\,Q)` is at most $`\|A\|\,\|w\|\,\|s\|`.
+:::
+
+:::theorem "ovmodel_Bphi_norm_bound_l2" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.Bphi_norm_bound_l2") (uses := "ovmodel_Bphi_norm_bound")
+**Spectral-norm `B_phi` bound.** The conditional four-term `B_phi` estimate, with the abstract seminorm instantiated by mathlib's scoped `Matrix.Norms.L2Operator` norm.
 :::
 
 :::theorem "ovmodel_Bphi_norm_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi_norm_bound") (uses := "ovmodel_Bphi_telescoping")

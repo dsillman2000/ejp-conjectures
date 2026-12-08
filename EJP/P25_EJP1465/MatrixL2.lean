@@ -59,4 +59,36 @@ theorem Bphi_norm_bound_l2 (p q : ℝ) (hL : 0 < L)
     SpinProduct.Bphi_norm_bound (matrixL2Seminorm N) p q hL A s d diagTerm mart
       hstep hB hM hD hG hq hp hN
 
+/-- **Rank-one operator-norm Schur bound.** For the rank-one matrix `w sᵀ`,
+`‖A ⊙ (w sᵀ)‖ ≤ ‖A‖ ‖w‖ ‖s‖`, where the vector norms are the sup norms.
+
+This is the rank-one specialization of the general Schur multiplier bound
+`Matrix.l2_opNorm_hadamard_le` in
+`google-deepmind/formal-papers/PaperLib/Analysis/Matrix/HadamardProduct.lean`
+(commit `e40841e...`), whose proof depends on TauCeti. The rank-one case is proved
+here directly from `Matrix.l2_opNorm_diagonal` and `Matrix.l2_opNorm_mul`. -/
+theorem l2_opNorm_hadamard_rankOne_le (A : Matrix (Fin N) (Fin N) ℝ)
+    (w s : Fin N → ℝ) :
+    ‖Matrix.hadamard A (SpinProduct.rankOne w s)‖ ≤ ‖A‖ * ‖w‖ * ‖s‖ := by
+  rw [SpinProduct.hadamard_rankOne]
+  calc
+    ‖Matrix.diagonal w * A * Matrix.diagonal s‖
+        ≤ ‖Matrix.diagonal w * A‖ * ‖Matrix.diagonal s‖ :=
+          Matrix.l2_opNorm_mul _ _
+    _ ≤ (‖Matrix.diagonal w‖ * ‖A‖) * ‖Matrix.diagonal s‖ := by
+          gcongr
+          exact Matrix.l2_opNorm_mul _ _
+    _ = (‖w‖ * ‖A‖) * ‖s‖ := by rw [Matrix.l2_opNorm_diagonal, Matrix.l2_opNorm_diagonal]
+    _ = ‖A‖ * ‖w‖ * ‖s‖ := by ring
+
+/-- **`C_H` operator-norm estimate, rank-one form.** The Hadamard product of `A` with
+`ΔL A p * Q s` is `A ⊙ (w sᵀ)` with `w = ΔL A p *ᵥ s`, so its spectral norm is at
+most `‖A‖ ‖w‖ ‖s‖`. -/
+theorem l2_opNorm_hadamard_deltaL_Q_le (A : Matrix (Fin N) (Fin N) ℝ) (p : ℝ)
+    (hN : 0 < N) (s : Fin N → ℝ) :
+    ‖Matrix.hadamard A (SpinProduct.deltaL A p * SpinProduct.Q s)‖ ≤
+      ‖A‖ * ‖Matrix.mulVec (SpinProduct.deltaL A p) s‖ * ‖s‖ := by
+  rw [SpinProduct.deltaL_mul_Q A p hN s]
+  exact l2_opNorm_hadamard_rankOne_le A (Matrix.mulVec (SpinProduct.deltaL A p) s) s
+
 end EJP.P25_EJP1465

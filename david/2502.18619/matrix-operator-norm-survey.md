@@ -132,7 +132,26 @@ Build completed successfully (6563 jobs).
 This is the direct replacement for the abstract `MatrixSeminorm` in
 `Bphi_norm_bound`. The file also proves the spectral-norm corollary
 `Bphi_norm_bound_l2`, which instantiates `Bphi_norm_bound` with `matrixL2Seminorm` and
-states the conclusion with `‖·‖`. No new axioms or `sorry`s.
+states the conclusion with `‖·‖`.
+
+It additionally proves the **rank-one spectral Schur bound**
+
+```lean
+theorem l2_opNorm_hadamard_rankOne_le (A : Matrix (Fin N) (Fin N) ℝ)
+    (w s : Fin N → ℝ) :
+    ‖Matrix.hadamard A (SpinProduct.rankOne w s)‖ ≤ ‖A‖ * ‖w‖ * ‖s‖
+```
+
+and the `C_H` corollary
+
+```lean
+theorem l2_opNorm_hadamard_deltaL_Q_le ... :
+  ‖Matrix.hadamard A (SpinProduct.deltaL A p * SpinProduct.Q s)‖ ≤
+    ‖A‖ * ‖Matrix.mulVec (SpinProduct.deltaL A p) s‖ * ‖s‖
+```
+
+Both are proved from `Matrix.l2_opNorm_diagonal` and `Matrix.l2_opNorm_mul`, with the
+general external Schur bound cited in the doc comments. No new axioms or `sorry`s.
 
 ## 3. External GitHub: Matrix Freedman / Lieb concavity
 
