@@ -136,27 +136,27 @@ theorem bootstrapStop_of_not_good {N : ℕ} {q ε η γ γt : ℝ} {s : State N}
   ∑ t ∈ absDenseDisconnected N ε, terminalStatePMF q hq0 hq1 s t
 
 /-- The good-graph schedule is nondecreasing. -/
-@[expose] def GoodGraphSchedule (_N : ℕ) (γs γts : ℕ → ℝ) : Prop :=
-  (∀ k, γs k ≤ γs (k + 1)) ∧ (∀ k, γts k ≤ γts (k + 1))
+@[expose] def GoodGraphSchedule (γs γts : ℕ → ℕ → ℝ) : Prop :=
+  ∀ N k, γs N k ≤ γs N (k + 1) ∧ γts N k ≤ γts N (k + 1)
 
 /-- The schedule stays below the outer envelope up to time `K`. -/
-@[expose] def GoodGraphEnvelope (_N : ℕ) (γmax γtmax : ℝ) (γs γts : ℕ → ℝ) (K : ℕ) : Prop :=
-  (∀ k ≤ K, γs k ≤ γmax) ∧ (∀ k ≤ K, γts k ≤ γtmax)
+@[expose] def GoodGraphEnvelope (γmax γtmax : ℝ) (γs γts : ℕ → ℕ → ℝ) (N K : ℕ) : Prop :=
+  (∀ k ≤ K, γs N k ≤ γmax) ∧ (∀ k ≤ K, γts N k ≤ γtmax)
 
 /-- **One-epoch bootstrap input, nested schedule.** The outer envelope `γmax, γtmax`
 defines the time-homogeneous stopped kernel. The inner schedule `γs k, γts k` is
 nondecreasing: from a state in `G_k` and outside the stopping region, one epoch lands
 outside `G_{k+1}` with mass at most `err N`. -/
 @[expose] noncomputable def OneEpochBootstrapProp (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
-    (ε η γmax γtmax : ℝ) (γs γts : ℕ → ℝ) (L : ℕ → ℕ) (err : ℕ → ℝ) : Prop :=
+    (ε η γmax γtmax : ℝ) (γs γts : ℕ → ℕ → ℝ) (L : ℕ → ℕ) (err : ℕ → ℝ) : Prop :=
   ∀ (k : ℕ) (N : ℕ) (s : State N),
-    GoodGraph N (γs k) (γts k) s →
+    GoodGraph N (γs N k) (γts N k) s →
     ¬ bootstrapStop q ε η γmax γtmax N s →
     EJP.Lib.Probability.massOf
       (EJP.Lib.Probability.iterateKernel
         (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s)
       (Finset.univ.filter (fun t : State N =>
-        ¬ GoodGraph N (γs (k + 1)) (γts (k + 1)) t)) ≤ err N
+        ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)) ≤ err N
 
 /-- The "bad" region of the bootstrap: the good-graph invariant has failed. It is
 contained in the stopping region, so the stopped kernel freezes on it. -/

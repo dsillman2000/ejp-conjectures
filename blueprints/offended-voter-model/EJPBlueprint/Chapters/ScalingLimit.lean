@@ -430,7 +430,7 @@ The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsil
 :::
 
 :::definition "ovmodel_GoodGraphSchedule" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraphSchedule")
-A nondecreasing good-graph schedule: $`\gamma_s(k)\le\gamma_s(k+1)` and $`\gamma_{t,s}(k)\le\gamma_{t,s}(k+1)`. The monotonicity gives $`G_k\subseteq G_{k+1}` via {bpref "ovmodel_GoodGraph_mono"}[monotonicity of the good-graph invariant].
+A nondecreasing, $`N`-indexed good-graph schedule: $`\gamma_s(N,k)\le\gamma_s(N,k+1)` and $`\gamma_{t,s}(N,k)\le\gamma_{t,s}(N,k+1)`. The monotonicity gives $`G_k\subseteq G_{k+1}` via {bpref "ovmodel_GoodGraph_mono"}[monotonicity of the good-graph invariant].
 :::
 
 :::theorem "ovmodel_GoodGraph_mono" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraph.mono") (uses := "ovmodel_GoodGraph")
@@ -438,11 +438,11 @@ A nondecreasing good-graph schedule: $`\gamma_s(k)\le\gamma_s(k+1)` and $`\gamma
 :::
 
 :::definition "ovmodel_GoodGraphEnvelope" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraphEnvelope")
-The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(k)\le\gamma_{\max}` and $`\gamma_{t,s}(k)\le\gamma_{t,\max}` for all $`k\le K`. This gives $`G_K\subseteq G_{\max}` and hence $`\neg G_{\max}\subseteq\neg G_K`.
+The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le\gamma_{\max}` and $`\gamma_{t,s}(N,k)\le\gamma_{t,\max}` for all $`k\le K`. This gives $`G_K\subseteq G_{\max}` and hence $`\neg G_{\max}\subseteq\neg G_K`.
 :::
 
 :::definition "ovmodel_OneEpochBootstrapProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.OneEpochBootstrapProp") (uses := "ovmodel_GoodGraph, ovmodel_bootstrapStop")
-**OPEN per-epoch input, nested schedule.** The outer envelope $`(\gamma_{\max},\gamma_{t,\max})` defines the time-homogeneous stopped kernel. The inner schedule $`\gamma_s(k),\gamma_{t,s}(k)` is nondecreasing. From a state in $`G_k` and outside the stopping region, one epoch lands outside $`G_{k+1}` with mass at most `err N`. The nested schedule is necessary because the Gronwall recursion is expanding: a single fixed envelope cannot be preserved across epochs.
+**OPEN per-epoch input, nested schedule.** The outer envelope $`(\gamma_{\max},\gamma_{t,\max})` defines the time-homogeneous stopped kernel. The inner schedule $`\gamma_s(N,k),\gamma_{t,s}(N,k)` is nondecreasing in $`k` at fixed $`N`. From a state in $`G_k` and outside the stopping region, one epoch lands outside $`G_{k+1}` with mass at most `err N`. The nested schedule is necessary because the Gronwall recursion is expanding: a single fixed envelope cannot be preserved across epochs.
 :::
 
 :::definition "ovmodel_NearBoundaryExitProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.NearBoundaryExitProp") (uses := "ovmodel_GoodGraph, ovmodel_NearBoundaryRegular")

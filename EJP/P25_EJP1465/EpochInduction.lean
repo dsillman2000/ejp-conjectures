@@ -26,15 +26,15 @@ ever leaves the good region, not just the endpoint mass.
 the stopping region, the stopped kernel after `K` epochs has mass at most `K * err N`
 on `¬G_K`. -/
 theorem massOf_bad_le_epochs {N : ℕ} {q ε η γmax γtmax : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
-    {γs γts : ℕ → ℝ} {L : ℕ → ℕ} {err : ℕ → ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {L : ℕ → ℕ} {err : ℕ → ℝ}
     (hEpoch : OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L err)
-    (hsched : GoodGraphSchedule N γs γts)
-    {s₀ : State N} (hgood : GoodGraph N (γs 0) (γts 0) s₀)
+    (hsched : GoodGraphSchedule γs γts)
+    {s₀ : State N} (hgood : GoodGraph N (γs N 0) (γts N 0) s₀)
     (hnotstop : ¬ bootstrapStop q ε η γmax γtmax N s₀) (K : ℕ) :
     EJP.Lib.Probability.massOf
         (EJP.Lib.Probability.iterateKernel
           (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀)
-        (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs K) (γts K) t)) ≤
+        (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs N K) (γts N K) t)) ≤
       (K : ℝ) * err N := by
   classical
   have herr : 0 ≤ err N := by
@@ -44,19 +44,19 @@ theorem massOf_bad_le_epochs {N : ℕ} {q ε η γmax γtmax : ℝ} {hq0 : 0 ≤
       EJP.Lib.Probability.massOf
         (EJP.Lib.Probability.iterateKernel
           (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) t)
-        (Finset.univ.filter (fun u : State N => ¬ GoodGraph N (γs (k + 1)) (γts (k + 1)) u)) ≤
-      (if ¬ GoodGraph N (γs k) (γts k) t then 1 else err N) := by
+        (Finset.univ.filter (fun u : State N => ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) u)) ≤
+      (if ¬ GoodGraph N (γs N k) (γts N k) t then 1 else err N) := by
     intro k t
-    by_cases htB : ¬ GoodGraph N (γs k) (γts k) t
+    by_cases htB : ¬ GoodGraph N (γs N k) (γts N k) t
     · rw [ite_eq_left htB]
       exact EJP.Lib.Probability.massOf_le_one _ _
     · rw [ite_eq_right htB]
-      have hGk : GoodGraph N (γs k) (γts k) t := by
+      have hGk : GoodGraph N (γs N k) (γts N k) t := by
         by_contra h
         exact htB h
       by_cases htstop : bootstrapStop q ε η γmax γtmax N t
-      · have hGnext : GoodGraph N (γs (k + 1)) (γts (k + 1)) t :=
-          GoodGraph.mono (hsched.1 k) (hsched.2 k) hGk
+      · have hGnext : GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t :=
+          GoodGraph.mono (hsched N k).1 (hsched N k).2 hGk
         have hfixn : EJP.Lib.Probability.iterateKernel
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) t = PMF.pure t :=
           EJP.Lib.Probability.iterateKernel_fixed_of_fixed
@@ -81,53 +81,53 @@ theorem massOf_bad_le_epochs {N : ℕ} {q ε η γmax γtmax : ℝ} {hq0 : 0 ≤
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ t).toReal *
           EJP.Lib.Probability.massOf (EJP.Lib.Probability.iterateKernel
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) t)
-            (Finset.univ.filter (fun u : State N => ¬ GoodGraph N (γs (K + 1)) (γts (K + 1)) u)) ≤
+            (Finset.univ.filter (fun u : State N => ¬ GoodGraph N (γs N (K + 1)) (γts N (K + 1)) u)) ≤
           ∑ t, (EJP.Lib.Probability.iterateKernel
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ t).toReal *
-            (if ¬ GoodGraph N (γs K) (γts K) t then 1 else err N) := by
+            (if ¬ GoodGraph N (γs N K) (γts N K) t then 1 else err N) := by
         apply Finset.sum_le_sum
         intro t _
         exact mul_le_mul_of_nonneg_left (hstep K t) ENNReal.toReal_nonneg
       have h2 : ∑ t, (EJP.Lib.Probability.iterateKernel
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ t).toReal *
-          (if ¬ GoodGraph N (γs K) (γts K) t then 1 else err N) ≤
+          (if ¬ GoodGraph N (γs N K) (γts N K) t then 1 else err N) ≤
           EJP.Lib.Probability.massOf (EJP.Lib.Probability.iterateKernel
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀)
-            (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs K) (γts K) t)) + err N := by
+            (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs N K) (γts N K) t)) + err N := by
         have hterm : ∀ x, (EJP.Lib.Probability.iterateKernel
               (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal *
-            (if ¬ GoodGraph N (γs K) (γts K) x then 1 else err N) =
-            (if ¬ GoodGraph N (γs K) (γts K) x then
+            (if ¬ GoodGraph N (γs N K) (γts N K) x then 1 else err N) =
+            (if ¬ GoodGraph N (γs N K) (γts N K) x then
               (EJP.Lib.Probability.iterateKernel
                 (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal
               else 0) +
-            (if ¬ GoodGraph N (γs K) (γts K) x then 0 else
+            (if ¬ GoodGraph N (γs N K) (γts N K) x then 0 else
               (EJP.Lib.Probability.iterateKernel
                 (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal * err N) := by
           intro x
-          by_cases hx : ¬ GoodGraph N (γs K) (γts K) x <;> simp [hx]
+          by_cases hx : ¬ GoodGraph N (γs N K) (γts N K) x <;> simp [hx]
         simp_rw [hterm]
         rw [Finset.sum_add_distrib]
-        have hleft : ∑ x, (if ¬ GoodGraph N (γs K) (γts K) x then
+        have hleft : ∑ x, (if ¬ GoodGraph N (γs N K) (γts N K) x then
               (EJP.Lib.Probability.iterateKernel
                 (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal
               else 0) =
             EJP.Lib.Probability.massOf (EJP.Lib.Probability.iterateKernel
               (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀)
-              (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs K) (γts K) t)) := by
+              (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs N K) (γts N K) t)) := by
           rw [← Finset.sum_filter]
           rw [EJP.Lib.Probability.massOf]
-        have hright : ∑ x, (if ¬ GoodGraph N (γs K) (γts K) x then 0 else
+        have hright : ∑ x, (if ¬ GoodGraph N (γs N K) (γts N K) x then 0 else
               (EJP.Lib.Probability.iterateKernel
                 (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal * err N) ≤ err N := by
-          have hle : ∑ x, (if ¬ GoodGraph N (γs K) (γts K) x then 0 else
+          have hle : ∑ x, (if ¬ GoodGraph N (γs N K) (γts N K) x then 0 else
                 (EJP.Lib.Probability.iterateKernel
                   (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal * err N) ≤
               ∑ x, (EJP.Lib.Probability.iterateKernel
                 (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ x).toReal * err N := by
             apply Finset.sum_le_sum
             intro x _
-            by_cases hx : ¬ GoodGraph N (γs K) (γts K) x
+            by_cases hx : ¬ GoodGraph N (γs N K) (γts N K) x
             · simp [hx]
               exact mul_nonneg ENNReal.toReal_nonneg herr
             · simp [hx]
@@ -148,13 +148,13 @@ theorem massOf_bad_le_epochs {N : ℕ} {q ε η γmax γtmax : ℝ} {hq0 : 0 ≤
             (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ t).toReal *
             EJP.Lib.Probability.massOf (EJP.Lib.Probability.iterateKernel
               (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) t)
-              (Finset.univ.filter (fun u : State N => ¬ GoodGraph N (γs (K + 1)) (γts (K + 1)) u))
+              (Finset.univ.filter (fun u : State N => ¬ GoodGraph N (γs N (K + 1)) (γts N (K + 1)) u))
           ≤ ∑ t, (EJP.Lib.Probability.iterateKernel
               (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀ t).toReal *
-              (if ¬ GoodGraph N (γs K) (γts K) t then 1 else err N) := h1
+              (if ¬ GoodGraph N (γs N K) (γts N K) t then 1 else err N) := h1
         _ ≤ EJP.Lib.Probability.massOf (EJP.Lib.Probability.iterateKernel
               (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀)
-              (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs K) (γts K) t)) + err N := h2
+              (Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs N K) (γts N K) t)) + err N := h2
         _ ≤ (K : ℝ) * err N + err N := by linarith [ih]
         _ = ((K + 1 : ℕ) : ℝ) * err N := by push_cast; ring
 
@@ -298,13 +298,13 @@ facts, the dense-disconnected mass after `K` epochs is at most
 `K * err N + C sqrt(eta) + err N`. -/
 theorem chain_dense_le_epoch_bound {N : ℕ} {q ε η γmax γtmax C : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
     {hγ : γmax + γtmax ≤ 1 / 4} {hN : 8 ≤ N} {hε0 : 0 < ε}
-    {γs γts : ℕ → ℝ} {L : ℕ → ℕ} {err : ℕ → ℝ} {K : ℕ}
+    {γs γts : ℕ → ℕ → ℝ} {L : ℕ → ℕ} {err : ℕ → ℝ} {K : ℕ}
     (hEpoch : OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L err)
-    (hsched : GoodGraphSchedule N γs γts)
-    (henv : GoodGraphEnvelope N γmax γtmax γs γts K)
+    (hsched : GoodGraphSchedule γs γts)
+    (henv : GoodGraphEnvelope γmax γtmax γs γts N K)
     (hBoundary : NearBoundaryExitProp q hq0 hq1 ε η γmax γtmax C err)
     (hC : 0 ≤ C) (herr : 0 ≤ err N)
-    {s₀ : State N} (hgood : GoodGraph N (γs 0) (γts 0) s₀)
+    {s₀ : State N} (hgood : GoodGraph N (γs N 0) (γts N 0) s₀)
     (hnotstop : ¬ bootstrapStop q ε η γmax γtmax N s₀) :
     EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 s₀ (K * L N))
       (absDenseDisconnected N ε) ≤
@@ -352,7 +352,7 @@ theorem chain_dense_le_epoch_bound {N : ℕ} {q ε η γmax γtmax C : ℝ} {hq0
     (absDenseDisconnected N ε) hD
     (C * Real.sqrt η + err N) hCb hNear hZero hnotstop (K * L N)
   have hBadK := massOf_bad_le_epochs hEpoch hsched hgood hnotstop K
-  have hGKmax : ∀ t, GoodGraph N (γs K) (γts K) t → GoodGraph N γmax γtmax t :=
+  have hGKmax : ∀ t, GoodGraph N (γs N K) (γts N K) t → GoodGraph N γmax γtmax t :=
     fun t ht => GoodGraph.mono (henv.1 K le_rfl) (henv.2 K le_rfl) ht
   have hBad : EJP.Lib.Probability.massOf
       (EJP.Lib.Probability.iterateKernel
@@ -360,7 +360,7 @@ theorem chain_dense_le_epoch_bound {N : ℕ} {q ε η γmax γtmax C : ℝ} {hq0
       (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t)) ≤
       (K : ℝ) * err N := by
     have hsub : Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t) ⊆
-        Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs K) (γts K) t) := by
+        Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs N K) (γts N K) t) := by
       intro t ht
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
       exact fun hGK => ht (hGKmax t hGK)
