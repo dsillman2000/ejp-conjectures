@@ -329,6 +329,24 @@ multiplier bound is required.
    the closest external example of matrix predictable quadratic variation and
    telescoping.
 
+## 6a. Explicit `Prop` interfaces added
+
+`EJP/P25_EJP1465/MatrixExternal.lean` now records the external inputs as `Prop`
+definitions, with source URLs in the doc comments and no axioms:
+
+```lean
+EJP.P25_EJP1465.MatrixFreedmanStatement
+EJP.P25_EJP1465.LiebConcavityStatement
+EJP.P25_EJP1465.SchurOperatorNormStatement
+```
+
+The Matrix Freedman interface mirrors
+`measureReal_exists_le_norm_sum_ge_and_quadVar_le` with the predictable quadratic
+variation left abstract; the Lieb interface mirrors
+`Matrix.concaveOn_trace_exp_add_cfc_log_real`; the Schur interface mirrors
+`Matrix.l2_opNorm_hadamard_le`. These are hypotheses for downstream work, not asserted
+theorems.
+
 ## 7. Recommendation
 
 Use `matrixL2Seminorm` immediately for the `Bphi_norm_bound` instantiation. Keep the
