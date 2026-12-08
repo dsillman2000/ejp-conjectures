@@ -1,0 +1,35 @@
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_aced74c622fb29 11,387-403
+  s_b96c274eff972a::t_c1d10c4b783ea2 404
+EJP/P25_EJP1465/SpinProduct.lean
+  s_b96c274eff972a::t_c98565d390362e 76,128-133,143,146
+  s_b96c274eff972a::t_bd1ddfee1f730e 77,79-89,142
+  s_b96c274eff972a::t_d508e14d07ecf1 66,78,90,101,103,113,118,121,136-137
+  s_b96c274eff972a::t_6e3e506de3a589 69-72,74-75,140
+  s_b96c274eff972a::t_757cb07e8c7f78 141,168,179-188
+  s_b96c274eff972a::t_e00925868c2d0f 97,104,110
+  s_b96c274eff972a::t_e378afb059dc40 1-65,67-68,92-96,99-100,102,105-109,111-112,114,116-117,119-120,122-126,134-135,138-139,149-167,169-178,189-192
+  s_b96c274eff972a::t_36f32bd447f4f4 98
+  s_b96c274eff972a::t_f5f65c0ff347d6 73,127,147-148
+  s_b96c274eff972a::t_f335152fb3db77 91,115,144-145
+EJP.lean
+  s_b96c274eff972a::t_757cb07e8c7f78 9
+david/2502.18619/part-b-operator-epoch-bound.md
+  s_b96c274eff972a::t_f4ce821dff7bc1 708-720,793-797
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c0cc7be1d69fccd1f642ed594f5390a124e7fdb",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
