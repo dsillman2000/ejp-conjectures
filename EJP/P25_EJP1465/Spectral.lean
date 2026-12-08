@@ -62,6 +62,17 @@ theorem tendsto_survProb_midpoint_S_all_N (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1
   have h := EJP.Lib.RandomWalk.tendsto_survProb_midpoint (1 - q) x (by linarith) (by linarith) hx
   simpa [tsum_limitTerm_eq_S q x] using h
 
+/-- All-`N` rescaled form: $S(x)$ is the limit of the all-`N` midpoint survival
+probability at time $\lfloor N^2 (x/q) \rfloor$. -/
+theorem tendsto_survProb_midpoint_S_all_N_rescaled (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1)
+    (hx : 0 < x) :
+    Filter.Tendsto
+      (fun N : ℕ => EJP.Lib.RandomWalk.survProb N (1 - q) ⌊(N : ℝ) ^ 2 * (x / q)⌋₊ (N / 2))
+      Filter.atTop (nhds (S x)) := by
+  have h := tendsto_survProb_midpoint_S_all_N q (x / q) hq0 hq1 (div_pos hx hq0)
+  have hqx : q * (x / q) = x := by field_simp [ne_of_gt hq0]
+  simpa [hqx] using h
+
 /-- Rescaling time by $q$ gives convergence to $S(x)$ directly. -/
 theorem tendsto_survProb_midpoint_S_rescaled (q x : ℝ) (hq0 : 0 < q) (hq1 : q < 1) (hx : 0 < x) :
     Filter.Tendsto

@@ -43,6 +43,95 @@ theorem binomProb_succ_succ (n : ℕ) (p : ℝ) (k : ℕ) :
     have h2 : Nat.choose n (k + 1) = 0 := Nat.choose_eq_zero_of_lt (by omega)
     simp [h1, h2]
 
+/-- Binomial masses vanish above `n`. -/
+theorem binomProb_eq_zero_of_lt {n k : ℕ} (p : ℝ) (h : n < k) : binomProb n p k = 0 := by
+  unfold binomProb
+  rw [Nat.choose_eq_zero_of_lt h]
+  simp
+
+/-- Pascal recurrence for the binomial upper tail: increasing `n` by one adds
+`p` times the mass at `j-1` to the tail starting at `j`. -/
+theorem sum_Ico_binomProb_succ (n j : ℕ) (p : ℝ) (hj : 1 ≤ j) :
+    (∑ k ∈ Finset.Ico j (n + 2), binomProb (n + 1) p k) =
+      (∑ k ∈ Finset.Ico j (n + 1), binomProb n p k) + p * binomProb n p (j - 1) := by
+  by_cases hbig : n + 2 ≤ j
+  · have h1 : Finset.Ico j (n + 2) = ∅ := by
+      ext k
+      simp [Finset.mem_Ico]
+      omega
+    have h2 : Finset.Ico j (n + 1) = ∅ := by
+      ext k
+      simp [Finset.mem_Ico]
+      omega
+    rw [h1, h2, Finset.sum_empty, Finset.sum_empty, zero_add]
+    rw [binomProb_eq_zero_of_lt p (by omega : n < j - 1), mul_zero]
+  · have hjle : j ≤ n + 1 := by omega
+    by_cases htop : j = n + 1
+    · subst htop
+      rw [Finset.Ico_self, Finset.sum_empty, zero_add]
+      have hsingle : Finset.Ico (n + 1) (n + 1 + 1) = {n + 1} := by
+        ext k
+        simp
+      rw [hsingle, Finset.sum_singleton]
+      have h := binomProb_succ_succ n p n
+      rwa [binomProb_eq_zero_of_lt p (by omega : n < n + 1), mul_zero, add_zero] at h
+    · have hjle' : j ≤ n := by omega
+      rw [Finset.sum_Ico_eq_sum_range (fun k => binomProb (n + 1) p k) j (n + 2)]
+      rw [Finset.sum_Ico_eq_sum_range (fun k => binomProb n p k) j (n + 1)]
+      have hN : n + 2 - j = (n + 1 - j) + 1 := by omega
+      rw [hN, Finset.sum_range_succ]
+      have hlast : j + (n + 1 - j) = n + 1 := by omega
+      rw [hlast]
+      have hterm : ∀ k ∈ Finset.range (n + 1 - j),
+          binomProb (n + 1) p (j + k) =
+            p * binomProb n p (j + k - 1) + (1 - p) * binomProb n p (j + k) := by
+        intro k _
+        obtain ⟨m, hm⟩ : ∃ m, j + k = m + 1 := ⟨j + k - 1, by omega⟩
+        rw [hm, binomProb_succ_succ]
+        congr 2
+      rw [Finset.sum_congr rfl hterm, Finset.sum_add_distrib, ← Finset.mul_sum,
+        ← Finset.mul_sum]
+      have hlastterm : binomProb (n + 1) p (n + 1) = p * binomProb n p n := by
+        have h := binomProb_succ_succ n p n
+        rwa [binomProb_eq_zero_of_lt p (by omega : n < n + 1), mul_zero, add_zero] at h
+      rw [hlastterm]
+      have hshift :
+          (∑ k ∈ Finset.range (n + 1 - j), binomProb n p (j + k - 1)) =
+            binomProb n p (j - 1) +
+              ((∑ k ∈ Finset.range (n + 1 - j), binomProb n p (j + k)) - binomProb n p n) := by
+        have e : n + 1 - j = (n - j) + 1 := by omega
+        rw [e, Finset.sum_range_succ']
+        have hfirst : (∑ k ∈ Finset.range (n - j), binomProb n p (j + (k + 1) - 1)) =
+            ∑ k ∈ Finset.range (n - j), binomProb n p (j + k) := by
+          apply Finset.sum_congr rfl
+          intro k _
+          congr 2
+        rw [hfirst]
+        have hzero : j + 0 - 1 = j - 1 := by omega
+        rw [hzero]
+        rw [Finset.sum_range_succ]
+        have hjn : j + (n - j) = n := by omega
+        rw [hjn]
+        ring
+      rw [hshift]
+      ring
+
+/-- The negative-binomial identity: the `j`-th success occurs by time `n` exactly when
+the binomial count is at least `j`. -/
+theorem sum_Ico_binomProb_eq_mul_sum (n j : ℕ) (p : ℝ) (hj : 1 ≤ j) :
+    (∑ k ∈ Finset.Ico j (n + 1), binomProb n p k) =
+      p * (∑ t ∈ Finset.range n, binomProb t p (j - 1)) := by
+  induction n with
+  | zero =>
+      have hempty : Finset.Ico j 1 = ∅ := by
+        ext k
+        simp [Finset.mem_Ico]
+        omega
+      rw [hempty, Finset.sum_empty, Finset.range_zero, Finset.sum_empty, mul_zero]
+  | succ n ih =>
+      rw [sum_Ico_binomProb_succ n j p hj, ih, Finset.sum_range_succ]
+      ring
+
 /-- The binomial masses sum to one. -/
 theorem sum_binomProb (n : ℕ) (p : ℝ) :
     (∑ k ∈ Finset.range (n + 1), binomProb n p k) = 1 := by

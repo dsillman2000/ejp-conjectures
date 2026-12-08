@@ -249,6 +249,79 @@ theorem coupledInv_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n 
     obtain ⟨a, ha, hc⟩ := hc
     exact coupledInv_step q hq0 hq1 a c (ih a ha) hc
 
+/-- Strong invariant: the walk coordinate is the opinion-1 count, and the surviving edges plus
+the deletion counter always account for all edges of `K_N` (including at absorption). -/
+def CoupledInvAll {N : ℕ} (c : Coupled N) : Prop :=
+  c.1.zCount = c.2.1.1 ∧ c.1.edges.card + c.2.2.1 = Nat.choose N 2
+
+theorem coupledInvAll_step {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (c c' : Coupled N) (hc : CoupledInvAll c) (hc' : c' ∈ (coupledStep q hq0 hq1 c).support) :
+    CoupledInvAll c' := by
+  obtain ⟨s, w, d⟩ := c
+  obtain ⟨hz, hcard⟩ := hc
+  simp only at hz hcard
+  by_cases hs : s.IsAbsorbed
+  · rw [coupledStep_absorbed q hq0 hq1 s w d hs, PMF.mem_support_pure_iff] at hc'
+    subst hc'
+    exact ⟨hz, hcard⟩
+  · rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs, PMF.mem_support_bind_iff] at hc'
+    obtain ⟨e, he_supp, hi⟩ := hc'
+    have he : e ∈ s.discordantEdges :=
+      (EJP.Lib.Probability.mem_support_uniformOfFinset s.discordantEdges
+        (Finset.nonempty_iff_ne_empty.mpr (by simpa [State.IsAbsorbed] using hs)) e).mp he_supp
+    rw [PMF.mem_support_bind_iff] at hi
+    obtain ⟨i, _, hi⟩ := hi
+    rw [PMF.mem_support_pure_iff] at hi
+    have heE : e ∈ s.edges := (Finset.mem_filter.mp he).1
+    have heD : s.isDiscordant e = true := (Finset.mem_filter.mp he).2
+    obtain ⟨hpos, hltN⟩ := zCount_interior_of_discordant s heD
+    have hcardpos : 0 < s.edges.card := Finset.card_pos.mpr ⟨_, heE⟩
+    fin_cases i
+    · have hi' : c' = (s.adoptOne e,
+          (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d) := hi
+      subst hi'
+      refine ⟨?_, ?_⟩
+      · show (s.adoptOne _).zCount = min N (w.1 + 1)
+        rw [State.zCount_adoptOne s heD]; omega
+      · exact hcard
+    · have hi' : c' = (s.adoptZero e,
+          (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d) := hi
+      subst hi'
+      refine ⟨?_, ?_⟩
+      · show (s.adoptZero _).zCount = w.1 - 1
+        rw [State.zCount_adoptZero s heD]; omega
+      · exact hcard
+    · have hi' : c' = (s.deleteEdge e, w,
+          (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))) := hi
+      subst hi'
+      refine ⟨hz, ?_⟩
+      show (s.deleteEdge _).edges.card + min (Nat.choose N 2) (d.1 + 1) = Nat.choose N 2
+      rw [State.edges_card_deleteEdge s heE]; omega
+
+theorem coupledInvAll_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ) :
+    ∀ c ∈ (coupledChain (N := N) q hq0 hq1 n).support, CoupledInvAll c := by
+  induction n with
+  | zero =>
+    intro c hc
+    simp only [coupledChain, EJP.Lib.Probability.iterateKernel, PMF.mem_support_pure_iff] at hc
+    subst hc
+    refine ⟨?_, ?_⟩
+    · simp [coupledStart, State.balancedInit_zCount]
+    · simp [coupledStart, State.balancedInit, State.completeEdges_card]
+  | succ n ih =>
+    intro c hc
+    have h1 : coupledChain (N := N) q hq0 hq1 (n + 1) =
+        (coupledChain q hq0 hq1 n).bind (coupledStep q hq0 hq1) := rfl
+    rw [h1, PMF.mem_support_bind_iff] at hc
+    obtain ⟨a, ha, hc⟩ := hc
+    exact coupledInvAll_step q hq0 hq1 a c (ih a ha) hc
+
+/-- The surviving edges plus the deletion counter always sum to `C(N,2)`. -/
+theorem coupled_support_edges_add_deletions {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (n : ℕ) (c : Coupled N) (hc : c ∈ (coupledChain (N := N) q hq0 hq1 n).support) :
+    c.1.edges.card + c.2.2.1 = Nat.choose N 2 :=
+  (coupledInvAll_chain q hq0 hq1 n c hc).2
+
 /-- Support invariant of the coupled chain. -/
 theorem coupled_support_invariant {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ)
     (c : Coupled N) (hc : c ∈ (coupledChain q hq0 hq1 n).support) :
@@ -399,10 +472,110 @@ theorem mem_notAbsBelow {N j : ℕ} (c : Coupled N) :
   classical
   simp [notAbsBelow]
 
+/-- Coupled states whose deletion counter is at least `j`. -/
+@[expose] noncomputable def delGe (N j : ℕ) : Finset (Coupled N) := by
+  classical
+  exact Finset.univ.filter (fun c : Coupled N => j ≤ c.2.2.1)
+
+theorem mem_delGe {N j : ℕ} (c : Coupled N) : c ∈ delGe N j ↔ j ≤ c.2.2.1 := by
+  classical
+  simp [delGe]
+
 theorem massOf_eq_sum_ite {α : Type*} [Fintype α] [DecidableEq α] (p : PMF α) (S : Finset α) :
     EJP.Lib.Probability.massOf p S = ∑ c, (p c).toReal * (if c ∈ S then 1 else 0) := by
   unfold EJP.Lib.Probability.massOf
   simp [mul_ite, Finset.sum_ite_mem]
+
+/-- Mass of one outcome mixture on the deletion-counter tail. -/
+private theorem massOf_outcomeBind_delGe {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (j : ℕ) (hjM : j ≤ Nat.choose N 2) (s : State N) (e : Sym2 (Fin N)) (w : Fin (N + 1))
+    (d : Fin (Nat.choose N 2 + 1)) :
+    EJP.Lib.Probability.massOf
+      ((outcomePMF q hq0 hq1).bind (fun i => PMF.pure (match i with
+        | 0 => (s.adoptOne e, (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)
+        | 1 => (s.adoptZero e, (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)
+        | _ => (s.deleteEdge e, w, (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))))))
+      (delGe N j) =
+    q * (if j ≤ d.1 then 1 else 0) +
+      (1 - q) * (if j ≤ min (Nat.choose N 2) (d.1 + 1) then 1 else 0) := by
+  classical
+  rw [EJP.Lib.Probability.massOf_bind, Fin.sum_univ_three]
+  rw [outcomePMF_zero, outcomePMF_one, outcomePMF_two]
+  rw [massOf_pure_eq, massOf_pure_eq, massOf_pure_eq]
+  simp only [delGe, Finset.mem_filter, Finset.mem_univ, true_and]
+  by_cases h1 : j ≤ d.1
+  · have h2 : j ≤ min (Nat.choose N 2) (d.1 + 1) := Nat.le_min.mpr ⟨hjM, by omega⟩
+    rw [ite_eq_left h1, ite_eq_left h2]
+    ring
+  · have h2 : min (Nat.choose N 2) (d.1 + 1) = d.1 + 1 := Nat.min_eq_right (by omega)
+    rw [ite_eq_right h1, h2]
+    by_cases h3 : j ≤ d.1 + 1
+    · rw [ite_eq_left h3]
+      ring
+    · rw [ite_eq_right h3]
+      ring
+
+/-- One-step mass identity for the deletion-counter tail. -/
+theorem massOf_coupledStep_delGe {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (j : ℕ) (hj : 1 ≤ j) (hjM : j ≤ Nat.choose N 2) (c : Coupled N) :
+    EJP.Lib.Probability.massOf (coupledStep q hq0 hq1 c) (delGe N j) =
+      (if c ∈ delGe N j then 1 else 0) +
+        (1 - q) * (if c ∈ notAbsAt N (j - 1) then 1 else 0) := by
+  classical
+  obtain ⟨s, w, d⟩ := c
+  by_cases hs : s.IsAbsorbed
+  · rw [coupledStep_absorbed q hq0 hq1 s w d hs, massOf_pure_eq]
+    have hnot : (s, w, d) ∉ notAbsAt N (j - 1) := by rw [mem_notAbsAt]; exact fun h => h.1 hs
+    simp [hnot]
+  · rw [coupledStep_nonabsorbed q hq0 hq1 s w d hs]
+    rw [EJP.Lib.Probability.massOf_uniformOfFinset_bind]
+    have hnonempty : s.discordantEdges.Nonempty :=
+      Finset.nonempty_iff_ne_empty.mpr (by simpa [State.IsAbsorbed] using hs)
+    have hconst : ∀ e ∈ s.discordantEdges,
+        EJP.Lib.Probability.massOf
+          ((outcomePMF q hq0 hq1).bind (fun i => PMF.pure (match i with
+            | 0 => (s.adoptOne e, (⟨min N (w.1 + 1), by omega⟩ : Fin (N + 1)), d)
+            | 1 => (s.adoptZero e, (⟨w.1 - 1, by omega⟩ : Fin (N + 1)), d)
+            | _ => (s.deleteEdge e, w, (⟨min (Nat.choose N 2) (d.1 + 1), by omega⟩ : Fin (Nat.choose N 2 + 1))))))
+          (delGe N j) =
+        q * (if j ≤ d.1 then 1 else 0) +
+          (1 - q) * (if j ≤ min (Nat.choose N 2) (d.1 + 1) then 1 else 0) := by
+      intro e _
+      exact massOf_outcomeBind_delGe q hq0 hq1 j hjM s e w d
+    rw [Finset.sum_congr rfl (fun e he => by rw [hconst e he])]
+    have hw : (∑ e ∈ s.discordantEdges, ((s.discordantEdges.card : ℝ)⁻¹)) = 1 := by
+      rw [Finset.sum_const, nsmul_eq_mul]
+      have hcard : (s.discordantEdges.card : ℝ) ≠ 0 := by
+        exact_mod_cast Finset.card_ne_zero.mpr hnonempty
+      field_simp
+    rw [← Finset.sum_mul, hw, one_mul]
+    have hmemD : ((s, w, d) ∈ delGe N j) ↔ j ≤ d.1 := by simp [delGe]
+    have hmemN : ((s, w, d) ∈ notAbsAt N (j - 1)) ↔ d.1 = j - 1 := by
+      rw [mem_notAbsAt]
+      exact ⟨fun h => h.2, fun h => ⟨hs, h⟩⟩
+    have h1 : (if (s, w, d) ∈ delGe N j then (1 : ℝ) else 0) =
+        (if j ≤ d.1 then 1 else 0) := by
+      apply if_congr hmemD <;> rfl
+    have h2 : (if (s, w, d) ∈ notAbsAt N (j - 1) then (1 : ℝ) else 0) =
+        (if d.1 = j - 1 then 1 else 0) := by
+      apply if_congr hmemN <;> rfl
+    rw [h1, h2]
+    by_cases hjd : j ≤ d.1
+    · have hmin : j ≤ min (Nat.choose N 2) (d.1 + 1) := Nat.le_min.mpr ⟨hjM, by omega⟩
+      have hne : d.1 ≠ j - 1 := by omega
+      rw [ite_eq_left hjd, ite_eq_right hne, ite_eq_left hmin]
+      ring
+    · have hmin : min (Nat.choose N 2) (d.1 + 1) = d.1 + 1 := Nat.min_eq_right (by omega)
+      rw [ite_eq_right hjd, hmin]
+      by_cases h3 : j ≤ d.1 + 1
+      · rw [ite_eq_left h3]
+        have heq : d.1 = j - 1 := by omega
+        rw [ite_eq_left heq]
+        ring
+      · rw [ite_eq_right h3]
+        have hne : d.1 ≠ j - 1 := by omega
+        rw [ite_eq_right hne]
+        ring
 
 /-- One-step bound on the deletion-count masses. -/
 theorem coupledStep_notAbsAt_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (j : ℕ)
@@ -535,6 +708,56 @@ theorem notAbsAt_mass_le_binom {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 
       have e : 1 - (1 - q) = q := by ring
       rw [e]
       linarith
+
+/-- The deletion-counter tail is bounded by the binomial upper tail. -/
+theorem massOf_coupledChain_delGe_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (n j : ℕ) (hj : 1 ≤ j) (hjM : j ≤ Nat.choose N 2) :
+    EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0 hq1 n) (delGe N j) ≤
+      ∑ k ∈ Finset.Ico j (n + 1), EJP.Lib.Probability.binomProb n (1 - q) k := by
+  classical
+  let μ : ℕ → PMF (Coupled N) := fun m => coupledChain (N := N) q hq0 hq1 m
+  induction n with
+  | zero =>
+      have h0 : coupledChain (N := N) q hq0 hq1 0 = PMF.pure (coupledStart N) := rfl
+      rw [h0, massOf_pure_eq]
+      have hnot : coupledStart N ∉ delGe N j := by
+        simp [coupledStart, delGe]
+        omega
+      simp [hnot]
+      have hempty : Finset.Ico j 1 = ∅ := by
+        ext k
+        simp [Finset.mem_Ico]
+        omega
+      rw [hempty, Finset.sum_empty]
+  | succ n ih =>
+      have hstep : coupledChain (N := N) q hq0 hq1 (n + 1) =
+          (coupledChain (N := N) q hq0 hq1 n).bind (coupledStep q hq0 hq1) := rfl
+      rw [hstep, EJP.Lib.Probability.massOf_bind]
+      calc
+        ∑ c, (μ n c).toReal *
+            EJP.Lib.Probability.massOf (coupledStep q hq0 hq1 c) (delGe N j)
+            = ∑ c, (μ n c).toReal * ((if c ∈ delGe N j then 1 else 0) +
+                (1 - q) * (if c ∈ notAbsAt N (j - 1) then 1 else 0)) := by
+              apply Finset.sum_congr rfl
+              intro c _
+              rw [massOf_coupledStep_delGe q hq0 hq1 j hj hjM c]
+        _ = EJP.Lib.Probability.massOf (μ n) (delGe N j) +
+              (1 - q) * EJP.Lib.Probability.massOf (μ n) (notAbsAt N (j - 1)) := by
+              rw [massOf_eq_sum_ite (μ n) (delGe N j),
+                massOf_eq_sum_ite (μ n) (notAbsAt N (j - 1)), Finset.mul_sum,
+                ← Finset.sum_add_distrib]
+              apply Finset.sum_congr rfl
+              intro c _
+              ring
+        _ ≤ (∑ k ∈ Finset.Ico j (n + 1), EJP.Lib.Probability.binomProb n (1 - q) k) +
+              (1 - q) * EJP.Lib.Probability.binomProb n (1 - q) (j - 1) := by
+              have h2 : EJP.Lib.Probability.massOf (μ n) (notAbsAt N (j - 1)) ≤
+                  EJP.Lib.Probability.binomProb n (1 - q) (j - 1) :=
+                notAbsAt_mass_le_binom q hq0 hq1 n (j - 1) (by omega)
+              have h3 : 0 ≤ 1 - q := by linarith
+              exact add_le_add ih (mul_le_mul_of_nonneg_left h2 h3)
+        _ = ∑ k ∈ Finset.Ico j (n + 2), EJP.Lib.Probability.binomProb (n + 1) (1 - q) k := by
+              rw [EJP.Lib.Probability.sum_Ico_binomProb_succ n j (1 - q) hj]
 
 /-! ### Final lower bound -/
 
@@ -1052,5 +1275,125 @@ theorem probEpsConsensus_ge_one_sub_survProb_sub_binom {N : ℕ} (q : ℝ) (hq0 
       exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hdel_nat⟩
     exact le_trans hsup (coupled_delGe_le_binom q hq0 hq1 c₀ rfl n m)
   linarith
+
+
+/-- Coupled states whose voter coordinate lies in `S`. -/
+@[expose] noncomputable def coupledPreimage (N : ℕ) (S : Finset (State N)) : Finset (Coupled N) := by
+  classical
+  exact Finset.univ.filter (fun c : Coupled N => c.1 ∈ S)
+
+/-- Marginal bridge: the coupled mass of a preimage is the voter-chain mass. -/
+theorem massOf_coupledChain_preimage {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (n : ℕ) (S : Finset (State N)) :
+    EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0 hq1 n) (coupledPreimage N S) =
+      EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n) S := by
+  classical
+  rw [← coupledChain_fst_marginal q hq0 hq1 n]
+  rw [massOf_map_eq]
+  rfl
+
+/-- Finite-time split: the disconnected terminal probability is bounded by the dense
+disconnected probability, the binomial upper tail of the deletion count, and the walk
+survival probability. -/
+theorem probDisconnected_le_dense_add_binom_tail {N : ℕ} (hN : 2 ≤ N) (q : ℝ) (hq0 : 0 < q)
+    (hq1 : q < 1) (n : ℕ) {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) :
+    probDisconnected N q hq0.le hq1.le ≤
+      probDenseDisconnected N q hq0.le hq1.le ε +
+      (∑ k ∈ Finset.Ico ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊ (n + 1),
+        EJP.Lib.Probability.binomProb n (1 - q) k) +
+      EJP.Lib.RandomWalk.survProb N (1 - q) n (N / 2) := by
+  classical
+  let M : ℕ := Nat.choose N 2
+  let m : ℕ := ⌈(1 - ε) * (M : ℝ)⌉₊
+  let A : Finset (Coupled N) := coupledPreimage N (absDisconnected N)
+  let D : Finset (Coupled N) := coupledPreimage N (absDenseDisconnected N ε)
+  have hMpos : (0 : ℝ) < (M : ℝ) := by
+    exact_mod_cast (Nat.choose_pos (by omega : 2 ≤ N))
+  have hDsub : D ⊆ A := by
+    intro c hc
+    simp only [D, A, coupledPreimage, absDenseDisconnected, Finset.mem_filter,
+      Finset.mem_univ, true_and] at hc ⊢
+    exact hc.1
+  have hAD : A = D ∪ (A \ D) := by
+    rw [Finset.union_comm]
+    exact (Finset.sdiff_union_of_subset hDsub).symm
+  have hDmass : EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) D ≤
+      probDenseDisconnected N q hq0.le hq1.le ε := by
+    change EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+      (coupledPreimage N (absDenseDisconnected N ε)) ≤ _
+    rw [massOf_coupledChain_preimage (N := N) q hq0.le hq1.le n (absDenseDisconnected N ε)]
+    exact probDenseDisconnected_ge_chain (N := N) q hq0.le hq1.le ε n
+  have hSparse : EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) (A \ D) ≤
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) (delGe N m) := by
+    apply massOf_le_of_support
+    intro c hc hcAD
+    have hcA : c ∈ A := (Finset.mem_sdiff.mp hcAD).1
+    have hcD : c ∉ D := (Finset.mem_sdiff.mp hcAD).2
+    have hcAbs : c.1 ∈ absDisconnected N := by
+      simpa only [A, coupledPreimage, Finset.mem_filter, Finset.mem_univ, true_and] using hcA
+    have hcNotDense : ¬ ε * (M : ℝ) ≤ (c.1.edges.card : ℝ) := by
+      intro hge
+      apply hcD
+      simp only [D, coupledPreimage, absDenseDisconnected, Finset.mem_filter,
+        Finset.mem_univ, true_and]
+      exact ⟨hcAbs, hge⟩
+    have hcard := coupled_support_edges_add_deletions (N := N) q hq0.le hq1.le n c hc
+    have hlt : (c.1.edges.card : ℝ) < ε * (M : ℝ) := not_le.mp hcNotDense
+    have hcast : (c.1.edges.card : ℝ) + (c.2.2.1 : ℝ) = (M : ℝ) := by
+      exact_mod_cast hcard
+    have hd : (1 - ε) * (M : ℝ) < (c.2.2.1 : ℝ) := by nlinarith
+    rw [mem_delGe]
+    rw [show m = ⌈(1 - ε) * (M : ℝ)⌉₊ from rfl, Nat.ceil_le]
+    exact le_of_lt hd
+  have hA : EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+      (absDisconnected N) ≤
+      probDenseDisconnected N q hq0.le hq1.le ε +
+        EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) (delGe N m) := by
+    rw [← massOf_coupledChain_preimage (N := N) q hq0.le hq1.le n (absDisconnected N)]
+    rw [show coupledPreimage N (absDisconnected N) = A from rfl, hAD]
+    unfold EJP.Lib.Probability.massOf
+    rw [Finset.sum_union Finset.disjoint_sdiff]
+    exact add_le_add hDmass hSparse
+  have hm1 : 1 ≤ m := by
+    rw [show m = ⌈(1 - ε) * (M : ℝ)⌉₊ from rfl]
+    exact Nat.succ_le_of_lt (by
+      rw [Nat.lt_ceil]
+      simpa using mul_pos (by linarith : (0 : ℝ) < 1 - ε) hMpos)
+  have hmM : m ≤ M := by
+    rw [show m = ⌈(1 - ε) * (M : ℝ)⌉₊ from rfl, Nat.ceil_le]
+    exact mul_le_of_le_one_left (le_of_lt hMpos) (by linarith : 1 - ε ≤ 1)
+  have htail := massOf_coupledChain_delGe_le (N := N) q hq0.le hq1.le n m hm1 hmM
+  have hsurv := coupled_notAbsorbed_le_survProb (N := N) q hq0.le hq1.le n (coupledStart N)
+    (by simp [coupledStart, State.balancedInit_zCount])
+  have hnotAbs : EJP.Lib.Probability.massOf
+      (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+      (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed)) =
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+        (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed)) := by
+    rw [← massOf_coupledChain_preimage (N := N) q hq0.le hq1.le n
+      (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed))]
+    congr 1
+    ext c
+    simp [coupledPreimage]
+  have htail' :
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+        (delGe N ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊) ≤
+      ∑ k ∈ Finset.Ico ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊ (n + 1),
+        EJP.Lib.Probability.binomProb n (1 - q) k := by
+    simpa [m, M] using htail
+  have hsurv' :
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+        (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed)) ≤
+      EJP.Lib.RandomWalk.survProb N (1 - q) n (N / 2) := by
+    simpa [coupledChain, coupledStart] using hsurv
+  have hA' :
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDisconnected N) ≤
+      probDenseDisconnected N q hq0.le hq1.le ε +
+        EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+          (delGe N ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊) := by
+    simpa [m, M] using hA
+  have hbase := probDisconnected_le_mass_add_notAbsorbed (N := N) q hq0 hq1 n
+  linarith [hbase, hA', htail', hsurv', hnotAbs]
 
 end EJP.P25_EJP1465

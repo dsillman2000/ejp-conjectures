@@ -411,6 +411,28 @@ theorem nonAbsorbed_tendsto_zero {N : ℕ} (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1)
   exact ∑ s ∈ Finset.univ.filter (fun s : State N => s.IsAbsorbed ∧ EventC s),
     terminalStatePMF q hq0 hq1 (State.balancedInit N) s
 
+/-- Absorbed states whose surviving graph is disconnected: the complement of $C_N$. -/
+@[expose] noncomputable def absDisconnected (N : ℕ) : Finset (State N) := by
+  classical
+  exact Finset.univ.filter (fun s : State N => s.IsAbsorbed ∧ ¬ s.toSimpleGraph.Connected)
+
+/-- Probability that the terminal graph is disconnected, i.e. of $A_N \cup B_N$. -/
+@[expose] noncomputable def probDisconnected (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) : ℝ := by
+  classical
+  exact ∑ s ∈ absDisconnected N, terminalStatePMF q hq0 hq1 (State.balancedInit N) s
+
+/-- Absorbed disconnected states with at least $\varepsilon\binom N2$ surviving edges. -/
+@[expose] noncomputable def absDenseDisconnected (N : ℕ) (ε : ℝ) : Finset (State N) := by
+  classical
+  exact (absDisconnected N).filter (fun s : State N =>
+    ε * (Nat.choose N 2 : ℝ) ≤ (s.edges.card : ℝ))
+
+/-- Terminal probability of a disconnected graph with at least $\varepsilon\binom N2$ edges. -/
+@[expose] noncomputable def probDenseDisconnected (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ε : ℝ) : ℝ := by
+  classical
+  exact ∑ s ∈ absDenseDisconnected N ε, terminalStatePMF q hq0 hq1 (State.balancedInit N) s
+
 /-- $\varepsilon$-consensus $C_N^\varepsilon$: minority count $Z^{\min} \le \varepsilon N$. -/
 @[expose] def EventCEps {N : ℕ} (ε : ℝ) (s : State N) : Prop :=
   (s.zMin : ℝ) ≤ ε * (N : ℝ)
@@ -580,6 +602,75 @@ theorem absorbed_finset_partition (N : ℕ) :
   · intro ht
     rcases ht with (⟨htab, _⟩ | ⟨htab, _⟩) | ⟨htab, _⟩ <;> exact htab
 
+/-- Every absorbed disconnected state is either segregation or disconnected consensus. -/
+theorem absA_union_absB_eq_absDisconnected (N : ℕ) :
+    absA N ∪ absB N = absDisconnected N := by
+  classical
+  unfold absA absB absDisconnected
+  rw [← Finset.filter_or]
+  congr 1
+  funext s
+  by_cases habs : s.IsAbsorbed
+  · by_cases hc : s.toSimpleGraph.Connected
+    · simp [habs, hc, EventA, EventB]
+    · by_cases hz : State.zMin s = 0
+      · simp [habs, hc, hz, EventA, EventB]
+      · have hz' : ¬ (State.zMin s = 0) := by omega
+        have hz0 : 0 < State.zMin s := by omega
+        simp [habs, hc, hz', hz0, EventA, EventB]
+  · simp [habs, EventA, EventB]
+
+/-- The terminal mass of disconnected graphs is `probA + probB`. -/
+theorem probA_add_probB_eq_probDisconnected {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    probA N q hq0 hq1 + probB N q hq0 hq1 = probDisconnected N q hq0 hq1 := by
+  classical
+  unfold probA probB probDisconnected absDisconnected
+  simp only [Finset.sum_filter]
+  rw [← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro s _
+  by_cases habs : s.IsAbsorbed
+  · by_cases hc : s.toSimpleGraph.Connected
+    · simp [habs, hc, EventA, EventB]
+    · by_cases hz : State.zMin s = 0
+      · simp [habs, hc, hz, EventA, EventB]
+      · have hz0 : 0 < State.zMin s := by omega
+        have hz' : ¬ (State.zMin s = 0) := by omega
+        simp [habs, hc, hz', hz0, EventA, EventB]
+  · simp [habs, EventA, EventB]
+
+/-- The mass of an absorbed state at any finite time is at most its terminal mass. -/
+theorem chain_mass_le_terminal {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ)
+    (s : State N) :
+    ((chainPMF q hq0 hq1 (State.balancedInit N) n) s).toReal ≤
+      terminalStatePMF q hq0 hq1 (State.balancedInit N) s := by
+  let f : ℕ → ℝ := fun m => ((chainPMF q hq0 hq1 (State.balancedInit N) m) s).toReal
+  have hbdd : BddAbove (f '' Set.univ) := by
+    refine ⟨1, ?_⟩
+    rintro y ⟨m, -, rfl⟩
+    have hle : EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) m) {s} ≤
+        EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) m) Finset.univ :=
+      EJP.Lib.Probability.massOf_le_massOf _ (by simp)
+    unfold f
+    unfold EJP.Lib.Probability.massOf at hle
+    simp at hle
+    have huniv := EJP.Lib.Probability.massOf_univ (chainPMF q hq0 hq1 (State.balancedInit N) m)
+    unfold EJP.Lib.Probability.massOf at huniv
+    linarith
+  have hmem : f n ∈ f '' Set.univ := ⟨n, Set.mem_univ n, rfl⟩
+  change ((chainPMF q hq0 hq1 (State.balancedInit N) n) s).toReal ≤ sSup (f '' Set.univ)
+  exact le_csSup hbdd hmem
+
+/-- The finite-time mass of dense disconnected states is below the terminal probability. -/
+theorem probDenseDisconnected_ge_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ε : ℝ) (n : ℕ) :
+    EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n)
+      (absDenseDisconnected N ε) ≤
+      probDenseDisconnected N q hq0 hq1 ε := by
+  classical
+  unfold probDenseDisconnected EJP.Lib.Probability.massOf
+  exact Finset.sum_le_sum fun s _ => chain_mass_le_terminal q hq0 hq1 n s
+
 /-- `A_N` and `B_N` are disjoint on absorbed states. -/
 theorem absA_disjoint_absB (N : ℕ) : Disjoint (absA N) (absB N) := by
   rw [Finset.disjoint_left]
@@ -697,5 +788,49 @@ theorem prob_partition {N : ℕ} (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1) :
       (∑ s ∈ absB N, terminalStatePMF q hq0.le hq1.le (State.balancedInit N) s) +
       (∑ s ∈ absC N, terminalStatePMF q hq0.le hq1.le (State.balancedInit N) s) = 1
   exact heq
+
+
+/-- The finite-time mass of connected-consensus states is below `probC`. -/
+theorem probC_ge_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ) :
+    EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n) (absC N) ≤
+      probC N q hq0 hq1 := by
+  classical
+  unfold probC absC EJP.Lib.Probability.massOf
+  exact Finset.sum_le_sum fun s _ => chain_mass_le_terminal q hq0 hq1 n s
+
+/-- The absorbed mass splits into disconnected states and connected consensus. -/
+theorem massOf_absorbed_split {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (n : ℕ) :
+    EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n)
+      (Finset.univ.filter (fun s : State N => s.IsAbsorbed)) =
+    EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n) (absDisconnected N) +
+    EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 (State.balancedInit N) n) (absC N) := by
+  classical
+  have hset : Finset.univ.filter (fun s : State N => s.IsAbsorbed) =
+      absDisconnected N ∪ absC N := by
+    rw [absorbed_finset_partition N, absA_union_absB_eq_absDisconnected N]
+  have hdisj : Disjoint (absDisconnected N) (absC N) := by
+    rw [← absA_union_absB_eq_absDisconnected N]
+    exact absAB_disjoint_absC N
+  rw [hset]
+  unfold EJP.Lib.Probability.massOf
+  rw [Finset.sum_union hdisj]
+
+/-- The terminal disconnected probability is bounded by the finite-time disconnected mass plus
+the not-yet-absorbed mass. -/
+theorem probDisconnected_le_mass_add_notAbsorbed {N : ℕ} (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1)
+    (n : ℕ) :
+    probDisconnected N q hq0.le hq1.le ≤
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDisconnected N) +
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed)) := by
+  classical
+  have hAB := probA_add_probB_eq_probDisconnected (N := N) q hq0.le hq1.le
+  have hpart := prob_partition (N := N) q hq0 hq1
+  have hC := probC_ge_chain (N := N) q hq0.le hq1.le n
+  have hsplit := massOf_absorbed_split (N := N) q hq0.le hq1.le n
+  have hcompl := EJP.Lib.Probability.massOf_add_compl
+    (chainPMF q hq0.le hq1.le (State.balancedInit N) n) (fun s : State N => s.IsAbsorbed)
+  linarith
 
 end EJP.P25_EJP1465

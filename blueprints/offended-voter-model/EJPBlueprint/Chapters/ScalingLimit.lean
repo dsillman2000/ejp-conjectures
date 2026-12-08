@@ -149,6 +149,14 @@ For $`m < np`, finite Chebyshev based on {uses "ejp_lib_binom_variance"}[the bin
 Apply a finite Chebyshev argument: on $`k < m` we have $`(np - m)^2 \le (np - k)^2`, and summing $`(np - k)^2 \mathbb{P}(k)` over all $`k` yields the variance.
 :::
 
+:::theorem "ejp_lib_sum_Ico_binomProb_eq_mul_sum" (parent := "binomial") (lean := "EJP.Lib.Probability.sum_Ico_binomProb_eq_mul_sum")
+Negative-binomial identity: the binomial upper tail equals $`p\sum_{t<n}\binom tk p^k(1-p)^{t-k}`, i.e. the probability that the $`(k+1)`-st success occurs before time $`n`.
+:::
+
+:::proof "ejp_lib_sum_Ico_binomProb_eq_mul_sum"
+Induct on $`n` using the Pascal recurrence for the tail; each step adds $`p` times the mass at the previous index.
+:::
+
 :::theorem "ejp_lib_survProb_mono_N" (parent := "binomial") (lean := "EJP.Lib.RandomWalk.survProb_mono_N")
 The killed-walk survival probability is monotone in the interval length $`N`.
 :::
@@ -251,4 +259,81 @@ Eventual ($`\varepsilon`-form) reduction matching {uses "ovmodel_theorem_3_1_eve
 Convert the eventual bound into $`1 - S(q/(2(1-q))) \le \liminf_N P(C_N)` with `le_liminf_of_le` and apply {uses "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[the liminf reduction].
 :::
 
-Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
+The two conjectures can be reduced to a single graph-dynamical input. Write `probDisconnected`
+for the terminal probability of a disconnected surviving graph (the disjoint union $`A_N \cup B_N`)
+and `probDenseDisconnected ε` for its part with at least $`\varepsilon\binom N2` edges. A finite-`n`
+coupling split bounds `probDisconnected` by the dense part, the binomial upper tail of the deletion
+count, and the survival probability of the shadow walk; letting $`n` scale like $`N^2` turns this
+into a bound on the `limsup` of $`P(A_N)+P(B_N)`.
+
+:::definition "ovmodel_probDisconnected" (parent := "conjectures") (lean := "EJP.P25_EJP1465.probDisconnected") (uses := "ovmodel_events")
+The terminal probability that the surviving graph is disconnected, i.e. the mass of absorbed states in {uses "ovmodel_events"}[$`A_N \cup B_N`].
+:::
+
+:::theorem "ovmodel_probA_add_probB_eq_probDisconnected" (parent := "conjectures") (lean := "EJP.P25_EJP1465.probA_add_probB_eq_probDisconnected") (uses := "ovmodel_prob_partition, ovmodel_probA, ovmodel_probDisconnected")
+The terminal mass of disconnected graphs is exactly $`P(A_N)+P(B_N)`.
+:::
+
+:::proof "ovmodel_probA_add_probB_eq_probDisconnected"
+For an absorbed state, $`\neg\text{Connected}` is equivalent to $`A_N \cup B_N` (split on
+$`Z^{\min}=0`), and the two classes are disjoint.
+:::
+
+:::definition "ovmodel_probDenseDisconnected" (parent := "conjectures") (lean := "EJP.P25_EJP1465.probDenseDisconnected")
+The terminal probability of a disconnected graph that still has at least
+$`\varepsilon\binom N2` surviving edges.
+:::
+
+:::definition "ovmodel_NoDenseDisconnection" (parent := "conjectures") (lean := "EJP.P25_EJP1465.NoDenseDisconnection")
+*OPEN input.* For every $`\varepsilon>0`, the probability of a disconnected terminal graph with at
+least $`\varepsilon\binom N2` edges tends to $`0`. This is the remaining graph-dynamical statement;
+it is not proved here.
+:::
+
+:::theorem "ovmodel_massOf_coupledChain_delGe_le" (parent := "conjectures") (lean := "EJP.P25_EJP1465.massOf_coupledChain_delGe_le") (uses := "ejp_lib_sum_Ico_binomProb_eq_mul_sum")
+The coupled mass of states whose deletion counter is at least $`j` is bounded by the binomial upper
+tail $`\sum_{k\ge j}\binom nk(1-q)^k q^{n-k}`.
+:::
+
+:::proof "ovmodel_massOf_coupledChain_delGe_le"
+The counter increases only on deletions. Summing the one-step recurrence and using
+{uses "ejp_lib_sum_Ico_binomProb_eq_mul_sum"}[the negative-binomial identity] gives the binomial tail.
+:::
+
+:::theorem "ovmodel_probDisconnected_le_dense_add_binom_tail" (parent := "conjectures") (lean := "EJP.P25_EJP1465.probDisconnected_le_dense_add_binom_tail") (uses := "ovmodel_probDenseDisconnected, ovmodel_massOf_coupledChain_delGe_le, ovmodel_probA_add_probB_eq_probDisconnected, ovmodel_probA_ge_survProb_sub_binom")
+For $`N\ge 2` and $`\varepsilon\in(0,1)`, at any time $`n`,
+$`P(A_N)+P(B_N) \le \mathbb P(\mathcal D_\varepsilon) + \mathbb P(\mathrm{Bin}(n,1-q) > (1-\varepsilon)\binom N2) + \mathrm{survProb}(N,1-q,n,N/2)`.
+:::
+
+:::proof "ovmodel_probDisconnected_le_dense_add_binom_tail"
+Partition the coupled states at time $`n` by whether the surviving edge count is at least
+$`\varepsilon\binom N2`. The dense part is bounded by the terminal dense probability using
+monotone convergence; in the sparse part the deletion counter is at least
+$`\lceil(1-\varepsilon)\binom N2\rceil`, so {uses "ovmodel_massOf_coupledChain_delGe_le"}[the deletion tail]
+applies. The not-yet-absorbed mass is bounded by {uses "ovmodel_probA_ge_survProb_sub_binom"}[the walk survival bound].
+:::
+
+:::theorem "ovmodel_limsup_probA_add_probB_le_S" (parent := "conjectures") (lean := "EJP.P25_EJP1465.limsup_probA_add_probB_le_S") (uses := "ovmodel_NoDenseDisconnection, ovmodel_probDisconnected_le_dense_add_binom_tail, ovmodel_tendsto_survProb_midpoint_S_rescaled, ovmodel_S")
+Assuming {uses "ovmodel_NoDenseDisconnection"}[no dense disconnection], the `limsup` of
+$`P(A_N)+P(B_N)` is at most $`S(q/(2(1-q)))`.
+:::
+
+:::proof "ovmodel_limsup_probA_add_probB_le_S"
+Choose $`n=\lfloor N^2 x/q\rfloor` with $`x=(1-\delta)x_q` and $`\delta>\varepsilon`; equivalently $`n=\lfloor N^2(1-\delta)/(2(1-q))\rfloor`. The binomial
+upper tail vanishes by Chebyshev, the survival term tends to $`S(x)` by
+{uses "ovmodel_tendsto_survProb_midpoint_S_rescaled"}[the rescaled midpoint limit], and the dense term tends
+to $`0` by hypothesis. Let $`\delta\to0` and use continuity of {uses "ovmodel_S"}[$`S`].
+:::
+
+:::theorem "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection" (parent := "conjectures") (lean := "EJP.P25_EJP1465.conj_4_1_and_4_2_of_noDenseDisconnection") (uses := "ovmodel_limsup_probA_add_probB_le_S, ovmodel_theorem_3_1_all_N, ovmodel_Conjecture_4_1, ovmodel_Conjecture_4_2_corrected, ovmodel_partition")
+If {uses "ovmodel_NoDenseDisconnection"}[no dense disconnection] holds, then both Conjecture 4.1 and the
+corrected Conjecture 4.2 hold.
+:::
+
+:::proof "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"
+The `limsup` bound of {uses "ovmodel_limsup_probA_add_probB_le_S"}[the reduction] and the all-`N` lower
+bound of {uses "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] sandwich the `liminf` and `limsup` of
+$`P(A_N)` at $`S(q/(2(1-q)))`; hence $`P(A_N)\to S` and $`P(B_N)\to0` by the partition.
+:::
+
+Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
