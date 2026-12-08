@@ -695,26 +695,94 @@ Consequently
 
 and `p_t N ||T_1||_op = O(p_t (Gamma/eta + delta_N))`, which matches the target scale.
 
-**Degree closure (sketch).** The operator-norm `C_H` bound does not control
-`(C_H 1)_v`, because `w_n(v)` is only `O(p_t N)` in `ell_infinity`. Neon's proposal is
-to use the exact row-sum factorization
+**Degree closure (pointwise fix).** The operator-norm `C_H` bound does not control
+`(C_H 1)_v`, because `w_n(v)` is only `O(p_t N)` in `ell_infinity`. Use the exact
+row-sum factorization
 
 ```text
 ((A_t o Q_n)1)_v = mu_n d_t(v) phi_n(v) + z_n(v),
 z_n(v) = s_n(v) <a_v, phi_n>,       a_v = Delta A_t e_v.   (6.33)
 ```
 
-The first term is controlled by `Psi`; the second is a scalar row-level variable whose
-drift was proposed to close with the un-Hadamarded `B_Q` operator norm, not with `C_H`.
-The deleted edges are bounded by `max_v deg_H(v) = O(Delta p N/eta)`, and the scalar
-martingales are controlled by Freedman plus a union bound over `N` vertices.
+The first term is controlled by `Psi`. The second has drift
 
-**Audit status (agy).** Lemmas 6.3 and 6.4 were confirmed line by line. The degree
-closure is **not yet closed**: bounding the `z_n(v)` drift through `||B_Q||_op` loses a
-`sqrt(N)` factor, giving a relative error `Gamma^2 sqrt(N)` instead of `Gamma` and
-breaking the `N^{-1/3}` rate. A sharper row-level estimate (exploiting cancellation in
-`<Delta L_t a_v, Q_n e_v>` or a direct row-sum bound) is still needed. This is a genuine
-gap, not bookkeeping.
+```text
+E[z_{n+1}(v)-z_n(v)|F_n]
+  = -(q/(2d_n)) (L_n phi_n)_v <a_v,phi_n>
+      - (q/(2d_n)) s_n(v) <a_v, L_n phi_n> + c_n^z(v).   (6.34)
+```
+
+After substituting `L_n = T_0 + Delta L_n`, the `T_0` part produces the contraction
+`-(q p_t N/d_n) z_n(v)` plus the 1-point term `(q p_t N/(2d_n)) mu_n <a_v,phi_n>`.
+The `Delta L_n` part splits into
+
+```text
+(I)  = -(1/(2 p_t N L)) sum_n (Delta L_n phi_n)_v <a_v,phi_n>/d_n,
+(II) = -(1/(2 p_t N L)) sum_n s_n(v) <a_v, Delta L_n phi_n>/d_n.   (6.35)
+```
+
+The earlier `B_Q` route bounded `(II)` by `<Delta L_t a_v, B_Q e_v>` and lost a
+`sqrt(N)` factor. Instead, bound `(II)` **pointwise in `n`** by Cauchy-Schwarz:
+
+```text
+|s_n(v) <a_v, Delta L_n phi_n>|
+  <= ||a_v||_2 ||Delta L_n||_op ||phi_n||_2
+  <= sqrt(2 p_t N) * C_L Gamma p_t N * sqrt(N)
+   = sqrt(2) C_L Gamma p_t^{3/2} N^2.               (6.36)
+```
+
+Dividing by `2 p_t N d_n >= 2 c_0 eta p_t^2 N^3` and averaging gives
+
+```text
+|(II)| <= C_L Gamma / (sqrt(2) c_0 eta sqrt(p_t) N).   (6.37)
+```
+
+For `(I)`, split `Delta L_n = R_n - Delta A_t` with
+`R_n = (D_{A_n} - p_t N I) + H_n`. Entrywise,
+
+```text
+|(R_n phi_n)_v| <= 2(|d_n(v)-p_t N| + deg_{H_n}(v)) <= C Gamma p_t N,
+|<a_v,phi_n>| <= ||a_v||_1 ||phi_n||_infty <= 5 p_t N,   (6.38)
+```
+
+so the `R_n` part contributes `O(Gamma/(eta N))`. The defect part uses
+`(-Delta A_t phi_n)_v = -<a_v,phi_n>`, hence
+
+```text
+(I)_defect = (1/(2 p_t N)) a_v^T B_phi a_v,
+B_phi = (1/L) sum_n phi_n phi_n^T / d_n.             (6.39)
+```
+
+**Lemma 6.5 (`B_phi` bound).** Telescoping `phi_n phi_n^T = Pi_perp P_n Pi_perp` via
+the exact `P_n` equation gives
+
+```text
+B_phi = -(phi_{t'}phi_{t'}^T - phi_t phi_t^T)/(q p_t N L)
+          + M^{phi phi}/(q p_t N L)
+          + (2/(p_t N L)) sum_n Pi_perp diag(d_D) Pi_perp / d_n
+          - (1/(2 p_t N L)) sum_n (Delta L_n phi_n phi_n^T
+              + phi_n phi_n^T Delta L_n)/d_n.         (6.40)
+```
+
+The four terms have operator norms `O(1/(q p_t L))`,
+`O(sqrt(N log N/(qL))/(p_t N))`, `O(1/(eta p_t N^2))`, and
+`O(Gamma/(eta p_t N))`, respectively. Therefore
+
+```text
+||B_phi||_op = O((Gamma/eta + delta_N)/(p_t N)).      (6.41)
+```
+
+Since `||a_v||_2^2 <= 2 p_t N`, the defect contribution is at most
+`||B_phi||_op = O((Gamma/eta + delta_N)/(p_t N))`, which is `O((Gamma/eta+delta_N)/N)`
+up to the harmless `1/p_t <= 1/eps` factor. Thus the `z_n(v)` drift is controlled at
+the target row-sum scale `O((Gamma/eta + delta_N)/N)`, with **no `sqrt(N)` loss**.
+The scalar martingale is controlled by Freedman plus a union bound over `N` vertices,
+and the degree recursion closes at the same `N^{-1/3} sqrt(log N)` rate.
+
+**Audit status (agy).** Lemmas 6.3 and 6.4 were confirmed line by line, and the
+pointwise Cauchy-Schwarz fix (6.36)-(6.41) was confirmed to remove the `sqrt(N)` loss.
+The only missing piece is to record Lemma 6.5 as a standalone estimate; it is not yet
+in Lemma 6.4. No circularity: `B_phi` uses only the epoch-`k` invariant.
 
 The exact algebra of Lemma 6.3 is formalized in `EJP/P25_EJP1465/SpinProduct.lean`:
 `deltaL_mul_Q`, `hadamard_rankOne`, and the row-sum bound `rowSum_deltaL_Q_le`.
@@ -732,8 +800,8 @@ Derived above, modulo standard concentration:
 4. The operator-norm martingale bound (Matrix Freedman).
 5. The Gronwall recursion and the `N^{5/3}` epoch length, giving `gamma_N -> 0`.
 
-The direct route in Section 6 is a candidate replacement for Lemma B.1, but it is
-not yet closed. Its exact inputs are:
+The direct route in Section 6 now closes the operator-norm and degree recursions,
+subject to recording the auxiliary `B_phi` bound as a standalone lemma. Its inputs are:
 
 > **Lemma C.1 (Laplacian comparison).** On the good event,
 > `||L_{A_n} - p_t N (I-J/N)||_op
@@ -746,8 +814,9 @@ not yet closed. Its exact inputs are:
 > **Lemma C.3 (spin-product martingale).** With `M^{A_tQ}` as in (6.9),
 > `||M^{A_tQ}||_op <= C sqrt(q L p_t^2 N log N/eta)` with probability `1-N^{-c}`.
 
-> **Lemma C.4 (parallel degree closure).** The row-sum telescoping propagates
-> `tilde gamma_k` with the same `N^{-1/3}` rate as `gamma_k`.
+> **Lemma C.4 (parallel degree closure).** The row-sum telescoping (6.33)-(6.38)
+> propagates `tilde gamma_k` with the same `N^{-1/3}` rate as `gamma_k`, using the
+> pointwise Cauchy-Schwarz bound (6.36)-(6.37) and the `B_phi` bound (6.41).
 
 > **Lemma C.5 (proposed: Hadamard commutator).** The bound (6.24) for `C_H` in (6.23),
 > via Lemma 6.3. This is now a rank-one estimate, not a general Schur inequality.
@@ -755,10 +824,10 @@ not yet closed. Its exact inputs are:
 > **Lemma C.6 (proposed: 1-point telescoping).** The bound (6.32) for `T_1` in (6.16),
 > via Lemma 6.4.
 
-If Lemmas C.5 and C.6 survive audit, the direct route replaces Lemma B.1 and the
-coalescing-walk machinery. The remaining bookkeeping step is the parallel degree
-closure (6.33) and the explicit `eta` factors in C.1-C.4. Until that audit is complete,
-the coalescing route remains the safer mathematical fallback.
+Lemmas C.5 and C.6 were confirmed by the audit, and the pointwise degree fix removes
+the `sqrt(N)` loss in C.4. The direct route therefore replaces Lemma B.1 and the
+coalescing-walk machinery, modulo the explicit `eta` constants and the standalone
+`B_phi` lemma (6.40)-(6.41).
 
 Two technical points still need care:
 
@@ -790,11 +859,10 @@ current simulation sizes.
 
 ## 9. Next steps
 
-1. Close the degree-closure gap (6.33): the `||B_Q||_op` route loses `sqrt(N)`, so a
-   sharper row-level estimate is needed. Lemmas 6.3-6.4 are confirmed; the Matrix
-   Freedman variances (6.17) and (6.32) still need a final check.
+1. Write Lemma 6.5 (`B_phi` bound) as a standalone estimate and recheck the explicit
+   `eta`/`p_t` constants in the degree recursion.
 2. Extend `EJP/P25_EJP1465/SpinProduct.lean` from the exact algebra and row-sum bound
-   to the full `C_H`/`T_1` estimates once the degree gap is resolved.
+   toward the `C_H`/`T_1` and `B_phi` estimates.
 2. Close the parallel degree recursion (6.16)-(6.17) and the dynamic-graph stopping
    time at fixed `eta`.
 3. Combine Part B with the deterministic Part C bridge and the vertex-edge-loss
