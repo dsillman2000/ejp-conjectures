@@ -130,7 +130,9 @@ Build completed successfully (6563 jobs).
 ```
 
 This is the direct replacement for the abstract `MatrixSeminorm` in
-`Bphi_norm_bound`. No new axioms or `sorry`s.
+`Bphi_norm_bound`. The file also proves the spectral-norm corollary
+`Bphi_norm_bound_l2`, which instantiates `Bphi_norm_bound` with `matrixL2Seminorm` and
+states the conclusion with `‖·‖`. No new axioms or `sorry`s.
 
 ## 3. External GitHub: Matrix Freedman / Lieb concavity
 
@@ -256,10 +258,35 @@ theorem Matrix.PosSemidef.hadamard {A B : Matrix ι ι 𝕜}
     (hA : A.PosSemidef) (hB : B.PosSemidef) : (A ⊙ B).PosSemidef
 ```
 
-It does **not** have the operator-norm Schur multiplier bound
-`‖A ⊙ B‖ ≤ (max row sum of |A|) ‖B‖` or a spectral-norm version. GitHub searches for
-“Schur product Lean” found only PSD/order uses and unrelated results. This bound must
-be built if the degree-closure proof needs it.
+It does **not** have the operator-norm Schur multiplier bound. GitHub code search found
+an external formalization in
+`google-deepmind/formal-papers`:
+
+- `PaperLib/Analysis/Matrix/HadamardProduct.lean`
+  <https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/HadamardProduct.lean>
+
+  Key declarations:
+
+  ```lean
+  Matrix.l2_opNorm_hadamard_le {𝕜 m n} [RCLike 𝕜] [Fintype m] [Fintype n]
+      [DecidableEq n] (A B : Matrix m n 𝕜) :
+      ‖A ⊙ B‖ ≤ ‖A‖ * ‖B‖
+
+  Matrix.l2_opNorm_hadamard_le_maxRowEuclideanNorm_mul_maxColEuclideanNorm
+      (A B : Matrix m n 𝕜) :
+      ‖A ⊙ B‖ ≤ A.maxRowEuclideanNorm * B.maxColEuclideanNorm
+  ```
+
+  It also defines `Matrix.diagSelect`, `Matrix.maxRowEuclideanNorm`,
+  `Matrix.maxColEuclideanNorm`, and proves the Kronecker spectral multiplicativity
+  `Matrix.l2_opNorm_kronecker`.
+
+**Caveat:** this file imports `TauCeti.Analysis.Matrix.L2OpNorm`,
+`TauCeti.Analysis.Matrix.Eigenvalues.OperatorNorm`, and
+`TauCeti.LinearAlgebra.Matrix.SchurComplement`. It is not mathlib. To use
+`Matrix.l2_opNorm_hadamard_le` locally, either vendor that TauCeti slice or reprove the
+bound. The statement itself is exactly what the degree-closure proof needs if a Schur
+multiplier bound is required.
 
 ## 6. What is feasible now vs. what must be built
 
