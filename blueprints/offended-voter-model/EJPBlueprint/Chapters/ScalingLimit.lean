@@ -469,6 +469,10 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 **Proved (generic tail comparison).** If a kernel is frozen on `stop` and `Bad ⊆ stop`, then the bad mass at any later time is at most the bad mass at time $`T` plus the mass outside `stop` at time $`T`. This is the tail step that turns the finite-horizon bound into a uniform-in-time bound.
 :::
 
+:::theorem "ovmodel_massOf_stopped_bad_mono" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_stopped_bad_mono") (uses := "ovmodel_bootstrapStop")
+**Proved (generic monotonicity).** For a kernel frozen on `stop` and `Bad ⊆ stop`, the bad mass is monotone in time. This lets the finite-horizon bound at time $`T` control every earlier horizon $`n\le T`, while {bpref "ovmodel_massOf_stopped_add_le"}[the tail comparison] controls $`n=T+m`.
+:::
+
 :::theorem "ovmodel_iterateKernel_stopped_le_of_not_mem" (parent := "near_boundary") (lean := "EJP.Lib.Probability.iterateKernel_stopped_le_of_not_mem") (uses := "ovmodel_massOf_stopped_add_le")
 **Proved (generic pointwise dominance).** If a kernel is frozen on `stop` and agrees with the original kernel off `stop`, then for every state `u` outside `stop`, the mass at `u` under the stopped kernel is at most the mass under the original kernel. This is the pointwise comparison behind the tail bound.
 :::

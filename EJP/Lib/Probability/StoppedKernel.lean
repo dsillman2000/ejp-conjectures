@@ -172,6 +172,46 @@ theorem massOf_iterate_le_stopped
               _ = (P s₀ t).toReal * massOf (iterateKernel K n t) (Finset.univ.filter Bad) +
                     Cb * ((P s₀ t).toReal * massOf (iterateKernel K n t) (Finset.univ.filter Near)) := by ring
 
+/-- One-step monotonicity of the frozen bad mass. -/
+theorem massOf_stopped_bad_succ_ge {α : Type*} [Fintype α] [DecidableEq α]
+    (K : α → PMF α) (stop Bad : Finset α)
+    (hBad : Bad ⊆ stop) (hfrozen : ∀ s ∈ stop, K s = PMF.pure s)
+    (s0 : α) (n : ℕ) :
+    massOf (iterateKernel K n s0) Bad ≤ massOf (iterateKernel K (n + 1) s0) Bad := by
+  classical
+  rw [iterateKernel, massOf_bind]
+  have hleft : massOf (iterateKernel K n s0) Bad =
+      ∑ t, (iterateKernel K n s0 t).toReal * (if t ∈ Bad then 1 else 0) := by
+    have hterm : ∀ x, (iterateKernel K n s0 x).toReal * (if x ∈ Bad then 1 else 0) =
+        if x ∈ Bad then (iterateKernel K n s0 x).toReal else 0 := by
+      intro x
+      by_cases hx : x ∈ Bad <;> simp [hx]
+    simp_rw [hterm]
+    rw [← Finset.sum_filter]
+    rw [massOf]
+    simp only [Finset.filter_mem_eq_inter, Finset.univ_inter]
+  rw [hleft]
+  apply Finset.sum_le_sum
+  intro t _
+  by_cases ht : t ∈ Bad
+  · have hfix : K t = PMF.pure t := hfrozen t (hBad ht)
+    rw [hfix, massOf_pure]
+  · rw [ite_eq_right ht, mul_zero]
+    exact mul_nonneg ENNReal.toReal_nonneg (massOf_nonneg _ _)
+
+/-- The frozen bad mass is monotone in time. -/
+theorem massOf_stopped_bad_mono {α : Type*} [Fintype α] [DecidableEq α]
+    (K : α → PMF α) (stop Bad : Finset α)
+    (hBad : Bad ⊆ stop) (hfrozen : ∀ s ∈ stop, K s = PMF.pure s)
+    (s0 : α) {n m : ℕ} (hnm : n ≤ m) :
+    massOf (iterateKernel K n s0) Bad ≤ massOf (iterateKernel K m s0) Bad := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hnm
+  induction d with
+  | zero => simp
+  | succ d ih =>
+      exact le_trans (ih (Nat.le_add_right n d))
+        (massOf_stopped_bad_succ_ge K stop Bad hBad hfrozen s0 (n + d))
+
 /-- **Pointwise dominance of the stopped kernel.** If `K` is frozen on `stop` and agrees
 with `P` off `stop`, then for every state `u` outside `stop`, the mass at `u` under the
 stopped kernel is at most the mass under the original kernel. -/
