@@ -917,6 +917,42 @@ current simulation sizes.
 
 ## 10. Lean formalization status (cut bound and epoch induction)
 
+### 10.1 Nested good-graph schedule (Gemini audit, after the first cut/induction commit)
+
+The first induction used a single fixed `GoodGraph N gamma gamma_t` in
+`OneEpochBootstrapProp`. The Gemini audit flagged that this cannot be proved under an
+expanding Gronwall recursion: starting at the fixed envelope, one epoch produces a
+larger defect. The interface now uses a nested schedule:
+
+* `GoodGraphSchedule N gamma_s gamma_ts`: `gamma_s k <= gamma_s (k+1)` and
+  `gamma_ts k <= gamma_ts (k+1)`, giving `G_k subset G_{k+1}` via
+  `GoodGraph.mono`.
+* `GoodGraphEnvelope N gamma_max gamma_t_max gamma_s gamma_ts K`: the schedule stays
+  below the outer envelope up to epoch `K`, giving `G_K subset G_max` and hence
+  `not G_max subset not G_K`.
+* `OneEpochBootstrapProp` is now indexed by `k`: from `G_k` and outside the fixed
+  stopping region (defined by the outer envelope), one epoch lands outside `G_{k+1}`
+  with mass at most `err N`.
+* `massOf_bad_le_epochs` proves the nested union bound
+  `mass(K^{K L N} s0) (not G_K) <= K * err N`.
+* `chain_dense_le_epoch_bound` uses the envelope inclusion to replace `not G_K` by
+  the fixed outer bad region `not G_max`.
+
+The earlier fixed-envelope statement is not used anywhere now; it would have been a
+dead end for the eventual proof of the epoch hypothesis.
+
+### 10.2 Gemini audit of the tail/limit step
+
+Gemini flagged that the earlier plan `K L N >> N^2` to force `survProb -> 0` is wrong:
+it blows up the Gronwall prefactor `exp(C K L N / (eta eps N^2))`. At the required
+horizon `K L N = Theta(N^2)`, `survProb` converges to a positive constant. The
+recommended fix is to choose `K(N)` with
+`(1-q) K L N in [(1 - eps/2) C(N,2), C(N,2)]` (keeping the Gronwall constant
+`O_{eps,eta}(1)`) and bound the tail by the binomial lower tail, not `survProb`.
+The generic tail comparison `massOf_stopped_add_le` is now formalized.
+
+
+
 The deterministic cut bound and the multi-epoch stopped-kernel induction are now
 formalized, `sorry`-free and axiom-free, in:
 

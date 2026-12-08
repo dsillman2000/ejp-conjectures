@@ -42,6 +42,11 @@ theorem massOf_pure {α : Type*} [Fintype α] [DecidableEq α] (a : α) (s : Fin
       exact ha hb
     simp [PMF.pure_apply, hba]
 
+theorem massOf_le_one {α : Type*} [Fintype α] (p : PMF α) (s : Finset α) :
+    massOf p s ≤ 1 := by
+  have h := massOf_le_massOf p (Finset.subset_univ s)
+  rwa [massOf_univ] at h
+
 /-- A state fixed by the kernel is fixed by every iterate. -/
 theorem iterateKernel_fixed_of_fixed {α : Type*} (K : α → PMF α) {a : α}
     (h : K a = PMF.pure a) (n : ℕ) : iterateKernel K n a = PMF.pure a := by

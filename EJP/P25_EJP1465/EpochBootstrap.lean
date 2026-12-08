@@ -90,6 +90,30 @@ theorem GoodGraph.opNorm_bound {N : ℕ} {γ γt : ℝ} {s : State N}
       γ * edgeDensity N s * N :=
   h.2
 
+/-- Monotonicity of the good-graph invariant in the two error parameters. -/
+theorem GoodGraph.mono {N : ℕ} {γ γ' γt γt' : ℝ} {s : State N}
+    (hγ : γ ≤ γ') (hγt : γt ≤ γt') (h : GoodGraph N γ γt s) :
+    GoodGraph N γ' γt' s := by
+  have h' : (∀ v : Fin N,
+      |(s.toSimpleGraph.degree v : ℝ) - edgeDensity N s * ((N : ℝ) - 1)| ≤
+        γt * edgeDensity N s * N) ∧
+      ‖adjMatrix s - edgeDensity N s • (Matrix.of fun _ _ => (1 : ℝ))‖ ≤
+        γ * edgeDensity N s * N := h
+  have hp : 0 ≤ edgeDensity N s := by
+    unfold edgeDensity
+    positivity
+  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
+  constructor
+  · intro v
+    have h1 := h'.1 v
+    have h2 : γt * edgeDensity N s * N ≤ γt' * edgeDensity N s * N := by
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hγt hp) hN0
+    linarith
+  · have h1 := h'.2
+    have h2 : γ * edgeDensity N s * N ≤ γ' * edgeDensity N s * N := by
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hγ hp) hN0
+    linarith
+
 theorem bootstrapStop_of_absorbed {N : ℕ} {q ε η γ γt : ℝ} {s : State N}
     (h : s.IsAbsorbed) : bootstrapStop q ε η γ γt N s :=
   Or.inl h
@@ -111,18 +135,28 @@ theorem bootstrapStop_of_not_good {N : ℕ} {q ε η γ γt : ℝ} {s : State N}
     (hq1 : q ≤ 1) (ε : ℝ) (s : State N) : ℝ :=
   ∑ t ∈ absDenseDisconnected N ε, terminalStatePMF q hq0 hq1 s t
 
-/-- **One-epoch bootstrap input.** Starting from a good, non-stopped state, the stopped
-kernel leaves the good-graph region with mass at most `err N`. Since `¬GoodGraph` is
-itself in the stopping region, the stopped kernel freezes there, so this endpoint mass
-is exactly the mass that ever leaves the good region during the epoch. -/
+/-- The good-graph schedule is nondecreasing. -/
+@[expose] def GoodGraphSchedule (_N : ℕ) (γs γts : ℕ → ℝ) : Prop :=
+  (∀ k, γs k ≤ γs (k + 1)) ∧ (∀ k, γts k ≤ γts (k + 1))
+
+/-- The schedule stays below the outer envelope up to time `K`. -/
+@[expose] def GoodGraphEnvelope (_N : ℕ) (γmax γtmax : ℝ) (γs γts : ℕ → ℝ) (K : ℕ) : Prop :=
+  (∀ k ≤ K, γs k ≤ γmax) ∧ (∀ k ≤ K, γts k ≤ γtmax)
+
+/-- **One-epoch bootstrap input, nested schedule.** The outer envelope `γmax, γtmax`
+defines the time-homogeneous stopped kernel. The inner schedule `γs k, γts k` is
+nondecreasing: from a state in `G_k` and outside the stopping region, one epoch lands
+outside `G_{k+1}` with mass at most `err N`. -/
 @[expose] noncomputable def OneEpochBootstrapProp (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
-    (ε η γ γt : ℝ) (L : ℕ → ℕ) (err : ℕ → ℝ) : Prop :=
-  ∀ (N : ℕ) (s : State N), GoodGraph N γ γt s →
-    ¬ bootstrapStop q ε η γ γt N s →
+    (ε η γmax γtmax : ℝ) (γs γts : ℕ → ℝ) (L : ℕ → ℕ) (err : ℕ → ℝ) : Prop :=
+  ∀ (k : ℕ) (N : ℕ) (s : State N),
+    GoodGraph N (γs k) (γts k) s →
+    ¬ bootstrapStop q ε η γmax γtmax N s →
     EJP.Lib.Probability.massOf
       (EJP.Lib.Probability.iterateKernel
-        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) (L N) s)
-      (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γ γt t)) ≤ err N
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s)
+      (Finset.univ.filter (fun t : State N =>
+        ¬ GoodGraph N (γs (k + 1)) (γts (k + 1)) t)) ≤ err N
 
 /-- The "bad" region of the bootstrap: the good-graph invariant has failed. It is
 contained in the stopping region, so the stopped kernel freezes on it. -/

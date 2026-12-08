@@ -429,8 +429,20 @@ The Part B good-graph invariant: degree regularity $`|d(v)-p(N-1)| \le \gamma_t 
 The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsilon\binom N2`, near-boundary $`Z^{\min}\le\eta N`, or failure of the good-graph invariant.
 :::
 
+:::definition "ovmodel_GoodGraphSchedule" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraphSchedule")
+A nondecreasing good-graph schedule: $`\gamma_s(k)\le\gamma_s(k+1)` and $`\gamma_{t,s}(k)\le\gamma_{t,s}(k+1)`. The monotonicity gives $`G_k\subseteq G_{k+1}` via {bpref "ovmodel_GoodGraph_mono"}[monotonicity of the good-graph invariant].
+:::
+
+:::theorem "ovmodel_GoodGraph_mono" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraph.mono") (uses := "ovmodel_GoodGraph")
+**Proved.** The good-graph invariant is monotone in the two error parameters: if $`\gamma\le\gamma'` and $`\gamma_t\le\gamma_t'`, then $`G(\gamma,\gamma_t)\subseteq G(\gamma',\gamma_t')`.
+:::
+
+:::definition "ovmodel_GoodGraphEnvelope" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraphEnvelope")
+The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(k)\le\gamma_{\max}` and $`\gamma_{t,s}(k)\le\gamma_{t,\max}` for all $`k\le K`. This gives $`G_K\subseteq G_{\max}` and hence $`\neg G_{\max}\subseteq\neg G_K`.
+:::
+
 :::definition "ovmodel_OneEpochBootstrapProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.OneEpochBootstrapProp") (uses := "ovmodel_GoodGraph, ovmodel_bootstrapStop")
-**OPEN per-epoch input.** From a good, non-stopped state, the stopped kernel has mass at most `err N` on the bad region $`\neg\mathrm{GoodGraph}` after one epoch. Since $`\neg\mathrm{GoodGraph}` is itself in the stopping region, the stopped kernel freezes there, so this endpoint mass is exactly the mass that ever leaves the good region during the epoch.
+**OPEN per-epoch input, nested schedule.** The outer envelope $`(\gamma_{\max},\gamma_{t,\max})` defines the time-homogeneous stopped kernel. The inner schedule $`\gamma_s(k),\gamma_{t,s}(k)` is nondecreasing. From a state in $`G_k` and outside the stopping region, one epoch lands outside $`G_{k+1}` with mass at most `err N`. The nested schedule is necessary because the Gronwall recursion is expanding: a single fixed envelope cannot be preserved across epochs.
 :::
 
 :::definition "ovmodel_NearBoundaryExitProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.NearBoundaryExitProp") (uses := "ovmodel_GoodGraph, ovmodel_NearBoundaryRegular")
@@ -450,7 +462,7 @@ The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsil
 :::
 
 :::theorem "ovmodel_massOf_bad_le_epochs" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_bad_le_epochs") (uses := "ovmodel_OneEpochBootstrapProp")
-**Proved.** Multi-epoch union bound: from a good non-stopped state, after $`k` epochs of length $`L(N)` the stopped kernel has mass at most $`k\cdot\mathrm{err}(N)` on the bad region $`\neg\mathrm{GoodGraph}`. Because the bad region is frozen, the per-epoch error controls the total mass that ever leaves the good region.
+**Proved, nested schedule.** From a state in $`G_0` and outside the stopping region, after $`K` epochs of length $`L(N)` the stopped kernel has mass at most $`K\cdot\mathrm{err}(N)` on $`\neg G_K`. The induction uses $`G_k\subseteq G_{k+1}`: states in $`G_k` that are stopped are frozen inside $`G_{k+1}`, states in $`G_k` that are active contribute at most `err N`, and states outside $`G_k` contribute at most their total mass, which is the previous bound.
 :::
 
 :::theorem "ovmodel_massOf_stopped_add_le" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_stopped_add_le") (uses := "ovmodel_massOf_iterate_le_stopped")
@@ -458,7 +470,7 @@ The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsil
 :::
 
 :::theorem "ovmodel_chain_dense_le_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_bad_le_epochs, ovmodel_connected_of_goodGraph_dense")
-**Proved (finite horizon).** Combining the first-entry comparison, the multi-epoch bound, and the deterministic zero-region facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are fixed), the dense-disconnected mass after $`K` epochs is at most $`K\cdot\mathrm{err}(N)+C\sqrt{\eta}+\mathrm{err}(N)`. Sending $`N\to\infty` and then $`\eta\to0` gives {bpref "ovmodel_NoDenseDisconnection"}[no dense disconnection], hence Conjectures 4.1 and the corrected 4.2.
+**Proved (finite horizon, nested schedule).** Combining the first-entry comparison, the nested multi-epoch bound, the envelope inclusion $`\neg G_{\max}\subseteq\neg G_K`, and the deterministic zero-region facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are fixed), the dense-disconnected mass after $`K` epochs is at most $`K\cdot\mathrm{err}(N)+C\sqrt{\eta}+\mathrm{err}(N)`. Sending $`N\to\infty` at fixed $`\eta`, then $`\eta\to0`, gives {bpref "ovmodel_NoDenseDisconnection"}[no dense disconnection], hence Conjectures 4.1 and the corrected 4.2.
 :::
 
 :::definition "ovmodel_MatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.MatrixFreedmanStatement")
