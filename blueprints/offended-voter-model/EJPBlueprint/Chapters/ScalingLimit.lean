@@ -469,6 +469,18 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 **Proved (generic tail comparison).** If a kernel is frozen on `stop` and `Bad ⊆ stop`, then the bad mass at any later time is at most the bad mass at time $`T` plus the mass outside `stop` at time $`T`. This is the tail step that turns the finite-horizon bound into a uniform-in-time bound.
 :::
 
+:::theorem "ovmodel_iterateKernel_stopped_le_of_not_mem" (parent := "near_boundary") (lean := "EJP.Lib.Probability.iterateKernel_stopped_le_of_not_mem") (uses := "ovmodel_massOf_stopped_add_le")
+**Proved (generic pointwise dominance).** If a kernel is frozen on `stop` and agrees with the original kernel off `stop`, then for every state `u` outside `stop`, the mass at `u` under the stopped kernel is at most the mass under the original kernel. This is the pointwise comparison behind the tail bound.
+:::
+
+:::theorem "ovmodel_coupledChain_notAbsorbed_delLt_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.coupledChain_notAbsorbed_delLt_le") (uses := "ovmodel_partition")
+**Proved (binomial domination).** The unabsorbed coupled mass truncated at deletion count $`m` is at most the binomial lower tail $`\sum_{k<m}\mathrm{Bin}(n,1-q)(k)`. The proof groups the mass by the exact deletion count and uses `notAbsAt_mass_le_binom`.
+:::
+
+:::theorem "ovmodel_massOf_stopped_compl_le_binom_lower_tail" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_stopped_compl_le_binom_lower_tail") (uses := "ovmodel_iterateKernel_stopped_le_of_not_mem, ovmodel_coupledChain_notAbsorbed_delLt_le")
+**Proved (tail bridge).** The stopped-kernel mass outside the stopping region is at most the binomial lower tail below $`(1-\varepsilon)\binom N2`$. The proof composes pointwise dominance with the coupled-chain marginal: a non-stopped state is not absorbed and not sparse, so edge-plus-deletion conservation forces the deletion count below $`(1-\varepsilon)\binom N2`$, and the truncated unabsorbed mass is binomial-dominated.
+:::
+
 :::theorem "ovmodel_chain_dense_le_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_bad_le_epochs, ovmodel_connected_of_goodGraph_dense")
 **Proved (finite horizon, nested schedule).** Combining the first-entry comparison, the nested multi-epoch bound, the envelope inclusion $`\neg G_{\max}\subseteq\neg G_K`, and the deterministic zero-region facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are fixed), the dense-disconnected mass after $`K` epochs is at most $`K\cdot\mathrm{err}(N)+C\sqrt{\eta}+\mathrm{err}(N)`. Sending $`N\to\infty` at fixed $`\eta`, then $`\eta\to0`, gives {bpref "ovmodel_NoDenseDisconnection"}[no dense disconnection], hence Conjectures 4.1 and the corrected 4.2.
 :::

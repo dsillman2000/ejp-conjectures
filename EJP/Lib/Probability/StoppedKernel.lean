@@ -172,6 +172,42 @@ theorem massOf_iterate_le_stopped
               _ = (P s₀ t).toReal * massOf (iterateKernel K n t) (Finset.univ.filter Bad) +
                     Cb * ((P s₀ t).toReal * massOf (iterateKernel K n t) (Finset.univ.filter Near)) := by ring
 
+/-- **Pointwise dominance of the stopped kernel.** If `K` is frozen on `stop` and agrees
+with `P` off `stop`, then for every state `u` outside `stop`, the mass at `u` under the
+stopped kernel is at most the mass under the original kernel. -/
+theorem iterateKernel_stopped_le_of_not_mem
+    {α : Type*} [Fintype α] [DecidableEq α]
+    (P K : α → PMF α) (stop : Finset α)
+    (hfrozen : ∀ s ∈ stop, K s = PMF.pure s)
+    (hagree : ∀ s ∉ stop, K s = P s)
+    (s0 : α) (n : ℕ) {u : α} (hu : u ∉ stop) :
+    iterateKernel K n s0 u ≤ iterateKernel P n s0 u := by
+  classical
+  induction n generalizing s0 with
+  | zero =>
+      simp [iterateKernel]
+  | succ n ih =>
+      by_cases hs0 : s0 ∈ stop
+      · have hfix : iterateKernel K (n + 1) s0 = PMF.pure s0 :=
+          iterateKernel_fixed_of_fixed K (hfrozen s0 hs0) (n + 1)
+        rw [hfix, PMF.pure_apply]
+        split_ifs with hus
+        · exact False.elim (hu (hus ▸ hs0))
+        · exact bot_le
+      · rw [iterateKernel_succ_eq_bind, iterateKernel_succ_eq_bind, hagree s0 hs0]
+        rw [PMF.bind_apply, PMF.bind_apply]
+        apply tsum_le_tsum
+        intro t
+        by_cases ht : t ∈ stop
+        · have hfix : iterateKernel K n t = PMF.pure t :=
+            iterateKernel_fixed_of_fixed K (hfrozen t ht) n
+          change (P s0 t) * (iterateKernel K n t) u ≤ (P s0 t) * (iterateKernel P n t) u
+          rw [hfix, PMF.pure_apply]
+          split_ifs with hut
+          · exact False.elim (hu (hut ▸ ht))
+          · simp
+        · exact mul_le_mul_of_nonneg_left (ih t) (by simp)
+
 /-- **Stopped-kernel tail comparison.** If `K` freezes on `stop` and `Bad ⊆ stop`, then
 the bad mass at any later time is at most the bad mass at time `T` plus the mass outside
 `stop` at time `T`. -/

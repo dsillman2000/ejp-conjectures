@@ -394,4 +394,114 @@ theorem chain_dense_le_epoch_bound {N : ℕ} {q ε η γmax γtmax C : ℝ} {hq0
         nlinarith [hBad, hNearMass, hCb]
     _ = (K : ℝ) * err N + (C * Real.sqrt η + err N) := by ring
 
+/-- Unabsorbed coupled mass truncated at deletion count `m` is at most the binomial
+lower tail. -/
+theorem coupledChain_notAbsorbed_delLt_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (n m : ℕ) (hm : m ≤ Nat.choose N 2) :
+    EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0 hq1 n)
+      (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed ∧ c.2.2.1 < m)) ≤
+    ∑ k ∈ Finset.range m, EJP.Lib.Probability.binomProb n (1 - q) k := by
+  classical
+  set μ := coupledChain (N := N) q hq0 hq1 n with hμ
+  set NAd : Finset (Coupled N) :=
+    (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed)).filter
+      (fun c => c.2.2.1 < m) with hNAd
+  have hset : Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed ∧ c.2.2.1 < m) = NAd := by
+    ext c
+    simp [NAd]
+  rw [hset]
+  have hfib := Finset.sum_fiberwise_of_maps_to (s := NAd) (t := Finset.range m)
+    (g := fun c : Coupled N => c.2.2.1)
+    (fun c hc => Finset.mem_range.mpr (Finset.mem_filter.mp hc).2) (fun c => (μ c).toReal)
+  unfold EJP.Lib.Probability.massOf
+  rw [← hfib]
+  apply Finset.sum_le_sum
+  intro j hj
+  have hjC := Finset.mem_range.mp hj
+  have hset' : NAd.filter (fun c => c.2.2.1 = j) = notAbsAt N j := by
+    ext c
+    simp only [hNAd, Finset.mem_filter, Finset.mem_univ, true_and, mem_notAbsAt]
+    constructor
+    · rintro ⟨⟨h1, _⟩, h2⟩
+      exact ⟨h1, h2⟩
+    · rintro ⟨h1, h2⟩
+      exact ⟨⟨h1, by omega⟩, h2⟩
+  rw [hset']
+  exact notAbsAt_mass_le_binom q hq0 hq1 n j (by omega)
+
+/-- **Binomial lower-tail bound on the stopped-kernel tail.** The mass of the stopped
+kernel outside the stopping region is at most the binomial lower tail of the deletion
+count below `(1 - eps) C(N,2)`. -/
+theorem massOf_stopped_compl_le_binom_lower_tail {N : ℕ} (q : ℝ) (hq0 : 0 < q) (hq1 : q < 1)
+    (ε η γmax γtmax : ℝ) (hε : 0 < ε) (hε1 : ε < 1) (hN : 2 ≤ N) (T : ℕ) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0.le hq1.le (bootstrapStop q ε η γmax γtmax N)) T
+        (State.balancedInit N))
+      (Finset.univ.filter (fun t : State N => ¬ bootstrapStop q ε η γmax γtmax N t)) ≤
+    ∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+      EJP.Lib.Probability.binomProb T (1 - q) k := by
+  classical
+  let stop : State N → Prop := bootstrapStop q ε η γmax γtmax N
+  let stopSet : Finset (State N) := Finset.univ.filter stop
+  let Kker : State N → PMF (State N) := stoppedStep q hq0.le hq1.le stop
+  let P : State N → PMF (State N) := stepPMF q hq0.le hq1.le
+  let m : ℕ := Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1
+  have hcompl : stopSetᶜ = Finset.univ.filter (fun t : State N => ¬ stop t) := by
+    ext t
+    simp [stopSet]
+  have hdom : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel Kker T (State.balancedInit N)) stopSetᶜ ≤
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.iterateKernel P T (State.balancedInit N)) stopSetᶜ := by
+    unfold EJP.Lib.Probability.massOf
+    apply Finset.sum_le_sum
+    intro u hu
+    have hu' : u ∉ stopSet := by simpa using hu
+    exact ENNReal.toReal_mono (PMF.apply_ne_top _ _)
+      (EJP.Lib.Probability.iterateKernel_stopped_le_of_not_mem P Kker stopSet
+        (fun s hs => stoppedStep_of_stop q hq0.le hq1.le (by simpa [stopSet] using hs))
+        (fun s hs => stoppedStep_of_not_stop q hq0.le hq1.le (by simpa [stopSet] using hs))
+        (State.balancedInit N) T hu')
+  have hpre : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel P T (State.balancedInit N)) stopSetᶜ ≤
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le T)
+        (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed ∧ c.2.2.1 < m)) := by
+    have hP : EJP.Lib.Probability.iterateKernel P T (State.balancedInit N) =
+        chainPMF q hq0.le hq1.le (State.balancedInit N) T := rfl
+    rw [hP]
+    rw [← massOf_coupledChain_preimage (N := N) q hq0.le hq1.le T stopSetᶜ]
+    apply massOf_le_of_support
+    intro c hc hcS
+    simp only [coupledPreimage, Finset.mem_filter, Finset.mem_univ, true_and] at hcS
+    have hstop : c.1 ∉ stopSet := by simpa using hcS
+    have hstop' : ¬ stop c.1 := by simpa [stopSet] using hstop
+    have hnotabs : ¬ c.1.IsAbsorbed := fun h => hstop' (bootstrapStop_of_absorbed h)
+    have hnotsparse : ¬ Sparse N ε c.1 := fun h => hstop' (bootstrapStop_of_sparse h)
+    unfold Sparse at hnotsparse
+    have hsum := coupled_support_edges_add_deletions q hq0.le hq1.le T c hc
+    have hchoose_pos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+      exact_mod_cast Nat.choose_pos hN
+    have hdel_le : (c.2.2.1 : ℝ) ≤ (1 - ε) * (Nat.choose N 2 : ℝ) := by
+      have hge : ε * (Nat.choose N 2 : ℝ) ≤ (c.1.edges.card : ℝ) := le_of_not_gt hnotsparse
+      have hsum' : (c.1.edges.card : ℝ) + (c.2.2.1 : ℝ) = (Nat.choose N 2 : ℝ) := by
+        exact_mod_cast hsum
+      nlinarith
+    have hdel_lt : c.2.2.1 < m := by
+      unfold m
+      rw [Nat.lt_succ_iff]
+      exact Nat.le_floor hdel_le
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hnotabs, hdel_lt⟩
+  have hm : m ≤ Nat.choose N 2 := by
+    unfold m
+    have hMpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by exact_mod_cast Nat.choose_pos hN
+    have hlt : (1 - ε) * (Nat.choose N 2 : ℝ) < (Nat.choose N 2 : ℝ) := by nlinarith
+    have hfloor : Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) < Nat.choose N 2 := by
+      rw [Nat.floor_lt (by nlinarith [hε, hε1, hMpos])]
+      exact_mod_cast hlt
+    omega
+  have hcount := coupledChain_notAbsorbed_delLt_le q hq0.le hq1.le T m hm
+  rw [← hcompl]
+  linarith
+
 end EJP.P25_EJP1465

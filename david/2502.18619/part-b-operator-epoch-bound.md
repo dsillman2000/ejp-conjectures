@@ -941,6 +941,23 @@ larger defect. The interface now uses a nested schedule:
 The earlier fixed-envelope statement is not used anywhere now; it would have been a
 dead end for the eventual proof of the epoch hypothesis.
 
+### 10.2a Tail bridge formalized
+
+Following the Gemini audit, the tail bridge is now proved:
+
+* `iterateKernel_stopped_le_of_not_mem` (in `Lib/Probability/StoppedKernel.lean`):
+  pointwise dominance of the stopped kernel by the original kernel off `stop`.
+* `coupledChain_notAbsorbed_delLt_le`: truncated unabsorbed coupled mass is at most
+  the binomial lower tail.
+* `massOf_stopped_compl_le_binom_lower_tail`: the stopped-kernel mass outside `stop`
+  is at most the binomial lower tail below `(1 - eps) C(N,2)`.
+
+The proof uses the existing coupling invariants (`coupled_support_edges_add_deletions`)
+and the exact deletion-count bound `notAbsAt_mass_le_binom`. The remaining analytic
+input is the lower-tail decay `sum_{k < (1-eps)C(N,2)} binomProb T (1-q) k -> 0` when
+`(1-q) T >= (1-eps/2) C(N,2)`, which follows from the existing
+`EJP.Lib.Probability.binom_lower_tail_le`.
+
 ### 10.2 Gemini audit of the tail/limit step
 
 Gemini flagged that the earlier plan `K L N >> N^2` to force `survProb -> 0` is wrong:
