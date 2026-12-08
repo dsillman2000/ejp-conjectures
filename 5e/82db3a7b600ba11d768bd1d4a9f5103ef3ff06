@@ -1,0 +1,20 @@
+david/2502.18619/part-b-operator-epoch-bound.md
+  s_b96c274eff972a::t_c0fcdb673e57d1 803-804,817-819,827-830,862-863,865
+  s_b96c274eff972a::t_1311cda738a84f 698-700,707,709-785
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5e82db3a7b600ba11d768bd1d4a9f5103ef3ff06",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
