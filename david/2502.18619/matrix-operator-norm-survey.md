@@ -331,13 +331,13 @@ multiplier bound is required.
 
 ## 6a. Explicit `Prop` interfaces added
 
-`EJP/P25_EJP1465/MatrixExternal.lean` now records the external inputs as `Prop`
+`EJP/P25_EJP1465/External/Matrix.lean` now records the external inputs as `Prop`
 definitions, with source URLs in the doc comments and no axioms:
 
 ```lean
-EJP.P25_EJP1465.MatrixFreedmanStatement
-EJP.P25_EJP1465.LiebConcavityStatement
-EJP.P25_EJP1465.SchurOperatorNormStatement
+EJP.P25_EJP1465.External.MatrixFreedmanStatement
+EJP.P25_EJP1465.External.LiebConcavityStatement
+EJP.P25_EJP1465.External.SchurOperatorNormStatement
 ```
 
 The Matrix Freedman interface mirrors

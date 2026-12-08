@@ -10,7 +10,7 @@ import EJP.P25_EJP1465.PartialResults
 import EJP.P25_EJP1465.NearBoundary
 import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.MatrixL2
-import EJP.P25_EJP1465.MatrixExternal
+import EJP.P25_EJP1465.External.Matrix
 import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
@@ -417,15 +417,15 @@ $`(q p N L)\,B_\phi = -\text{boundary} + M + 2q\,\text{diagonal} - (q/2)\,\Delta
 **`C_H` rank-one estimate.** Since $`\Delta L\,Q = w s^T`, the spectral norm of $`A \odot (\Delta L\,Q)` is at most $`\|A\|\,\|w\|\,\|s\|`.
 :::
 
-:::definition "ovmodel_MatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.MatrixFreedmanStatement")
+:::definition "ovmodel_MatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.MatrixFreedmanStatement")
 **EXTERNAL INPUT, not proved.** The finite-horizon norm form of Tropp's Matrix Freedman inequality, with the predictable quadratic variation left abstract. Mirrors `measureReal_exists_le_norm_sum_ge_and_quadVar_le` in [PaperLib MatrixFreedman](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Probability/Martingale/MatrixFreedman.lean). The external proof depends on TauCeti; this is a `Prop` hypothesis, not an axiom.
 :::
 
-:::definition "ovmodel_LiebConcavityStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.LiebConcavityStatement")
+:::definition "ovmodel_LiebConcavityStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.LiebConcavityStatement")
 **EXTERNAL INPUT, not proved.** Lieb concavity: for symmetric real $`H`, $`P \mapsto \operatorname{tr}(\exp(H+P))` is concave on positive-definite matrices. Mirrors `Matrix.concaveOn_trace_exp_add_cfc_log_real` and `Matrix.integral_trace_exp_add_le_real` in [PaperLib LiebConcavity](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/LiebConcavity.lean). The external proof depends on TauCeti; this is a `Prop` hypothesis, not an axiom.
 :::
 
-:::definition "ovmodel_SchurOperatorNormStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SchurOperatorNormStatement")
+:::definition "ovmodel_SchurOperatorNormStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.SchurOperatorNormStatement")
 **EXTERNAL INPUT, general form.** The spectral Hadamard bound $`\|A \odot B\| \le \|A\|\,\|B\|`. Mirrors `Matrix.l2_opNorm_hadamard_le` in [PaperLib HadamardProduct](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/HadamardProduct.lean). The rank-one case is proved locally in {bpref "ovmodel_l2_opNorm_hadamard_rankOne_le"}[the rank-one Schur bound].
 :::
 

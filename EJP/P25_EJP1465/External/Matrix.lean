@@ -12,7 +12,7 @@ open scoped Matrix.Norms.L2Operator
 
 public section
 
-namespace EJP.P25_EJP1465
+namespace EJP.P25_EJP1465.External
 
 /-!
 # Cited external inputs: Matrix Freedman, Lieb concavity, Schur multiplier
@@ -79,4 +79,4 @@ def SchurOperatorNormStatement : Prop :=
   ∀ {m n : Type*} [Fintype m] [Fintype n] [DecidableEq n]
     (A B : Matrix m n ℝ), ‖Matrix.hadamard A B‖ ≤ ‖A‖ * ‖B‖
 
-end EJP.P25_EJP1465
+end EJP.P25_EJP1465.External
