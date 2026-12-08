@@ -442,7 +442,7 @@ The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsil
 :::
 
 :::theorem "ovmodel_connected_of_goodGraph_dense" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.connected_of_goodGraph_dense") (uses := "ovmodel_cut_card_ge_of_goodGraph")
-**Proved.** A good graph at density at least $`\varepsilon` is connected. If it were disconnected, the smaller side $`T` of a component cut would satisfy $`|T|\le N/2` and have no cut edges; the minimum-degree bound makes $`|T|\ge(\varepsilon/2)N`, and {bpref "ovmodel_cut_card_ge_of_goodGraph"}[the cut bound] then forces at least $`(\varepsilon^2/16)N^2>0` cut edges, a contradiction. In particular, every absorbed dense disconnected state lies in the bad region $`\neg\mathrm{GoodGraph}`.
+**Proved.** A good graph at density at least $`\varepsilon` is connected. If it were disconnected, the smaller side $`T` of a component cut would satisfy $`|T|\le N/2` and have no cut edges; {bpref "ovmodel_cut_card_ge_of_goodGraph"}[the cut bound] gives $`(\varepsilon/8)N|T|\le0`, impossible for nonempty $`T`. No minimum-degree input is needed. In particular, every absorbed dense disconnected state lies in the bad region $`\neg\mathrm{GoodGraph}`.
 :::
 
 :::theorem "ovmodel_massOf_iterate_le_stopped" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_iterate_le_stopped") (uses := "ovmodel_OneEpochBootstrapProp, ovmodel_NearBoundaryExitProp")
@@ -451,6 +451,10 @@ The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsil
 
 :::theorem "ovmodel_massOf_bad_le_epochs" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_bad_le_epochs") (uses := "ovmodel_OneEpochBootstrapProp")
 **Proved.** Multi-epoch union bound: from a good non-stopped state, after $`k` epochs of length $`L(N)` the stopped kernel has mass at most $`k\cdot\mathrm{err}(N)` on the bad region $`\neg\mathrm{GoodGraph}`. Because the bad region is frozen, the per-epoch error controls the total mass that ever leaves the good region.
+:::
+
+:::theorem "ovmodel_massOf_stopped_add_le" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_stopped_add_le") (uses := "ovmodel_massOf_iterate_le_stopped")
+**Proved (generic tail comparison).** If a kernel is frozen on `stop` and `Bad ⊆ stop`, then the bad mass at any later time is at most the bad mass at time $`T` plus the mass outside `stop` at time $`T`. This is the tail step that turns the finite-horizon bound into a uniform-in-time bound.
 :::
 
 :::theorem "ovmodel_chain_dense_le_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_bad_le_epochs, ovmodel_connected_of_goodGraph_dense")

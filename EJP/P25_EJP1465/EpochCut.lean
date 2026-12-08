@@ -301,10 +301,12 @@ theorem reachableSet_cutEdges_empty {N : ℕ} (s : State N) (u : Fin N) :
         (hyS.mp hy).trans hadj.symm.reachable
       exact hx (hxS.mpr hxu)
 
-/-- **A good dense graph is connected.** -/
+/-- **A good dense graph is connected.** If it were disconnected, a component cut
+would have a smaller side `T` with `|T| <= N/2` and no cut edges; the cut bound gives
+`(ε/8) N |T| <= 0`, which is impossible for nonempty `T`. -/
 theorem connected_of_goodGraph_dense {N : ℕ} {γ γt ε : ℝ} {s : State N}
     (hgood : GoodGraph N γ γt s) (hε0 : 0 < ε) (hε : ε ≤ edgeDensity N s)
-    (hγ0 : 0 ≤ γ) (hγ : γ + γt ≤ 1 / 4) (hN : 8 ≤ N) :
+    (hγ : γ + γt ≤ 1 / 4) (hN : 8 ≤ N) :
     s.toSimpleGraph.Connected := by
   classical
   by_contra hconn
@@ -337,79 +339,13 @@ theorem connected_of_goodGraph_dense {N : ℕ} {γ γt ε : ℝ} {s : State N}
         exact hcutS
   obtain ⟨T, hTrest⟩ := hchoose
   obtain ⟨hTne, hTproper, hTsmall, hTcut⟩ := hTrest
-  obtain ⟨w, hw⟩ := hTne
-  have hneighbor : s.toSimpleGraph.neighborFinset w ⊆ T := by
-    intro z hz
-    by_contra hzT
-    have hadj : s.toSimpleGraph.Adj w z := (SimpleGraph.mem_neighborFinset _ _ _).mp hz
-    have hmem : s(w, z) ∈ s.cutEdges T := by
-      change s(w, z) ∈ EJP.Lib.FinGraph.cutEdges s.toSimpleGraph T
-      rw [EJP.Lib.FinGraph.mem_cutEdges]
-      refine ⟨?_, ?_⟩
-      · rw [SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet]
-        exact hadj
-      · rw [EJP.Lib.FinGraph.cutSet_mk]
-        simp [hw, hzT]
-    rw [hTcut] at hmem
-    exact Finset.notMem_empty _ hmem
-  have hsub : s.toSimpleGraph.neighborFinset w ⊆ T.erase w := by
-    intro z hz
-    have hzT := hneighbor hz
-    have hzw : z ≠ w := by
-      intro h
-      have hadj : s.toSimpleGraph.Adj w z := (SimpleGraph.mem_neighborFinset _ _ _).mp hz
-      rw [h] at hadj
-      exact s.toSimpleGraph.loopless.irrefl w hadj
-    simp [hzT, hzw]
-  have hdeg_le : s.toSimpleGraph.degree w ≤ T.card - 1 := by
-    rw [← SimpleGraph.card_neighborFinset_eq_degree]
-    have hle := Finset.card_le_card hsub
-    rw [Finset.card_erase_of_mem hw] at hle
-    exact hle
-  have hgood' : (∀ v : Fin N,
-      |(s.toSimpleGraph.degree v : ℝ) - edgeDensity N s * ((N : ℝ) - 1)| ≤
-        γt * edgeDensity N s * N) ∧
-      ‖adjMatrix s - edgeDensity N s • (Matrix.of fun _ _ => (1 : ℝ))‖ ≤
-        γ * edgeDensity N s * N := hgood
-  have hdeg_ge : edgeDensity N s * ((N : ℝ) - 1) - γt * edgeDensity N s * N ≤
-      (s.toSimpleGraph.degree w : ℝ) := by
-    have h := hgood'.1 w
-    rw [abs_le] at h
-    linarith [h.1]
-  have hTcard_ge : ε / 2 * N ≤ (T.card : ℝ) := by
-    have hTcard : (s.toSimpleGraph.degree w : ℝ) + 1 ≤ (T.card : ℝ) := by
-      have h : s.toSimpleGraph.degree w + 1 ≤ T.card := by
-        have hpos : 0 < T.card := Finset.card_pos.mpr ⟨w, hw⟩
-        omega
-      exact_mod_cast h
-    have hγt : γt ≤ 1 / 4 := by linarith
-    have hN8 : (8 : ℝ) ≤ N := by exact_mod_cast hN
-    have hp0 : 0 ≤ edgeDensity N s := le_trans hε0.le hε
-    have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
-    have hγpN : γt * edgeDensity N s * N ≤ (1 / 4) * edgeDensity N s * N := by
-      have hpN : 0 ≤ edgeDensity N s * N := mul_nonneg hp0 hN0
-      nlinarith [hγt, hpN]
-    have hbase : ε / 2 * N ≤
-        edgeDensity N s * ((N : ℝ) - 1) - γt * edgeDensity N s * N + 1 := by
-      have h1 : edgeDensity N s * ((N : ℝ) - 1) - γt * edgeDensity N s * N ≥
-          edgeDensity N s * ((N : ℝ) - 1) - (1 / 4) * edgeDensity N s * N := by
-        linarith
-      have h2 : edgeDensity N s * ((N : ℝ) - 1) - (1 / 4) * edgeDensity N s * N =
-          edgeDensity N s * ((3 / 4) * (N : ℝ) - 1) := by ring
-      have h3 : edgeDensity N s * ((3 / 4) * (N : ℝ) - 1) ≥
-          ε * ((3 / 4) * (N : ℝ) - 1) := by
-        apply mul_le_mul_of_nonneg_right hε
-        nlinarith [hN8]
-      have h4 : ε * ((3 / 4) * (N : ℝ) - 1) + 1 ≥ ε / 2 * N := by
-        nlinarith [hε0, hN8]
-      linarith
-    linarith
+  have hTcard_pos : 0 < T.card := Finset.card_pos.mpr hTne
   have hcut := cut_card_ge_of_goodGraph (s := s) (S := T) hgood hε hγ hN
     (by exact_mod_cast hTsmall)
   rw [hTcut] at hcut
   simp only [Finset.card_empty, Nat.cast_zero] at hcut
   have hpos : 0 < ε / 8 * N * T.card := by
     have hN0 : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
-    have hT0 : (0 : ℝ) < T.card := by exact_mod_cast Finset.card_pos.mpr ⟨w, hw⟩
+    have hT0 : (0 : ℝ) < T.card := by exact_mod_cast hTcard_pos
     positivity
   linarith

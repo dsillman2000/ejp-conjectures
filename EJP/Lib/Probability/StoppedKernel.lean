@@ -167,4 +167,68 @@ theorem massOf_iterate_le_stopped
               _ = (P s₀ t).toReal * massOf (iterateKernel K n t) (Finset.univ.filter Bad) +
                     Cb * ((P s₀ t).toReal * massOf (iterateKernel K n t) (Finset.univ.filter Near)) := by ring
 
+/-- **Stopped-kernel tail comparison.** If `K` freezes on `stop` and `Bad ⊆ stop`, then
+the bad mass at any later time is at most the bad mass at time `T` plus the mass outside
+`stop` at time `T`. -/
+theorem massOf_stopped_add_le {α : Type*} [Fintype α] [DecidableEq α]
+    (K : α → PMF α) (stop Bad : Finset α)
+    (hBad : Bad ⊆ stop) (hfrozen : ∀ s ∈ stop, K s = PMF.pure s)
+    (s0 : α) (T m : ℕ) :
+    massOf (iterateKernel K (T + m) s0) Bad ≤
+      massOf (iterateKernel K T s0) Bad + massOf (iterateKernel K T s0) stopᶜ := by
+  classical
+  rw [← iterateKernel_bind_iterateKernel]
+  rw [massOf_bind]
+  have hpoint : ∀ t, massOf (iterateKernel K m t) Bad ≤
+      (if t ∈ Bad then 1 else 0) + (if t ∈ stopᶜ then 1 else 0) := by
+    intro t
+    by_cases htB : t ∈ Bad
+    · have htstop : t ∈ stop := hBad htB
+      have hfix := iterateKernel_fixed_of_fixed K (hfrozen t htstop) m
+      rw [hfix, massOf_pure, ite_eq_left htB]
+      split_ifs <;> norm_num
+    · by_cases htstop : t ∈ stop
+      · have hfix := iterateKernel_fixed_of_fixed K (hfrozen t htstop) m
+        have hnotcomp : t ∉ stopᶜ := by simpa using htstop
+        rw [hfix, massOf_pure, ite_eq_right htB]
+        simp [hnotcomp]
+      · have htcomp : t ∈ stopᶜ := by simpa using htstop
+        have hle : massOf (iterateKernel K m t) Bad ≤ 1 := by
+          have h := massOf_le_massOf (iterateKernel K m t) (Finset.subset_univ Bad)
+          rwa [massOf_univ] at h
+        rw [ite_eq_right htB, ite_eq_left htcomp]
+        linarith
+  have h1 : ∑ t, (iterateKernel K T s0 t).toReal * massOf (iterateKernel K m t) Bad ≤
+      ∑ t, (iterateKernel K T s0 t).toReal *
+        ((if t ∈ Bad then 1 else 0) + (if t ∈ stopᶜ then 1 else 0)) := by
+    apply Finset.sum_le_sum
+    intro t _
+    exact mul_le_mul_of_nonneg_left (hpoint t) ENNReal.toReal_nonneg
+  have hBadTerm : ∑ t, (iterateKernel K T s0 t).toReal * (if t ∈ Bad then 1 else 0) =
+      massOf (iterateKernel K T s0) Bad := by
+    have hterm : ∀ x, (iterateKernel K T s0 x).toReal * (if x ∈ Bad then 1 else 0) =
+        if x ∈ Bad then (iterateKernel K T s0 x).toReal else 0 := by
+      intro x
+      by_cases hx : x ∈ Bad <;> simp [hx]
+    simp_rw [hterm]
+    rw [← Finset.sum_filter]
+    rw [massOf]
+    simp only [Finset.filter_mem_eq_inter, Finset.univ_inter]
+  have hCompTerm : ∑ t, (iterateKernel K T s0 t).toReal * (if t ∈ stopᶜ then 1 else 0) =
+      massOf (iterateKernel K T s0) stopᶜ := by
+    have hterm : ∀ x, (iterateKernel K T s0 x).toReal * (if x ∈ stopᶜ then 1 else 0) =
+        if x ∈ stopᶜ then (iterateKernel K T s0 x).toReal else 0 := by
+      intro x
+      by_cases hx : x ∈ stopᶜ <;> simp [hx]
+    simp_rw [hterm]
+    rw [← Finset.sum_filter]
+    rw [massOf]
+    simp only [Finset.filter_mem_eq_inter, Finset.univ_inter]
+  have h2 : ∑ t, (iterateKernel K T s0 t).toReal *
+        ((if t ∈ Bad then 1 else 0) + (if t ∈ stopᶜ then 1 else 0)) =
+      massOf (iterateKernel K T s0) Bad + massOf (iterateKernel K T s0) stopᶜ := by
+    simp_rw [mul_add]
+    rw [Finset.sum_add_distrib, hBadTerm, hCompTerm]
+  linarith
+
 end EJP.Lib.Probability

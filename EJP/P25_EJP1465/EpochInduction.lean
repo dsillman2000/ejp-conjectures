@@ -211,7 +211,7 @@ theorem massOf_chain_dense_zero_of_absorbed_notMem {N : ℕ} (q : ℝ) (hq0 : 0 
 bad nor near-boundary is either absorbed outside the dense-disconnected set, or sparse.
 In both cases the dense-disconnected mass is zero at every horizon. -/
 theorem massOf_chain_dense_zero_of_stop_notBad_notNear {N : ℕ} {q ε η γ γt : ℝ}
-    {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {hγ0 : 0 ≤ γ} {hγ : γ + γt ≤ 1 / 4} {hN : 8 ≤ N}
+    {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {hγ : γ + γt ≤ 1 / 4} {hN : 8 ≤ N}
     {hε0 : 0 < ε} {s : State N}
     (hstop : bootstrapStop q ε η γ γt N s)
     (hnotBad : ¬ BadGraph N γ γt s)
@@ -234,7 +234,7 @@ theorem massOf_chain_dense_zero_of_stop_notBad_notNear {N : ℕ} {q ε η γ γt
       unfold edgeDensity
       rw [le_div_iff₀ hchoose]
       exact hmem'.2
-    exact hmemAbs.2.2 (connected_of_goodGraph_dense hgood hε0 hdense hγ0 hγ hN)
+    exact hmemAbs.2.2 (connected_of_goodGraph_dense hgood hε0 hdense hγ hN)
   · exact massOf_chain_dense_zero_of_sparse q hq0 hq1 hsparse n
   · by_cases hsp : Sparse N ε s
     · exact massOf_chain_dense_zero_of_sparse q hq0 hq1 hsp n
@@ -280,7 +280,7 @@ theorem massOf_chain_le_probDenseDisconnectedFrom {N : ℕ} (q : ℝ) (hq0 : 0 �
 the near-boundary exit, and the deterministic zero-region facts, the dense-disconnected
 mass after `K` epochs is at most `K * err N + C sqrt(eta) + err N`. -/
 theorem chain_dense_le_epoch_bound {N : ℕ} {q ε η γ γt C : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
-    {hγ0 : 0 ≤ γ} {hγ : γ + γt ≤ 1 / 4} {hN : 8 ≤ N} {hε0 : 0 < ε}
+    {hγ : γ + γt ≤ 1 / 4} {hN : 8 ≤ N} {hε0 : 0 < ε}
     {L : ℕ → ℕ} {err : ℕ → ℝ} {K : ℕ}
     (hEpoch : OneEpochBootstrapProp q hq0 hq1 ε η γ γt L err)
     (hBoundary : NearBoundaryExitProp q hq0 hq1 ε η γ γt C err)
@@ -308,7 +308,7 @@ theorem chain_dense_le_epoch_bound {N : ℕ} {q ε η γ γt C : ℝ} {hq0 : 0 �
         (absDenseDisconnected N ε) = 0 := by
     intro a hstop hbad hnear n
     exact massOf_chain_dense_zero_of_stop_notBad_notNear
-      (hγ0 := hγ0) (hγ := hγ) (hN := hN) (hε0 := hε0) hstop hbad hnear n
+      (hγ := hγ) (hN := hN) (hε0 := hε0) hstop hbad hnear n
   have hBad_stop : ∀ a, ¬ GoodGraph N γ γt a → bootstrapStop q ε η γ γt N a :=
     fun a h => bootstrapStop_of_not_good h
   have hNear_stop : ∀ a, NearBoundaryGood N ε η γ γt a → bootstrapStop q ε η γ γt N a :=
