@@ -7,6 +7,7 @@ import EJP.P25_EJP1465.State
 import EJP.P25_EJP1465.Events
 import EJP.P25_EJP1465.NearBoundary
 import EJP.P25_EJP1465.SpinProduct
+import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.Lib.Probability.PMF
