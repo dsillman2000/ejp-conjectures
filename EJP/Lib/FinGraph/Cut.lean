@@ -65,6 +65,78 @@ theorem cutEdges_sdiff_subset_deleted {V : Type*} [Fintype V] [DecidableEq V]
   intro he'
   exact he.2 (mem_cutEdges.mpr ⟨he', (mem_cutEdges.mp he.1).2⟩)
 
+/-- The cut across `S` and the cut across its complement are the same edge set. -/
+theorem cutEdges_compl {V : Type*} [Fintype V] [DecidableEq V] {G : SimpleGraph V}
+    [DecidableRel G.Adj] (S : Finset V) :
+    cutEdges G Sᶜ = cutEdges G S := by
+  classical
+  ext e
+  rw [mem_cutEdges, mem_cutEdges]
+  induction e using Sym2.ind with
+  | _ x y =>
+    rw [cutSet_mk, cutSet_mk]
+    by_cases hx : x ∈ S <;> by_cases hy : y ∈ S <;> simp [hx, hy]
+
+/-- The cut edges of `G` across `S`, counted by the neighbours of vertices of `S`
+outside `S`. This is the bridge from the edge-set definition to matrix and degree sums. -/
+theorem card_cutEdges_eq_sum_neighborFinset {V : Type*} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V) :
+    (cutEdges G S).card = ∑ v ∈ S, (G.neighborFinset v \ S).card := by
+  classical
+  let pairs : Finset ((v : V) × V) := S.sigma (fun v => G.neighborFinset v \ S)
+  let f : ((v : V) × V) → Sym2 V := fun p => s(p.1, p.2)
+  have hf_sub : pairs.image f ⊆ cutEdges G S := by
+    intro e he
+    rcases Finset.mem_image.mp he with ⟨⟨v, w⟩, hvw, rfl⟩
+    have hv : v ∈ S := (Finset.mem_sigma.mp hvw).1
+    have hwmem : w ∈ G.neighborFinset v \ S := (Finset.mem_sigma.mp hvw).2
+    have hw : w ∉ S := (Finset.mem_sdiff.mp hwmem).2
+    have hadj : G.Adj v w := (SimpleGraph.mem_neighborFinset _ _ _).mp (Finset.mem_sdiff.mp hwmem).1
+    rw [mem_cutEdges]
+    refine ⟨?_, ?_⟩
+    · show s(v, w) ∈ G.edgeFinset
+      rw [SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet]
+      exact hadj
+    · rw [cutSet_mk]
+      simp [hv, hw]
+  have hf_inj : Set.InjOn f pairs := by
+    intro p hp q hq hpq
+    have hp1 : p.1 ∈ S := (Finset.mem_sigma.mp hp).1
+    have hp2 : p.2 ∉ S := (Finset.mem_sdiff.mp (Finset.mem_sigma.mp hp).2).2
+    have hq1 : q.1 ∈ S := (Finset.mem_sigma.mp hq).1
+    rcases Sym2.eq_iff.mp hpq with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · exact Sigma.ext h1 (heq_of_eq h2)
+    · exact False.elim (hp2 (h2 ▸ hq1))
+  have hf_surj : cutEdges G S ⊆ pairs.image f := by
+    intro e he
+    rw [mem_cutEdges] at he
+    obtain ⟨heEdge, hcross⟩ := he
+    induction e using Sym2.ind with
+    | _ v w =>
+      have hadj : G.Adj v w := by
+        simpa [SimpleGraph.mem_edgeFinset] using heEdge
+      have hne : (v ∈ S) ≠ (w ∈ S) := by
+        have h := hcross
+        rw [cutSet_mk] at h
+        simpa using h
+      by_cases hv : v ∈ S
+      · have hw : w ∉ S := by
+          intro hw
+          exact hne (by simp [hv, hw])
+        refine Finset.mem_image.mpr ⟨⟨v, w⟩, ?_, rfl⟩
+        exact Finset.mem_sigma.mpr ⟨hv, Finset.mem_sdiff.mpr
+          ⟨(SimpleGraph.mem_neighborFinset _ _ _).mpr hadj, hw⟩⟩
+      · have hw : w ∈ S := by
+          by_contra hw
+          exact hne (by simp [hv, hw])
+        refine Finset.mem_image.mpr ⟨⟨w, v⟩, ?_, ?_⟩
+        · exact Finset.mem_sigma.mpr ⟨hw, Finset.mem_sdiff.mpr
+            ⟨(SimpleGraph.mem_neighborFinset _ _ _).mpr hadj.symm, hv⟩⟩
+        · show s(w, v) = s(v, w)
+          exact Sym2.eq_swap
+  have hset : pairs.image f = cutEdges G S := Finset.Subset.antisymm hf_sub hf_surj
+  rw [← hset, Finset.card_image_of_injOn hf_inj, Finset.card_sigma]
+
 /-- If every nonempty proper cut has at least one edge, the graph is connected. -/
 theorem connected_of_forall_cutEdges_nonempty {V : Type*} [Fintype V] [DecidableEq V]
     [Nonempty V] (G : SimpleGraph V) [DecidableRel G.Adj]

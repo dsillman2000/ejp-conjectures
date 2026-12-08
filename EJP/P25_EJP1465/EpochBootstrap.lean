@@ -6,6 +6,8 @@ public import EJP.P25_EJP1465.MatrixL2
 
 open scoped BigOperators Matrix.Norms.L2Operator
 
+attribute [local instance] Classical.propDecidable
+
 public section
 
 namespace EJP.P25_EJP1465
@@ -24,31 +26,31 @@ The operator norm is mathlib's scoped `Matrix.Norms.L2Operator` norm (see
 -/
 
 /-- Edge density `p = |E| / C(N,2)`. -/
-noncomputable def edgeDensity (N : ℕ) (s : State N) : ℝ :=
+@[expose] noncomputable def edgeDensity (N : ℕ) (s : State N) : ℝ :=
   (s.edges.card : ℝ) / (Nat.choose N 2 : ℝ)
 
 /-- The `0/1` adjacency matrix of the surviving graph. -/
-noncomputable def adjMatrix {N : ℕ} (s : State N) : Matrix (Fin N) (Fin N) ℝ :=
+@[expose] noncomputable def adjMatrix {N : ℕ} (s : State N) : Matrix (Fin N) (Fin N) ℝ :=
   fun i j => if s(i, j) ∈ s.edges then 1 else 0
 
 /-- The good-graph invariant: degree regularity plus a spectral operator-norm bound. -/
-def GoodGraph (N : ℕ) (γ γt : ℝ) (s : State N) : Prop :=
+@[expose] def GoodGraph (N : ℕ) (γ γt : ℝ) (s : State N) : Prop :=
   let p := edgeDensity N s
   (∀ v : Fin N,
       |(s.toSimpleGraph.degree v : ℝ) - p * ((N : ℝ) - 1)| ≤ γt * p * N) ∧
     ‖adjMatrix s - p • (Matrix.of fun _ _ => (1 : ℝ))‖ ≤ γ * p * N
 
 /-- The sparse stopping region: fewer than `ε C(N,2)` surviving edges. -/
-def Sparse (N : ℕ) (ε : ℝ) (s : State N) : Prop :=
+@[expose] def Sparse (N : ℕ) (ε : ℝ) (s : State N) : Prop :=
   (s.edges.card : ℝ) < ε * (Nat.choose N 2 : ℝ)
 
 /-- The near-boundary stopping region: `Z^min ≤ η N`. -/
-def NearBoundary (N : ℕ) (η : ℝ) (s : State N) : Prop :=
+@[expose] def NearBoundary (N : ℕ) (η : ℝ) (s : State N) : Prop :=
   (s.zMin : ℝ) ≤ η * N
 
 /-- The full stopping region of the bootstrap: absorption, sparsity, near-boundary, or
 failure of the good-graph invariant. -/
-def bootstrapStop (_q : ℝ) (ε η γ γt : ℝ) (N : ℕ) (s : State N) : Prop :=
+@[expose] def bootstrapStop (_q : ℝ) (ε η γ γt : ℝ) (N : ℕ) (s : State N) : Prop :=
   s.IsAbsorbed ∨ Sparse N ε s ∨ NearBoundary N η s ∨ ¬ GoodGraph N γ γt s
 
 noncomputable instance (q ε η γ γt : ℝ) (N : ℕ) :
@@ -60,7 +62,7 @@ noncomputable instance (q ε η γ γt : ℝ) (N : ℕ) :
 
 /-- The stopped one-step kernel: freeze on the bootstrap stopping region, otherwise
 take the voter-model step. -/
-noncomputable def stoppedStep {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+@[expose] noncomputable def stoppedStep {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (stop : State N → Prop) [DecidablePred stop] (s : State N) : PMF (State N) :=
   if stop s then PMF.pure s else stepPMF q hq0 hq1 s
 
@@ -105,28 +107,37 @@ theorem bootstrapStop_of_not_good {N : ℕ} {q ε η γ γt : ℝ} {s : State N}
   Or.inr (Or.inr (Or.inr h))
 
 /-- Terminal mass of dense disconnected states, starting from an arbitrary state. -/
-noncomputable def probDenseDisconnectedFrom (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q)
+@[expose] noncomputable def probDenseDisconnectedFrom (N : ℕ) (q : ℝ) (hq0 : 0 ≤ q)
     (hq1 : q ≤ 1) (ε : ℝ) (s : State N) : ℝ :=
   ∑ t ∈ absDenseDisconnected N ε, terminalStatePMF q hq0 hq1 s t
 
 /-- **One-epoch bootstrap input.** Starting from a good, non-stopped state, the stopped
-kernel exits the good-graph region before hitting the stopping region with mass at most
-`err N`. This is the exact per-epoch estimate consumed by the multi-epoch induction. -/
-noncomputable def OneEpochBootstrapProp (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
-    (ε η γ γt : ℝ) (L : ℕ → ℕ) (err : ℕ → ℝ) : Prop := by
-  classical
-  exact ∀ (N : ℕ) (s : State N), GoodGraph N γ γt s →
+kernel leaves the good-graph region with mass at most `err N`. Since `¬GoodGraph` is
+itself in the stopping region, the stopped kernel freezes there, so this endpoint mass
+is exactly the mass that ever leaves the good region during the epoch. -/
+@[expose] noncomputable def OneEpochBootstrapProp (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ε η γ γt : ℝ) (L : ℕ → ℕ) (err : ℕ → ℝ) : Prop :=
+  ∀ (N : ℕ) (s : State N), GoodGraph N γ γt s →
     ¬ bootstrapStop q ε η γ γt N s →
     EJP.Lib.Probability.massOf
       (EJP.Lib.Probability.iterateKernel
         (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) (L N) s)
-      (Finset.univ.filter (fun t : State N =>
-        ¬ GoodGraph N γ γt t ∧ ¬ bootstrapStop q ε η γ γt N t)) ≤ err N
+      (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γ γt t)) ≤ err N
+
+/-- The "bad" region of the bootstrap: the good-graph invariant has failed. It is
+contained in the stopping region, so the stopped kernel freezes on it. -/
+@[expose] def BadGraph (N : ℕ) (γ γt : ℝ) (s : State N) : Prop :=
+  ¬ GoodGraph N γ γt s
+
+/-- The near-boundary good region: near the boundary, still good and dense. This is
+where the Part C exit estimate applies. -/
+@[expose] def NearBoundaryGood (N : ℕ) (ε η γ γt : ℝ) (s : State N) : Prop :=
+  NearBoundary N η s ∧ GoodGraph N γ γt s ∧ ε ≤ edgeDensity N s
 
 /-- **Near-boundary exit input.** From a good, dense, near-boundary state, the terminal
 mass of dense disconnected states is at most `C sqrt(eta) + err N`. This is the
 probabilistic Part C input; the deterministic bridge is in `NearBoundary.lean`. -/
-def NearBoundaryExitProp (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+@[expose] def NearBoundaryExitProp (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (ε η γ γt C : ℝ) (err : ℕ → ℝ) : Prop :=
   ∀ (N : ℕ) (s : State N), GoodGraph N γ γt s → ε ≤ edgeDensity N s →
     NearBoundary N η s →

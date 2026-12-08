@@ -914,3 +914,43 @@ current simulation sizes.
    estimate to obtain `NoDenseDisconnection`.
 4. Only then consider a Lean specification of the operator-norm invariant; the current
    Lean artifact covers the deterministic Part C core.
+
+## 10. Lean formalization status (cut bound and epoch induction)
+
+The deterministic cut bound and the multi-epoch stopped-kernel induction are now
+formalized, `sorry`-free and axiom-free, in:
+
+* `EJP/P25_EJP1465/EpochCut.lean`:
+  * `cut_card_ge_of_goodGraph`: a good graph at density `p >= eps` has at least
+    `(eps/8) N |S|` cut edges across every `S` with `|S| <= N/2`. The proof uses the
+    degree-regularity lower bound on the degree sum and the spectral upper bound on
+    the internal-edge quadratic form `1_S^T (A - pJ) 1_S`; no expander mixing lemma
+    is needed.
+  * `connected_of_goodGraph_dense`: a good graph at density `p >= eps` is connected.
+    The smaller side of a component cut has no cut edges, but the min-degree bound
+    makes it large and the cut bound forces positive cut size.
+* `EJP/Lib/Probability/StoppedKernel.lean`:
+  * `massOf_iterate_le_stopped`: finite-horizon first-entry comparison for a kernel
+    frozen on a stopping set. The bad region contributes mass `<= 1`, the near region
+    contributes `<= C_b`, and the zero region contributes `0`. The proof is a direct
+    induction on the horizon; no strong Markov property is used.
+* `EJP/P25_EJP1465/EpochInduction.lean`:
+  * `massOf_bad_le_epochs`: after `k` epochs of length `L N`, the stopped kernel has
+    mass at most `k * err N` on `neg GoodGraph`.
+  * `massOf_chain_dense_zero_of_sparse`,
+    `massOf_chain_dense_zero_of_absorbed_notMem`,
+    `massOf_chain_dense_zero_of_stop_notBad_notNear`: the deterministic zero-region
+    facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are
+    fixed).
+  * `chain_dense_le_epoch_bound`: the finite-horizon bound
+    `P(D_N after K epochs) <= K * err N + C sqrt(eta) + err N`.
+
+`OneEpochBootstrapProp` was corrected: its target set is now `neg GoodGraph`, not
+`neg GoodGraph and not bootstrapStop` (the latter was empty because `neg GoodGraph`
+is itself in the stopping region). Since the stopped kernel freezes on `neg GoodGraph`,
+the endpoint mass is exactly the mass that ever leaves the good region during an epoch.
+
+Remaining for the unconditional `NoDenseDisconnection`: the tail/absorption-time
+estimate (the mass still outside the stopping region after `K(N)` epochs tends to zero
+when `K(N) * L(N) >> N^2`) and the numerical choice `K(N) * err N -> 0`, `eta -> 0`.
+These are analytic inputs, not new graph-theoretic or martingale content.

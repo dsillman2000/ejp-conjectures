@@ -12,6 +12,9 @@ import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
 import EJP.P25_EJP1465.EpochBootstrap
+import EJP.P25_EJP1465.EpochCut
+import EJP.P25_EJP1465.EpochInduction
+import EJP.Lib.Probability.StoppedKernel
 import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
@@ -427,11 +430,31 @@ The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsil
 :::
 
 :::definition "ovmodel_OneEpochBootstrapProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.OneEpochBootstrapProp") (uses := "ovmodel_GoodGraph, ovmodel_bootstrapStop")
-**OPEN per-epoch input.** From a good, non-stopped state, the stopped kernel exits the good-graph region before hitting the stopping region with mass at most `err N`. This is the exact interface consumed by the multi-epoch induction; it is not proved here.
+**OPEN per-epoch input.** From a good, non-stopped state, the stopped kernel has mass at most `err N` on the bad region $`\neg\mathrm{GoodGraph}` after one epoch. Since $`\neg\mathrm{GoodGraph}` is itself in the stopping region, the stopped kernel freezes there, so this endpoint mass is exactly the mass that ever leaves the good region during the epoch.
 :::
 
 :::definition "ovmodel_NearBoundaryExitProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.NearBoundaryExitProp") (uses := "ovmodel_GoodGraph, ovmodel_NearBoundaryRegular")
 **OPEN Part C input.** From a good, dense, near-boundary state, the terminal mass of dense disconnected states is at most $`C\sqrt{\eta}+o(1)`. The deterministic cut bridge is in {bpref "ovmodel_nearBoundary_connected_of_deletions"}[the near-boundary exit]; this probabilistic estimate is not proved here.
+:::
+
+:::theorem "ovmodel_cut_card_ge_of_goodGraph" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.cut_card_ge_of_goodGraph") (uses := "ovmodel_GoodGraph")
+**Proved.** If $`s` is good at density at least $`\varepsilon`, then every $`S` with $`|S|\le N/2` has at least $`(\varepsilon/8)N|S|` cut edges. The proof combines the degree-regularity lower bound on $`\sum_{v\in S} d(v)` with the spectral upper bound on the internal-edge quadratic form $`1_S^\top(A-pJ)1_S`. The cut count is bridged to the matrix expression by the generic double-count {bpref "ejp_lib_cutEdges"}[the cut-edge sum].
+:::
+
+:::theorem "ovmodel_connected_of_goodGraph_dense" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.connected_of_goodGraph_dense") (uses := "ovmodel_cut_card_ge_of_goodGraph")
+**Proved.** A good graph at density at least $`\varepsilon` is connected. If it were disconnected, the smaller side $`T` of a component cut would satisfy $`|T|\le N/2` and have no cut edges; the minimum-degree bound makes $`|T|\ge(\varepsilon/2)N`, and {bpref "ovmodel_cut_card_ge_of_goodGraph"}[the cut bound] then forces at least $`(\varepsilon^2/16)N^2>0` cut edges, a contradiction. In particular, every absorbed dense disconnected state lies in the bad region $`\neg\mathrm{GoodGraph}`.
+:::
+
+:::theorem "ovmodel_massOf_iterate_le_stopped" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_iterate_le_stopped") (uses := "ovmodel_OneEpochBootstrapProp, ovmodel_NearBoundaryExitProp")
+**Proved (generic).** Finite-horizon first-entry comparison: if a kernel $`K` is frozen on a stopping set and agrees with the original kernel $`P` off it, and the stopping set splits into a bad part (terminal mass $`\le1`), a near part (terminal mass $`\le C_b`), and a zero part (terminal mass $`0`), then the horizon-$`n` mass of the dense-disconnected set under $`P` is at most the stopped mass on the bad part plus $`C_b` times the stopped mass on the near part. No strong Markov property is used; the proof is a direct induction on the horizon.
+:::
+
+:::theorem "ovmodel_massOf_bad_le_epochs" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_bad_le_epochs") (uses := "ovmodel_OneEpochBootstrapProp")
+**Proved.** Multi-epoch union bound: from a good non-stopped state, after $`k` epochs of length $`L(N)` the stopped kernel has mass at most $`k\cdot\mathrm{err}(N)` on the bad region $`\neg\mathrm{GoodGraph}`. Because the bad region is frozen, the per-epoch error controls the total mass that ever leaves the good region.
+:::
+
+:::theorem "ovmodel_chain_dense_le_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_bad_le_epochs, ovmodel_connected_of_goodGraph_dense")
+**Proved (finite horizon).** Combining the first-entry comparison, the multi-epoch bound, and the deterministic zero-region facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are fixed), the dense-disconnected mass after $`K` epochs is at most $`K\cdot\mathrm{err}(N)+C\sqrt{\eta}+\mathrm{err}(N)`. Sending $`N\to\infty` and then $`\eta\to0` gives {bpref "ovmodel_NoDenseDisconnection"}[no dense disconnection], hence Conjectures 4.1 and the corrected 4.2.
 :::
 
 :::definition "ovmodel_MatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.MatrixFreedmanStatement")
