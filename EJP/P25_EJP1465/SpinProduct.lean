@@ -3,6 +3,7 @@ module
 public import Mathlib.Data.Matrix.Basic
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.LinearAlgebra.Matrix.Hadamard
+public import Mathlib.LinearAlgebra.Matrix.Action
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Tactic
 
@@ -113,6 +114,19 @@ theorem BQ_eq_Bphi_add {ι : Type*} [Fintype ι] (w : ι → ℝ)
   intro x _
   ring
 
+/-- The weighted average `B_phi = (1/L) Σ φ_n φ_nᵀ / d_n` over `n < L`. -/
+noncomputable def phiAverage (L : ℕ) (d : ℕ → ℝ) (s : ℕ → Fin N → ℝ) :
+    Matrix (Fin N) (Fin N) ℝ :=
+  ∑ n ∈ Finset.range L, ((L : ℝ)⁻¹ * (d n)⁻¹) • phiMatrix (s n)
+
+/-- The one-step drift of `φ_n φ_nᵀ` before the martingale increment. -/
+noncomputable def phiDrift (q : ℝ) (A : ℕ → Matrix (Fin N) (Fin N) ℝ)
+    (s : ℕ → Fin N → ℝ) (d : ℕ → ℝ) (diagTerm : ℕ → Matrix (Fin N) (Fin N) ℝ)
+    (n : ℕ) : Matrix (Fin N) (Fin N) ℝ :=
+  -(q / (2 * d n)) •
+      (graphLaplacian (A n) * phiMatrix (s n) + phiMatrix (s n) * graphLaplacian (A n))
+    + (2 * q / d n) • diagTerm n
+
 /-- `T0` kills the all-ones vector. -/
 theorem T0_mulVec_ones (p : ℝ) (N : ℕ) (hN : 0 < N) :
     Matrix.mulVec (T0 p N) (onesVec N) = 0 := by
@@ -170,6 +184,66 @@ theorem deltaL_mul_ones (A : Matrix (Fin N) (Fin N) ℝ) (p : ℝ) (hN : 0 < N) 
     deltaL A p * allOnes N = 0 := by
   ext i j
   simpa [Matrix.mul_apply, allOnes, mul_one] using deltaL_row_sum A p hN i
+
+/-- `allOnes *ᵥ s = (Σ s) • 1`. -/
+theorem allOnes_mulVec (s : Fin N → ℝ) :
+    Matrix.mulVec (allOnes N) s = (∑ i, s i) • onesVec N := by
+  ext i
+  simp [allOnes, onesVec, Matrix.mulVec, dotProduct]
+
+/-- `T_0 φ = pN φ` for a centered spin vector. -/
+theorem T0_mulVec_phiVec (p : ℝ) (hN : 0 < N) (s : Fin N → ℝ) :
+    Matrix.mulVec (T0 p N) (phiVec s) = (p * N) • phiVec s := by
+  have hN0 : (N : ℝ) ≠ 0 := by exact_mod_cast Nat.pos_iff_ne_zero.mp hN
+  rw [T0, Matrix.smul_mulVec, Matrix.sub_mulVec, Matrix.smul_mulVec,
+    Matrix.one_mulVec, allOnes_mulVec]
+  ext i
+  simp [phiVec, meanSpin, onesVec]
+  field_simp [hN0]
+  simp
+
+/-- `M (w sᵀ) = (M w) sᵀ`. -/
+theorem mul_rankOne (M : Matrix (Fin N) (Fin N) ℝ) (w s : Fin N → ℝ) :
+    M * rankOne w s = rankOne (Matrix.mulVec M w) s := by
+  ext i j
+  simp [Matrix.mul_apply, rankOne, Matrix.mulVec, dotProduct]
+  rw [Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro x _
+  ring
+
+/-- The leading operator `T_0` is symmetric. -/
+theorem T0_symmetric (p : ℝ) : Matrix.transpose (T0 p N) = T0 p N := by
+  ext i j
+  by_cases h : i = j
+  · subst h
+    simp [T0, allOnes, Matrix.sub_apply, Matrix.smul_apply]
+  · simp [T0, allOnes, Matrix.sub_apply, Matrix.smul_apply, h, eq_comm]
+
+/-- `φ φᵀ` is symmetric. -/
+theorem phiMatrix_transpose (s : Fin N → ℝ) : Matrix.transpose (phiMatrix s) = phiMatrix s := by
+  ext i j
+  simp [phiMatrix, rankOne, mul_comm]
+
+/-- `L_A = T_0 + ΔL`. -/
+theorem graphLaplacian_eq_T0_add_deltaL (p : ℝ) (A : Matrix (Fin N) (Fin N) ℝ) :
+    graphLaplacian A = T0 p N + deltaL A p := by
+  simp [deltaL, add_sub_cancel]
+
+/-- `T_0 (φ φᵀ) = pN (φ φᵀ)`. -/
+theorem T0_mul_phiMatrix (p : ℝ) (hN : 0 < N) (s : Fin N → ℝ) :
+    T0 p N * phiMatrix s = (p * N) • phiMatrix s := by
+  rw [phiMatrix, mul_rankOne, T0_mulVec_phiVec p hN s]
+  ext i j
+  simp [rankOne, Matrix.smul_apply]
+  ring
+
+/-- `(φ φᵀ) T_0 = pN (φ φᵀ)`. -/
+theorem phiMatrix_mul_T0 (p : ℝ) (hN : 0 < N) (s : Fin N → ℝ) :
+    phiMatrix s * T0 p N = (p * N) • phiMatrix s := by
+  rw [← Matrix.transpose_transpose (phiMatrix s * T0 p N), Matrix.transpose_mul,
+    T0_symmetric, phiMatrix_transpose, T0_mul_phiMatrix p hN s,
+    Matrix.transpose_smul, phiMatrix_transpose]
 
 /-- `M (s sᵀ) = (M s) sᵀ`. -/
 theorem mul_spinMatrix (M : Matrix (Fin N) (Fin N) ℝ) (s : Fin N → ℝ) :
