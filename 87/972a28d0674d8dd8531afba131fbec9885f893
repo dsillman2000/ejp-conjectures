@@ -1,0 +1,25 @@
+david/2502.18619/matrix-operator-norm-survey.md
+  s_b96c274eff972a::t_af585aa1068876 334,338-340
+EJP/P25_EJP1465/External/Matrix.lean
+  s_b96c274eff972a::t_af585aa1068876 1-82
+EJP.lean
+  s_b96c274eff972a::t_af585aa1068876 11
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_af585aa1068876 13,420,424,428
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "87972a28d0674d8dd8531afba131fbec9885f893",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
