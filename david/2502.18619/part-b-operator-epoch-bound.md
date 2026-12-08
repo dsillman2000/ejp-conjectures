@@ -318,7 +318,267 @@ The exponent `1/3` is the trade-off: longer epochs reduce the martingale and
 edge-bias sums, but increase the survival-selection bias; `N^{5/3}` is the balance
 point.
 
-## 6. What is proved and what remains
+## 6. Direct `P_n = s_n s_n^T` telescoping (candidate route)
+
+The coalescing-walk/blocking route of Lemma B.1 can be bypassed in principle: the
+spin-product matrix satisfies an exact linear equation, so one can try to telescope it
+directly. This section works out that telescoping. It is **not yet a full replacement**
+for Lemma B.1: the Hadamard product by `A_t` does not commute with the inverse of the
+leading Laplacian operator, and closing that commutator is the remaining estimate
+(Section 6.6). The exact algebra and the term-by-term scaling are below.
+
+### 6.1 Exact one-step equation
+
+Let `s_n` be the column vector of spins and `P_n = s_n s_n^T`. For `a != b`, flipping
+`a` changes `P_n(a,b)` by `-2 P_n(a,b)`, and flipping `b` changes it by the same amount.
+The probability of flipping `a` in one step is
+
+```text
+q * (1/2) * d_D(a)/d_n = q d_D(a)/(2 d_n),
+```
+
+where `d_D(a)` is the number of discordant neighbours of `a`. Hence
+
+```text
+E[P_{n+1}(a,b) - P_n(a,b) | F_n]
+  = - q P_n(a,b) (d_D(a)+d_D(b))/d_n.            (6.1)
+```
+
+Let `L_n = D_{A_n} - A_n` be the unnormalized graph Laplacian. For `a != b`,
+
+```text
+(L_n P_n + P_n L_n)(a,b) = 2 P_n(a,b) (d_D(a)+d_D(b)),   (6.2)
+```
+
+because `(L_n s)_a = 2 s_a d_D(a)`. Therefore, off the diagonal,
+
+```text
+E[P_{n+1} - P_n | F_n] = - q/(2 d_n) (L_n P_n + P_n L_n).   (6.3)
+```
+
+On the diagonal the left side is zero while the right side is not; the full matrix
+equation is
+
+```text
+E[P_{n+1} - P_n | F_n]
+  = - q/(2 d_n)(L_n P_n + P_n L_n) + (2q/d_n) diag(d_D).   (6.4)
+```
+
+Multiplying by `A_t` kills the diagonal, and `A_t` is fixed:
+
+```text
+E[A_t o (P_{n+1} - P_n) | F_n]
+  = - q/(2 d_n) A_t o (L_n P_n + P_n L_n).        (6.5)
+```
+
+### 6.2 The `Q_n` variable and the telescoping identity
+
+Set
+
+```text
+Q_n = P_n - mu_n^2 J,       J = 1 1^T.            (6.6)
+```
+
+Since `L_n 1 = 0` and `1^T L_n = 0`, we have `L_n Q_n + Q_n L_n = L_n P_n + P_n L_n`.
+Also `mu_n` is a martingale and
+
+```text
+E[Q_{n+1} | F_n] = E[P_{n+1}|F_n] - (mu_n^2 + Var(Delta mu_n|F_n)) J,
+```
+
+so the `mu`-variance term is a scalar multiple of `J`; multiplying by `A_t` makes it a
+common scalar multiple of `A_t`, absorbed into `r`. For the edge-dependent part:
+
+```text
+E[A_t o (Q_{n+1} - Q_n) | F_n]
+  = - q/(2 d_n) A_t o (L_n Q_n + Q_n L_n) + common.   (6.7)
+```
+
+Summing over the epoch and dividing by `L`:
+
+```text
+sum_n (1/d_n) A_t o (L_n Q_n + Q_n L_n)
+  = -(2/q) A_t o (Q_{t'}-Q_t) + (2/q) M^{A_tQ} + common,   (6.8)
+M^{A_tQ} := sum_n (A_t o Q_{n+1} - E[A_t o Q_{n+1}|F_n]).   (6.9)
+```
+
+This is the correct martingale object: the Hadamard product by `A_t` must be kept from
+the start. It is not the same as `A_t o M^Q`.
+
+### 6.3 Decomposition of the Laplacian
+
+Write
+
+```text
+L_n = T_0 + Delta L_n,       T_0 = p_t N (I - J/N).   (6.10)
+```
+
+There are two sources of `Delta L_n`:
+
+1. **Quasi-randomness and degree regularity of `A_t`.** Since
+   `A_t = p_t J + Delta A_t` with `||Delta A_t||_op <= gamma p_t N`, and the degree
+   tolerance is `tilde gamma = max_v |d_t(v)-p_t(N-1)|/(p_t N)`,
+   `||L_t - T_0||_op <= C (gamma + tilde gamma) p_t N`.
+   The `tilde gamma` term is necessary: the operator norm alone does not control the
+   diagonal degree matrix.
+2. **Deleted edges.** If `H_n = A_t - A_n`, then `L_n - L_t = -L_{H_n}`. On the good
+   event `max_v deg_{H_n}(v) = O(Delta p N/eta)`, so
+   `||L_{H_n}||_op <= 2 max_v deg_{H_n}(v) <= C Delta p N/eta`.
+
+Thus
+
+```text
+||Delta L_n||_op <= C ( gamma + tilde gamma + Delta p/(eta p_t) ) p_t N.   (6.11)
+```
+
+### 6.4 The `T_0` identity and the inverse
+
+Because `T_0 = p_t N (I-J/N)` and `J Q + Q J = N mu (1 phi^T + phi 1^T)`, we have
+
+```text
+A_t o (T_0 Q + Q T_0)
+  = 2 p_t N (A_t o Q)
+      - p_t N mu [ A_t diag(phi) + diag(phi) A_t ].   (6.12)
+```
+
+The second term is the **1-point term**. It is not negligible and must be handled by
+the `s_n` telescoping, not dropped.
+
+On the subspace orthogonal to `J`, the operator `Q |-> T_0 Q + Q T_0` has inverse
+
+```text
+T_0^{-1}(X)
+  = (1/(2 p_t N)) Pi_perp X Pi_perp
+    + (1/(p_t N)) (Pi_par X Pi_perp + Pi_perp X Pi_par),   (6.13)
+```
+
+with operator norm at most `3/(2 p_t N)`. Its kernel is the common mode `J`, absorbed
+into `r`. (The first draft used `1/(2 p_t N)` on all of `J^perp`, which is wrong: the
+cross terms have eigenvalue `p_t N`.)
+
+Let
+
+```text
+B_A = (1/L) sum_n A_t o Q_n / d_n.               (6.14)
+```
+
+Dividing (6.8) by `L` and using (6.12) gives
+
+```text
+2 p_t N B_A
+  = boundary + martingale - commutator + p_t N T_1 + common,   (6.15)
+T_1 = (1/L) sum_n (mu_n/d_n) [A_t diag(phi_n) + diag(phi_n) A_t].   (6.16)
+```
+
+The target scale is `||r A_t||_op ~ 2/N`, so `B_A` is expected to be `O(1/N)`, and
+`2 p_t N B_A` is `O(p_t)`. The terms in (6.15) are handled as follows.
+
+**Boundary term.** `A_t = p_t J + Delta A_t`, so
+`A_t o (s_n s_n^T) = diag(s_n) A_t diag(s_n)` has operator norm at most
+`(1+gamma) p_t N`; hence `||A_t o Q_n||_op <= 2(1+gamma) p_t N`. After the factor
+`2/(qL)` and dividing by `2 p_t N`, this contributes at most `C/(qL)` to `B_A`.
+Relative to `1/N`, this is `O(N/(qL))`, negligible at `L = N^{5/3}`.
+
+**Martingale term.** For `M^{A_tQ}` (with the Hadamard product), each increment is
+rank-two, with norm `O(sqrt(p_t N))`. Since `1/d_n <= C/(eta p_t N^2)`, the
+predictable quadratic variation is `O(q L p_t^2 N/eta)`. Matrix Freedman gives
+
+```text
+||M^{A_tQ}||_op <= C sqrt(q L p_t^2 N log N / eta).   (6.17)
+```
+
+After the factor `2/(qL)` and dividing by `2 p_t N`, the contribution to `B_A` is
+
+```text
+C sqrt( log N / (q eta L N) ).                    (6.18)
+```
+
+Relative to `1/N`, this is `O(sqrt(N log N/(q eta L)))`. At `L=N^{5/3}` this is
+`N^{-1/3} sqrt(log N)` up to the explicit `(q eta)^{-1/2}`.
+
+**Commutator term.** The `Delta L` term is exactly `C_H` in (6.23), not a separate
+`B_DeltaL`. To contribute a relative error
+`O((gamma + tilde gamma + Delta p/(eta p_t))/eta)`, it must satisfy
+
+```text
+||C_H||_op <= C (gamma + tilde gamma + Delta p/(eta p_t)) p_t / eta.   (6.19)
+```
+
+This is the main open estimate; the naive Schur bound is false.
+
+**1-point term.** The `s_n` equation is
+
+```text
+E[s_{n+1}-s_n | F_n] = -q/(2d_n) L_n s_n,         (6.20)
+E[phi_{n+1}-phi_n | F_n] = -q/(2d_n) L_n phi_n,   (6.21)
+```
+
+because `mu_n` is a martingale and `L_n 1 = 0`. Summing (6.21) and using
+`T_0 phi = p_t N phi` gives, for `Phi = (1/L) sum_n phi_n/d_n`,
+
+```text
+(q/2) p_t N Phi
+  = -(1/L)(phi_{t'}-phi_t) + (1/L) M^phi
+      - (q/2)(1/L) sum_n Delta L_n phi_n/d_n.      (6.22)
+```
+
+The boundary term is `O(1/L)` and the martingale term is controlled by scalar
+Freedman. However, the `Delta L` term in (6.22) is a time average, not `O(1/L)`:
+`||Delta L_n||_op` does not control the `ell_infinity` norm of `Delta L_n phi_n`, and
+`T_1` in (6.16) has a time-varying `mu_n`. The naive bound on `T_1` is
+`O(1/(eta N))`, which is not negligible relative to `1/N`. Closing the 1-point term
+therefore requires a separate telescoping of `mu_n phi_n` (or of `mu_n` times the
+`phi`-average), not just (6.22). This is the second open estimate.
+
+### 6.5 The remaining Hadamard commutator
+
+The one term not yet bounded is
+
+```text
+C_H = (1/L) sum_n A_t o (Delta L_n Q_n + Q_n Delta L_n) / d_n.   (6.23)
+```
+
+A naive bound `||A_t o X||_op <= ||A_t||_op ||X||_op` is false for the Schur product;
+zeroing entries can increase the spectral norm. This is the real gap in the direct
+route. The term must be bounded using the structure of `Delta L_n`:
+
+* the `Delta A_t` part is the quasi-randomness defect of the initial graph;
+* the deleted-edge part is supported on at most `L` edges with maximum degree
+  `O(Delta p N/eta)`.
+
+The required estimate is
+
+```text
+||C_H||_op <= C (gamma + tilde gamma + Delta p/(eta p_t)) p_t / eta,   (6.24)
+```
+
+which would contribute the relative error (6.19), but (6.24) is not proved here. It is
+a Schur-multiplier / sparse-matrix lemma, not a mixing lemma.
+
+### 6.6 Status of the direct route
+
+What is worked out exactly:
+
+1. The full one-step equation (6.4), the `Q_n` reduction (6.6), and the Hadamard
+   telescoping (6.8)-(6.9).
+2. The Laplacian decomposition (6.10)-(6.11), including the necessary degree tolerance
+   `tilde gamma`.
+3. The `T_0` identity (6.12), the correct inverse (6.13), and the four-term
+   decomposition (6.15)-(6.16).
+4. The boundary and martingale bounds (6.17)-(6.18), the reduction of the `Delta L`
+   term to `C_H`, and the `phi`-equation (6.20)-(6.22).
+
+The route is **not yet closed**. There are two open estimates:
+
+1. the Hadamard commutator (6.23), a Schur-multiplier/sparse-matrix bound;
+2. the 1-point term `T_1` in (6.16), which requires telescoping `mu_n phi_n` and
+   handling the `ell_infinity` norm of the `Delta L` time average.
+
+These are concrete analytic estimates, and they are the right place to spend effort if
+one wants a Lean-friendly replacement for the coalescing-walk Lemma B.1. Until they are
+proved, the coalescing route remains the safer mathematical fallback.
+
+## 7. What is proved and what remains
 
 Derived above, modulo standard concentration:
 
@@ -331,42 +591,48 @@ Derived above, modulo standard concentration:
 4. The operator-norm martingale bound (Matrix Freedman).
 5. The Gronwall recursion and the `N^{5/3}` epoch length, giving `gamma_N -> 0`.
 
-The main unproved ingredient is:
+The direct route in Section 6 is a candidate replacement for Lemma B.1, but it is
+not yet closed. Its exact inputs are:
 
-> **Lemma B.1 (fast spatial mixing).** On a graph satisfying
-> `min_v d(v) >= (1-gamma)pN` and `||A - pJ||_op <= gamma pN`, with `p >= eps` and
-> `gamma` small, the edge-voter chain on opinions relaxes in `tau = Theta(N)` steps:
-> for every starting configuration and every pair `u != v`,
-> ```text
-> |E[s_t(u)s_t(v)] - mu_t^2| <= C (1 - c/N)^t + C gamma.
-> ```
+> **Lemma C.1 (Laplacian comparison).** On the good event,
+> `||L_{A_n} - p_t N (I-J/N)||_op
+>   <= C (gamma + tilde gamma + Delta p/(eta p_t)) p_t N`
+> uniformly for `n` in the epoch.
 
-The natural proof route is coalescing random walk duality, not the Bernoulli--Laplace
-Dirichlet form. In the dual, two lineages perform random walks on the current graph;
-the graph's operator-norm invariant and min-degree bound control the meeting rate, and
-the edge-selection measure differs from the uniform edge measure by an `O(gamma)`
-factor. The `C gamma` term is the loss from that comparison. The time change from
-uniform edges to discordant edges (the factor `m_n/d_n`) must be handled by a change
-of clocks; this is part of the lemma.
+> **Lemma C.2 (inversion of `T_0`).** On `J^perp`, `Q |-> T_0 Q + Q T_0` has inverse
+> (6.13), with norm at most `3/(2 p_t N)`; the kernel is the common mode `J`.
 
-Even granting Lemma B.1, (3.6) is a high-probability statement about the time average
-of a dynamic chain, not just its expectation. The remaining concentration step is to
-block the epoch into `O(L/tau)` blocks of length `tau`, apply Azuma to the block
-averages, and union bound over the `O(N^2)` edges. This expectation-to-concentration
-bridge is the weakest remaining link in the derivation.
+> **Lemma C.3 (spin-product martingale).** With `M^{A_tQ}` as in (6.9),
+> `||M^{A_tQ}||_op <= C sqrt(q L p_t^2 N log N/eta)` with probability `1-N^{-c}`.
+
+> **Lemma C.4 (parallel degree closure).** The row-sum telescoping propagates
+> `tilde gamma_k` with the same `N^{-1/3}` rate as `gamma_k`.
+
+> **Lemma C.5 (open: Hadamard commutator).** The bound (6.24) for `C_H` in (6.23).
+> This is a Schur-multiplier / sparse-matrix estimate, not a mixing estimate.
+
+> **Lemma C.6 (open: 1-point telescoping).** A bound for `T_1` in (6.16) that handles
+> the time-varying `mu_n`, the `ell_infinity` norm of the `Delta L` time average, and
+> the scalar martingale in (6.22).
+
+If Lemmas C.5 and C.6 are proved, the direct route replaces Lemma B.1 and the
+coalescing-walk machinery. Until then, the coalescing route remains the safer
+mathematical fallback. The weakest links are C.5 and C.6, followed by the explicit
+`eta` bookkeeping in C.1-C.4.
 
 Two technical points still need care:
 
 * **Dynamic graph.** The graph changes during the epoch. Use a stopping time: let
   `tau` be the first time the invariant fails. Before `tau`, the graph at every time in
-  the epoch is within `O(Delta p)` of the epoch-start graph, so Lemma B.1 applies with
-  `gamma + O(Delta p)`. The bootstrap then shows `P(tau <= t_K) = o(1)`.
+  the epoch is within `O(Delta p)` of the epoch-start graph, so the Laplacian
+  comparison (6.11) applies with `gamma + tilde gamma + O(Delta p/(eta p_t))`. The
+  bootstrap then shows `P(tau <= t_K) = o(1)`.
 * **Near-boundary handoff.** Part B only runs while `p_n >= eps` and `Z_n^min >= eta N`.
   When `tau_bdry` is reached, stop and apply the deterministic Part C bridge
   (`EJP/P25_EJP1465/NearBoundary.lean`) together with the vertex-edge-loss estimate.
   The operator-norm invariant is not needed in the boundary regime.
 
-## 7. Numerical sanity check
+## 8. Numerical sanity check
 
 For `eps = 0.05`, `p = 0.1`, `q = 0.05`, `L = N^{5/3}`:
 
@@ -382,12 +648,13 @@ diagnostics are still visibly finite-`N` at `N = 1600` and improve sharply by
 `N = 3200`. The proof is asymptotic; it does not claim a useful numerical bound at
 current simulation sizes.
 
-## 8. Next steps
+## 9. Next steps
 
-1. Prove Lemma B.1 via coalescing random walk duality on a quasi-random graph. This is
-   the mathematical heart of Part B.
-2. Make the stopping-time/bootstrap argument in Section 6 rigorous, including the
-   min-degree propagation and the `m_n/d_n` time change.
+1. Prove the Hadamard-commutator estimate (6.24), then verify the operator-inversion
+   bookkeeping in Section 6.4 and the Matrix Freedman variance (6.18). This is now the
+   mathematical heart of Part B.
+2. Close the parallel degree recursion (6.16)-(6.17) and the dynamic-graph stopping
+   time at fixed `eta`.
 3. Combine Part B with the deterministic Part C bridge and the vertex-edge-loss
    estimate to obtain `NoDenseDisconnection`.
 4. Only then consider a Lean specification of the operator-norm invariant; the current
