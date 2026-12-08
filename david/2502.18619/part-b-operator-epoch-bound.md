@@ -532,7 +532,7 @@ therefore requires a separate telescoping of `mu_n phi_n` (or of `mu_n` times th
 
 ### 6.5 The remaining Hadamard commutator
 
-The one term not yet bounded is
+The term that required a separate estimate was
 
 ```text
 C_H = (1/L) sum_n A_t o (Delta L_n Q_n + Q_n Delta L_n) / d_n.   (6.23)
@@ -552,8 +552,8 @@ The required estimate is
 ||C_H||_op <= C (gamma + tilde gamma + Delta p/(eta p_t)) p_t / eta,   (6.24)
 ```
 
-which would contribute the relative error (6.19), but (6.24) is not proved here. It is
-a Schur-multiplier / sparse-matrix lemma, not a mixing lemma.
+which would contribute the relative error (6.19). Lemma 6.3 below gives this bound via
+the rank-one factorization `Delta L_n Q_n = w_n s_n^T`, not a general Schur inequality.
 
 ### 6.6 Status of the direct route
 
@@ -568,15 +568,148 @@ What is worked out exactly:
 4. The boundary and martingale bounds (6.17)-(6.18), the reduction of the `Delta L`
    term to `C_H`, and the `phi`-equation (6.20)-(6.22).
 
-The route is **not yet closed**. There are two open estimates:
+The first pass left two open estimates: the Hadamard commutator (6.23) and the
+1-point term `T_1` in (6.16). Section 6.7 records Neon's proposed closure of both via
+the rank-one factorization `Delta L_n Q_n = w_n s_n^T` and the `mu_n phi_n`
+telescoping. That closure still needs a line-by-line audit, and the parallel degree
+closure is the remaining bookkeeping step. Until both are audited, the coalescing route
+remains the safer mathematical fallback.
 
-1. the Hadamard commutator (6.23), a Schur-multiplier/sparse-matrix bound;
-2. the 1-point term `T_1` in (6.16), which requires telescoping `mu_n phi_n` and
-   handling the `ell_infinity` norm of the `Delta L` time average.
+### 6.7 Proposed closure of `C_H` and `T_1` (Neon iteration)
 
-These are concrete analytic estimates, and they are the right place to spend effort if
-one wants a Lean-friendly replacement for the coalescing-walk Lemma B.1. Until they are
-proved, the coalescing route remains the safer mathematical fallback.
+The following two lemmas were proposed in a second Gemini/Neon iteration and are
+recorded here for audit; they use the rank-one structure of `Delta L_n Q_n`, not a
+general Schur-multiplier inequality.
+
+**Lemma 6.3 (closing `C_H`).** Since `Delta L_n 1 = 0` and `T_0 1 = 0`, we have
+`Delta L_n J = 0`, hence
+
+```text
+Delta L_n Q_n = Delta L_n (s_n s_n^T - mu_n^2 J) = w_n s_n^T,
+w_n := Delta L_n s_n.
+```
+
+For any matrix `M`, `M o (w s^T) = diag(w) M diag(s)`. Splitting
+`A_t = p_t J + Delta A_t`,
+
+```text
+A_t o (Delta L_n Q_n)
+  = p_t w_n s_n^T + diag(w_n) Delta A_t diag(s_n).   (6.25)
+```
+
+The `p_t J` piece has norm at most
+
+```text
+p_t ||w_n||_2 ||s_n||_2
+  <= p_t ||Delta L_n||_op * sqrt(N) * sqrt(N)
+  <= C_L Gamma p_t^2 N^2.                          (6.26)
+```
+
+For the `Delta A_t` piece, use `L_n s_n = 2 s_n d_D` and
+`T_0 s_n = p_t N phi_n`:
+
+```text
+||w_n||_infty
+  = ||L_n s_n - p_t N phi_n||_infty
+  <= 2 max_v d_n(v) + 2 p_t N
+  <= 6 p_t N,                                      (6.27)
+```
+
+so
+
+```text
+||diag(w_n) Delta A_t diag(s_n)||_op
+  <= 6 gamma p_t^2 N^2.                            (6.28)
+```
+
+Averaging over `n`, dividing by `d_n >= c_0 eta p_t N^2`, and adding the transpose
+gives
+
+```text
+||C_H||_op <= 2 (C_L Gamma + 6 gamma) p_t/(c_0 eta).   (6.29)
+```
+
+This is exactly the required bound (6.24). The key point is that the `p_t J` piece is
+controlled in `ell_2`, while the `Delta A_t` piece already carries a factor `gamma` and
+only needs the deterministic `ell_infinity` bound (6.27).
+
+**Lemma 6.4 (closing `T_1`).** Define
+
+```text
+Psi = (1/L) sum_n (mu_n/d_n) phi_n,       T_1 = A_t diag(Psi) + diag(Psi) A_t.
+```
+
+Split `A_t = p_t J + Delta A_t`. The defect part satisfies
+
+```text
+||Delta A_t diag(Psi)||_op
+  <= gamma p_t N * ||Psi||_infty
+  <= 2 gamma/(c_0 eta N),                          (6.30)
+```
+
+using the trivial bound `||Psi||_infty <= 2/(c_0 eta p_t N^2)`. The `p_t J` part is
+`p_t 1 Psi^T`, whose norm is `p_t sqrt(N) ||Psi||_2`; it needs only an `ell_2` bound on
+`Psi`.
+
+Telescope `mu_n phi_n`. Expanding
+
+```text
+mu_{n+1}phi_{n+1} - mu_n phi_n
+  = mu_n(phi_{n+1}-phi_n) + (mu_{n+1}-mu_n)phi_n
+      + (mu_{n+1}-mu_n)(phi_{n+1}-phi_n)
+```
+
+and using `E[phi_{n+1}-phi_n|F_n] = -(q/(2d_n))L_n phi_n`, `E[mu_{n+1}-mu_n|F_n]=0`,
+and the quadratic covariation
+
+```text
+c_n = (2q/(N d_n))(d_n^disc - (2d_n/N)1),
+```
+
+gives
+
+```text
+Psi = -(2/(q p_t N L))(mu_{t'}phi_{t'} - mu_t phi_t)
+        + (2/(q p_t N L)) M^{(mu phi)}
+        + (2/(q p_t N L)) sum_n c_n
+        - (1/(p_t N L)) sum_n (mu_n/d_n) Delta L_n phi_n.   (6.31)
+```
+
+The four terms are bounded in `ell_2`:
+
+* boundary: `||mu_{t'}phi_{t'}-mu_t phi_t||_2 <= 2 sqrt(N)`, giving
+  `4/(q L)` after multiplying by `p_t sqrt(N)`;
+* covariation: `||c_n||_2 <= 4q/(c_0 eta N^{3/2})`, giving `O(1/(eta N^2))`;
+* `Delta L`: `||Delta L_n||_op ||phi_n||_2 <= C_L Gamma p_t N sqrt(N)`, giving
+  `O(Gamma/(eta N))`;
+* vector martingale: the Hermitian dilation of `M^{(mu phi)}` has jump `O(1)` and
+  variance proxy `O(qL)`, so `||M^{(mu phi)}||_2 <= C sqrt(q L log N)`, giving
+  `O(q^{-1/2} sqrt(log N/(N L)))`.
+
+Consequently
+
+```text
+||T_1||_op
+  <= (C/N) ( Gamma/eta + q^{-1/2} sqrt(N log N/L) + N/(qL) + 1/(eta N) ),   (6.32)
+```
+
+and `p_t N ||T_1||_op = O(p_t (Gamma/eta + delta_N))`, which matches the target scale.
+
+**Degree closure (sketch).** The operator-norm `C_H` bound does not control
+`(C_H 1)_v`, because `w_n(v)` is only `O(p_t N)` in `ell_infinity`. Neon's proposal is
+to use the exact row-sum factorization
+
+```text
+((A_t o Q_n)1)_v = mu_n d_t(v) phi_n(v) + z_n(v),
+z_n(v) = s_n(v) <a_v, phi_n>,       a_v = Delta A_t e_v.   (6.33)
+```
+
+The first term is controlled by `Psi`; the second is a scalar row-level variable whose
+drift closes with the un-Hadamarded `B_Q` operator norm, not with `C_H`. The deleted
+edges are bounded by `max_v deg_H(v) = O(Delta p N/eta)`, and the scalar martingales
+are controlled by Freedman plus a union bound over `N` vertices. The resulting
+recursion keeps the same `N^{-1/3} sqrt(log N)` rate. The full row-level calculation is
+in the Gemini iteration and still needs a line-by-line audit.
 
 ## 7. What is proved and what remains
 
@@ -608,17 +741,16 @@ not yet closed. Its exact inputs are:
 > **Lemma C.4 (parallel degree closure).** The row-sum telescoping propagates
 > `tilde gamma_k` with the same `N^{-1/3}` rate as `gamma_k`.
 
-> **Lemma C.5 (open: Hadamard commutator).** The bound (6.24) for `C_H` in (6.23).
-> This is a Schur-multiplier / sparse-matrix estimate, not a mixing estimate.
+> **Lemma C.5 (proposed: Hadamard commutator).** The bound (6.24) for `C_H` in (6.23),
+> via Lemma 6.3. This is now a rank-one estimate, not a general Schur inequality.
 
-> **Lemma C.6 (open: 1-point telescoping).** A bound for `T_1` in (6.16) that handles
-> the time-varying `mu_n`, the `ell_infinity` norm of the `Delta L` time average, and
-> the scalar martingale in (6.22).
+> **Lemma C.6 (proposed: 1-point telescoping).** The bound (6.32) for `T_1` in (6.16),
+> via Lemma 6.4.
 
-If Lemmas C.5 and C.6 are proved, the direct route replaces Lemma B.1 and the
-coalescing-walk machinery. Until then, the coalescing route remains the safer
-mathematical fallback. The weakest links are C.5 and C.6, followed by the explicit
-`eta` bookkeeping in C.1-C.4.
+If Lemmas C.5 and C.6 survive audit, the direct route replaces Lemma B.1 and the
+coalescing-walk machinery. The remaining bookkeeping step is the parallel degree
+closure (6.33) and the explicit `eta` factors in C.1-C.4. Until that audit is complete,
+the coalescing route remains the safer mathematical fallback.
 
 Two technical points still need care:
 
@@ -650,9 +782,9 @@ current simulation sizes.
 
 ## 9. Next steps
 
-1. Prove the Hadamard-commutator estimate (6.24), then verify the operator-inversion
-   bookkeeping in Section 6.4 and the Matrix Freedman variance (6.18). This is now the
-   mathematical heart of Part B.
+1. Audit the proposed rank-one `C_H`/`T_1` closure (Lemmas 6.3-6.4) and the parallel
+   degree closure (6.33), then verify the Matrix Freedman variances (6.17) and (6.32).
+   This is now the mathematical heart of Part B.
 2. Close the parallel degree recursion (6.16)-(6.17) and the dynamic-graph stopping
    time at fixed `eta`.
 3. Combine Part B with the deterministic Part C bridge and the vertex-edge-loss
