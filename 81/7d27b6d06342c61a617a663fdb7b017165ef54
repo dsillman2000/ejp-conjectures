@@ -1,0 +1,30 @@
+EJP/P25_EJP1465/MatrixExternal.lean
+  s_b96c274eff972a::t_9994f8f3eb3a57 47,61
+  s_b96c274eff972a::t_bb6ac8edf71607 10,72
+  s_b96c274eff972a::t_e4a928bd92630d 1-9,11-46,48-60,62-71,73-82
+blueprints/offended-voter-model/EJPBlueprint/Blueprint.lean
+  s_b96c274eff972a::t_e3e7de61b353f1 38
+EJP.lean
+  s_b96c274eff972a::t_92e7b0236a2d3e 11
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_92e7b0236a2d3e 13,420-430
+  s_b96c274eff972a::t_7143a194aa974d 431
+david/2502.18619/matrix-operator-norm-survey.md
+  s_b96c274eff972a::t_e3e7de61b353f1 332-349
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "817d27b6d06342c61a617a663fdb7b017165ef54",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
