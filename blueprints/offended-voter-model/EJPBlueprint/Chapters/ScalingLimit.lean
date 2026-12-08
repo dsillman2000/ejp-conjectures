@@ -11,6 +11,7 @@ import EJP.P25_EJP1465.NearBoundary
 import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
+import EJP.P25_EJP1465.EpochBootstrap
 import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
@@ -415,6 +416,22 @@ $`(q p N L)\,B_\phi = -\text{boundary} + M + 2q\,\text{diagonal} - (q/2)\,\Delta
 
 :::theorem "ovmodel_l2_opNorm_hadamard_deltaL_Q_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_hadamard_deltaL_Q_le") (uses := "ovmodel_l2_opNorm_hadamard_rankOne_le, ovmodel_deltaL_mul_Q")
 **`C_H` rank-one estimate.** Since $`\Delta L\,Q = w s^T`, the spectral norm of $`A \odot (\Delta L\,Q)` is at most $`\|A\|\,\|w\|\,\|s\|`.
+:::
+
+:::definition "ovmodel_GoodGraph" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraph")
+The Part B good-graph invariant: degree regularity $`|d(v)-p(N-1)| \le \gamma_t pN` and the spectral bound $`\|A-pJ\| \le \gamma pN`, with $`p=|E|/\binom N2`.
+:::
+
+:::definition "ovmodel_bootstrapStop" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bootstrapStop") (uses := "ovmodel_GoodGraph")
+The stopping region of the epoch bootstrap: absorption, sparsity $`|E|<\varepsilon\binom N2`, near-boundary $`Z^{\min}\le\eta N`, or failure of the good-graph invariant.
+:::
+
+:::definition "ovmodel_OneEpochBootstrapProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.OneEpochBootstrapProp") (uses := "ovmodel_GoodGraph, ovmodel_bootstrapStop")
+**OPEN per-epoch input.** From a good, non-stopped state, the stopped kernel exits the good-graph region before hitting the stopping region with mass at most `err N`. This is the exact interface consumed by the multi-epoch induction; it is not proved here.
+:::
+
+:::definition "ovmodel_NearBoundaryExitProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.NearBoundaryExitProp") (uses := "ovmodel_GoodGraph, ovmodel_NearBoundaryRegular")
+**OPEN Part C input.** From a good, dense, near-boundary state, the terminal mass of dense disconnected states is at most $`C\sqrt{\eta}+o(1)`. The deterministic cut bridge is in {bpref "ovmodel_nearBoundary_connected_of_deletions"}[the near-boundary exit]; this probabilistic estimate is not proved here.
 :::
 
 :::definition "ovmodel_MatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.MatrixFreedmanStatement")
