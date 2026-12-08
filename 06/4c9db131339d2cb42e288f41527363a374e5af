@@ -1,0 +1,30 @@
+EJP/Lib/Probability/StoppedKernel.lean
+  s_b96c274eff972a::t_f7330cb798e86f 45-49
+EJP/P25_EJP1465/EpochInduction.lean
+  s_b96c274eff972a::t_4ebbb32ba0c1fa 295-305,307-308,316,323-324,331,333-334,336,339,346-348,354-367,370-371,374-375,386-387,391-392,394
+  s_b96c274eff972a::t_13ab7cdf0ed8e3 73,75,133
+  s_b96c274eff972a::t_5cffc9116c2426 25-33,36-38,41,43-61,63,67-70,76-77,81,83-84,86-87,90,92-93,95-109,111-117,120-132,134-136,139-146,148,150-151,153-159
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_3226884636dda9 432-443,445,465,473
+EJP/P25_EJP1465/EpochBootstrap.lean
+  s_b96c274eff972a::t_f1ffdfb998bee6 93-116,138,140-142,144-149,151-154,157-159
+  s_b96c274eff972a::t_577cfed0164b14 139,143
+david/2502.18619/part-b-operator-epoch-bound.md
+  s_b96c274eff972a::t_6c46605b7b041c 920-955
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "064c9db131339d2cb42e288f41527363a374e5af",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
