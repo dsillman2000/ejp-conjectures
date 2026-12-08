@@ -753,28 +753,73 @@ so the `R_n` part contributes `O(Gamma/(eta N))`. The defect part uses
 B_phi = (1/L) sum_n phi_n phi_n^T / d_n.             (6.39)
 ```
 
-**Lemma 6.5 (`B_phi` bound).** Telescoping `phi_n phi_n^T = Pi_perp P_n Pi_perp` via
-the exact `P_n` equation gives
+**Lemma 6.5 (`B_phi` bound).** Let
 
 ```text
-B_phi = -(phi_{t'}phi_{t'}^T - phi_t phi_t^T)/(q p_t N L)
-          + M^{phi phi}/(q p_t N L)
-          + (2/(p_t N L)) sum_n Pi_perp diag(d_D) Pi_perp / d_n
-          - (1/(2 p_t N L)) sum_n (Delta L_n phi_n phi_n^T
-              + phi_n phi_n^T Delta L_n)/d_n.         (6.40)
+B_phi = (1/L) sum_n phi_n phi_n^T / d_n.
 ```
 
-The four terms have operator norms `O(1/(q p_t L))`,
-`O(sqrt(N log N/(qL))/(p_t N))`, `O(1/(eta p_t N^2))`, and
-`O(Gamma/(eta p_t N))`, respectively. Therefore
+On the active epoch event, with `d_n >= c_0 eta p_t N^2` and
+`||Delta L_n||_op <= C_L Gamma p_t N`, we have
 
 ```text
-||B_phi||_op = O((Gamma/eta + delta_N)/(p_t N)).      (6.41)
+||B_phi||_op
+  <= (C/(p_t N)) ( Gamma/eta
+      + sqrt(N log N/(q L)) + N/(q L) + 1/(eta N) ).   (6.41)
 ```
+
+**Proof.** Since `L_n 1 = 0`, `T_0 1 = 0`, and `phi_n = Pi_perp s_n`, the exact
+`P_n` equation gives
+
+```text
+E[phi_{n+1}phi_{n+1}^T - phi_n phi_n^T | F_n]
+  = -(q/(2d_n))(L_n phi_n phi_n^T + phi_n phi_n^T L_n)
+      + (2q/d_n) Pi_perp diag(d_D) Pi_perp.             (6.42)
+```
+
+The `J` term drops because `Pi_perp J Pi_perp = 0`. Summing (6.42), dividing by
+`q p_t N L`, and using `L_n = T_0 + Delta L_n` with `T_0 phi = p_t N phi` gives
+
+```text
+B_phi
+  = -(phi_{t'}phi_{t'}^T - phi_t phi_t^T)/(q p_t N L)
+      + M^{phi phi}/(q p_t N L)
+      + (2/(p_t N L)) sum_n Pi_perp diag(d_D) Pi_perp / d_n
+      - (1/(2 p_t N L)) sum_n (Delta L_n phi_n phi_n^T
+          + phi_n phi_n^T Delta L_n)/d_n,                (6.43)
+```
+
+where `M^{phi phi}` is the matrix martingale of the `phi_n phi_n^T` increments.
+The four terms are bounded as follows.
+
+1. **Boundary.** `||phi_n||_2^2 = N(1-mu_n^2) <= N`, so
+   `||phi_{t'}phi_{t'}^T - phi_t phi_t^T||_op <= N`, contributing
+   `1/(q p_t L)`.
+
+2. **Martingale.** A vertex flip changes `phi_n phi_n^T` by a rank-two matrix with
+   operator norm `O(sqrt(N))`, and the predictable quadratic variation has operator
+   norm `O(q L N)`. Matrix Freedman gives
+   `||M^{phi phi}||_op <= C sqrt(q L N log N)`, contributing
+   `C sqrt(N log N/(q L))/(p_t N)`.
+
+3. **Diagonal term.** `||diag(d_D)||_op <= max_v d_D(v) <= 2 p_t N`, so
+   `||Pi_perp diag(d_D) Pi_perp||_op <= 2 p_t N`. With `1/d_n <= 1/(c_0 eta p_t N^2)`,
+   this contributes `O(1/(eta p_t N^2))`.
+
+4. **`Delta L` term.** Since `||phi_n phi_n^T||_op <= N`,
+   `||Delta L_n phi_n phi_n^T + phi_n phi_n^T Delta L_n||_op <= 2 C_L Gamma p_t N^2`.
+   With `1/d_n <= 1/(c_0 eta p_t N^2)`, this contributes
+   `C_L Gamma/(c_0 eta p_t N)`.
+
+Combining the four bounds gives (6.41). At `L = N^{5/3}`, the bracket is
+`Gamma/eta + N^{-1/3} sqrt(log N)/sqrt(q) + N^{-2/3}/q + 1/(eta N)`, so the
+`sqrt(N log N/(qL))` term is the same `N^{-1/3}` order as `Gamma/eta`.
 
 Since `||a_v||_2^2 <= 2 p_t N`, the defect contribution is at most
-`||B_phi||_op = O((Gamma/eta + delta_N)/(p_t N))`, which is `O((Gamma/eta+delta_N)/N)`
-up to the harmless `1/p_t <= 1/eps` factor. Thus the `z_n(v)` drift is controlled at
+`||B_phi||_op`, which by (6.41) is
+`O((Gamma/eta + sqrt(N log N/(qL)) + N/(qL) + 1/(eta N))/(p_t N))`; relative to the
+degree scale `1/N` this is
+`O(Gamma/eta + sqrt(N log N/(qL)) + N/(qL) + 1/(eta N))`, with no `sqrt(N)` loss. Thus the `z_n(v)` drift is controlled at
 the target row-sum scale `O((Gamma/eta + delta_N)/N)`, with **no `sqrt(N)` loss**.
 The scalar martingale is controlled by Freedman plus a union bound over `N` vertices,
 and the degree recursion closes at the same `N^{-1/3} sqrt(log N)` rate.

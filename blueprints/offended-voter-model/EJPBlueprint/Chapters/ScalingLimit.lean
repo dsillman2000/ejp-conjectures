@@ -398,6 +398,14 @@ The spin-product matrix $`P = s s^T`, together with the all-ones matrix, the gra
 **Hadamard diagonal scaling.** $`A \odot (w s^T) = \operatorname{diag}(w)\,A\,\operatorname{diag}(s)`.
 :::
 
+:::definition "ovmodel_Bphi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi") (uses := "ovmodel_spinProduct")
+The weighted centered spin-product average $`B_\phi = \sum_n w_n\,\phi_n\phi_n^T`, with $`\phi_n = s_n - \mu_n 1` and weights $`w_n = 1/(L d_n)`; the module also defines $`B_Q` and $`\Psi = \sum_n w_n\mu_n\phi_n`.
+:::
+
+:::theorem "ovmodel_BQ_eq_Bphi_add" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.BQ_eq_Bphi_add") (uses := "ovmodel_Bphi, ovmodel_spinProduct")
+**Weighted decomposition.** $`B_Q = B_\phi + 1\Psi^T + \Psi 1^T`.
+:::
+
 :::theorem "ovmodel_rowSum_deltaL_Q_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.rowSum_deltaL_Q_le") (uses := "ovmodel_deltaL_mul_Q, ovmodel_hadamard_rankOne")
 **Row-sum `C_H` bound.** For a spin vector with $`|s_j| \le 1`, the row sum of $`A \odot (\Delta L\,Q)` is at most $`|(\Delta L\,s)_i|` times the row sum of $`|A|`. This is the deterministic row-level estimate used in the proposed degree closure.
 :::

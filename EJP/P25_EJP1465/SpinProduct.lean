@@ -62,6 +62,57 @@ noncomputable def meanSpin (s : Fin N → ℝ) : ℝ := (N : ℝ)⁻¹ * ∑ i, 
 noncomputable def Q (s : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ :=
   spinMatrix s - (meanSpin s)^2 • allOnes N
 
+/-- The centered spin vector `φ = s - μ1`. -/
+noncomputable def phiVec (s : Fin N → ℝ) : Fin N → ℝ :=
+  s - (meanSpin s) • onesVec N
+
+/-- The centered spin-product matrix `φ φᵀ`. -/
+noncomputable def phiMatrix (s : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ :=
+  rankOne (phiVec s) (phiVec s)
+
+/-- A weighted finite average of matrices. -/
+noncomputable def weightedAvg {ι : Type*} [Fintype ι] (w : ι → ℝ)
+    (M : ι → Matrix (Fin N) (Fin N) ℝ) : Matrix (Fin N) (Fin N) ℝ :=
+  ∑ i, w i • M i
+
+/-- The weighted average of `Q_n`. -/
+noncomputable def BQ {ι : Type*} [Fintype ι] (w : ι → ℝ)
+    (s : ι → Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ :=
+  weightedAvg w (fun i => Q (s i))
+
+/-- The weighted average of `φ_n φ_nᵀ`. -/
+noncomputable def Bphi {ι : Type*} [Fintype ι] (w : ι → ℝ)
+    (s : ι → Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ :=
+  weightedAvg w (fun i => phiMatrix (s i))
+
+/-- The weighted average `Ψ = Σ w_n μ_n φ_n`. -/
+noncomputable def Psi {ι : Type*} [Fintype ι] (w : ι → ℝ)
+    (s : ι → Fin N → ℝ) : Fin N → ℝ :=
+  ∑ i, (w i * meanSpin (s i)) • phiVec (s i)
+
+/-- `Q = φ φᵀ + μ (1 φᵀ + φ 1ᵀ)`. -/
+theorem Q_eq_phi_add (s : Fin N → ℝ) :
+    Q s = phiMatrix s + (meanSpin s) •
+      (rankOne (onesVec N) (phiVec s) + rankOne (phiVec s) (onesVec N)) := by
+  ext i j
+  simp [Q, phiMatrix, phiVec, rankOne, spinMatrix, meanSpin, allOnes, onesVec,
+    Matrix.add_apply, Matrix.smul_apply, sub_eq_add_neg]
+  ring
+
+/-- **Weighted `B_Q` decomposition.** `B_Q = B_φ + 1Ψᵀ + Ψ1ᵀ`. -/
+theorem BQ_eq_Bphi_add {ι : Type*} [Fintype ι] (w : ι → ℝ)
+    (s : ι → Fin N → ℝ) :
+    BQ w s = Bphi w s + rankOne (onesVec N) (Psi w s) + rankOne (Psi w s) (onesVec N) := by
+  ext i j
+  simp [BQ, Bphi, Psi, weightedAvg, Q_eq_phi_add, rankOne, Matrix.sum_apply,
+    Matrix.add_apply, Matrix.smul_apply, Finset.sum_add_distrib, Finset.mul_sum]
+  rw [Finset.sum_mul]
+  conv_lhs => rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  conv_rhs => rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro x _
+  ring
+
 /-- `T0` kills the all-ones vector. -/
 theorem T0_mulVec_ones (p : ℝ) (N : ℕ) (hN : 0 < N) :
     Matrix.mulVec (T0 p N) (onesVec N) = 0 := by
