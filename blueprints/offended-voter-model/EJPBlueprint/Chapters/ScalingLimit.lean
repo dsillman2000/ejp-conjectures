@@ -8,6 +8,7 @@ import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.P25_EJP1465.PartialResults
 import EJP.P25_EJP1465.NearBoundary
+import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.Conjectures
 
 open Verso.Genre
@@ -381,6 +382,24 @@ Apply {uses "ovmodel_connected_of_cut_card_gt_deleted"}[the cut-margin theorem] 
 
 :::proof "ovmodel_eventC_of_nearBoundary_absorbed"
 The graph is connected by {uses "ovmodel_nearBoundary_connected_of_deletions"}[the deterministic exit]. Since `t` is absorbed, {uses "ovmodel_partition"}[the absorbed-state partition] lists the possibilities $`A_N`, $`B_N`, $`C_N`; the first two contain disconnectedness, so only $`C_N` remains.
+:::
+
+The deterministic algebra behind the direct `P_n = s_n s_n^T` route is formalized in `EJP.P25_EJP1465.SpinProduct`: the spin matrix, Laplacian, the leading operator $`T_0 = pN(I-J/N)`, the rank-one factorization $`\Delta L\,Q = w s^T`, and the Hadamard diagonal-scaling identity. These are the exact identities used by Part B; the probabilistic epoch estimates are not asserted.
+
+:::definition "ovmodel_spinProduct" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.spinMatrix")
+The spin-product matrix $`P = s s^T`, together with the all-ones matrix, the graph Laplacian $`L_A`, the leading operator $`T_0`, and $`Q = P - \mu^2 J`.
+:::
+
+:::theorem "ovmodel_deltaL_mul_Q" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.deltaL_mul_Q") (uses := "ovmodel_spinProduct")
+**Rank-one factorization.** $`\Delta L\,J = 0`, hence $`\Delta L\,Q = (\Delta L\,s)s^T`.
+:::
+
+:::theorem "ovmodel_hadamard_rankOne" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.hadamard_rankOne") (uses := "ovmodel_spinProduct")
+**Hadamard diagonal scaling.** $`A \odot (w s^T) = \operatorname{diag}(w)\,A\,\operatorname{diag}(s)`.
+:::
+
+:::theorem "ovmodel_rowSum_deltaL_Q_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.rowSum_deltaL_Q_le") (uses := "ovmodel_deltaL_mul_Q, ovmodel_hadamard_rankOne")
+**Row-sum `C_H` bound.** For a spin vector with $`|s_j| \le 1`, the row sum of $`A \odot (\Delta L\,Q)` is at most $`|(\Delta L\,s)_i|` times the row sum of $`|A|`. This is the deterministic row-level estimate used in the proposed degree closure.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

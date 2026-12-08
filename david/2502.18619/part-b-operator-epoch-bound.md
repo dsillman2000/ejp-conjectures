@@ -705,11 +705,19 @@ z_n(v) = s_n(v) <a_v, phi_n>,       a_v = Delta A_t e_v.   (6.33)
 ```
 
 The first term is controlled by `Psi`; the second is a scalar row-level variable whose
-drift closes with the un-Hadamarded `B_Q` operator norm, not with `C_H`. The deleted
-edges are bounded by `max_v deg_H(v) = O(Delta p N/eta)`, and the scalar martingales
-are controlled by Freedman plus a union bound over `N` vertices. The resulting
-recursion keeps the same `N^{-1/3} sqrt(log N)` rate. The full row-level calculation is
-in the Gemini iteration and still needs a line-by-line audit.
+drift was proposed to close with the un-Hadamarded `B_Q` operator norm, not with `C_H`.
+The deleted edges are bounded by `max_v deg_H(v) = O(Delta p N/eta)`, and the scalar
+martingales are controlled by Freedman plus a union bound over `N` vertices.
+
+**Audit status (agy).** Lemmas 6.3 and 6.4 were confirmed line by line. The degree
+closure is **not yet closed**: bounding the `z_n(v)` drift through `||B_Q||_op` loses a
+`sqrt(N)` factor, giving a relative error `Gamma^2 sqrt(N)` instead of `Gamma` and
+breaking the `N^{-1/3}` rate. A sharper row-level estimate (exploiting cancellation in
+`<Delta L_t a_v, Q_n e_v>` or a direct row-sum bound) is still needed. This is a genuine
+gap, not bookkeeping.
+
+The exact algebra of Lemma 6.3 is formalized in `EJP/P25_EJP1465/SpinProduct.lean`:
+`deltaL_mul_Q`, `hadamard_rankOne`, and the row-sum bound `rowSum_deltaL_Q_le`.
 
 ## 7. What is proved and what remains
 
@@ -782,9 +790,11 @@ current simulation sizes.
 
 ## 9. Next steps
 
-1. Audit the proposed rank-one `C_H`/`T_1` closure (Lemmas 6.3-6.4) and the parallel
-   degree closure (6.33), then verify the Matrix Freedman variances (6.17) and (6.32).
-   This is now the mathematical heart of Part B.
+1. Close the degree-closure gap (6.33): the `||B_Q||_op` route loses `sqrt(N)`, so a
+   sharper row-level estimate is needed. Lemmas 6.3-6.4 are confirmed; the Matrix
+   Freedman variances (6.17) and (6.32) still need a final check.
+2. Extend `EJP/P25_EJP1465/SpinProduct.lean` from the exact algebra and row-sum bound
+   to the full `C_H`/`T_1` estimates once the degree gap is resolved.
 2. Close the parallel degree recursion (6.16)-(6.17) and the dynamic-graph stopping
    time at fixed `eta`.
 3. Combine Part B with the deterministic Part C bridge and the vertex-edge-loss
