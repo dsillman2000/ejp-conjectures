@@ -1,0 +1,24 @@
+EJP/P25_EJP1465/EpochBootstrap.lean
+  s_b96c274eff972a::t_fb25f9ced18fec 139-140,143-144,151,153,159
+EJP/P25_EJP1465/EpochInduction.lean
+  s_b96c274eff972a::t_fb25f9ced18fec 29,31-32,37,47-48,50,54,58-59,87,93,96,99-100,104,108,111,117,120,123,130,154,157,301,303-304,307,355,363
+  s_b96c274eff972a::t_23a02f5f783fb3 84,151
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_5a129d6304ad3c 433,441,445
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "03d0dae4b03750950d5ace056077a7a3f762f3ec",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
