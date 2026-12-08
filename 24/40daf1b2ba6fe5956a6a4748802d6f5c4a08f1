@@ -1,0 +1,23 @@
+EJP/P25_EJP1465/MatrixL2.lean
+  s_b96c274eff972a::t_f58c7093145483 1-37
+david/2502.18619/matrix-operator-norm-survey.md
+  s_b96c274eff972a::t_8c00daf5b8551c 1-307
+EJP.lean
+  s_b96c274eff972a::t_4e116709cd0cfd 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2440daf1b2ba6fe5956a6a4748802d6f5c4a08f1",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
