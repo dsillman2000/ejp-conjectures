@@ -1297,17 +1297,18 @@ below twice its initial value. The remaining Part B input is the gated edge-bias
 *Proved.* The Gronwall inequality holds along the whole geometric schedule.
 :::
 
-The gated edge-bias estimate is now a single named hypothesis, `GatedEpochDriftBound`:
-on the stopped path support the drift is at most `N/(C(K+1))`. This is the exact form
-consumed by the geometric-schedule Gronwall; it is the paper's Lemma B.2 and is not a
-consequence of `GoodGraph` alone.
+The gated edge-bias estimate is *probabilistic*, not path-uniform. The support of the
+stopped kernel contains every adversarial sequence of outcomes, and such a sequence can keep
+the discordant adjacency concentrated for `Ω(L)` steps, so no uniform bound at the gated
+scale `N/(C(K+1)) = o(L)` exists. The correct hypothesis, paper Lemma B.2, is a mass bound
+on the exceptional event.
 
-:::definition "ovmodel_GatedEpochDriftBound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GatedEpochDriftBound") (uses := "ovmodel_StoppedEpochDriftControl, ovmodel_geometric_schedule_gronwall")
-The gated edge-bias estimate (paper Lemma B.2): the stopped drift control holds at scale `N/(C(K+1))`. This is the remaining Part B input.
+:::definition "ovmodel_GatedDriftEvent" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GatedDriftEvent") (uses := "ovmodel_StoppedEpochDriftControl")
+The gated edge-bias event: the epoch drift is at most `N/(C(K+1))`.
 :::
 
-:::theorem "ovmodel_gatedEpochDriftBound_elim" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.gatedEpochDriftBound_elim") (uses := "ovmodel_GatedEpochDriftBound")
-*Proved (elimination).* The named estimate is exactly the stopped drift control at the gated scale.
+:::definition "ovmodel_GatedEpochDriftMassBound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GatedEpochDriftMassBound") (uses := "ovmodel_GatedDriftEvent")
+The probabilistic gated edge-bias estimate (paper Lemma B.2): the stopped path distribution puts mass at most `errDrift N` on paths whose drift exceeds the gated scale. This is the remaining Part B input, and the uniform version over the support is false.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

@@ -12,40 +12,41 @@ public section
 namespace EJP.P25_EJP1465
 
 /-!
-# The gated edge-bias estimate (paper Lemma B.2), as a named hypothesis
+# The gated edge-bias estimate (paper Lemma B.2)
 
 The epoch Gronwall closes once the per-epoch drift is a small fraction of `N`
-(`EpochGatedDrift.geometric_schedule_gronwall`). What is missing is the estimate that
-supplies that fraction: the average of the discordant adjacency over an epoch is close to
-the uniform density matrix. This is the paper's edge-bias lemma, whose proof rests on the
-fast spatial mixing lemma (Lemma B.1). It is *not* a consequence of `GoodGraph` alone:
-`GoodGraph` controls `A - pJ`, while the drift involves the Hadamard product of `A - pJ`
-with the discordant-edge mask, and that product is not bounded by `‖A - pJ‖`.
-
-This file names the estimate so the remaining Part B frontier is a single `Prop`.
+(`EpochGatedDrift.geometric_schedule_gronwall`). The estimate that supplies that fraction
+is **probabilistic**, not path-uniform: the support of the stopped kernel contains every
+adversarial sequence of outcomes, and such a sequence can keep the discordant adjacency
+concentrated for `Ω(L)` steps, giving drift `Ω(L)`. Since the target scale is
+`N/(C(K+1)) = o(L)` for `L = N^{5/3}`, no path-uniform bound exists. Lemma B.2 is therefore
+stated as a mass bound on the exceptional event.
 -/
 
-/-- **Gated edge-bias estimate (paper Lemma B.2).** On the support of the stopped path
-distribution, the gated drift is at most `N / (C (K+1))` in operator norm and per vertex.
-The constant `C` is chosen large enough to absorb the `p(s0) ≥ ε` factor and the absolute
-constants of the estimate. -/
-@[expose] def GatedEpochDriftBound (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
-    (ε η γ γt : ℝ) (N K L : ℕ) (C : ℝ) (s0 : State N) : Prop :=
-  ∀ ω ∈ (EJP.Lib.Probability.pathPMF
-      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0).support,
-    StoppedEpochDriftControl (ε := ε) (η := η) (γ := γ) (γt := γt) q L
-      ((N : ℝ) / (C * ((K : ℝ) + 1))) ((N : ℝ) / (C * ((K : ℝ) + 1))) ω
+/-- The gated edge-bias event: the epoch drift is at most `N/(C(K+1))` in operator norm. -/
+@[expose] def GatedDriftEvent {N : ℕ} (q : ℝ) (ε η γ γt : ℝ) (L K : ℕ) (C : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  ‖∑ n : Fin L,
+      if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+      else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+        (discAdjMatrix (ω n.castSucc) -
+          (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+            onesMatrix N)‖ ≤ (N : ℝ) / (C * ((K : ℝ) + 1))
 
-/-- Elimination form: the named estimate is exactly the stopped drift control at the
-gated scale. -/
-theorem gatedEpochDriftBound_elim {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
-    {ε η γ γt : ℝ} {N K L : ℕ} {C : ℝ} {s0 : State N}
-    (h : GatedEpochDriftBound q hq0 hq1 ε η γ γt N K L C s0)
-    {ω : Fin (L + 1) → State N}
-    (hω : ω ∈ (EJP.Lib.Probability.pathPMF
-      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0).support) :
-    StoppedEpochDriftControl (ε := ε) (η := η) (γ := γ) (γt := γt) q L
-      ((N : ℝ) / (C * ((K : ℝ) + 1))) ((N : ℝ) / (C * ((K : ℝ) + 1))) ω :=
-  h ω hω
+/-- **Probabilistic gated edge-bias estimate (paper Lemma B.2).** From a good, non-stopped
+start, the stopped path distribution puts mass at most `errDrift N` on paths whose epoch
+drift exceeds the gated scale. This is the correct form of the estimate: the uniform
+version over the support is false. -/
+@[expose] def GatedEpochDriftMassBound (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ε η γ γt : ℝ) (γs γts : ℕ → ℕ → ℝ) (K L : ℕ → ℕ) (C : ℝ)
+    (errDrift : ℕ → ℝ) : Prop :=
+  ∀ (k N : ℕ) (s0 : State N),
+    GoodGraph N (γs N k) (γts N k) s0 →
+    ¬ bootstrapStop q ε η γ γt N s0 →
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ GatedDriftEvent (N := N) q ε η γ γt (L N) (K N) C ω)) ≤ errDrift N
 
 end EJP.P25_EJP1465
