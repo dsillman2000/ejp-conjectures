@@ -1008,4 +1008,16 @@ The good degree event family, uniform in the vertex: every vertex degree marting
 *Proved (`hTele` on supported paths).* On a supported stopped path with the same start, the five good events imply `EpochConcGood`, given the gated drift control and the threshold inequalities. This is the `hTele` implication, proved by telescoping.
 :::
 
+`hTele` is now discharged: the supported implication is lifted to the full path space
+through support monotonicity of the path mass, so the concentration mass bound follows from
+the five bad-set mass bounds, the gated drift control, and the threshold inequalities.
+
+:::theorem "ovmodel_massOf_filter_mono_support" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_filter_mono_support")
+*Proved (support monotonicity).* If two events are ordered on the support of a `PMF`, their masses are ordered. This is what lifts the supported `hTele` implication to the full path space.
+:::
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman_support" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman_support") (uses := "ovmodel_epochConcGoodMassBound_of_five_freedman_all, ovmodel_hTele_of_stopped_incA_incDegH, ovmodel_massOf_filter_mono_support")
+*Proved (end-to-end assembly).* The five bad-set mass bounds, the gated drift control and the threshold inequalities give `EpochConcGoodMassBound` with `hTele` no longer a hypothesis: the supported implication is lifted to the full path space by support monotonicity of the mass.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

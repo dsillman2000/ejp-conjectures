@@ -392,4 +392,94 @@ theorem hTele_of_stopped_incA_incDegH {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 :
   · intro v
     simpa [bDOfAll, evDegH] using hgood.2.1 v
 
+/-- **End-to-end epoch concentration mass bound.** The five bad-set mass bounds and the
+supported `hTele` implication give `EpochConcGoodMassBound`, with the gated drift control
+and the threshold inequalities as the only extra hypotheses. The passage from the
+supported implication to the full path space uses `massOf_filter_mono_support`. -/
+theorem epochConcGoodMassBound_of_five_freedman_support
+    {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γmax γtmax : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD tP tM tR : ℕ → ℝ} {errA errD errP errM errR : ℕ → ℝ}
+    {iM : (N : ℕ) → Fin N} {aR : (N : ℕ) → Fin N → ℝ} {vR : (N : ℕ) → Fin N}
+    {ΔA Δd : ℕ → ℕ → ℝ}
+    (hA : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bAOf q ε η γmax γtmax L tA N ω)) ≤ errA N)
+    (hD : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bDOfAll q ε η γmax γtmax L tD N ω)) ≤ errD N)
+    (hP : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bPOf q ε η γmax γtmax L tP N ω)) ≤ errP N)
+    (hM : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bMOf q ε η γmax γtmax iM L tM N ω)) ≤ errM N)
+    (hR : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bROf q ε η γmax γtmax aR vR L tR N ω)) ≤ errR N)
+    (hdrift : ∀ (k N : ℕ) (s0 : State N) (ω : Fin (L N + 1) → State N),
+      ω ∈ (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0).support →
+      StoppedEpochDriftControl (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N)
+        (ΔA N k) (Δd N k) ω)
+    (hδA : ∀ (N k : ℕ), tA N + ΔA N k ≤ δA N k)
+    (hδd : ∀ (N k : ℕ), tD N + Δd N k ≤ δd N k) :
+    EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L
+      (fun N => errA N + errD N + errP N + errM N + errR N) := by
+  classical
+  intro k N s0 hgood hstop
+  have hu := massOf_not_epochMartingaleGood_le
+    (μ := EJP.Lib.Probability.pathPMF
+      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+    (bAOf q ε η γmax γtmax L tA N) (bDOfAll q ε η γmax γtmax L tD N)
+    (bPOf q ε η γmax γtmax L tP N) (bMOf q ε η γmax γtmax iM L tM N)
+    (bROf q ε η γmax γtmax aR vR L tR N)
+  have hupper : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ EpochMartingaleGood
+          (bAOf q ε η γmax γtmax L tA N) (bDOfAll q ε η γmax γtmax L tD N)
+          (bPOf q ε η γmax γtmax L tP N) (bMOf q ε η γmax γtmax iM L tM N)
+          (bROf q ε η γmax γtmax aR vR L tR N) ω)) ≤
+      errA N + errD N + errP N + errM N + errR N := by
+    linarith [hu, hA N s0, hD N s0, hP N s0, hM N s0, hR N s0]
+  calc EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N)))))
+      ≤ EJP.Lib.Probability.massOf
+          (EJP.Lib.Probability.pathPMF
+            (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+          (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+            ¬ EpochMartingaleGood
+              (bAOf q ε η γmax γtmax L tA N) (bDOfAll q ε η γmax γtmax L tD N)
+              (bPOf q ε η γmax γtmax L tP N) (bMOf q ε η γmax γtmax iM L tM N)
+              (bROf q ε η γmax γtmax aR vR L tR N) ω)) := by
+        apply EJP.Lib.Probability.massOf_filter_mono_support
+        intro ω hω hECG hEMG
+        exact hECG (hTele_of_stopped_incA_incDegH q hq0 hq1 (L N) ω s0
+          (EJP.Lib.Probability.pathPMF_support_zero
+            (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0 hω)
+          hω (hdrift k N s0 ω hω) (hδA N k) (hδd N k)
+          (bPOf q ε η γmax γtmax L tP N) (bMOf q ε η γmax γtmax iM L tM N)
+          (bROf q ε η γmax γtmax aR vR L tR N) hEMG)
+    _ ≤ errA N + errD N + errP N + errM N + errR N := hupper
+
 end EJP.P25_EJP1465
