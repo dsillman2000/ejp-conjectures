@@ -1,0 +1,56 @@
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_cb99e911970858 16-18
+  s_b96c274eff972a::t_a2fb33c442645b 623,625-639,641-649,651-661,663-667,669,675-677,679,683-685,687,691-693,695-699,701-705,707-708
+  s_b96c274eff972a::t_9913299a4841d7 383,391,405,409,417,422,426,442,450,454,458,462,466,470,474,478,482,486,490,494,498,502,506,510,514,526,530,534,538,542,550,554,562,566,570,574,578,582,586,590,594,598,602,606,610,614,618,622,640,650,662,668,678,686,694,700,706
+  s_b96c274eff972a::t_660098d596cfba 670-674,680-682,688-690
+  s_b96c274eff972a::t_c655cd92e51618 624
+blueprints/offended-voter-model/EJPBlueprint/Blueprint.lean
+  s_b96c274eff972a::t_9913299a4841d7 22
+  s_b96c274eff972a::t_8aeeff93fec6b3 39
+EJP/P25_EJP1465/EpochStep.lean
+  s_b96c274eff972a::t_eb94bc638b673b 29,34-35
+  s_b96c274eff972a::t_a45d3cfaaf462a 65
+  s_b96c274eff972a::t_2a71b13d96b4be 24,46-55,63,66-68
+  s_b96c274eff972a::t_3379c2ff6bc291 33
+  s_b96c274eff972a::t_94ab1f7381731f 1-23,25-28,30,37-45,58,69-70
+  s_b96c274eff972a::t_db2204f655a304 31-32,36
+  s_b96c274eff972a::t_c8efe81db61d45 56-57,59-62,64
+EJP.lean
+  s_b96c274eff972a::t_75d0f82d4f2882 17-19
+EJP/P25_EJP1465/EpochMartingales.lean
+  s_b96c274eff972a::t_e2baf6895ba7c9 91-93
+  s_b96c274eff972a::t_d8770a60c33de0 111
+  s_b96c274eff972a::t_d325719895ae79 9-10
+  s_b96c274eff972a::t_23b39be1e6b9c1 95,123
+  s_b96c274eff972a::t_f0830720fabc72 1-8,11-90,94,98,100-104,106-110,114,117,122,124-125,128,130-133,136-137
+  s_b96c274eff972a::t_eb94bc638b673b 96,112-113,115-116,118-121,127,134-135
+  s_b96c274eff972a::t_c8efe81db61d45 105,129
+  s_b96c274eff972a::t_cdd16a90e51bf1 97,99,126
+EJP/Lib/Probability/PathPMF.lean
+  s_b96c274eff972a::t_c5214011925db6 40-41,44-50
+  s_b96c274eff972a::t_161b409c42e473 34-39,42-43,51-67
+EJP/Lib/Probability/PMF.lean
+  s_b96c274eff972a::t_697107f1a9fc51 69-72
+  s_b96c274eff972a::t_abb2f46cf98ce0 63-68,73
+EJP/P25_EJP1465/EpochDeterministic.lean
+  s_b96c274eff972a::t_db322b86b828a4 1-63,65-75,77-78,91-93,101-103
+  s_b96c274eff972a::t_d8770a60c33de0 76
+  s_b96c274eff972a::t_0a2f67f2385ed8 94-100
+  s_b96c274eff972a::t_be67e5c3947ce1 64,79-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2286897a2185a74bf65c57bce7e4e264bfa82aeb",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
