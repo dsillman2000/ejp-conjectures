@@ -22,6 +22,7 @@ import EJP.P25_EJP1465.EpochSharp
 import EJP.P25_EJP1465.EpochVariation
 import EJP.P25_EJP1465.EpochVariance
 import EJP.P25_EJP1465.EpochInitial
+import EJP.P25_EJP1465.EpochGatedDrift
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1275,6 +1276,24 @@ minority count is `(N−1)/2` rather than `N/2`.
 
 :::theorem "ovmodel_not_bootstrapStop_balancedInit" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.not_bootstrapStop_balancedInit") (uses := "ovmodel_goodGraph_balancedInit, ovmodel_bootstrapStop")
 *Proved (initial non-stopping).* The balanced start is outside the bootstrap stopping region for `ε < 1`, `ηN < (N−1)/2`, `γt ≥ 0`, `γ ≥ 1/N`.
+:::
+
+The epoch Gronwall no longer obstructs the schedule: if the per-epoch drift is a
+`1/(4n)` fraction of `γ p N` and the density drops by at most the same relative factor,
+the geometric schedule `γ ↦ γ(1 + 1/(4n))²` satisfies the Gronwall inequality and stays
+below twice its initial value. The remaining Part B input is the gated edge-bias estimate
+(paper Lemma B.2) that supplies the relative drift bound.
+
+:::theorem "ovmodel_gated_gronwall_step" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.gated_gronwall_step")
+*Proved.* The geometric schedule satisfies one epoch of the Gronwall inequality under the relative drift and density-drop hypotheses.
+:::
+
+:::theorem "ovmodel_geometric_schedule_envelope" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.geometric_schedule_envelope")
+*Proved.* The geometric schedule stays below twice its initial value.
+:::
+
+:::theorem "ovmodel_geometric_schedule_gronwall" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.geometric_schedule_gronwall") (uses := "ovmodel_gated_gronwall_step")
+*Proved.* The Gronwall inequality holds along the whole geometric schedule.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
