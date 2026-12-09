@@ -20,6 +20,7 @@ import EJP.P25_EJP1465.EpochJumpBounds
 import EJP.P25_EJP1465.EpochStopped
 import EJP.P25_EJP1465.EpochSharp
 import EJP.P25_EJP1465.EpochVariation
+import EJP.P25_EJP1465.EpochVariance
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1218,6 +1219,44 @@ is at most the sum of `b` over the visited states. This is the interface for the
 
 :::theorem "ovmodel_mass_freedman_stopped_tail_le_var" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_freedman_stopped_tail_le_var") (uses := "ovmodel_mass_freedman_stopped_tail_le")
 *Proved (Freedman with explicit `V`).* The stopped Freedman tail with the predictable quadratic variation supplied by the caller, instead of derived from the jump bound.
+:::
+
+The sharp variance is now proved for the centered-adjacency increment. The one-step
+second moment is computed exactly: averaging over the discordant edge and the three
+outcomes leaves the deletion branch, whose squared shifted single-edge matrices sum to a
+matrix of operator norm `O(N)`. Dividing by `|D|` gives `O(N/|D|)` per step, and the
+structural `|D| = Ω(pN²)` bound turns the path sum into `O(L/(pN))`.
+
+:::definition "ovmodel_edgeMat" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.edgeMat")
+The adjacency matrix of a single edge.
+:::
+
+:::definition "ovmodel_incAEdge" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incAEdge")
+The edge part of the centered-adjacency increment: the one-step adjacency change with the density change removed.
+:::
+
+:::theorem "ovmodel_incA_eq_incAEdge_add" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incA_eq_incAEdge_add") (uses := "ovmodel_incA, ovmodel_incAEdge")
+*Proved.* The centered-adjacency increment is the edge part plus the state-dependent drift.
+:::
+
+:::theorem "ovmodel_sum_edgeMat_sq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_edgeMat_sq") (uses := "ovmodel_edgeMat")
+*Proved.* The sum of the squared single-edge matrices over the discordant edges is the diagonal of the discordant degrees.
+:::
+
+:::theorem "ovmodel_expectMatrix_incAEdge_sq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_incAEdge_sq") (uses := "ovmodel_incAEdge, ovmodel_sum_edgeMat_sq")
+*Proved (exact one-step second moment).* Conditional on the state, the edge part has second moment `((1−q)/|D|)` times the sum of the squared shifted single-edge matrices.
+:::
+
+:::theorem "ovmodel_norm_expectMatrix_incA_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_expectMatrix_incA_sq_le") (uses := "ovmodel_expectMatrix_incAEdge_sq")
+*Proved (sharp one-step variance).* The centered-adjacency increment has conditional second moment of operator norm at most `20N/|D|`.
+:::
+
+:::theorem "ovmodel_norm_sum_expectMatrix_incA_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_expectMatrix_incA_sq_le") (uses := "ovmodel_norm_expectMatrix_incA_sq_le")
+*Proved (path-level sharp variance).* Along any path the cumulative conditional second moment is at most the sum of `20N/|D(ω_n)|` over the non-stopped states.
+:::
+
+:::theorem "ovmodel_norm_sum_expectMatrix_incA_sq_le_of_density" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_expectMatrix_incA_sq_le_of_density") (uses := "ovmodel_norm_sum_expectMatrix_incA_sq_le, ovmodel_discCard_ge_of_goodGraph_not_nearBoundary")
+*Proved (sharp `V`).* If every non-stopped state along the path is good, outside the near-boundary region, and has density at least `p`, the cumulative variation is at most `80L/(pNη(1−η))`, i.e. `O(L/N)` at constant density.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
