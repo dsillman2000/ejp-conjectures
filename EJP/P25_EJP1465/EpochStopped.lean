@@ -268,4 +268,128 @@ theorem epochConcGood_of_stopped_incA_incDegH {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q
       exact hnorm.trans hδd
     exact hfinal
 
+/-- Finite union bound: the mass of "some `P i` holds" is at most the sum of the masses. -/
+theorem massOf_exists_le_sum {ι α : Type*} [Fintype ι] [Fintype α] [DecidableEq α]
+    (p : PMF α) (P : ι → α → Prop) [∀ i, DecidablePred (P i)]
+    [DecidablePred fun a => ∃ i, P i a] :
+    EJP.Lib.Probability.massOf p (Finset.univ.filter (fun a => ∃ i, P i a)) ≤
+      ∑ i, EJP.Lib.Probability.massOf p (Finset.univ.filter (P i)) := by
+  classical
+  have hbiUnion : Finset.univ.filter (fun a => ∃ i, P i a) =
+      Finset.univ.biUnion (fun i => Finset.univ.filter (P i)) := by
+    ext a
+    simp [Finset.mem_biUnion]
+  rw [hbiUnion]
+  have h : ∀ s : Finset ι,
+      EJP.Lib.Probability.massOf p (s.biUnion (fun i => Finset.univ.filter (P i))) ≤
+        ∑ i ∈ s, EJP.Lib.Probability.massOf p (Finset.univ.filter (P i)) := by
+    intro s
+    induction s using Finset.induction with
+    | empty => simp [EJP.Lib.Probability.massOf]
+    | insert a s ha ih =>
+        rw [Finset.biUnion_insert, Finset.sum_insert ha]
+        calc EJP.Lib.Probability.massOf p
+              (Finset.univ.filter (P a) ∪ s.biUnion (fun i => Finset.univ.filter (P i)))
+            ≤ EJP.Lib.Probability.massOf p (Finset.univ.filter (P a)) +
+              EJP.Lib.Probability.massOf p
+                (s.biUnion (fun i => Finset.univ.filter (P i))) :=
+              EJP.Lib.Probability.massOf_union_le _ _ _
+          _ ≤ EJP.Lib.Probability.massOf p (Finset.univ.filter (P a)) +
+              ∑ i ∈ s, EJP.Lib.Probability.massOf p (Finset.univ.filter (P i)) := by
+              linarith [ih]
+  simpa using h Finset.univ
+
+/-- The good degree event family, uniform in the vertex. -/
+@[expose] def bDOfAll (q : ℝ) (ε η γ γt : ℝ) (L : ℕ → ℕ) (tD : ℕ → ℝ) :
+    ∀ N, (Fin (L N + 1) → State N) → Prop :=
+  fun N ω => ∀ v : Fin N,
+    ¬ evDegH (ε := ε) (η := η) (γ := γ) (γt := γt) q v (L N) (tD N) ω
+
+/-- **Assembly with the degree event uniform in the vertex.** The five mass bounds are
+stated for the bad sets (the complements of the good event families), exactly as produced
+by the Freedman tail lemmas; the degree bound is for the union over all vertices. -/
+theorem epochConcGoodMassBound_of_five_freedman_all
+    {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γmax γtmax : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD tP tM tR : ℕ → ℝ} {errA errD errP errM errR : ℕ → ℝ}
+    {iM : (N : ℕ) → Fin N} {aR : (N : ℕ) → Fin N → ℝ} {vR : (N : ℕ) → Fin N}
+    (hA : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bAOf q ε η γmax γtmax L tA N ω)) ≤ errA N)
+    (hD : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bDOfAll q ε η γmax γtmax L tD N ω)) ≤ errD N)
+    (hP : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bPOf q ε η γmax γtmax L tP N ω)) ≤ errP N)
+    (hM : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bMOf q ε η γmax γtmax iM L tM N ω)) ≤ errM N)
+    (hR : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bROf q ε η γmax γtmax aR vR L tR N ω)) ≤ errR N)
+    (hTele : ∀ (k N : ℕ) (s0 : State N) (ω : Fin (L N + 1) → State N),
+      ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))) →
+        ¬ EpochMartingaleGood
+          (bAOf q ε η γmax γtmax L tA N)
+          (bDOfAll q ε η γmax γtmax L tD N)
+          (bPOf q ε η γmax γtmax L tP N)
+          (bMOf q ε η γmax γtmax iM L tM N)
+          (bROf q ε η γmax γtmax aR vR L tR N) ω) :
+    EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L
+      (fun N => errA N + errD N + errP N + errM N + errR N) := by
+  classical
+  refine epochConcGoodMassBound_of_five
+    (bA := bAOf q ε η γmax γtmax L tA)
+    (bD := bDOfAll q ε η γmax γtmax L tD)
+    (bP := bPOf q ε η γmax γtmax L tP)
+    (bM := bMOf q ε η γmax γtmax iM L tM)
+    (bR := bROf q ε η γmax γtmax aR vR L tR)
+    hTele ?_
+  intro k N s0 hgood hstop
+  have hu := massOf_not_epochMartingaleGood_le
+    (μ := EJP.Lib.Probability.pathPMF
+      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+    (bAOf q ε η γmax γtmax L tA N) (bDOfAll q ε η γmax γtmax L tD N)
+    (bPOf q ε η γmax γtmax L tP N) (bMOf q ε η γmax γtmax iM L tM N)
+    (bROf q ε η γmax γtmax aR vR L tR N)
+  linarith [hu, hA N s0, hD N s0, hP N s0, hM N s0, hR N s0]
+
+/-- **`hTele` from the stopped teleology.** On a supported stopped path with the same
+start, the conjunction of the five good events implies `EpochConcGood`, provided the
+gated drift control and the threshold inequalities hold. -/
+theorem hTele_of_stopped_incA_incDegH {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {ε η γ γt : ℝ} (L : ℕ) (ω : Fin (L + 1) → State N) (s0 : State N)
+    {δA δd tA tD ΔA Δd : ℝ}
+    (hstart : ω 0 = s0)
+    (hsupp : ω ∈ (EJP.Lib.Probability.pathPMF
+      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0).support)
+    (hdrift : StoppedEpochDriftControl (ε := ε) (η := η) (γ := γ) (γt := γt) q L ΔA Δd ω)
+    (hδA : tA + ΔA ≤ δA) (hδd : tD + Δd ≤ δd)
+    (bP bM bR : (Fin (L + 1) → State N) → Prop) :
+    EpochMartingaleGood
+      (bAOf q ε η γ γt L (fun _ => tA) N)
+      (bDOfAll q ε η γ γt L (fun _ => tD) N) bP bM bR ω →
+    EpochConcGood δA δd s0 (ω (Fin.last L)) := by
+  intro hgood
+  refine epochConcGood_of_stopped_incA_incDegH q hq0 hq1 L ω s0 hstart hsupp ?_ ?_ hdrift hδA hδd
+  · simpa [bAOf, evA] using hgood.1
+  · intro v
+    simpa [bDOfAll, evDegH] using hgood.2.1 v
+
 end EJP.P25_EJP1465

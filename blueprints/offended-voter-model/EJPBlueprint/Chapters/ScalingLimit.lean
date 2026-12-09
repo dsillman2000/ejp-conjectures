@@ -988,4 +988,24 @@ The gated drift control: the cumulative discordant-edge drift and the per-vertex
 *Proved (stopped epoch teleology).* With the good-start and path-support hypotheses, the stopped `A` and `D` martingale bounds plus the gated drift control imply `EpochConcGood` at the endpoint. This is the deterministic content of `hTele`.
 :::
 
+The degree concentration is now stated uniformly in the vertex, with a finite union
+bound over the vertex set, and the assembly feeds it into the five-event epoch mass bound.
+The stopped teleology yields the `hTele` implication on supported paths.
+
+:::theorem "ovmodel_massOf_exists_le_sum" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_exists_le_sum") (uses := "ovmodel_massOf_union_le")
+*Proved (finite union bound).* The mass of "some `P i` holds" is at most the sum of the masses of the `P i`.
+:::
+
+:::definition "ovmodel_bDOfAll" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bDOfAll") (uses := "ovmodel_mass_eventDegH_le")
+The good degree event family, uniform in the vertex: every vertex degree martingale stays below its threshold.
+:::
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman_all" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman_all") (uses := "ovmodel_bDOfAll, ovmodel_EpochConcGoodMassBound")
+*Proved (assembly, all-vertex degree event).* The five bad-set mass bounds, with the degree bound for the union over all vertices, feed the five-event epoch concentration mass bound.
+:::
+
+:::theorem "ovmodel_hTele_of_stopped_incA_incDegH" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.hTele_of_stopped_incA_incDegH") (uses := "ovmodel_epochConcGood_of_stopped_incA_incDegH, ovmodel_StoppedEpochDriftControl")
+*Proved (`hTele` on supported paths).* On a supported stopped path with the same start, the five good events imply `EpochConcGood`, given the gated drift control and the threshold inequalities. This is the `hTele` implication, proved by telescoping.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
