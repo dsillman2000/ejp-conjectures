@@ -93,15 +93,29 @@ theorem GoodGraph.opNorm_bound {N : ℕ} {γ γt : ℝ} {s : State N}
 
 /-- The stopped increment: set to zero on the stopping region, otherwise the given
 state-dependent matrix increment. -/
-@[expose] noncomputable def stoppedIncrement {N : ℕ} (stop : State N → Prop) [DecidablePred stop]
-    (Y : State N → State N → Matrix (Fin N) (Fin N) ℝ) (s t : State N) :
-    Matrix (Fin N) (Fin N) ℝ :=
+@[expose] noncomputable def stoppedIncrement {N d : ℕ} (stop : State N → Prop) [DecidablePred stop]
+    (Y : State N → State N → Matrix (Fin d) (Fin d) ℝ) (s t : State N) :
+    Matrix (Fin d) (Fin d) ℝ :=
   if stop s then 0 else Y s t
 
+/-- On the stopping region the stopped increment is zero. -/
+@[simp]
+theorem stoppedIncrement_of_stop {N d : ℕ} {stop : State N → Prop} [DecidablePred stop]
+    {s : State N} (hs : stop s) (Y : State N → State N → Matrix (Fin d) (Fin d) ℝ)
+    (t : State N) : stoppedIncrement stop Y s t = 0 := by
+  simp [stoppedIncrement, hs]
+
+/-- Off the stopping region the stopped increment is the original increment. -/
+@[simp]
+theorem stoppedIncrement_of_not_stop {N d : ℕ} {stop : State N → Prop} [DecidablePred stop]
+    {s : State N} (hs : ¬ stop s) (Y : State N → State N → Matrix (Fin d) (Fin d) ℝ)
+    (t : State N) : stoppedIncrement stop Y s t = Y s t := by
+  simp [stoppedIncrement, hs]
+
 /-- On the stopping region the stopped increment has zero expectation. -/
-theorem expectMatrix_stoppedIncrement_of_stop {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+theorem expectMatrix_stoppedIncrement_of_stop {N d : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     {stop : State N → Prop} [DecidablePred stop] {s : State N} (hs : stop s)
-    (Y : State N → State N → Matrix (Fin N) (Fin N) ℝ) :
+    (Y : State N → State N → Matrix (Fin d) (Fin d) ℝ) :
     EJP.Lib.Probability.expectMatrix (stoppedStep q hq0 hq1 stop s)
       (stoppedIncrement stop Y s) = 0 := by
   rw [stoppedStep_of_stop q hq0 hq1 hs]
@@ -111,9 +125,9 @@ theorem expectMatrix_stoppedIncrement_of_stop {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q
   simp
 
 /-- Off the stopping region the stopped increment agrees with the original increment. -/
-theorem expectMatrix_stoppedIncrement_of_not_stop {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+theorem expectMatrix_stoppedIncrement_of_not_stop {N d : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     {stop : State N → Prop} [DecidablePred stop] {s : State N} (hs : ¬ stop s)
-    (Y : State N → State N → Matrix (Fin N) (Fin N) ℝ) :
+    (Y : State N → State N → Matrix (Fin d) (Fin d) ℝ) :
     EJP.Lib.Probability.expectMatrix (stoppedStep q hq0 hq1 stop s)
       (stoppedIncrement stop Y s) =
       EJP.Lib.Probability.expectMatrix (stepPMF q hq0 hq1 s) (Y s) := by

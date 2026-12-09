@@ -96,10 +96,31 @@ theorem expect_uniformOfFinset_bind {α β : Type*} [DecidableEq α] [Fintype α
       rw [uniformOfFinset_apply]
       simp [he]
 
+/-- Expectation is additive. -/
+theorem expect_add {α : Type*} [Fintype α] (p : PMF α) (f g : α → ℝ) :
+    expect p (fun a => f a + g a) = expect p f + expect p g := by
+  unfold expect
+  rw [← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun a _ => by ring
+
+/-- Expectation is additive in the negative direction. -/
+theorem expect_sub {α : Type*} [Fintype α] (p : PMF α) (f g : α → ℝ) :
+    expect p (fun a => f a - g a) = expect p f - expect p g := by
+  unfold expect
+  rw [← Finset.sum_sub_distrib]
+  exact Finset.sum_congr rfl fun a _ => by ring
+
 /-- Matrix-valued expectation, entrywise. -/
 @[expose] noncomputable def expectMatrix {α : Type*} [Fintype α] {N : ℕ}
     (μ : PMF α) (f : α → Matrix (Fin N) (Fin N) ℝ) : Matrix (Fin N) (Fin N) ℝ :=
   Matrix.of fun i j => expect μ (fun a => f a i j)
+
+/-- Expectation of a constant function. -/
+theorem expectMatrix_const {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (M : Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ (fun _ => M) = M := by
+  ext i j
+  simp [expectMatrix, expect_const]
 
 /-- `expectMatrix` is the finite weighted matrix sum. -/
 theorem expectMatrix_eq_sum {α : Type*} [Fintype α] {N : ℕ}
@@ -126,6 +147,13 @@ theorem expectMatrix_smul {α : Type*} [Fintype α] {N : ℕ}
   apply Finset.sum_congr rfl
   intro a _
   rw [smul_comm]
+
+/-- `expectMatrix` is additive in the negative direction. -/
+theorem expectMatrix_sub {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (f g : α → Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ (fun a => f a - g a) = expectMatrix μ f - expectMatrix μ g := by
+  ext i j
+  simp [expectMatrix, expect_sub]
 
 /-- Expectation is additive over a finite sum of functions. -/
 theorem expect_sum {α ι : Type*} [Fintype α] [Fintype ι] (p : PMF α) (f : ι → α → ℝ) :

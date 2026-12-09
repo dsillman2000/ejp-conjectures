@@ -17,6 +17,9 @@ import EJP.P25_EJP1465.EpochCut
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
 import EJP.P25_EJP1465.EpochStep
+import EJP.P25_EJP1465.EpochNorms
+import EJP.P25_EJP1465.EpochIncrements
+import EJP.P25_EJP1465.EpochFreedman
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.Lib.Probability.PMF

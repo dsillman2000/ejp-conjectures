@@ -67,8 +67,9 @@ Matrix Freedman inequality for a finite Markov kernel `K`, with Markov-step incr
 `Y n s t'`. This is the interface consumed by `EpochMartingales.lean`; it avoids
 measure-theoretic filtrations downstream. The measure-theoretic `MatrixFreedmanStatement`
 is the cited external source. -/
-def DiscreteMatrixFreedmanStatement : Prop :=
-  ∀ {α : Type*} [Fintype α] [DecidableEq α] {d : ℕ}
+structure DiscreteMatrixFreedmanStatement : Prop where
+  /-- Apply the interface to a concrete increment family. -/
+  apply : ∀ {α : Type} [Fintype α] [DecidableEq α] {d : ℕ}
     (K : α → PMF α) (L : ℕ) (s0 : α)
     (Y : Fin L → α → α → Matrix (Fin d) (Fin d) ℝ)
     (R V t : ℝ),
