@@ -1,0 +1,23 @@
+EJP/P25_EJP1465/EpochJumpBounds.lean
+  s_b96c274eff972a::t_98401a3724549b 687-689,692-693
+  s_b96c274eff972a::t_7b90d01a937a29 631-686,694,696
+  s_b96c274eff972a::t_dbd62c63ca3f30 690-691
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_4322569370e581 908-919
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fdbf835404102bbbd2946774fdb7e2b947993156",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
