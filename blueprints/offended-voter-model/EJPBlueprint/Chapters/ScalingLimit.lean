@@ -917,4 +917,45 @@ telescopes to the endpoint perturbation plus the discordant-edge drift.
 *Proved (exact telescoping).* The cumulative centered-adjacency increment equals the endpoint perturbation plus the cumulative discordant-edge drift. This is the deterministic half of the epoch teleology.
 :::
 
+All five increments now telescope exactly: the cumulative increment equals the endpoint
+observable difference plus the cumulative drift. A scalar-matrix norm identity and a
+deterministic drift-control predicate then give the epoch teleology from the `A` and `D`
+martingale bounds.
+
+:::theorem "ovmodel_scalarMatrix_apply_zero" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.scalarMatrix_apply_zero")
+*Proved.* A scalar matrix is determined by its single entry.
+:::
+
+:::theorem "ovmodel_sum_scalarMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_scalarMatrix")
+*Proved.* A finite sum of scalar matrices is the scalar matrix of the summed entries.
+:::
+
+:::theorem "ovmodel_norm_scalarMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_scalarMatrix")
+*Proved.* The spectral norm of a scalar matrix equals the absolute value of its entry.
+:::
+
+:::theorem "ovmodel_sum_incDegH_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_incDegH_eq") (uses := "ovmodel_sum_sub_succ_castSucc, ovmodel_sum_scalarMatrix, ovmodel_incDegH")
+*Proved (exact telescoping).* The cumulative degree increment equals the endpoint degree perturbation plus the cumulative discordant-degree drift.
+:::
+
+:::theorem "ovmodel_sum_incPhiPhi_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_incPhiPhi_eq") (uses := "ovmodel_sum_sub_succ_castSucc, ovmodel_incPhiPhi")
+*Proved (exact telescoping).* The cumulative centered spin-product increment equals the endpoint difference plus the cumulative Laplacian and diagonal drifts.
+:::
+
+:::theorem "ovmodel_sum_incMuPhi_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_incMuPhi_eq") (uses := "ovmodel_sum_sub_succ_castSucc, ovmodel_sum_scalarMatrix, ovmodel_incMuPhi")
+*Proved (exact telescoping).* The cumulative mean-phi increment equals the endpoint difference plus the cumulative drift.
+:::
+
+:::theorem "ovmodel_sum_incRowZ_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_incRowZ_eq") (uses := "ovmodel_sum_sub_succ_castSucc, ovmodel_sum_scalarMatrix, ovmodel_incRowZ")
+*Proved (exact telescoping).* The cumulative row-Z increment equals the endpoint difference plus the cumulative drift.
+:::
+
+:::definition "ovmodel_EpochDriftControl" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.EpochDriftControl")
+The deterministic drift control: the cumulative discordant-edge drift is bounded in operator norm, and the cumulative degree drift is bounded uniformly in the vertex. This is the remaining deterministic Part B estimate.
+:::
+
+:::theorem "ovmodel_epochConcGood_of_incA_incDegH" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGood_of_incA_incDegH") (uses := "ovmodel_sum_incA_eq, ovmodel_sum_incDegH_eq, ovmodel_EpochDriftControl")
+*Proved (epoch teleology, unstopped).* If the cumulative centered-adjacency and degree sums are below their thresholds and the drift control holds, the endpoint is `EpochConcGood` with tolerances `t_A + Δ_A` and `t_d + Δ_d`. This is the deterministic implication behind `hTele`.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

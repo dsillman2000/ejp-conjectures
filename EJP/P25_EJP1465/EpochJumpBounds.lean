@@ -692,5 +692,363 @@ theorem sum_incA_eq {N : ℕ} (q : ℝ) (L : ℕ) (ω : Fin (L + 1) → State N)
             = ∑ n : Fin L, (F n.succ - F n.castSucc) := rfl
         rw [hfun, sum_sub_succ_castSucc]
 
+/-- A `1 × 1` matrix is determined by its single entry. -/
+theorem scalarMatrix_apply_zero {M : Matrix (Fin 1) (Fin 1) ℝ} :
+    scalarMatrix (M 0 0) = M := by
+  ext i j
+  fin_cases i
+  fin_cases j
+  rfl
+
+/-- A finite sum of scalar matrices is the scalar matrix of the summed entries. -/
+theorem sum_scalarMatrix {ι : Type*} [Fintype ι] (x : ι → ℝ) :
+    ∑ i, scalarMatrix (x i) = scalarMatrix (∑ i, x i) := by
+  ext a b
+  fin_cases a
+  fin_cases b
+  simp [scalarMatrix]
+
+/-- The degree increment telescopes to the endpoint perturbation plus the discordant
+degree drift. -/
+theorem sum_incDegH_eq {N : ℕ} (q : ℝ) (L : ℕ) (v : Fin N) (ω : Fin (L + 1) → State N) :
+    ∑ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ) =
+      scalarMatrix
+        (((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) -
+          ((ω 0).toSimpleGraph.degree v : ℝ) -
+          ((N : ℝ) - 1) * (edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0)) +
+          ∑ n : Fin L,
+            ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+              (discRowSum (ω n.castSucc) v -
+                ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                  ((N : ℝ) - 1))) := by
+  have hdeg : (∑ n : Fin L,
+      (((ω n.succ).toSimpleGraph.degree v : ℝ) - ((ω n.castSucc).toSimpleGraph.degree v : ℝ)))
+      = ((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) - ((ω 0).toSimpleGraph.degree v : ℝ) := by
+    have := sum_sub_succ_castSucc L (fun k : Fin (L + 1) => ((ω k).toSimpleGraph.degree v : ℝ))
+    simpa using this
+  have hdp : (∑ n : Fin L, (edgeDensity N (ω n.succ) - edgeDensity N (ω n.castSucc)))
+      = edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0) := by
+    have := sum_sub_succ_castSucc L (fun k : Fin (L + 1) => edgeDensity N (ω k))
+    simpa using this
+  have hterm : ∀ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ) =
+      scalarMatrix
+        ((((ω n.succ).toSimpleGraph.degree v : ℝ) - ((ω n.castSucc).toSimpleGraph.degree v : ℝ)) -
+          ((N : ℝ) - 1) * (edgeDensity N (ω n.succ) - edgeDensity N (ω n.castSucc)) +
+          ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+            (discRowSum (ω n.castSucc) v -
+              ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                ((N : ℝ) - 1))) := by
+    intro n
+    rw [show incDegH q v (ω n.castSucc) (ω n.succ) =
+        scalarMatrix (incDegH q v (ω n.castSucc) (ω n.succ) 0 0) from
+      (scalarMatrix_apply_zero).symm]
+    congr 1
+  have hscalar : (∑ n : Fin L,
+      ((((ω n.succ).toSimpleGraph.degree v : ℝ) - ((ω n.castSucc).toSimpleGraph.degree v : ℝ)) -
+        ((N : ℝ) - 1) * (edgeDensity N (ω n.succ) - edgeDensity N (ω n.castSucc)) +
+        ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+          (discRowSum (ω n.castSucc) v -
+            ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+              ((N : ℝ) - 1))))
+      = ((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) - ((ω 0).toSimpleGraph.degree v : ℝ) -
+        ((N : ℝ) - 1) * (edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0)) +
+        ∑ n : Fin L,
+          ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+            (discRowSum (ω n.castSucc) v -
+              ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                ((N : ℝ) - 1)) := by
+    rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, hdeg, hdp]
+  calc ∑ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ)
+      = ∑ n : Fin L, scalarMatrix
+          ((((ω n.succ).toSimpleGraph.degree v : ℝ) - ((ω n.castSucc).toSimpleGraph.degree v : ℝ)) -
+            ((N : ℝ) - 1) * (edgeDensity N (ω n.succ) - edgeDensity N (ω n.castSucc)) +
+            ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+              (discRowSum (ω n.castSucc) v -
+                ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                  ((N : ℝ) - 1))) := by
+        exact Finset.sum_congr rfl (fun n _ => hterm n)
+    _ = _ := by
+        rw [sum_scalarMatrix, hscalar]
+
+/-- The centered spin-product increment telescopes to the endpoint difference plus the
+Laplacian and diagonal drifts. -/
+theorem sum_incPhiPhi_eq {N : ℕ} (q : ℝ) (L : ℕ) (ω : Fin (L + 1) → State N) :
+    ∑ n : Fin L, incPhiPhi q (ω n.castSucc) (ω n.succ) =
+      (phiMatrix (ω (Fin.last L)) - phiMatrix (ω 0)) +
+      ∑ n : Fin L,
+        ((q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) •
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *
+                phiMatrix (ω n.castSucc) +
+              phiMatrix (ω n.castSucc) *
+                EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc))) -
+          ((2 * q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+            (piPerp N * Matrix.diagonal (discDeg (ω n.castSucc)) * piPerp N)) := by
+  let D : Fin L → Matrix (Fin N) (Fin N) ℝ := fun n =>
+    (q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) •
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *
+            phiMatrix (ω n.castSucc) +
+          phiMatrix (ω n.castSucc) *
+            EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc))) -
+      ((2 * q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+        (piPerp N * Matrix.diagonal (discDeg (ω n.castSucc)) * piPerp N)
+  have hterm : ∀ n : Fin L, incPhiPhi q (ω n.castSucc) (ω n.succ) =
+      (phiMatrix (ω n.succ) - phiMatrix (ω n.castSucc)) + D n := by
+    intro n
+    simp only [incPhiPhi, D]
+    module
+  calc ∑ n : Fin L, incPhiPhi q (ω n.castSucc) (ω n.succ)
+      = ∑ n : Fin L, ((phiMatrix (ω n.succ) - phiMatrix (ω n.castSucc)) + D n) :=
+        Finset.sum_congr rfl (fun n _ => hterm n)
+    _ = (∑ n : Fin L, (phiMatrix (ω n.succ) - phiMatrix (ω n.castSucc))) + ∑ n : Fin L, D n :=
+        Finset.sum_add_distrib
+    _ = (phiMatrix (ω (Fin.last L)) - phiMatrix (ω 0)) + ∑ n : Fin L, D n := by
+        let F : Fin (L + 1) → Matrix (Fin N) (Fin N) ℝ := fun k => phiMatrix (ω k)
+        have hF : (∑ n : Fin L, (phiMatrix (ω n.succ) - phiMatrix (ω n.castSucc)))
+            = ∑ n : Fin L, (F n.succ - F n.castSucc) := rfl
+        rw [hF, sum_sub_succ_castSucc]
+    _ = (phiMatrix (ω (Fin.last L)) - phiMatrix (ω 0)) +
+        ∑ n : Fin L,
+          ((q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) •
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *
+                  phiMatrix (ω n.castSucc) +
+                phiMatrix (ω n.castSucc) *
+                  EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc))) -
+            ((2 * q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+              (piPerp N * Matrix.diagonal (discDeg (ω n.castSucc)) * piPerp N)) := rfl
+
+/-- The mean-phi increment telescopes to the endpoint difference plus the drift. -/
+theorem sum_incMuPhi_eq {N : ℕ} (q : ℝ) (L : ℕ) (i : Fin N) (ω : Fin (L + 1) → State N) :
+    ∑ n : Fin L, incMuPhi q i (ω n.castSucc) (ω n.succ) =
+      scalarMatrix
+        (stateMeanSpin (ω (Fin.last L)) * statePhiVec (ω (Fin.last L)) i -
+          stateMeanSpin (ω 0) * statePhiVec (ω 0) i +
+          ∑ n : Fin L,
+            ((q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) *
+                stateMeanSpin (ω n.castSucc) *
+                (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *ᵥ
+                  statePhiVec (ω n.castSucc)) i -
+              ((2 * q) / ((N : ℝ) * ((ω n.castSucc).discordantEdges.card : ℝ))) *
+                (discDeg (ω n.castSucc) i -
+                  (2 * ((ω n.castSucc).discordantEdges.card : ℝ)) / (N : ℝ)))) := by
+  let D : Fin L → ℝ := fun n =>
+    (q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) * stateMeanSpin (ω n.castSucc) *
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *ᵥ
+          statePhiVec (ω n.castSucc)) i -
+      ((2 * q) / ((N : ℝ) * ((ω n.castSucc).discordantEdges.card : ℝ))) *
+        (discDeg (ω n.castSucc) i -
+          (2 * ((ω n.castSucc).discordantEdges.card : ℝ)) / (N : ℝ))
+  have htel : (∑ n : Fin L,
+      (stateMeanSpin (ω n.succ) * statePhiVec (ω n.succ) i -
+        stateMeanSpin (ω n.castSucc) * statePhiVec (ω n.castSucc) i))
+      = stateMeanSpin (ω (Fin.last L)) * statePhiVec (ω (Fin.last L)) i -
+        stateMeanSpin (ω 0) * statePhiVec (ω 0) i := by
+    have := sum_sub_succ_castSucc L
+      (fun k : Fin (L + 1) => stateMeanSpin (ω k) * statePhiVec (ω k) i)
+    simpa using this
+  have hterm : ∀ n : Fin L, incMuPhi q i (ω n.castSucc) (ω n.succ) =
+      scalarMatrix
+        ((stateMeanSpin (ω n.succ) * statePhiVec (ω n.succ) i -
+            stateMeanSpin (ω n.castSucc) * statePhiVec (ω n.castSucc) i) + D n) := by
+    intro n
+    simp only [incMuPhi, D]
+    ring
+  calc ∑ n : Fin L, incMuPhi q i (ω n.castSucc) (ω n.succ)
+      = ∑ n : Fin L, scalarMatrix
+          ((stateMeanSpin (ω n.succ) * statePhiVec (ω n.succ) i -
+              stateMeanSpin (ω n.castSucc) * statePhiVec (ω n.castSucc) i) + D n) :=
+        Finset.sum_congr rfl (fun n _ => hterm n)
+    _ = scalarMatrix (∑ n : Fin L,
+          ((stateMeanSpin (ω n.succ) * statePhiVec (ω n.succ) i -
+              stateMeanSpin (ω n.castSucc) * statePhiVec (ω n.castSucc) i) + D n)) :=
+        sum_scalarMatrix _
+    _ = scalarMatrix
+        (stateMeanSpin (ω (Fin.last L)) * statePhiVec (ω (Fin.last L)) i -
+          stateMeanSpin (ω 0) * statePhiVec (ω 0) i +
+          ∑ n : Fin L, D n) := by
+        rw [Finset.sum_add_distrib, htel]
+    _ = _ := rfl
+
+/-- The row-Z increment telescopes to the endpoint difference plus the drift. -/
+theorem sum_incRowZ_eq {N : ℕ} (q : ℝ) (L : ℕ) (a : Fin N → ℝ) (v : Fin N)
+    (ω : Fin (L + 1) → State N) :
+    ∑ n : Fin L, incRowZ q a v (ω n.castSucc) (ω n.succ) =
+      scalarMatrix
+        (rowZ a v (ω (Fin.last L)) - rowZ a v (ω 0) +
+          ∑ n : Fin L,
+            ((q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) *
+                (spinVec (ω n.castSucc) v *
+                    (∑ i, a i *
+                      (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *ᵥ
+                        statePhiVec (ω n.castSucc)) i) +
+                  (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *ᵥ
+                    statePhiVec (ω n.castSucc)) v *
+                    (∑ i, a i * statePhiVec (ω n.castSucc) i)) -
+              ((2 * q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+                discDeg (ω n.castSucc) v *
+                (a v - (1 / (N : ℝ)) * ∑ i, a i))) := by
+  let D : Fin L → ℝ := fun n =>
+    (q / (2 * ((ω n.castSucc).discordantEdges.card : ℝ))) *
+        (spinVec (ω n.castSucc) v *
+            (∑ i, a i *
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *ᵥ
+                statePhiVec (ω n.castSucc)) i) +
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix (ω n.castSucc)) *ᵥ
+            statePhiVec (ω n.castSucc)) v *
+            (∑ i, a i * statePhiVec (ω n.castSucc) i)) -
+      ((2 * q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+        discDeg (ω n.castSucc) v * (a v - (1 / (N : ℝ)) * ∑ i, a i)
+  have htel : (∑ n : Fin L, (rowZ a v (ω n.succ) - rowZ a v (ω n.castSucc)))
+      = rowZ a v (ω (Fin.last L)) - rowZ a v (ω 0) := by
+    have := sum_sub_succ_castSucc L (fun k : Fin (L + 1) => rowZ a v (ω k))
+    simpa using this
+  have hterm : ∀ n : Fin L, incRowZ q a v (ω n.castSucc) (ω n.succ) =
+      scalarMatrix ((rowZ a v (ω n.succ) - rowZ a v (ω n.castSucc)) + D n) := by
+    intro n
+    simp only [incRowZ, D]
+    ring
+  calc ∑ n : Fin L, incRowZ q a v (ω n.castSucc) (ω n.succ)
+      = ∑ n : Fin L, scalarMatrix ((rowZ a v (ω n.succ) - rowZ a v (ω n.castSucc)) + D n) :=
+        Finset.sum_congr rfl (fun n _ => hterm n)
+    _ = scalarMatrix (∑ n : Fin L,
+          ((rowZ a v (ω n.succ) - rowZ a v (ω n.castSucc)) + D n)) :=
+        sum_scalarMatrix _
+    _ = scalarMatrix (rowZ a v (ω (Fin.last L)) - rowZ a v (ω 0) + ∑ n : Fin L, D n) := by
+        rw [Finset.sum_add_distrib, htel]
+    _ = _ := rfl
+
+/-- The spectral norm of a scalar matrix is exactly the absolute value of its entry. -/
+theorem norm_scalarMatrix (x : ℝ) : ‖scalarMatrix x‖ = |x| := by
+  have h : scalarMatrix x = x • (1 : Matrix (Fin 1) (Fin 1) ℝ) := by
+    ext i j
+    fin_cases i
+    fin_cases j
+    simp [scalarMatrix]
+  rw [h, norm_smul, Real.norm_eq_abs, norm_one, mul_one]
+
+/-- The deterministic drift control: the cumulative discordant-edge drift is bounded in
+operator norm, and the cumulative degree drift is bounded uniformly in the vertex. -/
+@[expose] def EpochDriftControl {N : ℕ} (q : ℝ) (L : ℕ) (ΔA Δd : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  ‖∑ n : Fin L,
+      ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+        (discAdjMatrix (ω n.castSucc) -
+          (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+            onesMatrix N)‖ ≤ ΔA ∧
+    ∀ v : Fin N,
+      |∑ n : Fin L,
+        ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+          (discRowSum (ω n.castSucc) v -
+            ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+              ((N : ℝ) - 1))| ≤ Δd
+
+/-- **The epoch teleology from the `A` and `D` martingale bounds and the drift control.**
+If the cumulative centered-adjacency sum is below `tA`, the degree sum below `tD`, and the
+drift sums are bounded by `ΔA`, `Δd`, then the endpoint is `EpochConcGood` with tolerances
+`tA + ΔA` and `tD + Δd`. -/
+theorem epochConcGood_of_incA_incDegH {N : ℕ} (q : ℝ) (L : ℕ)
+    (ω : Fin (L + 1) → State N) (s0 : State N) {δA δd tA tD ΔA Δd : ℝ}
+    (hstart : ω 0 = s0)
+    (hA : ¬ (tA ≤ ‖∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ)‖))
+    (hD : ∀ v : Fin N,
+      ¬ (tD ≤ ‖∑ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ)‖))
+    (hdrift : EpochDriftControl q L ΔA Δd ω)
+    (hδA : tA + ΔA ≤ δA) (hδd : tD + Δd ≤ δd) :
+    EpochConcGood δA δd s0 (ω (Fin.last L)) := by
+  have hstartA : adjMatrix (ω 0) = adjMatrix s0 := by rw [hstart]
+  have hstartP : edgeDensity N (ω 0) = edgeDensity N s0 := by rw [hstart]
+  constructor
+  · have htel := sum_incA_eq q L ω
+    have hrepr : (adjMatrix (ω (Fin.last L)) -
+          edgeDensity N (ω (Fin.last L)) • onesMatrix N) -
+          (adjMatrix (ω 0) - edgeDensity N (ω 0) • onesMatrix N) =
+        (∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ)) -
+          (∑ n : Fin L,
+            ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+              (discAdjMatrix (ω n.castSucc) -
+                (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                  onesMatrix N)) := by
+      rw [htel]
+      module
+    have hnorm : ‖(adjMatrix (ω (Fin.last L)) -
+          edgeDensity N (ω (Fin.last L)) • onesMatrix N) -
+          (adjMatrix (ω 0) - edgeDensity N (ω 0) • onesMatrix N)‖ ≤ tA + ΔA := by
+      rw [hrepr]
+      calc ‖(∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ)) -
+            (∑ n : Fin L,
+              ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+                (discAdjMatrix (ω n.castSucc) -
+                  (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                    onesMatrix N))‖
+          ≤ ‖∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ)‖ +
+            ‖∑ n : Fin L,
+              ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+                (discAdjMatrix (ω n.castSucc) -
+                  (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                    onesMatrix N)‖ := norm_sub_le _ _
+        _ ≤ tA + ΔA := by
+            have hlt : ‖∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ)‖ < tA := not_le.mp hA
+            linarith [hdrift.1]
+    have hgoal : (adjMatrix (ω (Fin.last L)) - adjMatrix s0 -
+        (edgeDensity N (ω (Fin.last L)) - edgeDensity N s0) • onesMatrix N) =
+        (adjMatrix (ω (Fin.last L)) - edgeDensity N (ω (Fin.last L)) • onesMatrix N) -
+          (adjMatrix (ω 0) - edgeDensity N (ω 0) • onesMatrix N) := by
+      rw [hstartA, hstartP]
+      module
+    change ‖adjMatrix (ω (Fin.last L)) - adjMatrix s0 -
+        (edgeDensity N (ω (Fin.last L)) - edgeDensity N s0) • onesMatrix N‖ ≤ δA
+    rw [hgoal]
+    exact hnorm.trans hδA
+  · intro v
+    have htel := sum_incDegH_eq q L v ω
+    -- compare the telescoped scalar with the endpoint degree expression
+    have hx : (∑ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ)) 0 0 =
+        (((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) - ((ω 0).toSimpleGraph.degree v : ℝ) -
+          ((N : ℝ) - 1) * (edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0))) +
+        (∑ n : Fin L,
+          ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+            (discRowSum (ω n.castSucc) v -
+              ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                ((N : ℝ) - 1))) := by
+      rw [htel]
+      simp [scalarMatrix]
+    have hnorm : |(∑ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ)) 0 0| < tD := by
+      have hlt : ‖∑ n : Fin L, incDegH q v (ω n.castSucc) (ω n.succ)‖ < tD := not_le.mp (hD v)
+      rw [htel, norm_scalarMatrix] at hlt
+      rw [htel]
+      simpa [scalarMatrix] using hlt
+    -- combine
+    have hcomb : |((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) -
+        ((ω 0).toSimpleGraph.degree v : ℝ) -
+        ((N : ℝ) - 1) * (edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0))| ≤ tD + Δd := by
+      let X := ((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) -
+        ((ω 0).toSimpleGraph.degree v : ℝ) -
+        ((N : ℝ) - 1) * (edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0))
+      let Y := ∑ n : Fin L,
+        ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+          (discRowSum (ω n.castSucc) v -
+            ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1))
+      have hlt : |X + Y| < tD := by
+        rw [hx] at hnorm
+        exact hnorm
+      have htri : |X| ≤ |X + Y| + |Y| := by
+        have h : X = (X + Y) - Y := by ring
+        calc |X| = |(X + Y) - Y| := by
+              conv_lhs => rw [h]
+          _ ≤ |X + Y| + |Y| := abs_sub (X + Y) Y
+      linarith [htri, le_of_lt hlt, hdrift.2 v]
+    have hfinal : |((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) -
+        (s0.toSimpleGraph.degree v : ℝ) - (edgeDensity N (ω (Fin.last L)) - edgeDensity N s0) *
+          ((N : ℝ) - 1)| ≤ δd := by
+      have hrewrite : ((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) -
+          (s0.toSimpleGraph.degree v : ℝ) - (edgeDensity N (ω (Fin.last L)) - edgeDensity N s0) *
+            ((N : ℝ) - 1) =
+          ((ω (Fin.last L)).toSimpleGraph.degree v : ℝ) - ((ω 0).toSimpleGraph.degree v : ℝ) -
+            ((N : ℝ) - 1) * (edgeDensity N (ω (Fin.last L)) - edgeDensity N (ω 0)) := by
+        rw [hstart]
+        ring_nf
+      rw [hrewrite]
+      exact hcomb.trans hδd
+    exact hfinal
+
 end EJP.P25_EJP1465
 
