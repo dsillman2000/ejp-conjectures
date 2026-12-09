@@ -184,4 +184,130 @@ theorem discCard_lower_of_goodGraph {N : ℕ} {γ γt : ℝ} {s : State N}
   have hE' : (s.edges.card : ℝ) = p * (Nat.choose N 2 : ℝ) := hE
   linarith
 
+/-- The spin sum is `2|Z| - N`. -/
+theorem sum_spinVec_eq (s : State N) :
+    (∑ i : Fin N, spinVec s i) = 2 * (s.zCount : ℝ) - (N : ℝ) := by
+  have hterm : ∀ i : Fin N, spinVec s i = 2 * (if i ∈ s.ones then (1 : ℝ) else 0) - 1 := by
+    intro i
+    unfold spinVec
+    by_cases hi : i ∈ s.ones
+    · simp [hi]
+      norm_num
+    · simp [hi]
+  simp_rw [hterm]
+  rw [Finset.sum_sub_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
+    Fintype.card_fin, nsmul_eq_mul]
+  have h2 : (∑ i : Fin N, (if i ∈ s.ones then (1 : ℝ) else 0)) = (s.ones.card : ℝ) := by
+    rw [← Finset.sum_filter]
+    simp
+  rw [h2]
+  simp [State.zCount]
+
+/-- The mean spin is `2 zCount / N - 1`. -/
+theorem stateMeanSpin_eq_zCount (s : State N) (hN : 0 < N) :
+    stateMeanSpin s = 2 * (s.zCount : ℝ) / (N : ℝ) - 1 := by
+  have hNne : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
+  unfold stateMeanSpin EJP.P25_EJP1465.SpinProduct.meanSpin
+  rw [sum_spinVec_eq s]
+  field_simp
+
+/-- Outside the near-boundary region the mean spin is at most `1 - 2η` in absolute value. -/
+theorem abs_stateMeanSpin_le_of_not_nearBoundary {N : ℕ} {η : ℝ} {s : State N}
+    (hη : ¬ NearBoundary N η s) (_hη0 : 0 ≤ η) (hN : 0 < N) :
+    |stateMeanSpin s| ≤ 1 - 2 * η := by
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  have hzle : s.ones.card ≤ N := by
+    simpa using Finset.card_le_univ s.ones
+  have hzmin : η * (N : ℝ) < (s.zMin : ℝ) := not_le.mp hη
+  have hzcast : (s.zMin : ℝ) = min (s.ones.card : ℝ) ((N : ℝ) - (s.ones.card : ℝ)) := by
+    unfold State.zMin
+    rw [Nat.cast_min, Nat.cast_sub hzle]
+  have hz1 : η * (N : ℝ) < (s.ones.card : ℝ) := by
+    rw [hzcast] at hzmin
+    exact lt_of_lt_of_le hzmin (min_le_left _ _)
+  have hz2 : η * (N : ℝ) < (N : ℝ) - (s.ones.card : ℝ) := by
+    rw [hzcast] at hzmin
+    exact lt_of_lt_of_le hzmin (min_le_right _ _)
+  have he1 : 2 * (s.zCount : ℝ) / (N : ℝ) = 2 * ((s.ones.card : ℝ) / (N : ℝ)) := by
+    simp [State.zCount]
+    ring
+  have h1 : η < (s.ones.card : ℝ) / (N : ℝ) := by
+    rw [lt_div_iff₀ hNpos]; linarith
+  have h2 : (s.ones.card : ℝ) / (N : ℝ) < 1 - η := by
+    rw [div_lt_iff₀ hNpos]; linarith
+  rw [stateMeanSpin_eq_zCount s hN, he1, abs_le]
+  constructor <;> linarith
+
+/-- **Structural lower bound.** Outside the near-boundary region and with a small
+good-graph constant, the discordant edge count is `Ω(pN²)`. -/
+theorem discCard_ge_of_goodGraph_not_nearBoundary {N : ℕ} {γ γt η : ℝ} {s : State N}
+    (hg : GoodGraph N γ γt s) (hη : ¬ NearBoundary N η s) (hη0 : 0 ≤ η)
+    (hγ0 : 0 ≤ γ) (hγ : γ ≤ η * (1 - η))
+    (hN : 2 ≤ N) (hNbig : 1 / (η * (1 - η)) ≤ (N : ℝ)) :
+    (s.discordantEdges.card : ℝ) ≥
+      edgeDensity N s * (N : ℝ) ^ 2 * η * (1 - η) / 4 := by
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hcard0 : (0 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by positivity
+  rcases eq_or_lt_of_le hη0 with hηeq | hηlt
+  · subst hηeq
+    have hrhs : edgeDensity N s * (N : ℝ) ^ 2 * 0 * (1 - 0) / 4 = 0 := by ring
+    rw [hrhs]
+    exact hcard0
+  · have hN1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+    have hz : (s.zMin : ℝ) > η * (N : ℝ) := not_le.mp hη
+    have hzle : (s.zMin : ℝ) ≤ (N : ℝ) / 2 := by
+      have h1 : s.ones.card ≤ N := by simpa using Finset.card_le_univ s.ones
+      have hcast : (s.zMin : ℝ) =
+          min (s.ones.card : ℝ) ((N : ℝ) - (s.ones.card : ℝ)) := by
+        unfold State.zMin
+        rw [Nat.cast_min, Nat.cast_sub h1]
+      rw [hcast]
+      rcases le_total (s.ones.card : ℝ) ((N : ℝ) - (s.ones.card : ℝ)) with hc | hc
+      · rw [min_eq_left hc]
+        nlinarith
+      · rw [min_eq_right hc]
+        nlinarith
+    have heta : η < 1 / 2 := by nlinarith
+    have hη1 : (0 : ℝ) < η * (1 - η) := by
+      have h2 : (0 : ℝ) < 1 - η := by linarith
+      positivity
+    have hμ := abs_stateMeanSpin_le_of_not_nearBoundary hη hη0 (by omega : 0 < N)
+    have hμ2 : (stateMeanSpin s) ^ 2 ≤ (1 - 2 * η) ^ 2 := by
+      nlinarith [abs_nonneg (stateMeanSpin s), sq_abs (stateMeanSpin s), hμ]
+    have hlow := discCard_lower_of_goodGraph (γ := γ) (γt := γt) hg hγ0
+    have hCeq : edgeDensity N s * (Nat.choose N 2 : ℝ) =
+        edgeDensity N s * (N : ℝ) * ((N : ℝ) - 1) / 2 := by
+      rw [Nat.cast_choose_two]
+      ring
+    have hNinv : 1 / (N : ℝ) ≤ η * (1 - η) := by
+      rw [div_le_iff₀ hNpos]
+      have h2 := (div_le_iff₀ hη1).mp hNbig
+      nlinarith
+    have hp0 : 0 ≤ edgeDensity N s := by
+      unfold edgeDensity
+      refine div_nonneg (Nat.cast_nonneg _) ?_
+      have hpos : 0 < Nat.choose N 2 := Nat.choose_pos (by omega : 2 ≤ N)
+      exact_mod_cast hpos.le
+    have hNeta : 1 ≤ (N : ℝ) * (η * (1 - η)) := by
+      have h2 := (div_le_iff₀ hη1).mp hNbig
+      nlinarith
+    have hmidN : ((N : ℝ) - 1) - (N : ℝ) * (stateMeanSpin s) ^ 2 ≥
+        2 * ((N : ℝ) * (η * (1 - η))) := by
+      nlinarith [hNeta, hμ2]
+    have hkey : edgeDensity N s * (Nat.choose N 2 : ℝ) -
+        edgeDensity N s * (N : ℝ) ^ 2 * (stateMeanSpin s) ^ 2 / 2 ≥
+        edgeDensity N s * (N : ℝ) ^ 2 * η * (1 - η) := by
+      rw [hCeq]
+      have hfac : (0 : ℝ) ≤ edgeDensity N s * (N : ℝ) / 2 :=
+        div_nonneg (mul_nonneg hp0 hNpos.le) (by norm_num)
+      have hprod := mul_le_mul_of_nonneg_left hmidN hfac
+      nlinarith [hprod]
+    have hγterm : γ * edgeDensity N s * (N : ℝ) ^ 2 / 2 ≤
+        edgeDensity N s * (N : ℝ) ^ 2 * η * (1 - η) / 2 := by
+      have hfac : (0 : ℝ) ≤ edgeDensity N s * (N : ℝ) ^ 2 / 2 :=
+        div_nonneg (mul_nonneg hp0 (sq_nonneg _)) (by norm_num)
+      have hprod := mul_le_mul_of_nonneg_left hγ hfac
+      nlinarith [hprod]
+    nlinarith [hlow, hkey, hγterm]
+
 end EJP.P25_EJP1465

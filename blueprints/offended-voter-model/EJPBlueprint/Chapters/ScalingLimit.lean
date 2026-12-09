@@ -1181,4 +1181,24 @@ good-graph deviation. This is the input for the sharp variance `V = O(Δp·N)`.
 *Proved (structural lower bound).* The discordant edge count satisfies `2|D| ≥ pC − pN²μ²/2 − γpN²/2`: the quadratic form splits into the density term and the good-graph deviation.
 :::
 
+The near-boundary bridge closes the structural chain: the mean spin is an explicit
+function of the opinion count, `|μ| ≤ 1 − 2η` outside the near-boundary region, and the
+discordant edge count is `Ω(pN²)` on a good graph with small `γ`.
+
+:::theorem "ovmodel_sum_spinVec_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_spinVec_eq")
+*Proved.* The spin sum is `2|Z| − N`.
+:::
+
+:::theorem "ovmodel_stateMeanSpin_eq_zCount" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stateMeanSpin_eq_zCount") (uses := "ovmodel_sum_spinVec_eq")
+*Proved.* The mean spin is `2 zCount / N − 1`.
+:::
+
+:::theorem "ovmodel_abs_stateMeanSpin_le_of_not_nearBoundary" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_stateMeanSpin_le_of_not_nearBoundary") (uses := "ovmodel_stateMeanSpin_eq_zCount, ovmodel_NearBoundaryRegular")
+*Proved (near-boundary bridge).* Outside the near-boundary region the mean spin satisfies `|μ| ≤ 1 − 2η`. The proof rewrites the spin sum and uses `zMin > ηN`.
+:::
+
+:::theorem "ovmodel_discCard_ge_of_goodGraph_not_nearBoundary" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discCard_ge_of_goodGraph_not_nearBoundary") (uses := "ovmodel_discCard_lower_of_goodGraph, ovmodel_abs_stateMeanSpin_le_of_not_nearBoundary")
+*Proved (structural `Ω(pN²)` bound).* On a good graph with `γ ≤ η(1−η)` and `N ≥ 1/(η(1−η))`, outside the near-boundary region the discordant edge count is at least `pN²η(1−η)/4`. This is the structural input for the sharp predictable quadratic variation.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
