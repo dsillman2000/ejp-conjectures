@@ -628,4 +628,69 @@ theorem massOf_pathPMF_not_reachable_eq_zero {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q)
   rw [hp]
   simp
 
+/-! ## Exact telescoping of the increments -/
+
+/-- The finite telescope: consecutive differences over `Fin L` sum to the endpoint
+difference. -/
+theorem sum_sub_succ_castSucc {G : Type*} [AddCommGroup G] (L : ℕ)
+    (f : Fin (L + 1) → G) :
+    ∑ n : Fin L, (f n.succ - f n.castSucc) = f (Fin.last L) - f 0 := by
+  rw [Finset.sum_sub_distrib]
+  have h1 : (∑ n : Fin L, f n.succ) = (∑ i : Fin (L + 1), f i) - f 0 := by
+    rw [Fin.sum_univ_succ f]
+    abel
+  have h2 : (∑ n : Fin L, f n.castSucc) = (∑ i : Fin (L + 1), f i) - f (Fin.last L) := by
+    rw [Fin.sum_univ_castSucc f]
+    abel
+  rw [h1, h2]
+  abel
+
+/-- The centered-adjacency increment telescopes to the endpoint perturbation plus the
+discordant-edge drift. -/
+theorem sum_incA_eq {N : ℕ} (q : ℝ) (L : ℕ) (ω : Fin (L + 1) → State N) :
+    ∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ) =
+      ((adjMatrix (ω (Fin.last L)) - edgeDensity N (ω (Fin.last L)) • onesMatrix N) -
+        (adjMatrix (ω 0) - edgeDensity N (ω 0) • onesMatrix N)) +
+      ∑ n : Fin L,
+        ((1 - q) / ((ω (Fin.castSucc n)).discordantEdges.card : ℝ)) •
+          (discAdjMatrix (ω (Fin.castSucc n)) -
+            (((ω (Fin.castSucc n)).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+              onesMatrix N) := by
+  have hterm : ∀ n : Fin L, incA q (ω n.castSucc) (ω n.succ) =
+      ((adjMatrix (ω n.succ) - edgeDensity N (ω n.succ) • onesMatrix N) -
+        (adjMatrix (ω n.castSucc) - edgeDensity N (ω n.castSucc) • onesMatrix N)) +
+      ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+        (discAdjMatrix (ω n.castSucc) -
+          (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+            onesMatrix N) := by
+    intro n
+    simp only [incA]
+    module
+  calc ∑ n : Fin L, incA q (ω n.castSucc) (ω n.succ)
+      = ∑ n : Fin L,
+          (((adjMatrix (ω n.succ) - edgeDensity N (ω n.succ) • onesMatrix N) -
+            (adjMatrix (ω n.castSucc) - edgeDensity N (ω n.castSucc) • onesMatrix N)) +
+          ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+            (discAdjMatrix (ω n.castSucc) -
+              (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                onesMatrix N)) := by
+        exact Finset.sum_congr rfl (fun n _ => hterm n)
+    _ = (∑ n : Fin L,
+          ((adjMatrix (ω n.succ) - edgeDensity N (ω n.succ) • onesMatrix N) -
+            (adjMatrix (ω n.castSucc) - edgeDensity N (ω n.castSucc) • onesMatrix N))) +
+        ∑ n : Fin L,
+          ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+            (discAdjMatrix (ω n.castSucc) -
+              (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                onesMatrix N) := Finset.sum_add_distrib
+    _ = _ := by
+        let F : Fin (L + 1) → Matrix (Fin N) (Fin N) ℝ :=
+          fun k => adjMatrix (ω k) - edgeDensity N (ω k) • onesMatrix N
+        have hfun : (∑ n : Fin L,
+            (adjMatrix (ω n.succ) - edgeDensity N (ω n.succ) • onesMatrix N -
+              (adjMatrix (ω n.castSucc) - edgeDensity N (ω n.castSucc) • onesMatrix N)))
+            = ∑ n : Fin L, (F n.succ - F n.castSucc) := rfl
+        rw [hfun, sum_sub_succ_castSucc]
+
 end EJP.P25_EJP1465
+

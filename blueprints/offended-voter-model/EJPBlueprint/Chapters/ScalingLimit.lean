@@ -905,4 +905,16 @@ The edge-drop budget: the endpoint has dropped at most `L` edges relative to the
 *Proved.* Paths that violate the edge-drop budget have zero mass. This is what lets the epoch step restrict the Gronwall hypothesis to reachable endpoints without changing the mass bound.
 :::
 
+The exact telescoping of the increments is now formalized: consecutive differences over
+a finite path sum to the endpoint difference, and the centered-adjacency increment
+telescopes to the endpoint perturbation plus the discordant-edge drift.
+
+:::theorem "ovmodel_sum_sub_succ_castSucc" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_sub_succ_castSucc")
+*Proved (finite telescope).* The sum of consecutive differences over a finite path is the endpoint difference.
+:::
+
+:::theorem "ovmodel_sum_incA_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_incA_eq") (uses := "ovmodel_sum_sub_succ_castSucc, ovmodel_incA")
+*Proved (exact telescoping).* The cumulative centered-adjacency increment equals the endpoint perturbation plus the cumulative discordant-edge drift. This is the deterministic half of the epoch teleology.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
