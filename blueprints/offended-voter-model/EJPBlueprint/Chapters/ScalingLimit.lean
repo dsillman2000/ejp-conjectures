@@ -18,6 +18,7 @@ import EJP.P25_EJP1465.EpochIncrements
 import EJP.P25_EJP1465.EpochFreedman
 import EJP.P25_EJP1465.EpochJumpBounds
 import EJP.P25_EJP1465.EpochStopped
+import EJP.P25_EJP1465.EpochSharp
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
 import EJP.P25_EJP1465.EpochStep
@@ -1117,8 +1118,45 @@ operator norm and by `N+1` per vertex, so the cumulative drift is at most `4L` a
 *Proved.* The gated drift control holds for every `N`, with the degenerate `N ≤ 1` case handled by absorption.
 :::
 
+:::theorem "ovmodel_hTele_of_stopped_incA_incDegH_good" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.hTele_of_stopped_incA_incDegH_good") (uses := "ovmodel_hTele_of_stopped_incA_incDegH, ovmodel_GoodGraph, ovmodel_bootstrapStop")
+*Proved (`hTele`, explicit hypotheses).* The same supported implication, with the good-start and `¬ bootstrapStop` hypotheses carried explicitly so the bootstrap composition can supply them.
+:::
+
 :::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman_noDrift" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman_noDrift") (uses := "ovmodel_epochConcGoodMassBound_of_five_freedman_support, ovmodel_stoppedEpochDriftControl_all")
 *Proved (end-to-end, no drift hypothesis).* The five bad-set mass bounds and the threshold inequalities give `EpochConcGoodMassBound`; the stopped drift control is discharged with constants `4L` and `(N+1)L`.
+:::
+
+The one-step difference bounds sharpen the two smoke-test jumps to `O(1)`: the degree
+increment jumps by at most `4` and the centered-adjacency increment by at most `8` (the
+paper's `R = 1` and `R = 2` after normalization). This is the first step toward a
+quantitatively non-vacuous Freedman tail.
+
+:::theorem "ovmodel_discRowSum_le_discCard" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discRowSum_le_discCard")
+*Proved.* The discordant row sum is at most the number of discordant edges (an injection into the discordant edge set).
+:::
+
+:::theorem "ovmodel_abs_degree_sub_le_one" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_degree_sub_le_one") (uses := "ovmodel_stepPMF_support")
+*Proved.* Along one supported voter step the degree changes by at most one.
+:::
+
+:::theorem "ovmodel_norm_adjMatrix_sub_le_two" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_adjMatrix_sub_le_two") (uses := "ovmodel_stepPMF_support, ovmodel_l2_opNorm_le_sum_abs")
+*Proved.* Along one supported voter step the adjacency matrix changes by at most two in operator norm.
+:::
+
+:::theorem "ovmodel_norm_incDegH_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incDegH_le_sharp") (uses := "ovmodel_abs_degree_sub_le_one, ovmodel_abs_edgeDensity_sub_le, ovmodel_discRowSum_le_discCard")
+*Proved (sharp jump).* The degree increment jumps by at most `4` on a supported step.
+:::
+
+:::theorem "ovmodel_norm_incA_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incA_le_sharp") (uses := "ovmodel_norm_adjMatrix_sub_le_two, ovmodel_abs_edgeDensity_sub_le, ovmodel_norm_gatedDriftA_step_le")
+*Proved (sharp jump).* The centered-adjacency increment jumps by at most `8` on a supported step.
+:::
+
+:::theorem "ovmodel_mass_eventDegH_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventDegH_le_sharp") (uses := "ovmodel_norm_incDegH_le_sharp, ovmodel_mass_eventDegH_le")
+*Proved.* The Freedman tail for the degree increment with `R = 4`.
+:::
+
+:::theorem "ovmodel_mass_eventA_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventA_le_sharp") (uses := "ovmodel_norm_incA_le_sharp, ovmodel_mass_eventA_le")
+*Proved.* The Freedman tail for the centered-adjacency increment with `R = 8`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

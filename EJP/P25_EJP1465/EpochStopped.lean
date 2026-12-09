@@ -731,4 +731,24 @@ theorem epochConcGoodMassBound_of_five_freedman_noDrift
     hA hD hP hM hR
     (fun k N s0 ω _ => stoppedEpochDriftControl_all q hq0 hq1 (L N) ω) hδA hδd
 
+/-- **`hTele` with the good-start and non-stopped hypotheses carried explicitly.** The
+good-start and `¬ bootstrapStop` facts are the ones supplied by the bootstrap composition;
+the teleology itself only uses the support, the start equality and the gated drift control. -/
+theorem hTele_of_stopped_incA_incDegH_good {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {ε η γ γt : ℝ} (L : ℕ) (ω : Fin (L + 1) → State N) (s0 : State N)
+    {δA δd tA tD ΔA Δd : ℝ} {γs γts : ℕ → ℝ}
+    (_hgood : GoodGraph N (γs 0) (γts 0) s0)
+    (_hstop : ¬ bootstrapStop q ε η γ γt N s0)
+    (hstart : ω 0 = s0)
+    (hsupp : ω ∈ (EJP.Lib.Probability.pathPMF
+      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0).support)
+    (hdrift : StoppedEpochDriftControl (ε := ε) (η := η) (γ := γ) (γt := γt) q L ΔA Δd ω)
+    (hδA : tA + ΔA ≤ δA) (hδd : tD + Δd ≤ δd)
+    (bP bM bR : (Fin (L + 1) → State N) → Prop) :
+    EpochMartingaleGood
+      (bAOf q ε η γ γt L (fun _ => tA) N)
+      (bDOfAll q ε η γ γt L (fun _ => tD) N) bP bM bR ω →
+    EpochConcGood δA δd s0 (ω (Fin.last L)) :=
+  hTele_of_stopped_incA_incDegH q hq0 hq1 L ω s0 hstart hsupp hdrift hδA hδd bP bM bR
+
 end EJP.P25_EJP1465
