@@ -12,6 +12,7 @@ import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
 import EJP.P25_EJP1465.EpochBootstrap
+import EJP.P25_EJP1465.SpinDrift
 import EJP.P25_EJP1465.EpochCut
 import EJP.P25_EJP1465.EpochInduction
 import EJP.Lib.Probability.StoppedKernel
@@ -483,6 +484,14 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 
 :::theorem "ovmodel_massOf_stopped_compl_le_binom_lower_tail" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_stopped_compl_le_binom_lower_tail") (uses := "ovmodel_iterateKernel_stopped_le_of_not_mem, ovmodel_coupledChain_notAbsorbed_delLt_le")
 **Proved (tail bridge).** The stopped-kernel mass outside the stopping region is at most the binomial lower tail below $`(1-\varepsilon)\binom N2`$. The proof composes pointwise dominance with the coupled-chain marginal: a non-stopped state is not absorbed and not sparse, so edge-plus-deletion conservation forces the deletion count below $`(1-\varepsilon)\binom N2`$, and the truncated unabsorbed mass is binomial-dominated.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_edges_card" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_edges_card")
+**Proved (one-step drift).** The expected change of the surviving edge count in one voter step is $`-(1-q)`$. This is the first unconditional finite-sum input to the Part B epoch estimate.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_adjMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_adjMatrix") (uses := "ovmodel_expect_stepPMF_edges_card")
+**Proved (adjacency drift).** The entrywise expected one-step change of the adjacency matrix is $`-((1-q)/|D|)\,\mathrm{discAdjMatrix}(s)`, where $`D` is the discordant edge set. This is the matrix drift (1.1) consumed by the operator-norm epoch estimate.
 :::
 
 :::theorem "ovmodel_chain_dense_le_uniform_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_uniform_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_stopped_bad_mono, ovmodel_massOf_stopped_add_le, ovmodel_massOf_bad_le_epochs, ovmodel_massOf_stopped_compl_le_binom_lower_tail")
