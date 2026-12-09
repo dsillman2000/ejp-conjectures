@@ -19,6 +19,7 @@ import EJP.P25_EJP1465.EpochFreedman
 import EJP.P25_EJP1465.EpochJumpBounds
 import EJP.P25_EJP1465.EpochStopped
 import EJP.P25_EJP1465.EpochSharp
+import EJP.P25_EJP1465.EpochVariation
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1199,6 +1200,24 @@ discordant edge count is `Ω(pN²)` on a good graph with small `γ`.
 
 :::theorem "ovmodel_discCard_ge_of_goodGraph_not_nearBoundary" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discCard_ge_of_goodGraph_not_nearBoundary") (uses := "ovmodel_discCard_lower_of_goodGraph, ovmodel_abs_stateMeanSpin_le_of_not_nearBoundary")
 *Proved (structural `Ω(pN²)` bound).* On a good graph with `γ ≤ η(1−η)` and `N ≥ 1/(η(1−η))`, outside the near-boundary region the discordant edge count is at least `pN²η(1−η)/4`. This is the structural input for the sharp predictable quadratic variation.
+:::
+
+The Freedman interface is now parameterized by an explicit predictable quadratic
+variation, and the state-dependent variation bound is proved: if the conditional second
+moment at a state is at most `b s` in operator norm, the cumulative variation along a path
+is at most the sum of `b` over the visited states. This is the interface for the sharp
+`V = O(Δp·N)`.
+
+:::theorem "ovmodel_norm_expectMatrix_mul_self_le_of_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_expectMatrix_mul_self_le_of_bound")
+*Proved.* If the squared increment is bounded by `b s` on the support, the conditional second moment at `s` has operator norm at most `b s`.
+:::
+
+:::theorem "ovmodel_norm_sum_expectMatrix_mul_self_le_of_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_expectMatrix_mul_self_le_of_bound") (uses := "ovmodel_norm_expectMatrix_mul_self_le_of_bound")
+*Proved (state-dependent variation).* The cumulative conditional second moment along a path is bounded by the sum of the per-state bounds.
+:::
+
+:::theorem "ovmodel_mass_freedman_stopped_tail_le_var" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_freedman_stopped_tail_le_var") (uses := "ovmodel_mass_freedman_stopped_tail_le")
+*Proved (Freedman with explicit `V`).* The stopped Freedman tail with the predictable quadratic variation supplied by the caller, instead of derived from the jump bound.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
