@@ -13,6 +13,9 @@ import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
 import EJP.P25_EJP1465.EpochBootstrap
 import EJP.P25_EJP1465.SpinDrift
+import EJP.P25_EJP1465.EpochNorms
+import EJP.P25_EJP1465.EpochIncrements
+import EJP.P25_EJP1465.EpochFreedman
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
 import EJP.P25_EJP1465.EpochStep
@@ -706,6 +709,95 @@ path space instead of a support-restricted subtype.
 *Proved (finite union bound).* For a `PMF` on a finite type and two finite sets,
 $`\mathrm{mass}(s \cup t) \le \mathrm{mass}(s) + \mathrm{mass}(t)`$. This is the generic
 real-valued union bound used by the five-event concentration layer.
+:::
+
+The drift layer is now packaged as five Markov-step increments and fed to the discrete
+Freedman interface. Each increment is the one-step change of an epoch observable minus its
+exact conditional mean, so the cumulative sum is a martingale increment. The predictable
+quadratic variation is derived from the jump size alone.
+
+:::theorem "ovmodel_l2_opNorm_le_sum_abs" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_le_sum_abs")
+*Proved.* The spectral norm of a real square matrix is at most its entrywise absolute sum.
+:::
+
+:::theorem "ovmodel_l2_opNorm_discAdjMatrix_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_discAdjMatrix_le") (uses := "ovmodel_l2_opNorm_le_sum_abs")
+*Proved.* The spectral norm of the discordant adjacency matrix is at most twice the number of discordant edges.
+:::
+
+:::definition "ovmodel_incA" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incA")
+The centered-adjacency martingale increment: the one-step adjacency change minus its exact conditional mean.
+:::
+
+:::theorem "ovmodel_expectMatrix_incA" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_incA") (uses := "ovmodel_incA")
+*Proved.* The centered-adjacency increment has zero conditional mean.
+:::
+
+:::definition "ovmodel_incDegH" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incDegH")
+The drift-subtracted degree increment, a scalar matrix.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_degree" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_degree")
+*Proved.* The expected one-step change of a vertex degree is the negative discordant degree at that vertex, scaled by the per-edge deletion probability.
+:::
+
+:::theorem "ovmodel_expectMatrix_incDegH" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_incDegH") (uses := "ovmodel_incDegH, ovmodel_expect_stepPMF_degree")
+*Proved.* The degree increment has zero conditional mean.
+:::
+
+:::definition "ovmodel_incPhiPhi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incPhiPhi")
+The drift-subtracted centered spin-product increment.
+:::
+
+:::theorem "ovmodel_expectMatrix_incPhiPhi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_incPhiPhi") (uses := "ovmodel_incPhiPhi, ovmodel_expect_stepPMF_phiMatrix")
+*Proved.* The centered spin-product increment has zero conditional mean.
+:::
+
+:::definition "ovmodel_incMuPhi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incMuPhi")
+The drift-subtracted mean-phi increment.
+:::
+
+:::theorem "ovmodel_expectMatrix_incMuPhi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_incMuPhi") (uses := "ovmodel_incMuPhi, ovmodel_expect_stepPMF_muPhi")
+*Proved.* The mean-phi increment has zero conditional mean.
+:::
+
+:::definition "ovmodel_incRowZ" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incRowZ")
+The drift-subtracted row-Z increment.
+:::
+
+:::theorem "ovmodel_expectMatrix_incRowZ" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_incRowZ") (uses := "ovmodel_incRowZ, ovmodel_expect_stepPMF_rowZ")
+*Proved.* The row-Z increment has zero conditional mean.
+:::
+
+:::theorem "ovmodel_norm_sum_expectMatrix_mul_self_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_expectMatrix_mul_self_le") (uses := "ovmodel_DiscreteMatrixFreedmanStatement")
+*Proved.* Symmetric increments bounded by a jump size have predictable quadratic variation at most the horizon times the square of the jump size.
+:::
+
+:::definition "ovmodel_FreedmanWitness" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.FreedmanWitness")
+The data for one Freedman application: the increment, its jump bound, symmetry, and the zero-mean proof against the one-step kernel.
+:::
+
+:::theorem "ovmodel_mass_freedman_stopped_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_freedman_stopped_tail_le") (uses := "ovmodel_FreedmanWitness, ovmodel_DiscreteMatrixFreedmanStatement, ovmodel_norm_sum_expectMatrix_mul_self_le")
+*Proved.* One Freedman application to the stopped kernel, with the variation hypothesis derived from the jump bound.
+:::
+
+:::theorem "ovmodel_mass_eventA_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventA_le") (uses := "ovmodel_mass_freedman_stopped_tail_le, ovmodel_incA")
+*Proved.* Freedman application A: the centered-adjacency martingale tail.
+:::
+
+:::theorem "ovmodel_mass_eventDegH_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventDegH_le") (uses := "ovmodel_mass_freedman_stopped_tail_le, ovmodel_incDegH")
+*Proved.* Freedman application D: the scalar degree martingale tail.
+:::
+
+:::theorem "ovmodel_mass_eventPhiPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventPhiPhi_le") (uses := "ovmodel_mass_freedman_stopped_tail_le, ovmodel_incPhiPhi")
+*Proved.* Freedman application P: the centered spin-product martingale tail.
+:::
+
+:::theorem "ovmodel_mass_eventMuPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventMuPhi_le") (uses := "ovmodel_mass_freedman_stopped_tail_le, ovmodel_incMuPhi")
+*Proved.* Freedman application M: the mean-phi martingale tail.
+:::
+
+:::theorem "ovmodel_mass_eventRowZ_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventRowZ_le") (uses := "ovmodel_mass_freedman_stopped_tail_le, ovmodel_incRowZ")
+*Proved.* Freedman application R: the row-Z martingale tail.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

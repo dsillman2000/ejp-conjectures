@@ -28,10 +28,14 @@ structure FreedmanWitness {N : ℕ} (stop : State N → Prop) [DecidablePred sto
   Y : State N → State N → Matrix (Fin d) (Fin d) ℝ
   /-- The jump bound. -/
   R : ℝ
+  /-- The jump bound is nonnegative. -/
   hR : 0 ≤ R
+  /-- Every increment is symmetric. -/
   hsym : ∀ s t', (Y s t').IsSymm
+  /-- The increment has zero conditional mean off the stopping region. -/
   hmean : ∀ s, ¬ stop s →
     EJP.Lib.Probability.expectMatrix (stepPMF q hq0 hq1 s) (Y s) = 0
+  /-- Support-restricted jump bound off the stopping region. -/
   hjump : ∀ s t', ¬ stop s → t' ∈ (stepPMF q hq0 hq1 s).support → ‖Y s t'‖ ≤ R
 
 /-- **Freedman tail for a stopped increment family.** The predictable quadratic
@@ -162,5 +166,114 @@ noncomputable def witnessRowZ {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1
   hmean := fun s hs => expectMatrix_incRowZ q hq0 hq1 s
     (discordantEdges_nonempty_of_not_bootstrapStop hs) hN a v
   hjump := hjump
+
+
+/-! ## The five path events and their Freedman tail bounds -/
+
+/-- The `A` path event: the cumulative centered-adjacency martingale exceeds `t`. -/
+@[expose] def eventA {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L,
+    stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q) (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The degree path event. -/
+@[expose] def eventDegH {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (v : Fin N) (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L,
+    stoppedIncrement (bootstrapStop q ε η γ γt N) (incDegH q v) (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The centered spin-product path event. -/
+@[expose] def eventPhiPhi {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L,
+    stoppedIncrement (bootstrapStop q ε η γ γt N) (incPhiPhi q) (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The mean-phi path event. -/
+@[expose] def eventMuPhi {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (i : Fin N) (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L,
+    stoppedIncrement (bootstrapStop q ε η γ γt N) (incMuPhi q i) (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The row-Z path event. -/
+@[expose] def eventRowZ {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (a : Fin N → ℝ) (v : Fin N)
+    (L : ℕ) (t : ℝ) (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L,
+    stoppedIncrement (bootstrapStop q ε η γ γt N) (incRowZ q a v) (ω (Fin.castSucc n))
+      (ω n.succ)‖
+
+/-- **Freedman application A.** -/
+theorem mass_eventA_le {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (L : ℕ) (s0 : State N) {RA t : ℝ}
+    (hRA : 0 ≤ RA)
+    (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
+      t' ∈ (stepPMF q hq0 hq1 s).support → ‖incA q s t'‖ ≤ RA) (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * (N : ℝ) * Real.exp (-(t ^ 2) / (2 * ((L : ℝ) * RA ^ 2 + RA * t / 3))) := by
+  convert mass_freedman_stopped_tail_le (N := N) hF (witnessA RA hRA hjump) L s0 ht
+  all_goals simp [witnessA]
+
+/-- **Freedman application D.** -/
+theorem mass_eventDegH_le {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (v : Fin N) (L : ℕ) (s0 : State N)
+    {RD t : ℝ} (hRD : 0 ≤ RD)
+    (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
+      t' ∈ (stepPMF q hq0 hq1 s).support → ‖incDegH q v s t'‖ ≤ RD) (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incDegH q v)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) / (2 * ((L : ℝ) * RD ^ 2 + RD * t / 3))) := by
+  convert mass_freedman_stopped_tail_le (N := N) hF (witnessDegH v RD hRD hjump) L s0 ht
+  all_goals simp [witnessDegH]
+
+/-- **Freedman application P.** -/
+theorem mass_eventPhiPhi_le {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 0 < N) (L : ℕ) (s0 : State N)
+    {RP t : ℝ} (hRP : 0 ≤ RP)
+    (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
+      t' ∈ (stepPMF q hq0 hq1 s).support → ‖incPhiPhi q s t'‖ ≤ RP) (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incPhiPhi q)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * (N : ℝ) * Real.exp (-(t ^ 2) / (2 * ((L : ℝ) * RP ^ 2 + RP * t / 3))) := by
+  convert mass_freedman_stopped_tail_le (N := N) hF (witnessPhiPhi hN RP hRP hjump) L s0 ht
+  all_goals simp [witnessPhiPhi]
+
+/-- **Freedman application M.** -/
+theorem mass_eventMuPhi_le {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 0 < N) (i : Fin N) (L : ℕ)
+    (s0 : State N) {RM t : ℝ} (hRM : 0 ≤ RM)
+    (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
+      t' ∈ (stepPMF q hq0 hq1 s).support → ‖incMuPhi q i s t'‖ ≤ RM) (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incMuPhi q i)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) / (2 * ((L : ℝ) * RM ^ 2 + RM * t / 3))) := by
+  convert mass_freedman_stopped_tail_le (N := N) hF (witnessMuPhi hN i RM hRM hjump) L s0 ht
+  all_goals simp [witnessMuPhi]
+
+/-- **Freedman application R.** -/
+theorem mass_eventRowZ_le {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 0 < N) (a : Fin N → ℝ)
+    (v : Fin N) (L : ℕ) (s0 : State N) {RR t : ℝ} (hRR : 0 ≤ RR)
+    (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
+      t' ∈ (stepPMF q hq0 hq1 s).support → ‖incRowZ q a v s t'‖ ≤ RR) (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incRowZ q a v)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) / (2 * ((L : ℝ) * RR ^ 2 + RR * t / 3))) := by
+  convert mass_freedman_stopped_tail_le (N := N) hF (witnessRowZ hN a v RR hRR hjump) L s0 ht
+  all_goals simp [witnessRowZ]
 
 end EJP.P25_EJP1465
