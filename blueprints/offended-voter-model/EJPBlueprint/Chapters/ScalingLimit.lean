@@ -543,6 +543,10 @@ The centered spin-product matrix $`\phi_n\phi_n^\top = \Pi_\perp s_n s_n^\top \P
 The finite path distribution of $`L`$ kernel steps, as a `PMF` on $`\mathrm{Fin}(L+1)\to\alpha`$. This is the path-space adapter that keeps the discrete concentration interface free of measure-theoretic filtrations.
 :::
 
+:::theorem "ovmodel_pathPMF_map_last" (parent := "near_boundary") (lean := "EJP.Lib.Probability.pathPMF_map_last") (uses := "ovmodel_pathPMF")
+**Proved.** The endpoint marginal of the path distribution is the iterated kernel: $`(\\mathrm{pathPMF}\\ K\\ L\\ s_0).\\mathrm{map}(\\omega\\mapsto\\omega(\\mathrm{last}\\,L)) = K^L s_0`$. This is the bridge from the discrete path interface back to `chainPMF`.
+:::
+
 :::definition "ovmodel_DiscreteMatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.DiscreteMatrixFreedmanStatement") (uses := "ovmodel_pathPMF, ovmodel_MatrixFreedmanStatement")
 **EXTERNAL INPUT, discrete form.** Matrix Freedman for a finite Markov kernel, with Markov-step increments $`Y_n(s,t')`$, zero conditional mean, a support-restricted uniform bound, and a support-restricted predictable quadratic variation bound. This is the interface consumed by the epoch martingale layer; it is not proved here.
 :::

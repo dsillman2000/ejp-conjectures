@@ -31,4 +31,26 @@ theorem pathPMF_succ {α : Type*} (K : α → PMF α) (L : ℕ) (s0 : α) :
     pathPMF K (L + 1) s0 =
       (K s0).bind (fun s1 => (pathPMF K L s1).map (fun ω => Fin.cons s0 ω)) := rfl
 
+/-- The endpoint marginal of the path distribution is the iterated kernel. -/
+theorem pathPMF_map_last {α : Type*} (K : α → PMF α) (L : ℕ) (s0 : α) :
+    (pathPMF K L s0).map (fun ω => ω (Fin.last L)) = iterateKernel K L s0 := by
+  induction L generalizing s0 with
+  | zero => simp [pathPMF, iterateKernel, PMF.pure_map]
+  | succ L ih =>
+      rw [pathPMF_succ, PMF.map_bind]
+      have hiter : iterateKernel K (L + 1) s0 = (K s0).bind (iterateKernel K L) := by
+        rw [show L + 1 = 1 + L by omega, ← iterateKernel_bind_iterateKernel]
+        simp [iterateKernel]
+      rw [hiter]
+      apply congrArg (fun f => (K s0).bind f)
+      funext s1
+      rw [PMF.map_comp]
+      have hfun : ((fun ω => ω (Fin.last (L + 1))) ∘
+          (fun ω => Fin.cons (α := fun _ => α) s0 ω)) =
+          (fun ω => ω (Fin.last L)) := by
+        funext ω
+        exact Fin.cons_last (α := fun _ => α) s0 ω
+      rw [hfun]
+      exact ih s1
+
 end EJP.Lib.Probability
