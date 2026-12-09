@@ -14,6 +14,9 @@ import EJP.P25_EJP1465.SpinDrift
 import EJP.Lib.Probability.StoppedKernel
 import EJP.P25_EJP1465.EpochInduction
 import EJP.P25_EJP1465.EpochCut
+import EJP.P25_EJP1465.EpochDeterministic
+import EJP.P25_EJP1465.EpochMartingales
+import EJP.P25_EJP1465.EpochStep
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.Lib.Probability.PMF

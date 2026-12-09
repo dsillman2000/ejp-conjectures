@@ -13,6 +13,9 @@ import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
 import EJP.P25_EJP1465.EpochBootstrap
 import EJP.P25_EJP1465.SpinDrift
+import EJP.P25_EJP1465.EpochDeterministic
+import EJP.P25_EJP1465.EpochMartingales
+import EJP.P25_EJP1465.EpochStep
 import EJP.Lib.Probability.PathPMF
 import EJP.P25_EJP1465.EpochCut
 import EJP.P25_EJP1465.EpochInduction
@@ -377,7 +380,7 @@ If a cut of $`t` were empty, all its edges in $`s` would be among the deleted ed
 :::
 
 :::theorem "ovmodel_nearBoundary_connected_of_deletions" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.State.nearBoundary_connected_of_deletions") (uses := "ovmodel_NearBoundaryRegular, ovmodel_connected_of_cut_card_gt_deleted")
-**Part C, deterministic core.** From a {uses "ovmodel_NearBoundaryRegular"}[near-boundary regular state], any later state obtained by at most $`T` edge deletions is connected.
+*Part C, deterministic core.* From a {uses "ovmodel_NearBoundaryRegular"}[near-boundary regular state], any later state obtained by at most $`T` edge deletions is connected.
 :::
 
 :::proof "ovmodel_nearBoundary_connected_of_deletions"
@@ -385,7 +388,7 @@ Apply {uses "ovmodel_connected_of_cut_card_gt_deleted"}[the cut-margin theorem] 
 :::
 
 :::theorem "ovmodel_eventC_of_nearBoundary_absorbed" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.State.eventC_of_nearBoundary_absorbed") (uses := "ovmodel_nearBoundary_connected_of_deletions, ovmodel_partition")
-**Part C, terminal form.** If `t` is absorbed and is reached from a {bpref "ovmodel_NearBoundaryRegular"}[near-boundary regular state] by at most $`T` edge deletions, then `t` is connected consensus (`C_N`); in particular it is neither in $`A_N` nor in $`B_N`.
+*Part C, terminal form.* If `t` is absorbed and is reached from a {bpref "ovmodel_NearBoundaryRegular"}[near-boundary regular state] by at most $`T` edge deletions, then `t` is connected consensus (`C_N`); in particular it is neither in $`A_N` nor in $`B_N`.
 :::
 
 :::proof "ovmodel_eventC_of_nearBoundary_absorbed"
@@ -399,11 +402,11 @@ The spin-product matrix $`P = s s^T`, together with the all-ones matrix, the gra
 :::
 
 :::theorem "ovmodel_deltaL_mul_Q" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.deltaL_mul_Q") (uses := "ovmodel_spinProduct")
-**Rank-one factorization.** $`\Delta L\,J = 0`, hence $`\Delta L\,Q = (\Delta L\,s)s^T`.
+*Rank-one factorization.* $`\Delta L\,J = 0`, hence $`\Delta L\,Q = (\Delta L\,s)s^T`.
 :::
 
 :::theorem "ovmodel_hadamard_rankOne" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.hadamard_rankOne") (uses := "ovmodel_spinProduct")
-**Hadamard diagonal scaling.** $`A \odot (w s^T) = \operatorname{diag}(w)\,A\,\operatorname{diag}(s)`.
+*Hadamard diagonal scaling.* $`A \odot (w s^T) = \operatorname{diag}(w)\,A\,\operatorname{diag}(s)`.
 :::
 
 :::definition "ovmodel_Bphi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi") (uses := "ovmodel_spinProduct")
@@ -411,16 +414,16 @@ The weighted centered spin-product average $`B_\phi = \sum_n w_n\,\phi_n\phi_n^T
 :::
 
 :::theorem "ovmodel_Bphi_telescoping" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi_telescoping") (uses := "ovmodel_Bphi, ovmodel_spinProduct")
-**`B_φ` telescoping (cross-multiplied form).** If the one-step spin-product difference is the expanded drift plus a martingale increment, then
+*`B_φ` telescoping (cross-multiplied form).* If the one-step spin-product difference is the expanded drift plus a martingale increment, then
 $`(q p N L)\,B_\phi = -\text{boundary} + M + 2q\,\text{diagonal} - (q/2)\,\Delta L`.
 :::
 
 :::theorem "ovmodel_l2_opNorm_hadamard_rankOne_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_hadamard_rankOne_le") (uses := "ovmodel_spinProduct")
-**Rank-one spectral Schur bound.** For the rank-one matrix $`w s^T`, $`\|A \odot (w s^T)\| \le \|A\|\,\|w\|\,\|s\|` in the $`\ell^2\to\ell^2` operator norm. This is the rank-one specialization of the general Schur multiplier bound in `google-deepmind/formal-papers` (`PaperLib/Analysis/Matrix/HadamardProduct.lean`, commit `e40841e`), whose proof depends on TauCeti; the rank-one case is proved here from `Matrix.l2_opNorm_diagonal` and `Matrix.l2_opNorm_mul`.
+*Rank-one spectral Schur bound.* For the rank-one matrix $`w s^T`, $`\|A \odot (w s^T)\| \le \|A\|\,\|w\|\,\|s\|` in the $`\ell^2\to\ell^2` operator norm. This is the rank-one specialization of the general Schur multiplier bound in `google-deepmind/formal-papers` (`PaperLib/Analysis/Matrix/HadamardProduct.lean`, commit `e40841e`), whose proof depends on TauCeti; the rank-one case is proved here from `Matrix.l2_opNorm_diagonal` and `Matrix.l2_opNorm_mul`.
 :::
 
 :::theorem "ovmodel_l2_opNorm_hadamard_deltaL_Q_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_hadamard_deltaL_Q_le") (uses := "ovmodel_l2_opNorm_hadamard_rankOne_le, ovmodel_deltaL_mul_Q")
-**`C_H` rank-one estimate.** Since $`\Delta L\,Q = w s^T`, the spectral norm of $`A \odot (\Delta L\,Q)` is at most $`\|A\|\,\|w\|\,\|s\|`.
+*`C_H` rank-one estimate.* Since $`\Delta L\,Q = w s^T`, the spectral norm of $`A \odot (\Delta L\,Q)` is at most $`\|A\|\,\|w\|\,\|s\|`.
 :::
 
 :::definition "ovmodel_GoodGraph" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraph")
@@ -436,7 +439,7 @@ A nondecreasing, $`N`-indexed good-graph schedule: $`\gamma_s(N,k)\le\gamma_s(N,
 :::
 
 :::theorem "ovmodel_GoodGraph_mono" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraph.mono") (uses := "ovmodel_GoodGraph")
-**Proved.** The good-graph invariant is monotone in the two error parameters: if $`\gamma\le\gamma'` and $`\gamma_t\le\gamma_t'`, then $`G(\gamma,\gamma_t)\subseteq G(\gamma',\gamma_t')`.
+*Proved.* The good-graph invariant is monotone in the two error parameters: if $`\gamma\le\gamma'` and $`\gamma_t\le\gamma_t'`, then $`G(\gamma,\gamma_t)\subseteq G(\gamma',\gamma_t')`.
 :::
 
 :::definition "ovmodel_GoodGraphEnvelope" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GoodGraphEnvelope")
@@ -444,71 +447,71 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 :::
 
 :::definition "ovmodel_OneEpochBootstrapProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.OneEpochBootstrapProp") (uses := "ovmodel_GoodGraph, ovmodel_bootstrapStop")
-**OPEN per-epoch input, nested schedule.** The outer envelope $`(\gamma_{\max},\gamma_{t,\max})` defines the time-homogeneous stopped kernel. The inner schedule $`\gamma_s(N,k),\gamma_{t,s}(N,k)` is nondecreasing in $`k` at fixed $`N`. From a state in $`G_k` and outside the stopping region, one epoch lands outside $`G_{k+1}` with mass at most `err N`. The nested schedule is necessary because the Gronwall recursion is expanding: a single fixed envelope cannot be preserved across epochs.
+*OPEN per-epoch input, nested schedule.* The outer envelope $`(\gamma_{\max},\gamma_{t,\max})` defines the time-homogeneous stopped kernel. The inner schedule $`\gamma_s(N,k),\gamma_{t,s}(N,k)` is nondecreasing in $`k` at fixed $`N`. From a state in $`G_k` and outside the stopping region, one epoch lands outside $`G_{k+1}` with mass at most `err N`. The nested schedule is necessary because the Gronwall recursion is expanding: a single fixed envelope cannot be preserved across epochs.
 :::
 
 :::definition "ovmodel_NearBoundaryExitProp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.NearBoundaryExitProp") (uses := "ovmodel_GoodGraph, ovmodel_NearBoundaryRegular")
-**OPEN Part C input.** From a good, dense, near-boundary state, the terminal mass of dense disconnected states is at most $`C\sqrt{\eta}+o(1)`. The deterministic cut bridge is in {bpref "ovmodel_nearBoundary_connected_of_deletions"}[the near-boundary exit]; this probabilistic estimate is not proved here.
+*OPEN Part C input.* From a good, dense, near-boundary state, the terminal mass of dense disconnected states is at most $`C\sqrt{\eta}+o(1)`. The deterministic cut bridge is in {bpref "ovmodel_nearBoundary_connected_of_deletions"}[the near-boundary exit]; this probabilistic estimate is not proved here.
 :::
 
 :::theorem "ovmodel_cut_card_ge_of_goodGraph" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.cut_card_ge_of_goodGraph") (uses := "ovmodel_GoodGraph")
-**Proved.** If $`s` is good at density at least $`\varepsilon`, then every $`S` with $`|S|\le N/2` has at least $`(\varepsilon/8)N|S|` cut edges. The proof combines the degree-regularity lower bound on $`\sum_{v\in S} d(v)` with the spectral upper bound on the internal-edge quadratic form $`1_S^\top(A-pJ)1_S`. The cut count is bridged to the matrix expression by the generic double-count {bpref "ejp_lib_cutEdges"}[the cut-edge sum].
+*Proved.* If $`s` is good at density at least $`\varepsilon`, then every $`S` with $`|S|\le N/2` has at least $`(\varepsilon/8)N|S|` cut edges. The proof combines the degree-regularity lower bound on $`\sum_{v\in S} d(v)` with the spectral upper bound on the internal-edge quadratic form $`1_S^\top(A-pJ)1_S`. The cut count is bridged to the matrix expression by the generic double-count {bpref "ejp_lib_cutEdges"}[the cut-edge sum].
 :::
 
 :::theorem "ovmodel_connected_of_goodGraph_dense" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.connected_of_goodGraph_dense") (uses := "ovmodel_cut_card_ge_of_goodGraph")
-**Proved.** A good graph at density at least $`\varepsilon` is connected. If it were disconnected, the smaller side $`T` of a component cut would satisfy $`|T|\le N/2` and have no cut edges; {bpref "ovmodel_cut_card_ge_of_goodGraph"}[the cut bound] gives $`(\varepsilon/8)N|T|\le0`, impossible for nonempty $`T`. No minimum-degree input is needed. In particular, every absorbed dense disconnected state lies in the bad region $`\neg\mathrm{GoodGraph}`.
+*Proved.* A good graph at density at least $`\varepsilon` is connected. If it were disconnected, the smaller side $`T` of a component cut would satisfy $`|T|\le N/2` and have no cut edges; {bpref "ovmodel_cut_card_ge_of_goodGraph"}[the cut bound] gives $`(\varepsilon/8)N|T|\le0`, impossible for nonempty $`T`. No minimum-degree input is needed. In particular, every absorbed dense disconnected state lies in the bad region $`\neg\mathrm{GoodGraph}`.
 :::
 
 :::theorem "ovmodel_massOf_iterate_le_stopped" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_iterate_le_stopped") (uses := "ovmodel_OneEpochBootstrapProp, ovmodel_NearBoundaryExitProp")
-**Proved (generic).** Finite-horizon first-entry comparison: if a kernel $`K` is frozen on a stopping set and agrees with the original kernel $`P` off it, and the stopping set splits into a bad part (terminal mass $`\le1`), a near part (terminal mass $`\le C_b`), and a zero part (terminal mass $`0`), then the horizon-$`n` mass of the dense-disconnected set under $`P` is at most the stopped mass on the bad part plus $`C_b` times the stopped mass on the near part. No strong Markov property is used; the proof is a direct induction on the horizon.
+*Proved (generic).* Finite-horizon first-entry comparison: if a kernel $`K` is frozen on a stopping set and agrees with the original kernel $`P` off it, and the stopping set splits into a bad part (terminal mass $`\le1`), a near part (terminal mass $`\le C_b`), and a zero part (terminal mass $`0`), then the horizon-$`n` mass of the dense-disconnected set under $`P` is at most the stopped mass on the bad part plus $`C_b` times the stopped mass on the near part. No strong Markov property is used; the proof is a direct induction on the horizon.
 :::
 
 :::theorem "ovmodel_massOf_bad_le_epochs" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_bad_le_epochs") (uses := "ovmodel_OneEpochBootstrapProp")
-**Proved, nested schedule.** From a state in $`G_0` and outside the stopping region, after $`K` epochs of length $`L(N)` the stopped kernel has mass at most $`K\cdot\mathrm{err}(N)` on $`\neg G_K`. The induction uses $`G_k\subseteq G_{k+1}`: states in $`G_k` that are stopped are frozen inside $`G_{k+1}`, states in $`G_k` that are active contribute at most `err N`, and states outside $`G_k` contribute at most their total mass, which is the previous bound.
+*Proved, nested schedule.* From a state in $`G_0` and outside the stopping region, after $`K` epochs of length $`L(N)` the stopped kernel has mass at most $`K\cdot\mathrm{err}(N)` on $`\neg G_K`. The induction uses $`G_k\subseteq G_{k+1}`: states in $`G_k` that are stopped are frozen inside $`G_{k+1}`, states in $`G_k` that are active contribute at most `err N`, and states outside $`G_k` contribute at most their total mass, which is the previous bound.
 :::
 
 :::theorem "ovmodel_massOf_stopped_add_le" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_stopped_add_le") (uses := "ovmodel_massOf_iterate_le_stopped")
-**Proved (generic tail comparison).** If a kernel is frozen on `stop` and `Bad ⊆ stop`, then the bad mass at any later time is at most the bad mass at time $`T` plus the mass outside `stop` at time $`T`. This is the tail step that turns the finite-horizon bound into a uniform-in-time bound.
+*Proved (generic tail comparison).* If a kernel is frozen on `stop` and `Bad ⊆ stop`, then the bad mass at any later time is at most the bad mass at time $`T` plus the mass outside `stop` at time $`T`. This is the tail step that turns the finite-horizon bound into a uniform-in-time bound.
 :::
 
 :::theorem "ovmodel_massOf_stopped_bad_mono" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_stopped_bad_mono") (uses := "ovmodel_bootstrapStop")
-**Proved (generic monotonicity).** For a kernel frozen on `stop` and `Bad ⊆ stop`, the bad mass is monotone in time. This lets the finite-horizon bound at time $`T` control every earlier horizon $`n\le T`, while {bpref "ovmodel_massOf_stopped_add_le"}[the tail comparison] controls $`n=T+m`.
+*Proved (generic monotonicity).* For a kernel frozen on `stop` and `Bad ⊆ stop`, the bad mass is monotone in time. This lets the finite-horizon bound at time $`T` control every earlier horizon $`n\le T`, while {bpref "ovmodel_massOf_stopped_add_le"}[the tail comparison] controls $`n=T+m`.
 :::
 
 :::theorem "ovmodel_iterateKernel_stopped_le_of_not_mem" (parent := "near_boundary") (lean := "EJP.Lib.Probability.iterateKernel_stopped_le_of_not_mem") (uses := "ovmodel_massOf_stopped_add_le")
-**Proved (generic pointwise dominance).** If a kernel is frozen on `stop` and agrees with the original kernel off `stop`, then for every state `u` outside `stop`, the mass at `u` under the stopped kernel is at most the mass under the original kernel. This is the pointwise comparison behind the tail bound.
+*Proved (generic pointwise dominance).* If a kernel is frozen on `stop` and agrees with the original kernel off `stop`, then for every state `u` outside `stop`, the mass at `u` under the stopped kernel is at most the mass under the original kernel. This is the pointwise comparison behind the tail bound.
 :::
 
 :::theorem "ovmodel_coupledChain_notAbsorbed_delLt_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.coupledChain_notAbsorbed_delLt_le") (uses := "ovmodel_partition")
-**Proved (binomial domination).** The unabsorbed coupled mass truncated at deletion count $`m` is at most the binomial lower tail $`\sum_{k<m}\mathrm{Bin}(n,1-q)(k)`. The proof groups the mass by the exact deletion count and uses `notAbsAt_mass_le_binom`.
+*Proved (binomial domination).* The unabsorbed coupled mass truncated at deletion count $`m` is at most the binomial lower tail $`\sum_{k<m}\mathrm{Bin}(n,1-q)(k)`. The proof groups the mass by the exact deletion count and uses `notAbsAt_mass_le_binom`.
 :::
 
 :::theorem "ovmodel_massOf_stopped_compl_le_binom_lower_tail" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_stopped_compl_le_binom_lower_tail") (uses := "ovmodel_iterateKernel_stopped_le_of_not_mem, ovmodel_coupledChain_notAbsorbed_delLt_le")
-**Proved (tail bridge).** The stopped-kernel mass outside the stopping region is at most the binomial lower tail below $`(1-\varepsilon)\binom N2`$. The proof composes pointwise dominance with the coupled-chain marginal: a non-stopped state is not absorbed and not sparse, so edge-plus-deletion conservation forces the deletion count below $`(1-\varepsilon)\binom N2`$, and the truncated unabsorbed mass is binomial-dominated.
+*Proved (tail bridge).* The stopped-kernel mass outside the stopping region is at most the binomial lower tail below $`(1-\varepsilon)\binom N2`$. The proof composes pointwise dominance with the coupled-chain marginal: a non-stopped state is not absorbed and not sparse, so edge-plus-deletion conservation forces the deletion count below $`(1-\varepsilon)\binom N2`$, and the truncated unabsorbed mass is binomial-dominated.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_edges_card" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_edges_card")
-**Proved (one-step drift).** The expected change of the surviving edge count in one voter step is $`-(1-q)`$. This is the first unconditional finite-sum input to the Part B epoch estimate.
+*Proved (one-step drift).* The expected change of the surviving edge count in one voter step is $`-(1-q)`$. This is the first unconditional finite-sum input to the Part B epoch estimate.
 :::
 
 :::theorem "ovmodel_laplacian_mulVec_spinVec" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.laplacian_mulVec_spinVec")
-**Proved (Laplacian identity).** For the $\pm1$ spin vector, $`L_{A_n} s_n = 2 d_D s_n` entrywise, where $`d_D` is the discordant degree. This is the key algebraic identity behind the spin-product drift.
+*Proved (Laplacian identity).* For the $\pm1$ spin vector, $`L_{A_n} s_n = 2 d_D s_n` entrywise, where $`d_D` is the discordant degree. This is the key algebraic identity behind the spin-product drift.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_spinVec" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_spinVec") (uses := "ovmodel_laplacian_mulVec_spinVec")
-**Proved (spin-vector drift).** $`\mathbb E[s_{n+1} - s_n \mid \mathcal F_n] = -\frac{q}{2 d_n} L_{A_n} s_n` entrywise. Summing over vertices gives $`\mathbb E[\mu_{n+1} - \mu_n] = 0`.
+*Proved (spin-vector drift).* $`\mathbb E[s_{n+1} - s_n \mid \mathcal F_n] = -\frac{q}{2 d_n} L_{A_n} s_n` entrywise. Summing over vertices gives $`\mathbb E[\mu_{n+1} - \mu_n] = 0`.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_spinProd" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_spinProd") (uses := "ovmodel_laplacian_mulVec_spinVec")
-**Proved (exact spin-product drift, (6.4)).** $`\mathbb E[P_{n+1} - P_n \mid \mathcal F_n] = -\frac{q}{2 d_n}(L_n P_n + P_n L_n) + \frac{2q}{d_n}\operatorname{diag}(d_D)`$, on and off the diagonal. This is the exact one-step equation at the heart of the direct $`P_n = s_n s_n^\top`$ telescoping.
+*Proved (exact spin-product drift, (6.4)).* $`\mathbb E[P_{n+1} - P_n \mid \mathcal F_n] = -\frac{q}{2 d_n}(L_n P_n + P_n L_n) + \frac{2q}{d_n}\operatorname{diag}(d_D)`$, on and off the diagonal. This is the exact one-step equation at the heart of the direct $`P_n = s_n s_n^\top`$ telescoping.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_adjMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_adjMatrix") (uses := "ovmodel_expect_stepPMF_edges_card")
-**Proved (adjacency drift).** The entrywise expected one-step change of the adjacency matrix is $`-((1-q)/|D|)\,\mathrm{discAdjMatrix}(s)`, where $`D` is the discordant edge set. This is the matrix drift (1.1) consumed by the operator-norm epoch estimate.
+*Proved (adjacency drift).* The entrywise expected one-step change of the adjacency matrix is $`-((1-q)/|D|)\,\mathrm{discAdjMatrix}(s)`, where $`D` is the discordant edge set. This is the matrix drift (1.1) consumed by the operator-norm epoch estimate.
 :::
 
 :::theorem "ovmodel_expectMatrix_mul" (parent := "near_boundary") (lean := "EJP.Lib.Probability.expectMatrix_mul_left") (uses := "ovmodel_expect_stepPMF_adjMatrix")
-**Proved (linearity).** Left and right matrix multiplication pass through `expectMatrix`. This is the algebraic step that lets $`\Pi_\perp`$ conjugation be pulled outside the one-step expectation.
+*Proved (linearity).* Left and right matrix multiplication pass through `expectMatrix`. This is the algebraic step that lets $`\Pi_\perp`$ conjugation be pulled outside the one-step expectation.
 :::
 
 :::definition "ovmodel_piPerp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.piPerp")
@@ -520,23 +523,23 @@ The centered spin-product matrix $`\phi_n\phi_n^\top = \Pi_\perp s_n s_n^\top \P
 :::
 
 :::theorem "ovmodel_graphLaplacian_mul_piPerp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.graphLaplacian_mul_piPerp")
-**Proved.** The graph Laplacian annihilates the all-ones direction, so $`L_{A_n}\Pi_\perp = L_{A_n}`$ (and $`\Pi_\perp L_{A_n} = L_{A_n}`$).
+*Proved.* The graph Laplacian annihilates the all-ones direction, so $`L_{A_n}\Pi_\perp = L_{A_n}`$ (and $`\Pi_\perp L_{A_n} = L_{A_n}`$).
 :::
 
 :::theorem "ovmodel_expect_stepPMF_phiMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_phiMatrix") (uses := "ovmodel_expect_stepPMF_spinProd, ovmodel_graphLaplacian_mul_piPerp")
-**Proved (exact centered drift, (6.42)).** Conjugating the exact spin-product drift by $`\Pi_\perp`$ gives $`\mathbb E[\phi_{n+1}\phi_{n+1}^\top - \phi_n\phi_n^\top \mid \mathcal F_n] = -\frac{q}{2d_n}(L_n P_n + P_n L_n) + \frac{2q}{d_n}\Pi_\perp\operatorname{diag}(d_D)\Pi_\perp`$.
+*Proved (exact centered drift, (6.42)).* Conjugating the exact spin-product drift by $`\Pi_\perp`$ gives $`\mathbb E[\phi_{n+1}\phi_{n+1}^\top - \phi_n\phi_n^\top \mid \mathcal F_n] = -\frac{q}{2d_n}(L_n P_n + P_n L_n) + \frac{2q}{d_n}\Pi_\perp\operatorname{diag}(d_D)\Pi_\perp`$.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_meanSpin" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_meanSpin") (uses := "ovmodel_expect_stepPMF_spinVec")
-**Proved (mean-spin martingale).** Summing the spin-vector drift over vertices and using $`\sum_i (L_n s_n)_i = 0`$ gives $`\mathbb E[\mu_{n+1} - \mu_n \mid \mathcal F_n] = 0`$.
+*Proved (mean-spin martingale).* Summing the spin-vector drift over vertices and using $`\sum_i (L_n s_n)_i = 0`$ gives $`\mathbb E[\mu_{n+1} - \mu_n \mid \mathcal F_n] = 0`$.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_muPhi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_muPhi") (uses := "ovmodel_expect_stepPMF_meanSpin")
-**Proved (mean-phi drift).** The exact one-step drift of $`\mu_n \phi_n(i)`$, including the single-flip covariation term $`\frac{2q}{Nd_n}(d_D(i) - 2d_n/N)`$.
+*Proved (mean-phi drift).* The exact one-step drift of $`\mu_n \phi_n(i)`$, including the single-flip covariation term $`\frac{2q}{Nd_n}(d_D(i) - 2d_n/N)`$.
 :::
 
 :::theorem "ovmodel_expect_stepPMF_rowZ" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_rowZ") (uses := "ovmodel_expect_stepPMF_spinVec")
-**Proved (row-Z drift).** The exact one-step drift of the degree-recursion row functional $`s_n(v)\sum_i a_i \phi_n(i)`$. Together with the spun-product drift, this closes the parallel degree recursion.
+*Proved (row-Z drift).* The exact one-step drift of the degree-recursion row functional $`s_n(v)\sum_i a_i \phi_n(i)`$. Together with the spun-product drift, this closes the parallel degree recursion.
 :::
 
 :::definition "ovmodel_pathPMF" (parent := "near_boundary") (lean := "EJP.Lib.Probability.pathPMF")
@@ -544,11 +547,11 @@ The finite path distribution of $`L`$ kernel steps, as a `PMF` on $`\mathrm{Fin}
 :::
 
 :::theorem "ovmodel_pathPMF_map_last" (parent := "near_boundary") (lean := "EJP.Lib.Probability.pathPMF_map_last") (uses := "ovmodel_pathPMF")
-**Proved.** The endpoint marginal of the path distribution is the iterated kernel: $`(\\mathrm{pathPMF}\\ K\\ L\\ s_0).\\mathrm{map}(\\omega\\mapsto\\omega(\\mathrm{last}\\,L)) = K^L s_0`$. This is the bridge from the discrete path interface back to `chainPMF`.
+*Proved.* The endpoint marginal of the path distribution is the iterated kernel: $`(\\mathrm{pathPMF}\\ K\\ L\\ s_0).\\mathrm{map}(\\omega\\mapsto\\omega(\\mathrm{last}\\,L)) = K^L s_0`$. This is the bridge from the discrete path interface back to `chainPMF`.
 :::
 
 :::definition "ovmodel_DiscreteMatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.DiscreteMatrixFreedmanStatement") (uses := "ovmodel_pathPMF, ovmodel_MatrixFreedmanStatement")
-**EXTERNAL INPUT, discrete form.** Matrix Freedman for a finite Markov kernel, with Markov-step increments $`Y_n(s,t')`$, zero conditional mean, a support-restricted uniform bound, and a support-restricted predictable quadratic variation bound. This is the interface consumed by the epoch martingale layer; it is not proved here.
+*EXTERNAL INPUT, discrete form.* Matrix Freedman for a finite Markov kernel, with Markov-step increments $`Y_n(s,t')`$, zero conditional mean, a support-restricted uniform bound, and a support-restricted predictable quadratic variation bound. This is the interface consumed by the epoch martingale layer; it is not proved here.
 :::
 
 :::definition "ovmodel_stoppedIncrement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedIncrement")
@@ -556,67 +559,153 @@ The stopped increment: set to zero on the bootstrap stopping region, otherwise t
 :::
 
 :::theorem "ovmodel_expectMatrix_stoppedIncrement_of_stop" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_stoppedIncrement_of_stop") (uses := "ovmodel_stoppedIncrement, ovmodel_bootstrapStop")
-**Proved.** On the stopping region the stopped kernel is `pure s` and the stopped increment is zero, so its expectation is zero.
+*Proved.* On the stopping region the stopped kernel is `pure s` and the stopped increment is zero, so its expectation is zero.
 :::
 
 :::theorem "ovmodel_expectMatrix_stoppedIncrement_of_not_stop" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_stoppedIncrement_of_not_stop") (uses := "ovmodel_stoppedIncrement")
-**Proved.** Off the stopping region the stopped increment agrees with the original increment.
+*Proved.* Off the stopping region the stopped increment agrees with the original increment.
 :::
 
 :::theorem "ovmodel_chain_dense_le_uniform_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_uniform_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_stopped_bad_mono, ovmodel_massOf_stopped_add_le, ovmodel_massOf_bad_le_epochs, ovmodel_massOf_stopped_compl_le_binom_lower_tail")
-**Proved (uniform in time).** For every horizon $`n`, the dense-disconnected mass of the original chain is at most $`K\cdot\mathrm{err}(N)`$ plus the binomial lower tail plus $`C\sqrt{\eta}+\mathrm{err}(N)`$. The proof splits on $`n\le T`$ (monotonicity of the frozen bad mass) and $`n=T+m`$ (the stopped-kernel tail comparison).
+*Proved (uniform in time).* For every horizon $`n`, the dense-disconnected mass of the original chain is at most $`K\cdot\mathrm{err}(N)`$ plus the binomial lower tail plus $`C\sqrt{\eta}+\mathrm{err}(N)`$. The proof splits on $`n\le T`$ (monotonicity of the frozen bad mass) and $`n=T+m`$ (the stopped-kernel tail comparison).
 :::
 
 :::theorem "ovmodel_probDenseDisconnected_le_probDisconnected" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.probDenseDisconnected_le_probDisconnected")
-**Proved.** The terminal dense-disconnected mass is at most the terminal disconnected mass, since the dense-disconnected states are a subset of the disconnected states.
+*Proved.* The terminal dense-disconnected mass is at most the terminal disconnected mass, since the dense-disconnected states are a subset of the disconnected states.
 :::
 
 :::theorem "ovmodel_tendsto_massOf_chain_absorbed" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.tendsto_massOf_chain_absorbed")
-**Proved (monotone convergence).** The mass of a finite set of absorbed states converges to the sum of their terminal masses. This is the glue lemma that removes the separate `hSplit` decomposition.
+*Proved (monotone convergence).* The mass of a finite set of absorbed states converges to the sum of their terminal masses. This is the glue lemma that removes the separate `hSplit` decomposition.
 :::
 
 :::theorem "ovmodel_probDenseDisconnected_le_uniform_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.probDenseDisconnected_le_uniform_epoch_bound") (uses := "ovmodel_chain_dense_le_uniform_epoch_bound, ovmodel_tendsto_massOf_chain_absorbed")
-**Proved (terminal bound).** The terminal dense-disconnected probability is at most the uniform epoch bound, by passing the finite-horizon bound to the limit. This eliminates `hSplit`.
+*Proved (terminal bound).* The terminal dense-disconnected probability is at most the uniform epoch bound, by passing the finite-horizon bound to the limit. This eliminates `hSplit`.
 :::
 
 :::theorem "ovmodel_probDenseDisconnected_le_chainDense_add_binom_tail" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.probDenseDisconnected_le_chainDense_add_binom_tail") (uses := "ovmodel_probDenseDisconnected_le_probDisconnected, ovmodel_partition")
-**Proved (finite-horizon bridge).** The terminal dense-disconnected probability is at most the horizon-$`n`$ dense mass plus the binomial upper tail of the deletion count and the walk survival probability. This is the finite-horizon variant of {bpref "ovmodel_probDisconnected_le_dense_add_binom_tail"}[the dense/deletion/survival split].
+*Proved (finite-horizon bridge).* The terminal dense-disconnected probability is at most the horizon-$`n`$ dense mass plus the binomial upper tail of the deletion count and the walk survival probability. This is the finite-horizon variant of {bpref "ovmodel_probDisconnected_le_dense_add_binom_tail"}[the dense/deletion/survival split].
 :::
 
 :::theorem "ovmodel_noDenseDisconnection_of_epoch_and_boundary" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.noDenseDisconnection_of_epoch_and_boundary") (uses := "ovmodel_chain_dense_le_uniform_epoch_bound, ovmodel_probDenseDisconnected_le_chainDense_add_binom_tail, ovmodel_NoDenseDisconnection")
-**CONDITIONAL CLOSURE, not an unconditional proof.** This assembles the proved epoch chain into `NoDenseDisconnection` modulo the two explicit Props: {bpref "ovmodel_OneEpochBootstrapProp"}[the one-epoch bootstrap] and {bpref "ovmodel_NearBoundaryExitProp"}[the near-boundary exit], together with the schedule/envelope/initial-state hypotheses and the numerical inequality on the proved uniform bound. The measure-theoretic glue (`hSplit`) has been eliminated by {bpref "ovmodel_probDenseDisconnected_le_uniform_epoch_bound"}[the terminal-bound monotone-convergence lemma]. **The conjectures remain OPEN**: the two Props are not yet discharged.
+*CONDITIONAL CLOSURE, not an unconditional proof.* This assembles the proved epoch chain into `NoDenseDisconnection` modulo the two explicit Props: {bpref "ovmodel_OneEpochBootstrapProp"}[the one-epoch bootstrap] and {bpref "ovmodel_NearBoundaryExitProp"}[the near-boundary exit], together with the schedule/envelope/initial-state hypotheses and the numerical inequality on the proved uniform bound. The measure-theoretic glue (`hSplit`) has been eliminated by {bpref "ovmodel_probDenseDisconnected_le_uniform_epoch_bound"}[the terminal-bound monotone-convergence lemma]. *The conjectures remain OPEN*: the two Props are not yet discharged.
 :::
 
 :::theorem "ovmodel_chain_dense_le_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_bad_le_epochs, ovmodel_connected_of_goodGraph_dense")
-**Proved (finite horizon, nested schedule).** Combining the first-entry comparison, the nested multi-epoch bound, the envelope inclusion $`\neg G_{\max}\subseteq\neg G_K`, and the deterministic zero-region facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are fixed), the dense-disconnected mass after $`K` epochs is at most $`K\cdot\mathrm{err}(N)+C\sqrt{\eta}+\mathrm{err}(N)`. Sending $`N\to\infty` at fixed $`\eta`, then $`\eta\to0`, gives {bpref "ovmodel_NoDenseDisconnection"}[no dense disconnection], hence Conjectures 4.1 and the corrected 4.2.
+*Proved (finite horizon, nested schedule).* Combining the first-entry comparison, the nested multi-epoch bound, the envelope inclusion $`\neg G_{\max}\subseteq\neg G_K`, and the deterministic zero-region facts (sparsity is forward-invariant; absorbed non-dense-disconnected states are fixed), the dense-disconnected mass after $`K` epochs is at most $`K\cdot\mathrm{err}(N)+C\sqrt{\eta}+\mathrm{err}(N)`. Sending $`N\to\infty` at fixed $`\eta`, then $`\eta\to0`, gives {bpref "ovmodel_NoDenseDisconnection"}[no dense disconnection], hence Conjectures 4.1 and the corrected 4.2.
 :::
 
 :::definition "ovmodel_MatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.MatrixFreedmanStatement")
-**EXTERNAL INPUT, not proved.** The finite-horizon norm form of Tropp's Matrix Freedman inequality, with the predictable quadratic variation left abstract. Mirrors `measureReal_exists_le_norm_sum_ge_and_quadVar_le` in [PaperLib MatrixFreedman](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Probability/Martingale/MatrixFreedman.lean). The external proof depends on TauCeti; this is a `Prop` hypothesis, not an axiom.
+*EXTERNAL INPUT, not proved.* The finite-horizon norm form of Tropp's Matrix Freedman inequality, with the predictable quadratic variation left abstract. Mirrors `measureReal_exists_le_norm_sum_ge_and_quadVar_le` in [PaperLib MatrixFreedman](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Probability/Martingale/MatrixFreedman.lean). The external proof depends on TauCeti; this is a `Prop` hypothesis, not an axiom.
 :::
 
 :::definition "ovmodel_LiebConcavityStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.LiebConcavityStatement")
-**EXTERNAL INPUT, not proved.** Lieb concavity: for symmetric real $`H`, $`P \mapsto \operatorname{tr}(\exp(H+P))` is concave on positive-definite matrices. Mirrors `Matrix.concaveOn_trace_exp_add_cfc_log_real` and `Matrix.integral_trace_exp_add_le_real` in [PaperLib LiebConcavity](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/LiebConcavity.lean). The external proof depends on TauCeti; this is a `Prop` hypothesis, not an axiom.
+*EXTERNAL INPUT, not proved.* Lieb concavity: for symmetric real $`H`, $`P \mapsto \operatorname{tr}(\exp(H+P))` is concave on positive-definite matrices. Mirrors `Matrix.concaveOn_trace_exp_add_cfc_log_real` and `Matrix.integral_trace_exp_add_le_real` in [PaperLib LiebConcavity](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/LiebConcavity.lean). The external proof depends on TauCeti; this is a `Prop` hypothesis, not an axiom.
 :::
 
 :::definition "ovmodel_SchurOperatorNormStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.SchurOperatorNormStatement")
-**EXTERNAL INPUT, general form.** The spectral Hadamard bound $`\|A \odot B\| \le \|A\|\,\|B\|`. Mirrors `Matrix.l2_opNorm_hadamard_le` in [PaperLib HadamardProduct](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/HadamardProduct.lean). The rank-one case is proved locally in {bpref "ovmodel_l2_opNorm_hadamard_rankOne_le"}[the rank-one Schur bound].
+*EXTERNAL INPUT, general form.* The spectral Hadamard bound $`\|A \odot B\| \le \|A\|\,\|B\|`. Mirrors `Matrix.l2_opNorm_hadamard_le` in [PaperLib HadamardProduct](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/PaperLib/Analysis/Matrix/HadamardProduct.lean). The rank-one case is proved locally in {bpref "ovmodel_l2_opNorm_hadamard_rankOne_le"}[the rank-one Schur bound].
 :::
 
 :::theorem "ovmodel_Bphi_norm_bound_l2" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.Bphi_norm_bound_l2") (uses := "ovmodel_Bphi_norm_bound")
-**Spectral-norm `B_phi` bound.** The conditional four-term `B_phi` estimate, with the abstract seminorm instantiated by mathlib's scoped `Matrix.Norms.L2Operator` norm.
+*Spectral-norm `B_phi` bound.* The conditional four-term `B_phi` estimate, with the abstract seminorm instantiated by mathlib's scoped `Matrix.Norms.L2Operator` norm.
 :::
 
 :::theorem "ovmodel_Bphi_norm_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.Bphi_norm_bound") (uses := "ovmodel_Bphi_telescoping")
-**`B_φ` norm bound.** For any abstract submultiplicative seminorm, the telescoping identity gives the conditional four-term estimate underlying Lemma 6.5.
+*`B_φ` norm bound.* For any abstract submultiplicative seminorm, the telescoping identity gives the conditional four-term estimate underlying Lemma 6.5.
 :::
 
 :::theorem "ovmodel_BQ_eq_Bphi_add" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.BQ_eq_Bphi_add") (uses := "ovmodel_Bphi, ovmodel_spinProduct")
-**Weighted decomposition.** $`B_Q = B_\phi + 1\Psi^T + \Psi 1^T`.
+*Weighted decomposition.* $`B_Q = B_\phi + 1\Psi^T + \Psi 1^T`.
 :::
 
 :::theorem "ovmodel_rowSum_deltaL_Q_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.SpinProduct.rowSum_deltaL_Q_le") (uses := "ovmodel_deltaL_mul_Q, ovmodel_hadamard_rankOne")
-**Row-sum `C_H` bound.** For a spin vector with $`|s_j| \le 1`, the row sum of $`A \odot (\Delta L\,Q)` is at most $`|(\Delta L\,s)_i|` times the row sum of $`|A|`. This is the deterministic row-level estimate used in the proposed degree closure.
+*Row-sum `C_H` bound.* For a spin vector with $`|s_j| \le 1`, the row sum of $`A \odot (\Delta L\,Q)` is at most $`|(\Delta L\,s)_i|` times the row sum of $`|A|`. This is the deterministic row-level estimate used in the proposed degree closure.
+:::
+
+The one-step drifts above are exact but conditional; the epoch step turns them into a
+statement about the endpoint. The deterministic half is an unconditional perturbation
+transfer for the two good-graph invariants, and the probabilistic half is a single named
+concentration interface. Everything between them is proved: what remains open is the five
+Freedman applications that supply the interface, and the telescoping identity that turns
+their five events into the endpoint perturbation bound.
+
+:::definition "ovmodel_EpochConcGood" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.EpochConcGood")
+The net one-epoch perturbation: the endpoint adjacency differs from the start adjacency by
+the density change times $`J` up to $`\delta_A` in operator norm, and every degree differs
+from the density-implied degree by at most $`\delta_d` after subtracting the density change.
+This is the path-level event that the deterministic transfer consumes.
+:::
+
+:::theorem "ovmodel_goodGraph_of_perturbation" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.goodGraph_of_perturbation") (uses := "ovmodel_EpochConcGood, ovmodel_GoodGraph")
+*Proved (deterministic transfer).* If $`s` is good with constants $`(\gamma,\gamma_t)`$ and the
+net perturbation is at most $`(\delta_A,\delta_d)`$, then $`s'`$ is good with $`(\gamma',\gamma_t')`$
+whenever the two Gronwall inequalities
+$`\gamma p_s N + \delta_A \le \gamma' p_{s'} N`$ and
+$`\gamma_t p_s N + \delta_d \le \gamma_t' p_{s'} N`$ hold. The proof splits each invariant into
+the perturbation plus the old invariant and applies the triangle inequality in $`\mathbb R`$
+and in the spectral norm.
+:::
+
+:::theorem "ovmodel_endpoint_goodGraph_of_epochConcGood" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.endpoint_goodGraph_of_epochConcGood") (uses := "ovmodel_goodGraph_of_perturbation")
+*Proved (endpoint closure).* The state-level form of the transfer: a good start plus
+`EpochConcGood` plus the two Gronwall inequalities places the endpoint in the next good set.
+:::
+
+:::definition "ovmodel_EpochMartingaleGood" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.EpochMartingaleGood")
+The conjunction of the five path-level concentration events (deletion matrix, deleted
+degrees, the centered spin-product martingale, the mean-phi martingale, and the row-sum
+martingales). Each conjunct is an abstract predicate on paths, to be supplied by one
+application of the discrete matrix Freedman interface.
+:::
+
+:::theorem "ovmodel_massOf_not_epochMartingaleGood_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_not_epochMartingaleGood_le") (uses := "ovmodel_EpochMartingaleGood, ovmodel_massOf_union_le")
+*Proved (union bound).* The mass of the complement of the five-fold conjunction is at most
+the sum of the five complement masses. The proof iterates the finite union bound four times;
+no measurability or independence is needed.
+:::
+
+:::definition "ovmodel_EpochConcGoodMassBound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.EpochConcGoodMassBound") (uses := "ovmodel_EpochConcGood, ovmodel_pathPMF, ovmodel_oneEpochBootstrapProp_of_epochConcGood")
+*OPEN concentration interface.* For every epoch $`k`, every $`N`$, and every good start
+$`s_0`$ outside the stopping region, the stopped path distribution puts mass at most
+$`\mathrm{err}(N)`$ on paths whose endpoint is not `EpochConcGood` measured from $`s_0`$.
+The perturbation tolerances $`\delta_A(N,k)`$ and $`\delta_d(N,k)`$ carry the epoch index, because
+the per-epoch error scales with the current good-graph constant and the Gronwall recursion
+is multiplicative. This is the single input that the five Freedman applications must
+supply; it is stated as a `Prop`, not an axiom and not a proof.
+:::
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_five" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five") (uses := "ovmodel_EpochConcGoodMassBound, ovmodel_massOf_not_epochMartingaleGood_le")
+*Proved (reduction to five events plus teleology).* If failure of `EpochConcGood` forces
+failure of one of the five concentration events, and the five-fold failure has mass at most
+$`\mathrm{err}(N)`$ from every good, non-stopped start, then `EpochConcGoodMassBound` holds.
+The deterministic teleology is an explicit hypothesis here; it is the telescoping step that
+is not yet proved.
+:::
+
+:::theorem "ovmodel_oneEpochBootstrapProp_of_epochConcGood" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.oneEpochBootstrapProp_of_epochConcGood") (uses := "ovmodel_EpochConcGoodMassBound, ovmodel_endpoint_goodGraph_of_epochConcGood, ovmodel_pathPMF_map_last")
+*Proved (conditional one-epoch bootstrap).* `OneEpochBootstrapProp` follows from
+`EpochConcGoodMassBound` and the per-epoch Gronwall inequalities. The proof rewrites the
+iterated-kernel endpoint mass as a path mass via the endpoint marginal, shows that a bad
+endpoint which is `EpochConcGood` from the start would contradict the deterministic
+endpoint closure, and bounds the remaining mass by the concentration interface.
+:::
+
+:::theorem "ovmodel_pathPMF_support_zero" (parent := "near_boundary") (lean := "EJP.Lib.Probability.pathPMF_support_zero") (uses := "ovmodel_pathPMF")
+*Proved (path head).* Every path in the support of the path distribution starts at its
+initial state. The proof is an induction on the horizon using the support lemmas for
+`bind` and `map`.
+:::
+
+:::theorem "ovmodel_massOf_pathPMF_head_ne" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_pathPMF_head_ne") (uses := "ovmodel_pathPMF_support_zero")
+*Proved (zero mass off the head).* Paths whose head is not the initial state have zero
+mass under the path distribution. This is what lets the epoch step work on the full finite
+path space instead of a support-restricted subtype.
+:::
+
+:::theorem "ovmodel_massOf_union_le" (parent := "near_boundary") (lean := "EJP.Lib.Probability.massOf_union_le")
+*Proved (finite union bound).* For a `PMF` on a finite type and two finite sets,
+$`\mathrm{mass}(s \cup t) \le \mathrm{mass}(s) + \mathrm{mass}(t)`$. This is the generic
+real-valued union bound used by the five-event concentration layer.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

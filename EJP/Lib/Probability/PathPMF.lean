@@ -31,6 +31,40 @@ theorem pathPMF_succ {α : Type*} (K : α → PMF α) (L : ℕ) (s0 : α) :
     pathPMF K (L + 1) s0 =
       (K s0).bind (fun s1 => (pathPMF K L s1).map (fun ω => Fin.cons s0 ω)) := rfl
 
+/-- Every path in the support of `pathPMF K L s0` starts at `s0`. -/
+theorem pathPMF_support_zero {α : Type*} (K : α → PMF α) (L : ℕ) (s0 : α)
+    {ω : Fin (L + 1) → α} (hω : ω ∈ (pathPMF K L s0).support) : ω 0 = s0 := by
+  induction L generalizing s0 with
+  | zero =>
+      rw [pathPMF_zero] at hω
+      have h : ω = fun _ => s0 := by simpa using hω
+      rw [h]
+  | succ L ih =>
+      rw [pathPMF_succ] at hω
+      obtain ⟨s1, -, hω⟩ :=
+        (PMF.mem_support_bind_iff (p := K s0)
+          (f := fun s1 => (pathPMF K L s1).map (fun ω => Fin.cons s0 ω))
+          (b := ω)).mp hω
+      obtain ⟨ω', -, hcons⟩ :=
+        (PMF.mem_support_map_iff (f := fun ω => Fin.cons s0 ω)
+          (p := pathPMF K L s1) (b := ω)).mp hω
+      rw [← hcons, Fin.cons_zero]
+
+/-- Paths whose head is not `s0` have zero mass under `pathPMF K L s0`. -/
+theorem massOf_pathPMF_head_ne {α : Type*} [Fintype α] [DecidableEq α]
+    (K : α → PMF α) (L : ℕ) (s0 : α) :
+    massOf (pathPMF K L s0)
+      (Finset.univ.filter (fun ω : Fin (L + 1) → α => ω 0 ≠ s0)) = 0 := by
+  unfold massOf
+  refine Finset.sum_eq_zero fun ω hω => ?_
+  rw [Finset.mem_filter] at hω
+  have hp : pathPMF K L s0 ω = 0 := by
+    rw [PMF.apply_eq_zero_iff]
+    intro hsupp
+    exact hω.2 (pathPMF_support_zero K L s0 hsupp)
+  rw [hp]
+  simp
+
 /-- The endpoint marginal of the path distribution is the iterated kernel. -/
 theorem pathPMF_map_last {α : Type*} (K : α → PMF α) (L : ℕ) (s0 : α) :
     (pathPMF K L s0).map (fun ω => ω (Fin.last L)) = iterateKernel K L s0 := by

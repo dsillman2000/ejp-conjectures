@@ -60,6 +60,17 @@ theorem massOf_univ {α : Type*} [Fintype α] (p : PMF α) : massOf p Finset.uni
     _ = (∑' a : α, p a).toReal := by rw [← tsum_fintype (L := SummationFilter.unconditional α) (f := fun a : α => p a)]
     _ = 1 := by rw [PMF.tsum_coe]; norm_num
 
+/-- Union bound for finite mass. -/
+theorem massOf_union_le {α : Type*} [Fintype α] [DecidableEq α] (p : PMF α) (s t : Finset α) :
+    massOf p (s ∪ t) ≤ massOf p s + massOf p t := by
+  unfold massOf
+  have h : s ∪ t = s ∪ (t \ s) := by ext a; simp
+  rw [h, Finset.sum_union Finset.disjoint_sdiff]
+  have hle : ∑ x ∈ t \ s, (p x).toReal ≤ ∑ x ∈ t, (p x).toReal :=
+    Finset.sum_le_sum_of_subset_of_nonneg Finset.sdiff_subset
+      (fun a _ _ => ENNReal.toReal_nonneg)
+  linarith
+
 /-- Absorbed and non-absorbed masses partition the total mass. -/
 theorem massOf_add_compl {α : Type*} [Fintype α] (p : PMF α) (absorbed : α → Prop)
     [DecidablePred absorbed] :
