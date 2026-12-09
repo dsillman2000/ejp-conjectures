@@ -1050,5 +1050,476 @@ theorem epochConcGood_of_incA_incDegH {N : ℕ} (q : ℝ) (L : ℕ)
       exact hcomb.trans hδd
     exact hfinal
 
+/-! ## Bounds on the mean spin and the centered spin vector -/
+
+/-- The spin vector has entries `±1`. -/
+theorem abs_spinVec (s : State N) (i : Fin N) : |spinVec s i| = 1 := by
+  unfold spinVec
+  split_ifs <;> norm_num
+
+/-- The spin sum is at most `N` in absolute value. -/
+theorem abs_sum_spinVec_le (s : State N) : |∑ i : Fin N, spinVec s i| ≤ (N : ℝ) := by
+  calc |∑ i : Fin N, spinVec s i| ≤ ∑ i : Fin N, |spinVec s i| := Finset.abs_sum_le_sum_abs _ _
+    _ = (N : ℝ) := by simp [abs_spinVec]
+
+/-- The mean spin lies in `[-1, 1]`. -/
+theorem abs_stateMeanSpin_le (s : State N) (hN : 0 < N) : |stateMeanSpin s| ≤ 1 := by
+  unfold stateMeanSpin
+  rw [EJP.P25_EJP1465.SpinProduct.meanSpin]
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  rw [abs_mul, abs_of_pos (inv_pos.mpr hNpos)]
+  rw [inv_mul_le_iff₀ hNpos]
+  simpa using abs_sum_spinVec_le s
+
+/-- The centered spin vector has entries in `[-2, 2]`. -/
+theorem abs_statePhiVec_le (s : State N) (hN : 0 < N) (i : Fin N) :
+    |statePhiVec s i| ≤ 2 := by
+  unfold statePhiVec
+  rw [EJP.P25_EJP1465.SpinProduct.phiVec]
+  simp only [Pi.sub_apply, Pi.smul_apply, EJP.P25_EJP1465.SpinProduct.onesVec, smul_eq_mul, mul_one]
+  calc |spinVec s i - stateMeanSpin s| ≤ |spinVec s i| + |stateMeanSpin s| := abs_sub _ _
+    _ ≤ 1 + 1 := by
+        have := abs_spinVec s i
+        have := abs_stateMeanSpin_le s hN
+        linarith
+    _ = 2 := by norm_num
+
+/-- The adjacency row sum is at most `N`. -/
+theorem sum_adjMatrix_le (s : State N) (i : Fin N) :
+    (∑ j : Fin N, adjMatrix s i j) ≤ (N : ℝ) := by
+  calc ∑ j : Fin N, adjMatrix s i j ≤ ∑ _j : Fin N, (1 : ℝ) := by
+        refine Finset.sum_le_sum fun j _ => ?_
+        unfold adjMatrix
+        split_ifs <;> norm_num
+    _ = (N : ℝ) := by simp
+
+/-- The Laplacian of the centered spin vector is `O(N)` entrywise. -/
+theorem abs_laplacian_mulVec_statePhiVec_le (s : State N) (hN : 0 < N) (i : Fin N) :
+    |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| ≤ 4 * (N : ℝ) := by
+  have hphi : ∀ j : Fin N, |statePhiVec s j| ≤ 2 := fun j => abs_statePhiVec_le s hN j
+  have hrow := sum_adjMatrix_le s i
+  have hrow0 : 0 ≤ ∑ j : Fin N, adjMatrix s i j := by
+    refine Finset.sum_nonneg fun j _ => ?_
+    unfold adjMatrix
+    split_ifs <;> norm_num
+  have hD : (Matrix.diagonal (fun j : Fin N => ∑ k : Fin N, adjMatrix s j k) *ᵥ
+        statePhiVec s) i = (∑ j : Fin N, adjMatrix s i j) * statePhiVec s i := by
+    rw [Matrix.mulVec, dotProduct]
+    simp [Matrix.diagonal]
+  have hA : (adjMatrix s *ᵥ statePhiVec s) i =
+      ∑ j : Fin N, adjMatrix s i j * statePhiVec s j := by
+    rw [Matrix.mulVec, dotProduct]
+  unfold EJP.P25_EJP1465.SpinProduct.graphLaplacian
+  rw [Matrix.sub_mulVec]
+  simp only [Pi.sub_apply]
+  rw [hD, hA]
+  rw [show (∑ j : Fin N, adjMatrix s i j) * statePhiVec s i - ∑ j : Fin N, adjMatrix s i j * statePhiVec s j
+      = (∑ j : Fin N, adjMatrix s i j) * statePhiVec s i +
+        (-(∑ j : Fin N, adjMatrix s i j * statePhiVec s j)) by ring]
+  calc |(∑ j : Fin N, adjMatrix s i j) * statePhiVec s i +
+        (-(∑ j : Fin N, adjMatrix s i j * statePhiVec s j))|
+      ≤ |(∑ j : Fin N, adjMatrix s i j) * statePhiVec s i| +
+        |∑ j : Fin N, adjMatrix s i j * statePhiVec s j| := by
+        simpa using abs_add_le ((∑ j : Fin N, adjMatrix s i j) * statePhiVec s i)
+          (-(∑ j : Fin N, adjMatrix s i j * statePhiVec s j))
+    _ ≤ (N : ℝ) * 2 + ∑ j : Fin N, |adjMatrix s i j * statePhiVec s j| := by
+        apply add_le_add
+        · rw [abs_mul, abs_of_nonneg hrow0]
+          nlinarith [hphi i, hrow]
+        · exact Finset.abs_sum_le_sum_abs _ _
+    _ ≤ (N : ℝ) * 2 + ∑ j : Fin N, adjMatrix s i j * 2 := by
+        have h : ∑ j : Fin N, |adjMatrix s i j * statePhiVec s j| ≤
+            ∑ j : Fin N, adjMatrix s i j * 2 := by
+          refine Finset.sum_le_sum fun j _ => ?_
+          have hnn : 0 ≤ adjMatrix s i j := by
+            unfold adjMatrix; split_ifs <;> norm_num
+          rw [abs_mul, abs_of_nonneg hnn]
+          nlinarith [hphi j, hnn]
+        linarith
+    _ = (N : ℝ) * 2 + (∑ j : Fin N, adjMatrix s i j) * 2 := by rw [Finset.sum_mul]
+    _ ≤ (N : ℝ) * 2 + (N : ℝ) * 2 := by nlinarith [hrow]
+    _ = 4 * (N : ℝ) := by ring
+
+/-- The discordant degree is at most the number of discordant edges. -/
+theorem discDeg_le_discCard (s : State N) (i : Fin N) :
+    discDeg s i ≤ (s.discordantEdges.card : ℝ) := by
+  unfold discDeg
+  have h := Finset.card_le_card (Finset.filter_subset (fun e => i ∈ e) s.discordantEdges)
+  exact_mod_cast h
+
+/-- The mean of a vector is bounded by the sum of absolute values. -/
+theorem abs_mean_le_sum_abs {N : ℕ} (a : Fin N → ℝ) (hN : 0 < N) :
+    |(1 / (N : ℝ)) * ∑ i, a i| ≤ ∑ i, |a i| := by
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  have h1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  rw [abs_mul, abs_of_pos (div_pos one_pos hNpos)]
+  calc (1 / (N : ℝ)) * |∑ i, a i| ≤ (1 / (N : ℝ)) * (∑ i, |a i|) := by
+        gcongr
+        exact Finset.abs_sum_le_sum_abs _ _
+    _ ≤ 1 * (∑ i, |a i|) := by
+        gcongr
+        rw [div_le_one hNpos]
+        exact h1
+    _ = ∑ i, |a i| := by ring
+
+set_option maxHeartbeats 4000000 in
+/-- Jump bound for the mean-phi increment. -/
+theorem norm_incMuPhi_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 2 ≤ N) (i : Fin N)
+    {t : State N} (_ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    ‖incMuPhi q i s t‖ ≤ 2 * (N : ℝ) + 6 := by
+  have hNpos : 0 < N := by omega
+  have hNposR : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hNpos
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by
+    exact_mod_cast hne.card_pos
+  have hd1 : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hnorm : ‖incMuPhi q i s t‖ ≤ |incMuPhi q i s t 0 0| := by
+    simpa only [incMuPhi, scalarMatrix] using norm_scalarMatrix_le
+      (stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i
+        + (q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i
+        - ((2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ))) *
+          (discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ)))
+  refine hnorm.trans ?_
+  have hmu_t : |stateMeanSpin t| ≤ 1 := abs_stateMeanSpin_le t hNpos
+  have hmu_s : |stateMeanSpin s| ≤ 1 := abs_stateMeanSpin_le s hNpos
+  have hphi_t : |statePhiVec t i| ≤ 2 := abs_statePhiVec_le t hNpos i
+  have hphi_s : |statePhiVec s i| ≤ 2 := abs_statePhiVec_le s hNpos i
+  have hlap : |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| ≤ 4 * (N : ℝ) :=
+    abs_laplacian_mulVec_statePhiVec_le s hNpos i
+  have hdd : discDeg s i ≤ (s.discordantEdges.card : ℝ) := discDeg_le_discCard s i
+  have hdd0 : 0 ≤ discDeg s i := by
+    unfold discDeg
+    positivity
+  have hcoef : 0 ≤ q / (2 * (s.discordantEdges.card : ℝ)) :=
+    div_nonneg hq0 (by positivity)
+  have hcoef2 : 0 ≤ (2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ)) :=
+    div_nonneg (by positivity) (by positivity)
+  set x := incMuPhi q i s t 0 0 with hx
+  have hxdef : x = stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i
+      + (q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i
+      - ((2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ))) *
+        (discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ)) := by
+    simp [hx, incMuPhi, scalarMatrix]
+  rw [hxdef]
+  have h1 : |stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i| ≤ 4 := by
+    have hA : |stateMeanSpin t * statePhiVec t i| ≤ 2 := by
+      rw [abs_mul]
+      nlinarith [hmu_t, hphi_t, abs_nonneg (stateMeanSpin t), abs_nonneg (statePhiVec t i)]
+    have hB : |stateMeanSpin s * statePhiVec s i| ≤ 2 := by
+      rw [abs_mul]
+      nlinarith [hmu_s, hphi_s, abs_nonneg (stateMeanSpin s), abs_nonneg (statePhiVec s i)]
+    have hsub := abs_sub (stateMeanSpin t * statePhiVec t i) (stateMeanSpin s * statePhiVec s i)
+    linarith [hA, hB, hsub]
+  have h2 : |(q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+      (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| ≤ 2 * (N : ℝ) := by
+    rw [abs_mul, abs_mul]
+    have hqhalf : |q / (2 * (s.discordantEdges.card : ℝ))| ≤ 1 / 2 := by
+      rw [abs_of_nonneg hcoef]
+      rw [div_le_iff₀ (by positivity : (0:ℝ) < 2 * (s.discordantEdges.card : ℝ))]
+      nlinarith [hq1, hd1]
+    have hmul1 : |q / (2 * (s.discordantEdges.card : ℝ))| * |stateMeanSpin s| ≤ 1 / 2 := by
+      nlinarith [hqhalf, hmu_s, abs_nonneg (q / (2 * (s.discordantEdges.card : ℝ))),
+        abs_nonneg (stateMeanSpin s)]
+    have hmul2 : |q / (2 * (s.discordantEdges.card : ℝ))| * |stateMeanSpin s| *
+        |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| ≤
+        (1 / 2) * (4 * (N : ℝ)) := by
+      apply mul_le_mul hmul1 hlap (abs_nonneg _) (by positivity)
+    linarith [hmul2]
+  have h3 : |((2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ))) *
+      (discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ))| ≤ 2 := by
+    rw [abs_mul, abs_of_nonneg hcoef2]
+    have hinner : |discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ)| ≤
+        (s.discordantEdges.card : ℝ) + (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ) := by
+      set y := (s.discordantEdges.card : ℝ) / (N : ℝ) with hy
+      have hy0 : 0 ≤ y := by rw [hy]; exact div_nonneg hd.le hNposR.le
+      have h2y : (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ) = 2 * y := by
+        rw [hy]; ring
+      rw [h2y]
+      rw [abs_le]
+      constructor <;> nlinarith [hdd, hdd0, hy0]
+    have hprod := mul_le_mul_of_nonneg_left hinner hcoef2
+    have heq : (2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ)) *
+        ((s.discordantEdges.card : ℝ) + (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ)) =
+        (2 * q / (N : ℝ)) * (1 + 2 / (N : ℝ)) := by
+      field_simp
+    rw [heq] at hprod
+    have htwo : (2 : ℝ) / (N : ℝ) ≤ 1 := by
+      rw [div_le_one hNposR]; exact hN2
+    have hqN : 2 * q / (N : ℝ) ≤ (2 : ℝ) / (N : ℝ) := by
+      apply div_le_div_of_nonneg_right _ hNposR.le
+      linarith
+    have hone : (1 + 2 / (N : ℝ)) ≤ 2 := by linarith
+    have hprod2 : (2 * q / (N : ℝ)) * (1 + 2 / (N : ℝ)) ≤ ((2 : ℝ) / (N : ℝ)) * 2 := by
+      apply mul_le_mul hqN hone (by positivity) (by positivity)
+    have hfin : ((2 : ℝ) / (N : ℝ)) * 2 ≤ 2 := by
+      rw [div_mul_eq_mul_div, div_le_iff₀ hNposR]
+      nlinarith [hN2]
+    linarith [hprod, hprod2, hfin]
+  calc |stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i
+        + (q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i
+        - ((2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ))) *
+          (discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ))|
+      ≤ |stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i
+          + (q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| +
+        |((2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ))) *
+          (discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ))| := abs_sub _ _
+    _ ≤ (|stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i| +
+          |(q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i|) + 2 := by
+        gcongr
+        exact abs_add_le _ _
+    _ ≤ (4 + 2 * (N : ℝ)) + 2 := by gcongr
+    _ = 2 * (N : ℝ) + 6 := by ring
+
+set_option maxHeartbeats 4000000 in
+/-- Jump bound for the row-Z increment. -/
+theorem norm_incRowZ_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 2 ≤ N)
+    (a : Fin N → ℝ) (v : Fin N)
+    {t : State N} (_ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    ‖incRowZ q a v s t‖ ≤ (6 * (N : ℝ) + 8) * (∑ i, |a i|) := by
+  have hNpos : 0 < N := by omega
+  have hNposR : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hNpos
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by
+    exact_mod_cast hne.card_pos
+  have hd1 : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  set A := ∑ i, |a i| with hA
+  have hA0 : 0 ≤ A := Finset.sum_nonneg fun i _ => abs_nonneg (a i)
+  have hai : ∀ i : Fin N, |a i| ≤ A := fun i =>
+    Finset.single_le_sum (fun j _ => abs_nonneg (a j)) (Finset.mem_univ i)
+  have hmean : |(1 / (N : ℝ)) * ∑ i, a i| ≤ A := by
+    rw [hA]; exact abs_mean_le_sum_abs a hNpos
+  have hmu_v : |stateMeanSpin s| ≤ 1 := abs_stateMeanSpin_le s hNpos
+  have hphi : ∀ i : Fin N, |statePhiVec s i| ≤ 2 := fun i => abs_statePhiVec_le s hNpos i
+  have hlap : ∀ i : Fin N,
+      |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| ≤ 4 * (N : ℝ) :=
+    fun i => abs_laplacian_mulVec_statePhiVec_le s hNpos i
+  have hdd : discDeg s v ≤ (s.discordantEdges.card : ℝ) := discDeg_le_discCard s v
+  have hdd0 : 0 ≤ discDeg s v := by unfold discDeg; positivity
+  have hcoef : 0 ≤ (2 * q) / (s.discordantEdges.card : ℝ) :=
+    div_nonneg (by positivity) hd.le
+  have hnorm : ‖incRowZ q a v s t‖ ≤ |incRowZ q a v s t 0 0| := by
+    simpa only [incRowZ, scalarMatrix] using norm_scalarMatrix_le
+      (rowZ a v t - rowZ a v s
+        + (q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+            (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+            (∑ i, a i * statePhiVec s i))
+        - ((2 * q) / (s.discordantEdges.card : ℝ)) * discDeg s v *
+          (a v - (1 / (N : ℝ)) * ∑ i, a i))
+  refine hnorm.trans ?_
+  have hrowZ : ∀ (u : State N), |rowZ a v u| ≤ 2 * A := by
+    intro u
+    unfold rowZ
+    have hsum : |∑ i : Fin N, a i * statePhiVec u i| ≤ 2 * A := by
+      calc |∑ i : Fin N, a i * statePhiVec u i| ≤ ∑ i : Fin N, |a i * statePhiVec u i| :=
+            Finset.abs_sum_le_sum_abs _ _
+        _ ≤ ∑ i : Fin N, |a i| * 2 := by
+            refine Finset.sum_le_sum fun i _ => ?_
+            rw [abs_mul]
+            nlinarith [hai i, abs_statePhiVec_le u hNpos i, abs_nonneg (a i)]
+        _ = 2 * A := by rw [← Finset.sum_mul, ← hA]; ring
+    calc |spinVec u v * ∑ i : Fin N, a i * statePhiVec u i|
+        = |spinVec u v| * |∑ i : Fin N, a i * statePhiVec u i| := abs_mul _ _
+      _ ≤ 1 * (2 * A) := by
+          rw [abs_spinVec]
+          exact mul_le_mul_of_nonneg_left hsum zero_le_one
+      _ = 2 * A := by ring
+  have hdrift1 : |(q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+        (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+      (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+        (∑ i, a i * statePhiVec s i))| ≤ 6 * (N : ℝ) * A := by
+    have hterm1 : |spinVec s v * (∑ i, a i *
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i)| ≤ 4 * (N : ℝ) * A := by
+      have hsum : |∑ i, a i *
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| ≤ 4 * (N : ℝ) * A := by
+        calc |∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i|
+            ≤ ∑ i, |a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| :=
+              Finset.abs_sum_le_sum_abs _ _
+          _ ≤ ∑ i, |a i| * (4 * (N : ℝ)) := by
+              refine Finset.sum_le_sum fun i _ => ?_
+              rw [abs_mul]
+              nlinarith [hai i, hlap i, abs_nonneg (a i)]
+          _ = 4 * (N : ℝ) * A := by rw [← Finset.sum_mul, ← hA]; ring
+      calc |spinVec s v * (∑ i, a i *
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i)|
+          = |spinVec s v| * |∑ i, a i *
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i| := abs_mul _ _
+        _ ≤ 1 * (4 * (N : ℝ) * A) := by
+            rw [abs_spinVec]
+            exact mul_le_mul_of_nonneg_left hsum zero_le_one
+        _ = 4 * (N : ℝ) * A := by ring
+    have hterm2 : |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+        (∑ i, a i * statePhiVec s i)| ≤ 8 * (N : ℝ) * A := by
+      have hsum : |∑ i, a i * statePhiVec s i| ≤ 2 * A := by
+        calc |∑ i, a i * statePhiVec s i| ≤ ∑ i, |a i * statePhiVec s i| :=
+              Finset.abs_sum_le_sum_abs _ _
+          _ ≤ ∑ i, |a i| * 2 := by
+              refine Finset.sum_le_sum fun i _ => ?_
+              rw [abs_mul]
+              nlinarith [hai i, hphi i, abs_nonneg (a i)]
+          _ = 2 * A := by rw [← Finset.sum_mul, ← hA]; ring
+      rw [abs_mul]
+      have hstep : |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v| *
+          |∑ i, a i * statePhiVec s i| ≤ (4 * (N : ℝ)) * (2 * A) :=
+        mul_le_mul (hlap v) hsum (abs_nonneg _) (by positivity)
+      nlinarith [hstep]
+    have hcoefhalf : |q / (2 * (s.discordantEdges.card : ℝ))| ≤ 1 / 2 := by
+      rw [abs_of_nonneg (div_nonneg hq0 (by positivity))]
+      rw [div_le_iff₀ (by positivity : (0:ℝ) < 2 * (s.discordantEdges.card : ℝ))]
+      nlinarith [hq1, hd1]
+    have htri : |spinVec s v * (∑ i, a i *
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+          (∑ i, a i * statePhiVec s i)| ≤
+        4 * (N : ℝ) * A + 8 * (N : ℝ) * A := by
+      calc |spinVec s v * (∑ i, a i *
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+            (∑ i, a i * statePhiVec s i)|
+          ≤ |spinVec s v * (∑ i, a i *
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i)| +
+            |(EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+              (∑ i, a i * statePhiVec s i)| := abs_add_le _ _
+        _ ≤ 4 * (N : ℝ) * A + 8 * (N : ℝ) * A := add_le_add hterm1 hterm2
+    rw [abs_mul]
+    calc |q / (2 * (s.discordantEdges.card : ℝ))| *
+          |spinVec s v * (∑ i, a i *
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+           (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+            (∑ i, a i * statePhiVec s i)|
+        ≤ (1 / 2) * (4 * (N : ℝ) * A + 8 * (N : ℝ) * A) := by
+          apply mul_le_mul hcoefhalf htri (abs_nonneg _) (by positivity)
+      _ = 6 * (N : ℝ) * A := by ring
+  have hdrift2 : |((2 * q) / (s.discordantEdges.card : ℝ)) * discDeg s v *
+      (a v - (1 / (N : ℝ)) * ∑ i, a i)| ≤ 4 * A := by
+    have hinner : |a v - (1 / (N : ℝ)) * ∑ i, a i| ≤ 2 * A := by
+      calc |a v - (1 / (N : ℝ)) * ∑ i, a i| ≤ |a v| + |(1 / (N : ℝ)) * ∑ i, a i| := abs_sub _ _
+        _ ≤ A + A := by
+            have := hai v
+            linarith [hmean]
+        _ = 2 * A := by ring
+    rw [abs_mul, abs_mul, abs_of_nonneg hdd0]
+    have hcoef2 : |(2 * q) / (s.discordantEdges.card : ℝ)| * discDeg s v ≤ 2 := by
+      have hq2 : |(2 * q) / (s.discordantEdges.card : ℝ)| ≤ 2 / (s.discordantEdges.card : ℝ) := by
+        rw [abs_of_nonneg hcoef]
+        apply div_le_div_of_nonneg_right _ hd.le
+        linarith
+      have hprod : |(2 * q) / (s.discordantEdges.card : ℝ)| * discDeg s v ≤
+          (2 / (s.discordantEdges.card : ℝ)) * (s.discordantEdges.card : ℝ) :=
+        mul_le_mul hq2 hdd hdd0 (by positivity)
+      have hcancel : (2 / (s.discordantEdges.card : ℝ)) * (s.discordantEdges.card : ℝ) = 2 := by
+        field_simp
+      linarith [hprod, hcancel.le, hcancel.ge]
+    have hmul : |(2 * q) / (s.discordantEdges.card : ℝ)| * discDeg s v *
+        |a v - (1 / (N : ℝ)) * ∑ i, a i| ≤ 2 * (2 * A) := by
+      apply mul_le_mul hcoef2 hinner (abs_nonneg _) (by positivity)
+    calc |(2 * q) / (s.discordantEdges.card : ℝ)| * discDeg s v *
+          |a v - (1 / (N : ℝ)) * ∑ i, a i| ≤ 2 * (2 * A) := hmul
+      _ = 4 * A := by ring
+  have hxdef : incRowZ q a v s t 0 0 = rowZ a v t - rowZ a v s
+      + (q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+          (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+          (∑ i, a i * statePhiVec s i))
+      - ((2 * q) / (s.discordantEdges.card : ℝ)) * discDeg s v *
+        (a v - (1 / (N : ℝ)) * ∑ i, a i) := by
+    simp [incRowZ, scalarMatrix]
+  rw [hxdef]
+  have hrowdiff : |rowZ a v t - rowZ a v s| ≤ 4 * A := by
+    have ht' := hrowZ t
+    have hs' := hrowZ s
+    have := abs_sub (rowZ a v t) (rowZ a v s)
+    linarith
+  calc |rowZ a v t - rowZ a v s
+        + (q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+            (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+            (∑ i, a i * statePhiVec s i))
+        - ((2 * q) / (s.discordantEdges.card : ℝ)) * discDeg s v *
+          (a v - (1 / (N : ℝ)) * ∑ i, a i)|
+      ≤ |rowZ a v t - rowZ a v s
+          + (q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+              (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+              (∑ i, a i * statePhiVec s i))|
+        + |((2 * q) / (s.discordantEdges.card : ℝ)) * discDeg s v *
+            (a v - (1 / (N : ℝ)) * ∑ i, a i)| := abs_sub _ _
+    _ ≤ (|rowZ a v t - rowZ a v s| +
+          |(q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+              (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+              (∑ i, a i * statePhiVec s i))|) + 4 * A := by
+        have hinner1 : |(rowZ a v t - rowZ a v s)
+            + (q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+                (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+                (∑ i, a i * statePhiVec s i))| ≤
+            |rowZ a v t - rowZ a v s| +
+            |(q / (2 * (s.discordantEdges.card : ℝ))) * (spinVec s v *
+                (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i) +
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v *
+                (∑ i, a i * statePhiVec s i))| := abs_add_le _ _
+        linarith [hinner1, hdrift2]
+    _ ≤ (4 * A + 6 * (N : ℝ) * A) + 4 * A := by
+        linarith [hrowdiff, hdrift1]
+    _ = (6 * (N : ℝ) + 8) * A := by ring
+
+/-- The mean-phi increment has a proved jump bound. -/
+noncomputable def witnessMuPhiProved {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) (i : Fin N) :
+    FreedmanWitness (bootstrapStop q ε η γ γt N) q hq0 hq1 1 :=
+  witnessMuPhi (by omega : 0 < N) i (2 * (N : ℝ) + 6) (by positivity)
+    (fun s t' hs ht' => norm_incMuPhi_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN i ht')
+
+/-- Freedman tail for the mean-phi increment with the jump bound discharged. -/
+theorem mass_eventMuPhi_le' {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 2 ≤ N) (i : Fin N) (L : ℕ)
+    (s0 : State N) {t : ℝ} (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incMuPhi q i)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) /
+          (2 * ((L : ℝ) * (2 * (N : ℝ) + 6) ^ 2 + (2 * (N : ℝ) + 6) * t / 3))) := by
+  exact mass_eventMuPhi_le (N := N) hF (by omega : 0 < N) i L s0 (RM := 2 * (N : ℝ) + 6) (by positivity)
+    (fun s t' hs ht' => norm_incMuPhi_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN i ht') ht
+
+/-- The row-Z increment has a proved jump bound. -/
+noncomputable def witnessRowZProved {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) (a : Fin N → ℝ) (v : Fin N) :
+    FreedmanWitness (bootstrapStop q ε η γ γt N) q hq0 hq1 1 :=
+  witnessRowZ (by omega : 0 < N) a v ((6 * (N : ℝ) + 8) * (∑ i, |a i|))
+    (mul_nonneg (by positivity) (Finset.sum_nonneg fun i _ => abs_nonneg (a i)))
+    (fun s t' hs ht' => norm_incRowZ_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN a v ht')
+
+/-- Freedman tail for the row-Z increment with the jump bound discharged. -/
+theorem mass_eventRowZ_le' {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 2 ≤ N) (a : Fin N → ℝ) (v : Fin N)
+    (L : ℕ) (s0 : State N) {t : ℝ} (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incRowZ q a v)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) /
+          (2 * ((L : ℝ) * ((6 * (N : ℝ) + 8) * (∑ i, |a i|)) ^ 2 +
+            ((6 * (N : ℝ) + 8) * (∑ i, |a i|)) * t / 3))) := by
+  exact mass_eventRowZ_le (N := N) hF (by omega : 0 < N) a v L s0
+    (RR := (6 * (N : ℝ) + 8) * (∑ i, |a i|))
+    (mul_nonneg (by positivity) (Finset.sum_nonneg fun i _ => abs_nonneg (a i)))
+    (fun s t' hs ht' => norm_incRowZ_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN a v ht') ht
+
 end EJP.P25_EJP1465
 

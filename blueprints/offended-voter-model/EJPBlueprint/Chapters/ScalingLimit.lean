@@ -1020,4 +1020,41 @@ the five bad-set mass bounds, the gated drift control, and the threshold inequal
 *Proved (end-to-end assembly).* The five bad-set mass bounds, the gated drift control and the threshold inequalities give `EpochConcGoodMassBound` with `hTele` no longer a hypothesis: the supported implication is lifted to the full path space by support monotonicity of the mass.
 :::
 
+The scalar increments now have their jump bounds too: the mean-spin and centered-spin
+bounds give the mean-phi bound, and the same bounds plus `discDeg ≤ |D|` cancel the
+deletion coefficient in the row-Z bound. Four of the five Freedman applications are
+therefore unconditional.
+
+:::theorem "ovmodel_abs_stateMeanSpin_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_stateMeanSpin_le")
+*Proved.* The mean spin lies in `[-1, 1]`.
+:::
+
+:::theorem "ovmodel_abs_statePhiVec_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_statePhiVec_le") (uses := "ovmodel_abs_stateMeanSpin_le")
+*Proved.* The centered spin vector has entries in `[-2, 2]`.
+:::
+
+:::theorem "ovmodel_abs_laplacian_mulVec_statePhiVec_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_laplacian_mulVec_statePhiVec_le") (uses := "ovmodel_abs_statePhiVec_le")
+*Proved.* The graph Laplacian of the centered spin vector is `O(N)` entrywise.
+:::
+
+:::theorem "ovmodel_discDeg_le_discCard" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discDeg_le_discCard")
+*Proved.* The discordant degree is at most the number of discordant edges.
+:::
+
+:::theorem "ovmodel_norm_incMuPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incMuPhi_le") (uses := "ovmodel_incMuPhi, ovmodel_abs_stateMeanSpin_le, ovmodel_abs_statePhiVec_le, ovmodel_abs_laplacian_mulVec_statePhiVec_le, ovmodel_discDeg_le_discCard")
+*Proved (jump bound for the mean-phi increment).* On a supported step the mean-phi increment is at most twice the vertex count plus six.
+:::
+
+:::theorem "ovmodel_norm_incRowZ_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incRowZ_le") (uses := "ovmodel_incRowZ, ovmodel_abs_stateMeanSpin_le, ovmodel_abs_statePhiVec_le, ovmodel_abs_laplacian_mulVec_statePhiVec_le, ovmodel_discDeg_le_discCard")
+*Proved (jump bound for the row-Z increment).* On a supported step the row-Z increment is at most `(6N + 8)` times the sum of the absolute weights.
+:::
+
+:::theorem "ovmodel_mass_eventMuPhi_le_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventMuPhi_le'") (uses := "ovmodel_norm_incMuPhi_le, ovmodel_mass_eventMuPhi_le")
+*Proved.* The unconditional Freedman tail for the mean-phi increment.
+:::
+
+:::theorem "ovmodel_mass_eventRowZ_le_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventRowZ_le'") (uses := "ovmodel_norm_incRowZ_le, ovmodel_mass_eventRowZ_le")
+*Proved.* The unconditional Freedman tail for the row-Z increment.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
