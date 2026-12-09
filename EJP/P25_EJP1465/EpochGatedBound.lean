@@ -18,9 +18,10 @@ The epoch Gronwall closes once the per-epoch drift is a small fraction of `N`
 (`EpochGatedDrift.geometric_schedule_gronwall`). The estimate that supplies that fraction
 is **probabilistic**, not path-uniform: the support of the stopped kernel contains every
 adversarial sequence of outcomes, and such a sequence can keep the discordant adjacency
-concentrated for `Ω(L)` steps, giving drift `Ω(L)`. Since the target scale is
-`N/(C(K+1)) = o(L)` for `L = N^{5/3}`, no path-uniform bound exists. Lemma B.2 is therefore
-stated as a mass bound on the exceptional event.
+concentrated for `Ω(L)` steps, giving drift `Ω(L)`. The crude path-uniform estimate is
+`O(L/(εN))`, which is too large by a constant factor at the scale
+`γ p N/(4(K+1))` needed by the Gronwall. Lemma B.2 is therefore stated as a mass bound on
+the exceptional event; a path-uniform version at the required scale is not established.
 -/
 
 /-- The gated edge-bias event: the epoch drift is at most `N/(C(K+1))` in operator norm. -/
@@ -35,8 +36,8 @@ stated as a mass bound on the exceptional event.
 
 /-- **Probabilistic gated edge-bias estimate (paper Lemma B.2).** From a good, non-stopped
 start, the stopped path distribution puts mass at most `errDrift N` on paths whose epoch
-drift exceeds the gated scale. This is the correct form of the estimate: the uniform
-version over the support is false. -/
+drift exceeds the gated scale. This is the form needed by the epoch assembly; the crude
+path-uniform estimate is insufficient at this scale. -/
 @[expose] def GatedEpochDriftMassBound (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (ε η γ γt : ℝ) (γs γts : ℕ → ℕ → ℝ) (K L : ℕ → ℕ) (C : ℝ)
     (errDrift : ℕ → ℝ) : Prop :=

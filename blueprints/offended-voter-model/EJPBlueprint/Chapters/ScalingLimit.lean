@@ -1299,16 +1299,16 @@ below twice its initial value. The remaining Part B input is the gated edge-bias
 
 The gated edge-bias estimate is *probabilistic*, not path-uniform. The support of the
 stopped kernel contains every adversarial sequence of outcomes, and such a sequence can keep
-the discordant adjacency concentrated for `Ω(L)` steps, so no uniform bound at the gated
-scale `N/(C(K+1)) = o(L)` exists. The correct hypothesis, paper Lemma B.2, is a mass bound
-on the exceptional event.
+the discordant adjacency concentrated for `Ω(L)` steps. The crude path-uniform estimate is
+`O(L/(εN))`, too large at the scale `γ p N/(4(K+1))` needed by the Gronwall. The hypothesis,
+paper Lemma B.2, is therefore a mass bound on the exceptional event.
 
 :::definition "ovmodel_GatedDriftEvent" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GatedDriftEvent") (uses := "ovmodel_StoppedEpochDriftControl")
 The gated edge-bias event: the epoch drift is at most `N/(C(K+1))`.
 :::
 
 :::definition "ovmodel_GatedEpochDriftMassBound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GatedEpochDriftMassBound") (uses := "ovmodel_GatedDriftEvent")
-The probabilistic gated edge-bias estimate (paper Lemma B.2): the stopped path distribution puts mass at most `errDrift N` on paths whose drift exceeds the gated scale. This is the remaining Part B input, and the uniform version over the support is false.
+The probabilistic gated edge-bias estimate (paper Lemma B.2): the stopped path distribution puts mass at most `errDrift N` on paths whose drift exceeds the gated scale. This is the remaining Part B input; the crude path-uniform estimate is insufficient at this scale.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
