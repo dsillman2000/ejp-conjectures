@@ -504,4 +504,379 @@ theorem massOf_stopped_compl_le_binom_lower_tail {N : ℕ} (q : ℝ) (hq0 : 0 < 
   rw [← hcompl]
   linarith
 
+/-- **Uniform-in-time dense-disconnection bound.** For every horizon `n`, the
+dense-disconnected mass of the original chain is at most
+`K * err N + binomial lower tail + C sqrt(eta) + err N`. -/
+theorem chain_dense_le_uniform_epoch_bound {N : ℕ} {q ε η γmax γtmax C : ℝ}
+    {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {hγ : γmax + γtmax ≤ 1 / 4} {hN : 8 ≤ N} {hε0 : 0 < ε} {hε1 : ε < 1}
+    {γs γts : ℕ → ℕ → ℝ} {L : ℕ → ℕ} {err : ℕ → ℝ} {K : ℕ}
+    (hEpoch : OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L err)
+    (hsched : GoodGraphSchedule γs γts)
+    (henv : GoodGraphEnvelope γmax γtmax γs γts N K)
+    (hBoundary : NearBoundaryExitProp q hq0 hq1 ε η γmax γtmax C err)
+    (hC : 0 ≤ C) (herr : 0 ≤ err N)
+    {s₀ : State N} (hgood : GoodGraph N (γs N 0) (γts N 0) s₀)
+    (hnotstop : ¬ bootstrapStop q ε η γmax γtmax N s₀)
+    (hTail : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (K * L N) s₀)
+      (Finset.univ.filter (fun t : State N => ¬ bootstrapStop q ε η γmax γtmax N t)) ≤
+      ∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (K * L N) (1 - q) k)
+    (n : ℕ) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel (stepPMF q hq0 hq1) n s₀)
+      (absDenseDisconnected N ε) ≤
+      (K : ℝ) * err N +
+      (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (K * L N) (1 - q) k) +
+      (C * Real.sqrt η + err N) := by
+  classical
+  let T : ℕ := K * L N
+  let Cb : ℝ := C * Real.sqrt η + err N
+  have hCb : 0 ≤ Cb := by
+    have := Real.sqrt_nonneg η
+    unfold Cb
+    nlinarith
+  have hNear : ∀ a, NearBoundaryGood N ε η γmax γtmax a → ∀ n,
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.iterateKernel (stepPMF q hq0 hq1) n a)
+        (absDenseDisconnected N ε) ≤ Cb := by
+    intro a ha n
+    exact le_trans (massOf_chain_le_probDenseDisconnectedFrom q hq0 hq1 ε a n)
+      (hBoundary N a ha.2.1 ha.2.2 ha.1)
+  have hZero : ∀ a, bootstrapStop q ε η γmax γtmax N a → ¬ BadGraph N γmax γtmax a →
+      ¬ NearBoundaryGood N ε η γmax γtmax a → ∀ n,
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.iterateKernel (stepPMF q hq0 hq1) n a)
+        (absDenseDisconnected N ε) = 0 := by
+    intro a hstop hbad hnear n
+    exact massOf_chain_dense_zero_of_stop_notBad_notNear
+      (hγ := hγ) (hN := hN) (hε0 := hε0) hstop hbad hnear n
+  have hBad_stop : ∀ a, ¬ GoodGraph N γmax γtmax a → bootstrapStop q ε η γmax γtmax N a :=
+    fun a h => bootstrapStop_of_not_good h
+  have hNear_stop : ∀ a, NearBoundaryGood N ε η γmax γtmax a →
+      bootstrapStop q ε η γmax γtmax N a :=
+    fun a h => bootstrapStop_of_nearBoundary h.1
+  have hdisj : ∀ a, ¬ (¬ GoodGraph N γmax γtmax a ∧ NearBoundaryGood N ε η γmax γtmax a) := by
+    intro a h
+    exact h.1 h.2.2.1
+  have hD : ∀ a ∈ absDenseDisconnected N ε, bootstrapStop q ε η γmax γtmax N a := by
+    intro a ha
+    have hmem := Finset.mem_filter.mp ha
+    have habs := (Finset.mem_filter.mp hmem.1).2.1
+    exact bootstrapStop_of_absorbed habs
+  have hFirst := EJP.Lib.Probability.massOf_iterate_le_stopped
+    (stepPMF q hq0 hq1)
+    (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N))
+    (bootstrapStop q ε η γmax γtmax N) (fun t => ¬ GoodGraph N γmax γtmax t)
+    (NearBoundaryGood N ε η γmax γtmax)
+    (fun a h => stoppedStep_of_stop q hq0 hq1 h)
+    (fun a h => stoppedStep_of_not_stop q hq0 hq1 h)
+    hBad_stop hNear_stop hdisj
+    (absDenseDisconnected N ε) hD Cb hCb hNear hZero hnotstop n
+  have hBadT := massOf_bad_le_epochs hEpoch hsched hgood hnotstop K
+  have hGKmax : ∀ t, GoodGraph N (γs N K) (γts N K) t → GoodGraph N γmax γtmax t :=
+    fun t ht => GoodGraph.mono (henv.1 K le_rfl) (henv.2 K le_rfl) ht
+  have hBadTmax : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) T s₀)
+      (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t)) ≤
+      (K : ℝ) * err N := by
+    have hsub : Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t) ⊆
+        Finset.univ.filter (fun t : State N => ¬ GoodGraph N (γs N K) (γts N K) t) := by
+      intro t ht
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
+      exact fun hGK => ht (hGKmax t hGK)
+    exact le_trans (EJP.Lib.Probability.massOf_le_massOf _ hsub) hBadT
+  have hBadn : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) n s₀)
+      (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t)) ≤
+      (K : ℝ) * err N +
+      (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (K * L N) (1 - q) k) := by
+    by_cases hn : n ≤ T
+    · have hmono := EJP.Lib.Probability.massOf_stopped_bad_mono
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N))
+        (Finset.univ.filter (fun t : State N => bootstrapStop q ε η γmax γtmax N t))
+        (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t))
+        (by
+          intro t ht
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
+          exact bootstrapStop_of_not_good ht)
+        (by
+          intro t ht
+          exact stoppedStep_of_stop q hq0 hq1 (by simpa using ht))
+        s₀ hn
+      have hnonneg : (0 : ℝ) ≤
+          ∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+            EJP.Lib.Probability.binomProb (K * L N) (1 - q) k :=
+        Finset.sum_nonneg fun k _ =>
+          binomProb_nonneg' _ _ (by linarith) (by linarith) k
+      exact le_trans hmono (le_trans hBadTmax (le_add_of_nonneg_right hnonneg))
+    · have hn' : T ≤ n := by omega
+      obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hn'
+      have htail := EJP.Lib.Probability.massOf_stopped_add_le
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N))
+        (Finset.univ.filter (fun t : State N => bootstrapStop q ε η γmax γtmax N t))
+        (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t))
+        (by
+          intro t ht
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
+          exact bootstrapStop_of_not_good ht)
+        (by
+          intro t ht
+          exact stoppedStep_of_stop q hq0 hq1 (by simpa using ht))
+        s₀ T m
+      have hcompl : (Finset.univ.filter (fun t : State N => bootstrapStop q ε η γmax γtmax N t))ᶜ =
+          Finset.univ.filter (fun t : State N => ¬ bootstrapStop q ε η γmax γtmax N t) := by
+        ext t
+        simp
+      rw [hcompl] at htail
+      exact le_trans htail (add_le_add hBadTmax hTail)
+  have hBadFinal : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) n s₀)
+      (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t)) ≤
+      (K : ℝ) * err N +
+      (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (K * L N) (1 - q) k) := hBadn
+  have hNearMass : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) n s₀)
+      (Finset.univ.filter (fun t : State N => NearBoundaryGood N ε η γmax γtmax t)) ≤ 1 :=
+    EJP.Lib.Probability.massOf_le_one _ _
+  calc EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.iterateKernel (stepPMF q hq0 hq1) n s₀)
+        (absDenseDisconnected N ε)
+      ≤ EJP.Lib.Probability.massOf
+          (EJP.Lib.Probability.iterateKernel
+            (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) n s₀)
+          (Finset.univ.filter (fun t : State N => ¬ GoodGraph N γmax γtmax t)) +
+        Cb * EJP.Lib.Probability.massOf
+          (EJP.Lib.Probability.iterateKernel
+            (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) n s₀)
+          (Finset.univ.filter (fun t : State N => NearBoundaryGood N ε η γmax γtmax t)) := hFirst
+    _ ≤ ((K : ℝ) * err N +
+          (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+            EJP.Lib.Probability.binomProb (K * L N) (1 - q) k)) + Cb * 1 := by
+        nlinarith [hBadFinal, hNearMass, hCb]
+    _ = (K : ℝ) * err N +
+          (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+            EJP.Lib.Probability.binomProb (K * L N) (1 - q) k) +
+          (C * Real.sqrt η + err N) := by
+        unfold Cb
+        ring
+
+/-- The dense-disconnected terminal mass is at most the disconnected terminal mass. -/
+theorem probDenseDisconnected_le_probDisconnected {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ε : ℝ) :
+    probDenseDisconnected N q hq0 hq1 ε ≤ probDisconnected N q hq0 hq1 := by
+  classical
+  unfold probDenseDisconnected probDisconnected
+  apply Finset.sum_le_sum_of_subset_of_nonneg
+  · intro s hs
+    simp only [absDenseDisconnected, absDisconnected, Finset.mem_filter, Finset.mem_univ,
+      true_and] at hs ⊢
+    exact hs.1
+  · intro s _ _
+    unfold terminalStatePMF
+    exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
+
+/-- **Finite-horizon dense-disconnection bridge.** The terminal dense-disconnected
+probability is at most the horizon-`n` dense mass plus the binomial upper tail of the
+deletion count and the walk survival probability. -/
+theorem probDenseDisconnected_le_chainDense_add_binom_tail {N : ℕ} (hN : 2 ≤ N) (q : ℝ)
+    (hq0 : 0 < q) (hq1 : q < 1) (n : ℕ) {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) :
+    probDenseDisconnected N q hq0.le hq1.le ε ≤
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDenseDisconnected N ε) +
+      (∑ k ∈ Finset.Ico ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊ (n + 1),
+        EJP.Lib.Probability.binomProb n (1 - q) k) +
+      EJP.Lib.RandomWalk.survProb N (1 - q) n (N / 2) := by
+  classical
+  let M : ℕ := Nat.choose N 2
+  let m : ℕ := ⌈(1 - ε) * (M : ℝ)⌉₊
+  let A : Finset (Coupled N) := coupledPreimage N (absDisconnected N)
+  let D : Finset (Coupled N) := coupledPreimage N (absDenseDisconnected N ε)
+  have hMpos : (0 : ℝ) < (M : ℝ) := by
+    exact_mod_cast (Nat.choose_pos (by omega : 2 ≤ N))
+  have hDsub : D ⊆ A := by
+    intro c hc
+    simp only [D, A, coupledPreimage, absDenseDisconnected, Finset.mem_filter,
+      Finset.mem_univ, true_and] at hc ⊢
+    exact hc.1
+  have hAD : A = D ∪ (A \ D) := by
+    rw [Finset.union_comm]
+    exact (Finset.sdiff_union_of_subset hDsub).symm
+  have hDmass : EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) D ≤
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDenseDisconnected N ε) := by
+    change EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+      (coupledPreimage N (absDenseDisconnected N ε)) ≤ _
+    rw [massOf_coupledChain_preimage (N := N) q hq0.le hq1.le n (absDenseDisconnected N ε)]
+  have hSparse : EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) (A \ D) ≤
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) (delGe N m) := by
+    apply massOf_le_of_support
+    intro c hc hcAD
+    have hcA : c ∈ A := (Finset.mem_sdiff.mp hcAD).1
+    have hcD : c ∉ D := (Finset.mem_sdiff.mp hcAD).2
+    have hcAbs : c.1 ∈ absDisconnected N := by
+      simpa only [A, coupledPreimage, Finset.mem_filter, Finset.mem_univ, true_and] using hcA
+    have hcNotDense : ¬ ε * (M : ℝ) ≤ (c.1.edges.card : ℝ) := by
+      intro hge
+      apply hcD
+      simp only [D, coupledPreimage, absDenseDisconnected, Finset.mem_filter,
+        Finset.mem_univ, true_and]
+      exact ⟨hcAbs, hge⟩
+    have hcard := coupled_support_edges_add_deletions (N := N) q hq0.le hq1.le n c hc
+    have hlt : (c.1.edges.card : ℝ) < ε * (M : ℝ) := not_le.mp hcNotDense
+    have hcast : (c.1.edges.card : ℝ) + (c.2.2.1 : ℝ) = (M : ℝ) := by
+      exact_mod_cast hcard
+    have hd : (1 - ε) * (M : ℝ) < (c.2.2.1 : ℝ) := by nlinarith
+    rw [mem_delGe]
+    rw [show m = ⌈(1 - ε) * (M : ℝ)⌉₊ from rfl, Nat.ceil_le]
+    exact le_of_lt hd
+  have hA : EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+      (absDisconnected N) ≤
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDenseDisconnected N ε) +
+        EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n) (delGe N m) := by
+    rw [← massOf_coupledChain_preimage (N := N) q hq0.le hq1.le n (absDisconnected N)]
+    rw [show coupledPreimage N (absDisconnected N) = A from rfl, hAD]
+    unfold EJP.Lib.Probability.massOf
+    rw [Finset.sum_union Finset.disjoint_sdiff]
+    exact add_le_add hDmass hSparse
+  have hm1 : 1 ≤ m := by
+    rw [show m = ⌈(1 - ε) * (M : ℝ)⌉₊ from rfl]
+    exact Nat.succ_le_of_lt (by
+      rw [Nat.lt_ceil]
+      simpa using mul_pos (by linarith : (0 : ℝ) < 1 - ε) hMpos)
+  have hmM : m ≤ M := by
+    rw [show m = ⌈(1 - ε) * (M : ℝ)⌉₊ from rfl, Nat.ceil_le]
+    exact mul_le_of_le_one_left (le_of_lt hMpos) (by linarith : 1 - ε ≤ 1)
+  have htail := massOf_coupledChain_delGe_le (N := N) q hq0.le hq1.le n m hm1 hmM
+  have hsurv := coupled_notAbsorbed_le_survProb (N := N) q hq0.le hq1.le n (coupledStart N)
+    (by simp [coupledStart, State.balancedInit_zCount])
+  have hnotAbs : EJP.Lib.Probability.massOf
+      (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+      (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed)) =
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+        (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed)) := by
+    rw [← massOf_coupledChain_preimage (N := N) q hq0.le hq1.le n
+      (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed))]
+    congr 1
+    ext c
+    simp [coupledPreimage]
+  have htail' :
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+        (delGe N ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊) ≤
+      ∑ k ∈ Finset.Ico ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊ (n + 1),
+        EJP.Lib.Probability.binomProb n (1 - q) k := by
+    simpa [m, M] using htail
+  have hsurv' :
+      EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+        (Finset.univ.filter (fun c : Coupled N => ¬ c.1.IsAbsorbed)) ≤
+      EJP.Lib.RandomWalk.survProb N (1 - q) n (N / 2) := by
+    simpa [coupledChain, coupledStart] using hsurv
+  have hA' :
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDisconnected N) ≤
+      EJP.Lib.Probability.massOf (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+        (absDenseDisconnected N ε) +
+        EJP.Lib.Probability.massOf (coupledChain (N := N) q hq0.le hq1.le n)
+          (delGe N ⌈(1 - ε) * (Nat.choose N 2 : ℝ)⌉₊) := by
+    simpa [m, M] using hA
+  have hbase := probDisconnected_le_mass_add_notAbsorbed (N := N) q hq0 hq1 n
+  have hPD := probDenseDisconnected_le_probDisconnected (N := N) q hq0.le hq1.le ε
+  linarith [hbase, hA', htail', hsurv', hnotAbs, hPD]
+
+/-- For `ε ≥ 1` the dense-disconnected set is empty: a state with at least
+`C(N,2)` edges is the complete graph, hence connected. -/
+theorem absDenseDisconnected_eq_empty_of_one_le {N : ℕ} (hN : 1 ≤ N) {ε : ℝ} (hε : 1 ≤ ε) :
+    absDenseDisconnected N ε = ∅ := by
+  classical
+  rw [Finset.eq_empty_iff_forall_notMem]
+  intro s hs
+  have hmem := Finset.mem_filter.mp hs
+  have hdense : ε * (Nat.choose N 2 : ℝ) ≤ (s.edges.card : ℝ) := hmem.2
+  have hsub : s.edges ⊆ State.completeEdges N := by
+    intro e he
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ e, s.loopless e he⟩
+  have hcard_le : s.edges.card ≤ Nat.choose N 2 := by
+    calc s.edges.card ≤ (State.completeEdges N).card := Finset.card_le_card hsub
+      _ = Nat.choose N 2 := State.completeEdges_card N
+  have hcard_ge : (Nat.choose N 2 : ℝ) ≤ (s.edges.card : ℝ) := by
+    have hpos : (0 : ℝ) ≤ (Nat.choose N 2 : ℝ) := Nat.cast_nonneg _
+    nlinarith
+  have hcard_eq : s.edges.card = Nat.choose N 2 := by
+    have hle : (s.edges.card : ℝ) ≤ (Nat.choose N 2 : ℝ) := by exact_mod_cast hcard_le
+    exact_mod_cast le_antisymm hcard_le (by exact_mod_cast hcard_ge)
+  have hedge : s.edges = State.completeEdges N :=
+    Finset.eq_of_subset_of_card_le hsub (by rw [hcard_eq, State.completeEdges_card])
+  have hconn : s.toSimpleGraph.Connected := by
+    have htop : s.toSimpleGraph = ⊤ := by
+      ext u v
+      rw [SimpleGraph.top_adj]
+      have h : s.toSimpleGraph.Adj u v ↔ u ≠ v := by
+        change s(u, v) ∈ s.edges ↔ u ≠ v
+        rw [hedge]
+        simp [State.completeEdges, Sym2.mk_isDiag_iff]
+      exact h
+    rw [htop]
+    exact SimpleGraph.connected_top_iff.mpr ⟨⟨0, by omega⟩⟩
+  have hnotconn : ¬ s.toSimpleGraph.Connected := (Finset.mem_filter.mp hmem.1).2.2
+  exact hnotconn hconn
+
+/-- **Final assembly.** If the terminal dense-disconnected probability is bounded by the
+finite-horizon dense mass plus the dense non-absorbed mass, and that finite-horizon
+bound can be made arbitrarily small, then `NoDenseDisconnection` holds. -/
+theorem noDenseDisconnection_of_epoch_and_boundary {q : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hSplit : ∀ (ε : ℝ), 0 < ε → ε < 1 → ∀ (N n : ℕ),
+      probDenseDisconnected N q hq0.le hq1.le ε ≤
+        EJP.Lib.Probability.massOf
+          (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+          (absDenseDisconnected N ε) +
+        EJP.Lib.Probability.massOf
+          (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
+          (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed ∧ ¬ Sparse N ε s)))
+    (hMain : ∀ (ε : ℝ), 0 < ε → ε < 1 → ∀ δ : ℝ, 0 < δ →
+      ∃ T : ℕ → ℕ, ∀ᶠ N : ℕ in Filter.atTop,
+        EJP.Lib.Probability.massOf
+          (chainPMF q hq0.le hq1.le (State.balancedInit N) (T N))
+          (absDenseDisconnected N ε) +
+        EJP.Lib.Probability.massOf
+          (chainPMF q hq0.le hq1.le (State.balancedInit N) (T N))
+          (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed ∧ ¬ Sparse N ε s)) < δ) :
+    NoDenseDisconnection q := by
+  unfold NoDenseDisconnection
+  intro hq0' hq1' ε hε
+  by_cases hε1 : ε < 1
+  · rw [Metric.tendsto_atTop]
+    intro δ hδ
+    obtain ⟨T, hT⟩ := hMain ε hε hε1 δ hδ
+    obtain ⟨N₀, hN₀⟩ := Filter.eventually_atTop.mp hT
+    refine ⟨N₀, fun N hN => ?_⟩
+    have hsplit := hSplit ε hε hε1 N (T N)
+    have hbound := hN₀ N hN
+    rw [Real.dist_eq, sub_zero,
+      abs_of_nonneg (show 0 ≤ probDenseDisconnected N q hq0' hq1' ε from by
+        unfold probDenseDisconnected
+        exact Finset.sum_nonneg fun s _ =>
+          Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg))]
+    linarith
+  · have hεge : 1 ≤ ε := le_of_not_gt hε1
+    rw [Metric.tendsto_atTop]
+    intro δ hδ
+    refine ⟨2, fun N hN => ?_⟩
+    have hN' : 1 ≤ N := by omega
+    have hempty := absDenseDisconnected_eq_empty_of_one_le (N := N) hN' hεge
+    have hzero : probDenseDisconnected N q hq0' hq1' ε = 0 := by
+      unfold probDenseDisconnected
+      simp [hempty]
+    rw [hzero, Real.dist_eq, sub_zero, abs_zero]
+    exact hδ
+
 end EJP.P25_EJP1465

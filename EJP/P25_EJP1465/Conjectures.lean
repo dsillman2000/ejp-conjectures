@@ -132,7 +132,7 @@ theorem conj_4_1_and_4_2_of_eventually_ge_probC (q : ℝ) (hq0 : 0 < q) (hq1 : q
 
 /-- **No dense disconnection.** For every `ε > 0`, the terminal probability of a disconnected
 surviving graph with at least `ε * C(N,2)` edges tends to zero. -/
-def NoDenseDisconnection (q : ℝ) : Prop :=
+@[expose] def NoDenseDisconnection (q : ℝ) : Prop :=
   ∀ (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (ε : ℝ), 0 < ε →
     Filter.Tendsto (fun N : ℕ => probDenseDisconnected N q hq0 hq1 ε) Filter.atTop (nhds 0)
 
