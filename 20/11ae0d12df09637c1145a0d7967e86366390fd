@@ -1,0 +1,30 @@
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_edcfe4496396e8 1096-1123
+EJP/P25_EJP1465/EpochStopped.lean
+  s_b96c274eff972a::t_133e41b19d5732 636
+  s_b96c274eff972a::t_3a5c2b50b9dce8 642-644,647-652,656-687
+  s_b96c274eff972a::t_29a1c546aabff7 540,551-552,565-567,570,572,575-578,585
+  s_b96c274eff972a::t_943e5b1b1c4543 617,637
+  s_b96c274eff972a::t_19c9103a93445f 485-539,541-550,553-556,558-564,568-569,571,573-574,580-584,586-592
+  s_b96c274eff972a::t_679301a5217df1 593-616,618-635,638-640
+  s_b96c274eff972a::t_c7ece61ca0fc87 645-646,653-655
+  s_b96c274eff972a::t_30ba08975ac610 641
+  s_b96c274eff972a::t_0b2dff707348d3 557,579
+  s_b96c274eff972a::t_0c0220fc9903b1 688-733
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2011ae0d12df09637c1145a0d7967e86366390fd",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
