@@ -91,6 +91,11 @@ theorem GoodGraph.opNorm_bound {N : ℕ} {γ γt : ℝ} {s : State N}
       γ * edgeDensity N s * N :=
   h.2
 
+/-- Reachability of an endpoint from a start in `L` steps, expressed as an edge-drop
+budget: at most one edge disappears per step. -/
+@[expose] def EpochReachable {N : ℕ} (L : ℕ) (s s' : State N) : Prop :=
+  s'.edges.card + L ≥ s.edges.card
+
 /-- The stopped increment: set to zero on the stopping region, otherwise the given
 state-dependent matrix increment. -/
 @[expose] noncomputable def stoppedIncrement {N d : ℕ} (stop : State N → Prop) [DecidablePred stop]

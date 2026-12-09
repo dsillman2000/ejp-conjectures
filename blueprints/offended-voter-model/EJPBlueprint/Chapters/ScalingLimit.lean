@@ -688,10 +688,13 @@ is not yet proved.
 
 :::theorem "ovmodel_oneEpochBootstrapProp_of_epochConcGood" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.oneEpochBootstrapProp_of_epochConcGood") (uses := "ovmodel_EpochConcGoodMassBound, ovmodel_endpoint_goodGraph_of_epochConcGood, ovmodel_pathPMF_map_last")
 *Proved (conditional one-epoch bootstrap).* `OneEpochBootstrapProp` follows from
-`EpochConcGoodMassBound` and the per-epoch Gronwall inequalities. The proof rewrites the
-iterated-kernel endpoint mass as a path mass via the endpoint marginal, shows that a bad
-endpoint which is `EpochConcGood` from the start would contradict the deterministic
-endpoint closure, and bounds the remaining mass by the concentration interface.
+`EpochConcGoodMassBound` and the per-epoch Gronwall inequalities, with the Gronwall
+hypothesis now restricted to endpoints reachable within the epoch's edge-drop budget. The
+proof rewrites the iterated-kernel endpoint mass as a path mass via the endpoint marginal,
+splits the bad endpoints into concentration failures and unreachable endpoints (the latter
+have zero mass), shows that a reachable bad endpoint which is `EpochConcGood` from the
+start would contradict the deterministic endpoint closure, and bounds the remaining mass
+by the concentration interface.
 :::
 
 :::theorem "ovmodel_pathPMF_support_zero" (parent := "near_boundary") (lean := "EJP.Lib.Probability.pathPMF_support_zero") (uses := "ovmodel_pathPMF")
@@ -880,6 +883,26 @@ The good row-Z event family.
 
 :::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman_two_proved" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman_two_proved") (uses := "ovmodel_mass_eventA_le_prime, ovmodel_mass_eventDegH_le_prime, ovmodel_epochConcGoodMassBound_of_five_freedman")
 *Proved (assembly, two tails unconditional).* The `A` and `D` tails are explicit Freedman expressions; the `P`, `M` and `R` tails remain mass-bound hypotheses.
+:::
+
+The Gronwall hypothesis of the epoch step is now restricted to reachable endpoints:
+at most one edge disappears per step, so an `L`-step endpoint has dropped at most `L`
+edges. Unreachable endpoints carry zero path mass.
+
+:::definition "ovmodel_EpochReachable" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.EpochReachable")
+The edge-drop budget: the endpoint has dropped at most `L` edges relative to the start.
+:::
+
+:::theorem "ovmodel_stoppedStep_edges_card_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedStep_edges_card_le") (uses := "ovmodel_edges_card_support_bounds")
+*Proved.* One step of the stopped kernel drops at most one edge.
+:::
+
+:::theorem "ovmodel_pathPMF_edges_card_reachable" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.pathPMF_edges_card_reachable") (uses := "ovmodel_EpochReachable, ovmodel_pathPMF")
+*Proved.* Along a supported path of `L` steps the edge count drops by at most `L`.
+:::
+
+:::theorem "ovmodel_massOf_pathPMF_not_reachable_eq_zero" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_pathPMF_not_reachable_eq_zero") (uses := "ovmodel_pathPMF_edges_card_reachable")
+*Proved.* Paths that violate the edge-drop budget have zero mass. This is what lets the epoch step restrict the Gronwall hypothesis to reachable endpoints without changing the mass bound.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

@@ -567,4 +567,65 @@ theorem epochConcGoodMassBound_of_five_freedman_two_proved
     rw [hset]
     exact mass_eventDegH_le' (N := N) hF (hN N) (vD N) (L N) s0 (htD N)
 
+/-! ## Reachability along a path -/
+
+/-- One step of the stopped kernel drops at most one edge. -/
+theorem stoppedStep_edges_card_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {stop : State N → Prop} [DecidablePred stop] (s : State N) {t : State N}
+    (ht : t ∈ (stoppedStep q hq0 hq1 stop s).support) :
+    s.edges.card ≤ t.edges.card + 1 := by
+  by_cases hs : stop s
+  · rw [stoppedStep_of_stop q hq0 hq1 hs] at ht
+    rw [PMF.mem_support_pure_iff] at ht
+    subst ht
+    omega
+  · rw [stoppedStep_of_not_stop q hq0 hq1 hs] at ht
+    exact (edges_card_support_bounds q hq0 hq1 s ht).2
+
+/-- Along a supported path of `L` steps the edge count drops by at most `L`. -/
+theorem pathPMF_edges_card_reachable {α : Type*} (K : α → PMF α) (L : ℕ) (s0 : α)
+    (e : α → ℕ) (hstep : ∀ s t, t ∈ (K s).support → e s ≤ e t + 1)
+    {ω : Fin (L + 1) → α} (hω : ω ∈ (EJP.Lib.Probability.pathPMF K L s0).support) :
+    e s0 ≤ e (ω (Fin.last L)) + L := by
+  induction L generalizing s0 with
+  | zero =>
+      rw [EJP.Lib.Probability.pathPMF_zero] at hω
+      rw [PMF.mem_support_pure_iff] at hω
+      subst hω
+      simp
+  | succ L ih =>
+      rw [EJP.Lib.Probability.pathPMF_succ] at hω
+      obtain ⟨s1, hs1, hω⟩ :=
+        (PMF.mem_support_bind_iff (p := K s0)
+          (f := fun s1 => (EJP.Lib.Probability.pathPMF K L s1).map
+            (fun ω => Fin.cons s0 ω)) (b := ω)).mp hω
+      obtain ⟨ω', hω', hcons⟩ :=
+        (PMF.mem_support_map_iff (f := fun ω => Fin.cons s0 ω)
+          (p := EJP.Lib.Probability.pathPMF K L s1) (b := ω)).mp hω
+      rw [← hcons, Fin.cons_last]
+      have h1 : e s0 ≤ e s1 + 1 := hstep s0 s1 hs1
+      have h2 : e s1 ≤ e (ω' (Fin.last L)) + L := ih s1 hω'
+      omega
+
+/-- Paths that violate the edge-drop budget have zero mass. -/
+theorem massOf_pathPMF_not_reachable_eq_zero {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {stop : State N → Prop} [DecidablePred stop] (L : ℕ) (s0 : State N) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 stop) L s0)
+      (Finset.univ.filter (fun ω : Fin (L + 1) → State N =>
+        ¬ EpochReachable L s0 (ω (Fin.last L)))) = 0 := by
+  unfold EJP.Lib.Probability.massOf
+  refine Finset.sum_eq_zero fun ω hω => ?_
+  rw [Finset.mem_filter] at hω
+  have hp : EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 stop) L s0 ω = 0 := by
+    rw [PMF.apply_eq_zero_iff]
+    intro hsupp
+    exact hω.2 (by
+      unfold EpochReachable
+      exact pathPMF_edges_card_reachable (stoppedStep q hq0 hq1 stop) L s0
+        (fun s => s.edges.card)
+        (fun s t ht => stoppedStep_edges_card_le q hq0 hq1 s ht) hsupp)
+  rw [hp]
+  simp
+
 end EJP.P25_EJP1465

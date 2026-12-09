@@ -2,6 +2,7 @@ module
 
 public import EJP.P25_EJP1465.EpochDeterministic
 public import EJP.P25_EJP1465.EpochMartingales
+public import EJP.P25_EJP1465.EpochJumpBounds
 public import EJP.Lib.Probability.PathPMF
 
 open scoped BigOperators Matrix.Norms.L2Operator
@@ -31,6 +32,7 @@ theorem oneEpochBootstrapProp_of_epochConcGood {q : ℝ} {hq0 : 0 ≤ q} {hq1 : 
     (hConc : EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L err)
     (hGronwall : ∀ (k : ℕ) (N : ℕ) (s0 s' : State N),
       EpochConcGood (δA N k) (δd N k) s0 s' →
+      EpochReachable (L N) s0 s' →
         γs N k * edgeDensity N s0 * N + δA N k ≤ γs N (k + 1) * edgeDensity N s' * N ∧
         γts N k * edgeDensity N s0 * N + δd N k ≤
           γts N (k + 1) * edgeDensity N s' * N) :
@@ -54,15 +56,31 @@ theorem oneEpochBootstrapProp_of_epochConcGood {q : ℝ} {hq0 : 0 ≤ q} {hq1 : 
   set B : Finset (Fin (L N + 1) → State N) :=
     Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
       ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N)))) with hB
-  have hsub : A ⊆ B := by
+  set C : Finset (Fin (L N + 1) → State N) :=
+    Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+      ¬ EpochReachable (L N) s0 (ω (Fin.last (L N)))) with hC
+  have hzero : EJP.Lib.Probability.massOf μ C = 0 := by
+    rw [hC, hμ]
+    exact massOf_pathPMF_not_reachable_eq_zero q hq0 hq1 (L N) s0
+  have hsub : A ⊆ B ∪ C := by
     intro ω hω
-    simp only [hA, hB, hbad, Finset.mem_filter, Finset.mem_univ, true_and] at hω ⊢
-    intro hconc
-    obtain ⟨h1, h2⟩ := hGronwall k N s0 (ω (Fin.last (L N))) hconc
-    exact hω (endpoint_goodGraph_of_epochConcGood hgood hconc h1 h2)
+    simp only [hA, hB, hC, hbad, Finset.mem_filter, Finset.mem_univ, true_and,
+      Finset.mem_union] at hω ⊢
+    by_cases hreach : EpochReachable (L N) s0 (ω (Fin.last (L N)))
+    · left
+      intro hconc
+      obtain ⟨h1, h2⟩ := hGronwall k N s0 (ω (Fin.last (L N))) hconc hreach
+      exact hω (endpoint_goodGraph_of_epochConcGood hgood hconc h1 h2)
+    · right
+      exact hreach
   calc EJP.Lib.Probability.massOf μ A
-      ≤ EJP.Lib.Probability.massOf μ B :=
+      ≤ EJP.Lib.Probability.massOf μ (B ∪ C) :=
         EJP.Lib.Probability.massOf_le_massOf _ hsub
+    _ ≤ EJP.Lib.Probability.massOf μ B + EJP.Lib.Probability.massOf μ C :=
+        EJP.Lib.Probability.massOf_union_le _ _ _
+    _ = EJP.Lib.Probability.massOf μ B := by
+        rw [hzero]
+        ring
     _ ≤ err N := by
         rw [hB, hμ]
         exact hConc k N s0 hgood hnotstop
