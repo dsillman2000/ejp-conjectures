@@ -1521,5 +1521,218 @@ theorem mass_eventRowZ_le' {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {
     (fun s t' hs ht' => norm_incRowZ_le q hq0 hq1 s
       (discordantEdges_nonempty_of_not_bootstrapStop hs) hN a v ht') ht
 
-end EJP.P25_EJP1465
+/-- The spin-product matrix has spectral norm at most `N`. -/
+theorem norm_spinProd_le (s : State N) : ‖spinProd s‖ ≤ (N : ℝ) := by
+  refine (l2_opNorm_le_frobenius (spinProd s)).trans ?_
+  rw [Real.sqrt_le_left (Nat.cast_nonneg N)]
+  have hsq : ∀ i : Fin N, (spinVec s i) ^ 2 = (1 : ℝ) := by
+    intro i
+    have h := abs_spinVec s i
+    rw [sq, ← abs_mul_abs_self, h]
+    norm_num
+  have h : ∑ i : Fin N, ∑ j : Fin N, (spinProd s i j) ^ 2 = (N : ℝ) ^ 2 := by
+    calc ∑ i : Fin N, ∑ j : Fin N, (spinProd s i j) ^ 2
+        = ∑ i : Fin N, ∑ j : Fin N, (spinVec s i) ^ 2 * (spinVec s j) ^ 2 := by
+          apply Finset.sum_congr rfl
+          intro i _
+          apply Finset.sum_congr rfl
+          intro j _
+          simp [spinProd, mul_pow]
+      _ = (∑ i : Fin N, (spinVec s i) ^ 2) * (∑ j : Fin N, (spinVec s j) ^ 2) := by
+          rw [Finset.sum_mul]
+          apply Finset.sum_congr rfl
+          intro i _
+          rw [Finset.mul_sum]
+      _ = (N : ℝ) ^ 2 := by
+          simp [hsq]; ring
+  rw [h]
 
+set_option linter.style.haveILetI false in
+/-- The centering projector has spectral norm at most `2`. -/
+theorem norm_piPerp_le (hN : 0 < N) : ‖piPerp N‖ ≤ 2 := by
+  letI : Nonempty (Fin N) := ⟨⟨0, hN⟩⟩
+  have hJ : ‖onesMatrix N‖ ≤ (N : ℝ) := l2_opNorm_onesMatrix_le
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  calc ‖piPerp N‖ = ‖(1 : Matrix (Fin N) (Fin N) ℝ) - (1 / (N : ℝ)) • onesMatrix N‖ := by
+        simp [piPerp, onesMatrix]
+    _ ≤ ‖(1 : Matrix (Fin N) (Fin N) ℝ)‖ + ‖(1 / (N : ℝ)) • onesMatrix N‖ := norm_sub_le _ _
+    _ = 1 + (1 / (N : ℝ)) * ‖onesMatrix N‖ := by
+        rw [norm_one, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos one_pos hNpos)]
+    _ ≤ 1 + (1 / (N : ℝ)) * (N : ℝ) := by
+        gcongr
+    _ = 2 := by
+        rw [div_mul_cancel₀]
+        · norm_num
+        · exact ne_of_gt hNpos
+
+/-- The diagonal of the discordant degree has spectral norm at most `d`. -/
+theorem norm_diagonal_discDeg_le (s : State N) :
+    ‖Matrix.diagonal (discDeg s)‖ ≤ (s.discordantEdges.card : ℝ) := by
+  rw [Matrix.l2_opNorm_diagonal]
+  refine (pi_norm_le_iff_of_nonneg (by positivity)).mpr fun i => ?_
+  rw [Real.norm_eq_abs, abs_of_nonneg (by unfold discDeg; positivity)]
+  exact discDeg_le_discCard s i
+
+/-- The centered spin-product matrix has spectral norm at most `4N`. -/
+theorem norm_phiMatrix_le (s : State N) (hN : 0 < N) : ‖phiMatrix s‖ ≤ 4 * (N : ℝ) := by
+  have h1 : ‖piPerp N‖ ≤ 2 := norm_piPerp_le hN
+  have h2 : ‖spinProd s‖ ≤ (N : ℝ) := norm_spinProd_le s
+  rw [phiMatrix]
+  calc ‖piPerp N * spinProd s * piPerp N‖
+      ≤ ‖piPerp N * spinProd s‖ * ‖piPerp N‖ := Matrix.l2_opNorm_mul _ _
+    _ ≤ (‖piPerp N‖ * ‖spinProd s‖) * ‖piPerp N‖ := by
+        gcongr
+        exact Matrix.l2_opNorm_mul _ _
+    _ ≤ (2 * (N : ℝ)) * 2 := by gcongr
+    _ = 4 * (N : ℝ) := by ring
+
+/-- The graph Laplacian has spectral norm at most `2N`. -/
+theorem norm_laplacian_le (s : State N) (_hN : 0 < N) :
+    ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖ ≤ 2 * (N : ℝ) := by
+  have hrow : ‖(fun i : Fin N => ∑ j : Fin N, adjMatrix s i j)‖ ≤ (N : ℝ) := by
+    refine (pi_norm_le_iff_of_nonneg (Nat.cast_nonneg N)).mpr fun i => ?_
+    rw [Real.norm_eq_abs, abs_of_nonneg (by
+      refine Finset.sum_nonneg fun j _ => ?_
+      unfold adjMatrix; split_ifs <;> norm_num)]
+    exact sum_adjMatrix_le s i
+  have hdiag : ‖Matrix.diagonal (fun i : Fin N => ∑ j : Fin N, adjMatrix s i j)‖ ≤ (N : ℝ) := by
+    rw [Matrix.l2_opNorm_diagonal]; exact hrow
+  have hA : ‖adjMatrix s‖ ≤ (N : ℝ) := l2_opNorm_adjMatrix_le s
+  unfold EJP.P25_EJP1465.SpinProduct.graphLaplacian
+  calc ‖Matrix.diagonal (fun i : Fin N => ∑ j : Fin N, adjMatrix s i j) - adjMatrix s‖
+      ≤ ‖Matrix.diagonal (fun i : Fin N => ∑ j : Fin N, adjMatrix s i j)‖ + ‖adjMatrix s‖ :=
+        norm_sub_le _ _
+    _ ≤ (N : ℝ) + (N : ℝ) := add_le_add hdiag hA
+    _ = 2 * (N : ℝ) := by ring
+
+set_option maxHeartbeats 4000000 in
+/-- Jump bound for the centered spin-product increment. -/
+theorem norm_incPhiPhi_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 2 ≤ N)
+    {t : State N} (_ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    ‖incPhiPhi q s t‖ ≤ 8 * (N : ℝ) ^ 2 + 8 * (N : ℝ) + 8 := by
+  have hNpos : 0 < N := by omega
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by
+    exact_mod_cast hne.card_pos
+  have hd1 : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hPi : ‖piPerp N‖ ≤ 2 := norm_piPerp_le hNpos
+  have hP_t : ‖phiMatrix t‖ ≤ 4 * (N : ℝ) := norm_phiMatrix_le t hNpos
+  have hP_s : ‖phiMatrix s‖ ≤ 4 * (N : ℝ) := norm_phiMatrix_le s hNpos
+  have hL : ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖ ≤ 2 * (N : ℝ) :=
+    norm_laplacian_le s hNpos
+  have hdD : ‖Matrix.diagonal (discDeg s)‖ ≤ (s.discordantEdges.card : ℝ) :=
+    norm_diagonal_discDeg_le s
+  have hcoef : 0 ≤ q / (2 * (s.discordantEdges.card : ℝ)) :=
+    div_nonneg hq0 (by positivity)
+  have hcoef2 : 0 ≤ (2 * q) / (s.discordantEdges.card : ℝ) :=
+    div_nonneg (by positivity) hd.le
+  have hcoefhalf : q / (2 * (s.discordantEdges.card : ℝ)) ≤ 1 / 2 := by
+    rw [div_le_iff₀ (by positivity : (0:ℝ) < 2 * (s.discordantEdges.card : ℝ))]
+    nlinarith [hq1, hd1]
+  have hcoef2_le : (2 * q) / (s.discordantEdges.card : ℝ) ≤
+      2 / (s.discordantEdges.card : ℝ) := by
+    apply div_le_div_of_nonneg_right _ hd.le
+    linarith
+  have hdiff : ‖phiMatrix t - phiMatrix s‖ ≤ 8 * (N : ℝ) := by
+    calc ‖phiMatrix t - phiMatrix s‖ ≤ ‖phiMatrix t‖ + ‖phiMatrix s‖ := norm_sub_le _ _
+      _ ≤ 4 * (N : ℝ) + 4 * (N : ℝ) := add_le_add hP_t hP_s
+      _ = 8 * (N : ℝ) := by ring
+  have hlin : ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+      phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖ ≤ 16 * (N : ℝ) ^ 2 := by
+    calc ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+          phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖
+        ≤ ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s‖ +
+          ‖phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖ := norm_add_le _ _
+      _ ≤ ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖ * ‖phiMatrix s‖ +
+          ‖phiMatrix s‖ * ‖EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)‖ := by
+          gcongr
+          · exact Matrix.l2_opNorm_mul _ _
+          · exact Matrix.l2_opNorm_mul _ _
+      _ ≤ (2 * (N : ℝ)) * (4 * (N : ℝ)) + (4 * (N : ℝ)) * (2 * (N : ℝ)) := by gcongr
+      _ = 16 * (N : ℝ) ^ 2 := by ring
+  have hdrift1 : ‖(q / (2 * (s.discordantEdges.card : ℝ))) •
+      (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+        phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))‖ ≤ 8 * (N : ℝ) ^ 2 := by
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hcoef]
+    have := mul_le_mul hcoefhalf hlin (by positivity) (by norm_num : (0:ℝ) ≤ 1/2)
+    nlinarith [this]
+  have hdrift2 : ‖((2 * q) / (s.discordantEdges.card : ℝ)) •
+      (piPerp N * Matrix.diagonal (discDeg s) * piPerp N)‖ ≤ 8 := by
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hcoef2]
+    have hmat : ‖piPerp N * Matrix.diagonal (discDeg s) * piPerp N‖ ≤ 4 * (s.discordantEdges.card : ℝ) := by
+      calc ‖piPerp N * Matrix.diagonal (discDeg s) * piPerp N‖
+          ≤ ‖piPerp N * Matrix.diagonal (discDeg s)‖ * ‖piPerp N‖ := Matrix.l2_opNorm_mul _ _
+        _ ≤ (‖piPerp N‖ * ‖Matrix.diagonal (discDeg s)‖) * ‖piPerp N‖ := by
+            gcongr
+            exact Matrix.l2_opNorm_mul _ _
+        _ ≤ (2 * (s.discordantEdges.card : ℝ)) * 2 := by gcongr
+        _ = 4 * (s.discordantEdges.card : ℝ) := by ring
+    have h := mul_le_mul hcoef2_le hmat (by positivity) (by positivity)
+    have hcancel : (2 / (s.discordantEdges.card : ℝ)) * (4 * (s.discordantEdges.card : ℝ)) = 8 := by
+      field_simp
+      norm_num
+    linarith [h, hcancel.le, hcancel.ge]
+  have hdecomp : incPhiPhi q s t = (phiMatrix t - phiMatrix s)
+      + (q / (2 * (s.discordantEdges.card : ℝ))) •
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+          phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))
+      - ((2 * q) / (s.discordantEdges.card : ℝ)) •
+        (piPerp N * Matrix.diagonal (discDeg s) * piPerp N) := rfl
+  rw [hdecomp]
+  calc ‖(phiMatrix t - phiMatrix s)
+        + (q / (2 * (s.discordantEdges.card : ℝ))) •
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+            phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))
+        - ((2 * q) / (s.discordantEdges.card : ℝ)) •
+          (piPerp N * Matrix.diagonal (discDeg s) * piPerp N)‖
+      ≤ ‖(phiMatrix t - phiMatrix s)
+          + (q / (2 * (s.discordantEdges.card : ℝ))) •
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+              phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))‖
+        + ‖((2 * q) / (s.discordantEdges.card : ℝ)) •
+            (piPerp N * Matrix.diagonal (discDeg s) * piPerp N)‖ := norm_sub_le _ _
+    _ ≤ (‖phiMatrix t - phiMatrix s‖ +
+          ‖(q / (2 * (s.discordantEdges.card : ℝ))) •
+            (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+              phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))‖) + 8 := by
+        have hinner : ‖(phiMatrix t - phiMatrix s)
+            + (q / (2 * (s.discordantEdges.card : ℝ))) •
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+                phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))‖ ≤
+            ‖phiMatrix t - phiMatrix s‖ +
+            ‖(q / (2 * (s.discordantEdges.card : ℝ))) •
+              (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+                phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s))‖ :=
+          norm_add_le _ _
+        linarith [hinner, hdrift2]
+    _ ≤ (8 * (N : ℝ) + 8 * (N : ℝ) ^ 2) + 8 := by
+        linarith [hdiff, hdrift1]
+    _ = 8 * (N : ℝ) ^ 2 + 8 * (N : ℝ) + 8 := by ring
+
+/-- The centered spin-product increment has a proved jump bound. -/
+noncomputable def witnessPhiPhiProved {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) :
+    FreedmanWitness (bootstrapStop q ε η γ γt N) q hq0 hq1 N :=
+  witnessPhiPhi (by omega : 0 < N) (8 * (N : ℝ) ^ 2 + 8 * (N : ℝ) + 8) (by positivity)
+    (fun s t' hs ht' => norm_incPhiPhi_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN ht')
+
+/-- Freedman tail for the centered spin-product increment with the jump bound discharged. -/
+theorem mass_eventPhiPhi_le' {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 2 ≤ N) (L : ℕ) (s0 : State N)
+    {t : ℝ} (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incPhiPhi q)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * (N : ℝ) * Real.exp (-(t ^ 2) /
+          (2 * ((L : ℝ) * (8 * (N : ℝ) ^ 2 + 8 * (N : ℝ) + 8) ^ 2 +
+            (8 * (N : ℝ) ^ 2 + 8 * (N : ℝ) + 8) * t / 3))) := by
+  exact mass_eventPhiPhi_le (N := N) hF (by omega : 0 < N) L s0
+    (RP := 8 * (N : ℝ) ^ 2 + 8 * (N : ℝ) + 8) (by positivity)
+    (fun s t' hs ht' => norm_incPhiPhi_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN ht') ht
+
+end EJP.P25_EJP1465

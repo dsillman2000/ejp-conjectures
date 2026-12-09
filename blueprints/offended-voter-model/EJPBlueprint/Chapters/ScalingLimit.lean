@@ -1057,4 +1057,40 @@ therefore unconditional.
 *Proved.* The unconditional Freedman tail for the row-Z increment.
 :::
 
+All five increments now have proved support-restricted jump bounds. The matrix increment
+`incPhiPhi` is handled by the spin-product, projector, diagonal and Laplacian norm bounds,
+so every Freedman application in the epoch layer is unconditional in its jump hypothesis.
+
+:::theorem "ovmodel_l2_opNorm_adjMatrix_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_adjMatrix_le") (uses := "ovmodel_l2_opNorm_le_sum_abs")
+*Proved.* The spectral norm of the `0/1` adjacency matrix is at most the vertex count.
+:::
+
+:::theorem "ovmodel_norm_spinProd_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_spinProd_le")
+*Proved.* The spin-product matrix has spectral norm at most the vertex count.
+:::
+
+:::theorem "ovmodel_norm_piPerp_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_piPerp_le") (uses := "ovmodel_l2_opNorm_onesMatrix_le")
+*Proved.* The centering projector has spectral norm at most two.
+:::
+
+:::theorem "ovmodel_norm_diagonal_discDeg_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_diagonal_discDeg_le") (uses := "ovmodel_discDeg_le_discCard")
+*Proved.* The diagonal of the discordant degree has spectral norm at most the number of discordant edges.
+:::
+
+:::theorem "ovmodel_norm_phiMatrix_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_phiMatrix_le") (uses := "ovmodel_norm_spinProd_le, ovmodel_norm_piPerp_le, ovmodel_phiMatrix")
+*Proved.* The centered spin-product matrix has spectral norm at most four times the vertex count.
+:::
+
+:::theorem "ovmodel_norm_laplacian_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_laplacian_le") (uses := "ovmodel_l2_opNorm_adjMatrix_le")
+*Proved.* The graph Laplacian has spectral norm at most twice the vertex count.
+:::
+
+:::theorem "ovmodel_norm_incPhiPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incPhiPhi_le") (uses := "ovmodel_incPhiPhi, ovmodel_norm_phiMatrix_le, ovmodel_norm_laplacian_le, ovmodel_norm_diagonal_discDeg_le, ovmodel_norm_piPerp_le")
+*Proved (jump bound for the centered spin-product increment).* On a supported step the centered spin-product increment is at most `8N² + 8N + 8`.
+:::
+
+:::theorem "ovmodel_mass_eventPhiPhi_le_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventPhiPhi_le'") (uses := "ovmodel_norm_incPhiPhi_le, ovmodel_mass_eventPhiPhi_le")
+*Proved.* The unconditional Freedman tail for the centered spin-product increment.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
