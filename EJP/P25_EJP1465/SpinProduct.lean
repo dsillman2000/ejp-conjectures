@@ -44,7 +44,7 @@ def spinMatrix (s : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ := fun i j => s 
 def rankOne (w s : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ := fun i j => w i * s j
 
 /-- The unnormalized graph Laplacian `D_A - A`. -/
-def graphLaplacian (A : Matrix (Fin N) (Fin N) ℝ) : Matrix (Fin N) (Fin N) ℝ :=
+@[expose] def graphLaplacian (A : Matrix (Fin N) (Fin N) ℝ) : Matrix (Fin N) (Fin N) ℝ :=
   Matrix.diagonal (fun i => ∑ j, A i j) - A
 
 /-- The leading complete-graph operator `pN (I - J/N)`. -/

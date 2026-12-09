@@ -96,6 +96,37 @@ theorem expect_uniformOfFinset_bind {α β : Type*} [DecidableEq α] [Fintype α
       rw [uniformOfFinset_apply]
       simp [he]
 
+/-- Matrix-valued expectation, entrywise. -/
+@[expose] noncomputable def expectMatrix {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (f : α → Matrix (Fin N) (Fin N) ℝ) : Matrix (Fin N) (Fin N) ℝ :=
+  Matrix.of fun i j => expect μ (fun a => f a i j)
+
+/-- `expectMatrix` is the finite weighted matrix sum. -/
+theorem expectMatrix_eq_sum {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (f : α → Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ f = ∑ a, (μ a).toReal • f a := by
+  ext i j
+  simp [expectMatrix, expect, Matrix.sum_apply]
+
+/-- `expectMatrix` is additive. -/
+theorem expectMatrix_add {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (f g : α → Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ (fun a => f a + g a) = expectMatrix μ f + expectMatrix μ g := by
+  rw [expectMatrix_eq_sum, expectMatrix_eq_sum, expectMatrix_eq_sum]
+  rw [← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro a _
+  rw [smul_add]
+
+/-- `expectMatrix` commutes with scalar multiplication. -/
+theorem expectMatrix_smul {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (c : ℝ) (f : α → Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ (fun a => c • f a) = c • expectMatrix μ f := by
+  rw [expectMatrix_eq_sum, expectMatrix_eq_sum, Finset.smul_sum]
+  apply Finset.sum_congr rfl
+  intro a _
+  rw [smul_comm]
+
 /-- Mass of an event is the expectation of its indicator. -/
 theorem massOf_filter_eq_expect {α : Type*} [Fintype α] (p : PMF α) (P : α → Prop)
     [DecidablePred P] :

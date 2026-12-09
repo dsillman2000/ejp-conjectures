@@ -490,6 +490,18 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 **Proved (one-step drift).** The expected change of the surviving edge count in one voter step is $`-(1-q)`$. This is the first unconditional finite-sum input to the Part B epoch estimate.
 :::
 
+:::theorem "ovmodel_laplacian_mulVec_spinVec" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.laplacian_mulVec_spinVec")
+**Proved (Laplacian identity).** For the $\pm1$ spin vector, $`L_{A_n} s_n = 2 d_D s_n` entrywise, where $`d_D` is the discordant degree. This is the key algebraic identity behind the spin-product drift.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_spinVec" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_spinVec") (uses := "ovmodel_laplacian_mulVec_spinVec")
+**Proved (spin-vector drift).** $`\mathbb E[s_{n+1} - s_n \mid \mathcal F_n] = -\frac{q}{2 d_n} L_{A_n} s_n` entrywise. Summing over vertices gives $`\mathbb E[\mu_{n+1} - \mu_n] = 0`.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_spinProd" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_spinProd") (uses := "ovmodel_laplacian_mulVec_spinVec")
+**Proved (exact spin-product drift, (6.4)).** $`\mathbb E[P_{n+1} - P_n \mid \mathcal F_n] = -\frac{q}{2 d_n}(L_n P_n + P_n L_n) + \frac{2q}{d_n}\operatorname{diag}(d_D)`$, on and off the diagonal. This is the exact one-step equation at the heart of the direct $`P_n = s_n s_n^\top`$ telescoping.
+:::
+
 :::theorem "ovmodel_expect_stepPMF_adjMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_adjMatrix") (uses := "ovmodel_expect_stepPMF_edges_card")
 **Proved (adjacency drift).** The entrywise expected one-step change of the adjacency matrix is $`-((1-q)/|D|)\,\mathrm{discAdjMatrix}(s)`, where $`D` is the discordant edge set. This is the matrix drift (1.1) consumed by the operator-norm epoch estimate.
 :::
