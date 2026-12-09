@@ -1,0 +1,38 @@
+EJP/Lib/Probability/Expect.lean
+  s_b96c274eff972a::t_56668c95848ec2 130-156
+EJP/P25_EJP1465/SpinProduct.lean
+  s_b96c274eff972a::t_cae155526977bc 38,67
+  s_b96c274eff972a::t_95d6c7c94defd2 60
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_6d0df1083d5b2d 16,510-560
+  s_b96c274eff972a::t_95e34866c1ed16 561
+EJP/Lib/Probability/PathPMF.lean
+  s_b96c274eff972a::t_473fc4f8209349 21
+  s_b96c274eff972a::t_57b8b2cd6f587d 1-20,22-34
+EJP/P25_EJP1465/SpinDrift.lean
+  s_b96c274eff972a::t_cae155526977bc 448-688
+  s_b96c274eff972a::t_95d6c7c94defd2 335-447
+EJP/P25_EJP1465/External/Matrix.lean
+  s_b96c274eff972a::t_f2e166e4b14033 80-81,83
+  s_b96c274eff972a::t_945fdd335c5cd6 9-10,13,65-79,82,84
+  s_b96c274eff972a::t_288f36b659e2c5 85
+EJP/P25_EJP1465/EpochBootstrap.lean
+  s_b96c274eff972a::t_9a1499ad33a227 109,122
+  s_b96c274eff972a::t_c2e99e1d16fe0e 6,94-108,110-121,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "72aeb6579b677a416eedd26fe21672501abb5255",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
