@@ -16,6 +16,7 @@ import EJP.P25_EJP1465.SpinDrift
 import EJP.P25_EJP1465.EpochNorms
 import EJP.P25_EJP1465.EpochIncrements
 import EJP.P25_EJP1465.EpochFreedman
+import EJP.P25_EJP1465.EpochJumpBounds
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
 import EJP.P25_EJP1465.EpochStep
@@ -798,6 +799,87 @@ The data for one Freedman application: the increment, its jump bound, symmetry, 
 
 :::theorem "ovmodel_mass_eventRowZ_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventRowZ_le") (uses := "ovmodel_mass_freedman_stopped_tail_le, ovmodel_incRowZ")
 *Proved.* Freedman application R: the row-Z martingale tail.
+:::
+
+The jump bounds are now proved for the degree increment and the centered-adjacency
+increment, so those two Freedman applications are unconditional. The remaining three keep
+their jump bounds as the only explicit input. The five tail bounds are assembled into the
+epoch concentration mass bound.
+
+:::theorem "ovmodel_stepPMF_support" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stepPMF_support") (uses := "ovmodel_bootstrapStop")
+*Proved.* A state reachable in one voter step is either the source state or the result of adopting one, adopting zero, or deleting one discordant edge.
+:::
+
+:::theorem "ovmodel_edges_card_support_bounds" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.edges_card_support_bounds") (uses := "ovmodel_stepPMF_support")
+*Proved.* Along one supported step the edge count decreases by at most one.
+:::
+
+:::theorem "ovmodel_abs_edgeDensity_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_edgeDensity_sub_le") (uses := "ovmodel_edges_card_support_bounds")
+*Proved.* Along one supported step the edge density changes by at most the reciprocal of the number of possible edges.
+:::
+
+:::theorem "ovmodel_l2_opNorm_onesMatrix_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.l2_opNorm_onesMatrix_le") (uses := "ovmodel_l2_opNorm_le_sum_abs")
+*Proved.* The all-ones matrix has spectral norm at most the vertex count.
+:::
+
+:::theorem "ovmodel_norm_scalarMatrix_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_scalarMatrix_le")
+*Proved.* A scalar matrix has spectral norm at most the absolute value of its entry.
+:::
+
+:::theorem "ovmodel_discRowSum_bounds" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discRowSum_bounds")
+*Proved.* The discordant row sum lies between zero and the vertex count.
+:::
+
+:::theorem "ovmodel_deletionCoef_bounds" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.deletionCoef_bounds")
+*Proved.* Off absorption the deletion coefficient lies in the unit interval.
+:::
+
+:::theorem "ovmodel_abs_degree_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_degree_sub_le")
+*Proved.* The absolute difference of two vertex degrees is at most the vertex count.
+:::
+
+:::theorem "ovmodel_norm_incDegH_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incDegH_le") (uses := "ovmodel_incDegH, ovmodel_abs_edgeDensity_sub_le, ovmodel_discRowSum_bounds, ovmodel_deletionCoef_bounds")
+*Proved (jump bound for the degree increment).* On the support of one voter step the degree increment is at most twice the vertex count plus two.
+:::
+
+:::theorem "ovmodel_norm_incA_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incA_le") (uses := "ovmodel_incA, ovmodel_abs_edgeDensity_sub_le, ovmodel_l2_opNorm_onesMatrix_le, ovmodel_l2_opNorm_discAdjMatrix_le")
+*Proved (jump bound for the centered-adjacency increment).* On the support of one voter step the centered-adjacency increment is at most twice the vertex count plus six.
+:::
+
+:::theorem "ovmodel_mass_eventDegH_le_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventDegH_le'") (uses := "ovmodel_norm_incDegH_le, ovmodel_mass_eventDegH_le")
+*Proved.* The unconditional Freedman tail for the degree increment, with the jump bound discharged.
+:::
+
+:::theorem "ovmodel_mass_eventA_le_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventA_le'") (uses := "ovmodel_norm_incA_le, ovmodel_mass_eventA_le")
+*Proved.* The unconditional Freedman tail for the centered-adjacency increment, with the jump bound discharged.
+:::
+
+:::definition "ovmodel_bAOf" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bAOf")
+The good centered-adjacency event family: the complement of the Freedman tail event.
+:::
+
+:::definition "ovmodel_bDOf" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bDOf")
+The good degree event family.
+:::
+
+:::definition "ovmodel_bPOf" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bPOf")
+The good centered spin-product event family.
+:::
+
+:::definition "ovmodel_bMOf" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bMOf")
+The good mean-phi event family.
+:::
+
+:::definition "ovmodel_bROf" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.bROf")
+The good row-Z event family.
+:::
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman") (uses := "ovmodel_bAOf, ovmodel_EpochConcGoodMassBound")
+*Proved (assembly).* The five Freedman tail bounds, with errors summed into the concentration error, feed the five-event epoch concentration mass bound. The deterministic teleology remains an explicit hypothesis.
+:::
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman_two_proved" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman_two_proved") (uses := "ovmodel_mass_eventA_le_prime, ovmodel_mass_eventDegH_le_prime, ovmodel_epochConcGoodMassBound_of_five_freedman")
+*Proved (assembly, two tails unconditional).* The `A` and `D` tails are explicit Freedman expressions; the `P`, `M` and `R` tails remain mass-bound hypotheses.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

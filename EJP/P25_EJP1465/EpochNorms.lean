@@ -8,7 +8,7 @@ public section
 
 namespace EJP.P25_EJP1465
 
-private theorem l2_opNorm_le_frobenius {N : ℕ} (M : Matrix (Fin N) (Fin N) ℝ) :
+theorem l2_opNorm_le_frobenius {N : ℕ} (M : Matrix (Fin N) (Fin N) ℝ) :
     ‖M‖ ≤ Real.sqrt (∑ i, ∑ j, (M i j) ^ 2) := by
   refine ContinuousLinearMap.opNorm_le_bound _ (Real.sqrt_nonneg _) fun x => ?_
   rw [EuclideanSpace.norm_eq, EuclideanSpace.norm_eq, ← Real.sqrt_mul (by positivity)]

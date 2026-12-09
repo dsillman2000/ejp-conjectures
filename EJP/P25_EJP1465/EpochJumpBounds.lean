@@ -1,0 +1,570 @@
+module
+
+public import EJP.P25_EJP1465.EpochFreedman
+
+open scoped BigOperators Matrix Matrix.Norms.L2Operator
+
+attribute [local instance] Classical.propDecidable
+
+public section
+
+namespace EJP.P25_EJP1465
+
+/-- Characterization of the support of one voter step. -/
+theorem stepPMF_support {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) {t : State N} (ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    t = s ∨ ∃ e ∈ s.discordantEdges,
+      t = s.adoptOne e ∨ t = s.adoptZero e ∨ t = s.deleteEdge e := by
+  unfold stepPMF at ht
+  by_cases hne : s.discordantEdges.Nonempty
+  · rw [dite_eq_left hne] at ht
+    rw [PMF.mem_support_bind_iff] at ht
+    obtain ⟨e, he, ht⟩ := ht
+    rw [PMF.mem_support_bind_iff] at ht
+    obtain ⟨i, -, ht⟩ := ht
+    rw [PMF.mem_support_pure_iff] at ht
+    right
+    refine ⟨e, ?_, ?_⟩
+    · rwa [EJP.Lib.Probability.mem_support_uniformOfFinset] at he
+    · fin_cases i
+      · exact Or.inl ht
+      · exact Or.inr (Or.inl ht)
+      · exact Or.inr (Or.inr ht)
+  · rw [dite_eq_right hne] at ht
+    left
+    simpa using ht
+
+/-- Along one supported step the edge count changes by at most one. -/
+theorem edges_card_support_bounds {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) {t : State N} (ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    t.edges.card ≤ s.edges.card ∧ s.edges.card ≤ t.edges.card + 1 := by
+  rcases stepPMF_support q hq0 hq1 s ht with h | ⟨e, he, h | h | h⟩
+  · subst h; omega
+  · subst h; simp [State.adoptOne]
+  · subst h; simp [State.adoptZero]
+  · subst h
+    have hed : e ∈ s.edges := (Finset.mem_filter.mp he).1
+    rw [State.edges_card_deleteEdge s hed]
+    omega
+
+/-- Along one supported step the density changes by at most `1 / C(N,2)`. -/
+theorem abs_edgeDensity_sub_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) {t : State N} (ht : t ∈ (stepPMF q hq0 hq1 s).support)
+    (hN : 2 ≤ N) :
+    |edgeDensity N t - edgeDensity N s| ≤ 1 / (Nat.choose N 2 : ℝ) := by
+  obtain ⟨h1, h2⟩ := edges_card_support_bounds q hq0 hq1 s ht
+  have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+    exact_mod_cast this
+  rw [edgeDensity_sub]
+  rw [abs_div, abs_of_pos hC]
+  apply div_le_div_of_nonneg_right _ hC.le
+  have h1' : (t.edges.card : ℝ) ≤ (s.edges.card : ℝ) := by exact_mod_cast h1
+  have h2' : (s.edges.card : ℝ) ≤ (t.edges.card : ℝ) + 1 := by exact_mod_cast h2
+  rw [abs_le]
+  constructor <;> linarith
+
+/-- The all-ones matrix has spectral norm at most `N`. -/
+theorem l2_opNorm_onesMatrix_le {N : ℕ} : ‖onesMatrix N‖ ≤ (N : ℝ) := by
+  refine (l2_opNorm_le_frobenius (onesMatrix N)).trans ?_
+  rw [show (∑ i : Fin N, ∑ j : Fin N, (onesMatrix N i j) ^ 2) = (N : ℝ) ^ 2 by
+    simp [onesMatrix, Matrix.of_apply, sq]]
+  exact le_of_eq (Real.sqrt_sq (Nat.cast_nonneg N))
+
+/-- A scalar matrix has spectral norm at most the absolute value of its entry. -/
+theorem norm_scalarMatrix_le (x : ℝ) : ‖scalarMatrix x‖ ≤ |x| := by
+  refine (l2_opNorm_le_frobenius (scalarMatrix x)).trans ?_
+  rw [show (∑ i : Fin 1, ∑ j : Fin 1, (scalarMatrix x i j) ^ 2) = x ^ 2 by
+    simp [scalarMatrix, sq]]
+  exact le_of_eq (Real.sqrt_sq_eq_abs x)
+
+/-- The discordant row sum is nonnegative and at most `N`. -/
+theorem discRowSum_bounds {N : ℕ} (s : State N) (v : Fin N) :
+    0 ≤ discRowSum s v ∧ discRowSum s v ≤ (N : ℝ) := by
+  constructor
+  · unfold discRowSum
+    exact Finset.sum_nonneg fun j _ => by
+      unfold discAdjMatrix; split_ifs <;> norm_num
+  · unfold discRowSum
+    calc ∑ j : Fin N, discAdjMatrix s v j ≤ ∑ _j : Fin N, (1 : ℝ) := by
+          refine Finset.sum_le_sum fun j _ => ?_
+          unfold discAdjMatrix; split_ifs <;> norm_num
+      _ = (N : ℝ) := by simp
+
+/-- The deletion coefficient lies in `[0,1]` off absorption. -/
+theorem deletionCoef_bounds {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) :
+    0 ≤ (1 - q) / (s.discordantEdges.card : ℝ) ∧
+      (1 - q) / (s.discordantEdges.card : ℝ) ≤ 1 := by
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by
+    exact_mod_cast hne.card_pos
+  constructor
+  · exact div_nonneg (by linarith) hd.le
+  · rw [div_le_one hd]
+    have : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+    linarith
+
+/-- The absolute degree difference is at most `N`. -/
+theorem abs_degree_sub_le {N : ℕ} (s t : State N) (v : Fin N) :
+    |(t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)| ≤ (N : ℝ) := by
+  have ht : (t.toSimpleGraph.degree v : ℝ) < (N : ℝ) := by
+    simpa using (show ((t.toSimpleGraph.degree v : ℕ) : ℝ) < ((Fintype.card (Fin N) : ℕ) : ℝ) from by
+      exact_mod_cast t.toSimpleGraph.degree_lt_card_verts v)
+  have hs : (s.toSimpleGraph.degree v : ℝ) < (N : ℝ) := by
+    simpa using (show ((s.toSimpleGraph.degree v : ℕ) : ℝ) < ((Fintype.card (Fin N) : ℕ) : ℝ) from by
+      exact_mod_cast s.toSimpleGraph.degree_lt_card_verts v)
+  rw [abs_le]
+  constructor <;> linarith [Nat.cast_nonneg (α := ℝ) (t.toSimpleGraph.degree v),
+    Nat.cast_nonneg (α := ℝ) (s.toSimpleGraph.degree v)]
+
+/-- Jump bound for the degree increment. -/
+theorem norm_incDegH_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (v : Fin N) (hN : 2 ≤ N)
+    {t : State N} (ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    ‖incDegH q v s t‖ ≤ 2 * (N : ℝ) + 2 := by
+  have hN' : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hNpos : (0 : ℝ) < (N : ℝ) := by linarith
+  have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+    exact_mod_cast this
+  have hCN : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by
+    exact_mod_cast hne.card_pos
+  set c : ℝ := (1 - q) / (s.discordantEdges.card : ℝ) with hcdef
+  have hc0 : 0 ≤ c := by rw [hcdef]; exact div_nonneg (by linarith) hd.le
+  have hc1 : c ≤ 1 := by
+    rw [hcdef, div_le_one hd]
+    have : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+    linarith
+  obtain ⟨hrow0, hrow1⟩ := discRowSum_bounds s v
+  have hdeg := abs_degree_sub_le s t v
+  have hdp := abs_edgeDensity_sub_le q hq0 hq1 s ht hN
+  have hstep1 : ((N : ℝ) - 1) * |edgeDensity N t - edgeDensity N s| ≤ 1 := by
+    have hle : ((N : ℝ) - 1) * (1 / (Nat.choose N 2 : ℝ)) ≤ 1 := by
+      rw [mul_one_div, div_le_one hC]
+      nlinarith [hN', hNpos.le, hCN]
+    nlinarith [hdp, Nat.cast_nonneg (α := ℝ) N, hNpos.le]
+  have hdC : c * (s.discordantEdges.card : ℝ) = 1 - q := by
+    rw [hcdef]; field_simp
+  have hdrift : |c * (discRowSum s v -
+      (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1))| ≤ (N : ℝ) + 1 := by
+    have hsplit : |discRowSum s v -
+        (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)| ≤
+        |discRowSum s v| + |(s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)| := by
+      have h := abs_add_le (discRowSum s v)
+        (-((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)))
+      simpa [sub_eq_add_neg] using h
+    rw [abs_mul, abs_of_nonneg hc0]
+    calc c * |discRowSum s v -
+          (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)|
+        = |discRowSum s v - (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)| * c := by ring
+      _ ≤ (|discRowSum s v| + |(s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)|) * c :=
+          mul_le_mul_of_nonneg_right hsplit hc0
+      _ = |discRowSum s v| * c + |(s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)| * c := by ring
+      _ ≤ (N : ℝ) + 1 := by
+          have h1 : |discRowSum s v| * c ≤ (N : ℝ) := by
+            rw [abs_of_nonneg hrow0]
+            nlinarith [hc0, hc1, hrow0, hrow1, hNpos.le]
+          have hz : |(s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)| = 
+              (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1) := by
+            rw [abs_of_nonneg]
+            have hNm1 : (0:ℝ) ≤ (N:ℝ) - 1 := by linarith
+            positivity
+          have h2 : |(s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)| * c ≤ 1 := by
+            rw [hz, show (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1) * c =
+                ((N : ℝ) - 1) * (c * (s.discordantEdges.card : ℝ)) / (Nat.choose N 2 : ℝ) by ring]
+            rw [hdC, div_le_one hC]
+            nlinarith [hN', hNpos.le]
+          linarith
+  have hnorm : ‖incDegH q v s t‖ ≤ |incDegH q v s t 0 0| := by
+    simpa only [incDegH, scalarMatrix] using norm_scalarMatrix_le
+      ((t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+        - ((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s) + _)
+  refine hnorm.trans ?_
+  have hmain : |(t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+      - ((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s)| ≤ (N : ℝ) + 1 := by
+    calc |(t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+          - (((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s))|
+        ≤ |(t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)|
+          + |((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s)| := abs_sub _ _
+      _ ≤ (N : ℝ) + 1 := by
+          rw [abs_mul, abs_of_nonneg (by linarith : (0:ℝ) ≤ (N:ℝ) - 1)]
+          nlinarith [hdeg, hstep1]
+  have hxdef : incDegH q v s t 0 0 =
+      ((t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+        - ((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s))
+      + c * (discRowSum s v - (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)) := by
+    rw [hcdef]
+    simp [incDegH, scalarMatrix]
+  rw [hxdef]
+  calc |_ + c * _| ≤ _ + _ := abs_add_le _ _
+    _ ≤ ((N : ℝ) + 1) + ((N : ℝ) + 1) := by
+        gcongr
+    _ = 2 * (N : ℝ) + 2 := by ring
+
+/-- Jump bound for the centered-adjacency increment. -/
+theorem norm_incA_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 2 ≤ N)
+    {t : State N} (ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    ‖incA q s t‖ ≤ 2 * (N : ℝ) + 6 := by
+  have hN' : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hNpos : (0 : ℝ) < (N : ℝ) := by linarith
+  have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+    exact_mod_cast this
+  have hCN : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by
+    exact_mod_cast hne.card_pos
+  obtain ⟨hc0, hc1⟩ := deletionCoef_bounds q hq0 hq1 s hne
+  have hdp := abs_edgeDensity_sub_le q hq0 hq1 s ht hN
+  set c : ℝ := (1 - q) / (s.discordantEdges.card : ℝ) with hcdef
+  have hc0' : 0 ≤ c := by rw [hcdef]; exact hc0
+  have hc1' : c ≤ 1 := by rw [hcdef]; exact hc1
+  have hdC : c * (s.discordantEdges.card : ℝ) = 1 - q := by
+    rw [hcdef]; field_simp
+  have hdiff : ‖adjMatrix t - adjMatrix s‖ ≤ 2 * (N : ℝ) := by
+    calc ‖adjMatrix t - adjMatrix s‖ ≤ ‖adjMatrix t‖ + ‖adjMatrix s‖ := norm_sub_le _ _
+      _ ≤ (N : ℝ) + (N : ℝ) := add_le_add (l2_opNorm_adjMatrix_le t) (l2_opNorm_adjMatrix_le s)
+      _ = 2 * (N : ℝ) := by ring
+  have hNC : (N : ℝ) / (Nat.choose N 2 : ℝ) ≤ 2 := by
+    rw [hCN]
+    have hden : (0:ℝ) < (N:ℝ) * ((N:ℝ) - 1) / 2 := by
+      have : (0:ℝ) < (N:ℝ) - 1 := by linarith
+      positivity
+    rw [div_le_iff₀ hden]
+    nlinarith [hN', hNpos.le]
+  have hvar : ‖(edgeDensity N t - edgeDensity N s) • onesMatrix N‖ ≤ 2 := by
+    rw [norm_smul, Real.norm_eq_abs]
+    have hprod : |edgeDensity N t - edgeDensity N s| * ‖onesMatrix N‖ ≤
+        (1 / (Nat.choose N 2 : ℝ)) * (N : ℝ) :=
+      mul_le_mul hdp l2_opNorm_onesMatrix_le (norm_nonneg _) (by positivity)
+    calc |edgeDensity N t - edgeDensity N s| * ‖onesMatrix N‖
+        ≤ (1 / (Nat.choose N 2 : ℝ)) * (N : ℝ) := hprod
+      _ = (N : ℝ) / (Nat.choose N 2 : ℝ) := by ring
+      _ ≤ 2 := hNC
+  have hdrift : ‖c • (discAdjMatrix s -
+      ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N)‖ ≤ 4 := by
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hc0']
+    have hAd : ‖discAdjMatrix s‖ ≤ 2 * (s.discordantEdges.card : ℝ) :=
+      l2_opNorm_discAdjMatrix_le s
+    have hsplit : ‖discAdjMatrix s -
+        ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖ ≤
+        ‖discAdjMatrix s‖ + ‖((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖ :=
+      norm_sub_le _ _
+    have hJ2 : ‖((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖ ≤
+        (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * (N : ℝ) := by
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+      gcongr
+      exact l2_opNorm_onesMatrix_le
+    have hkey : c * (2 * (s.discordantEdges.card : ℝ) +
+        (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * (N : ℝ)) ≤ 4 := by
+      have h1 : c * (2 * (s.discordantEdges.card : ℝ)) ≤ 2 := by
+        rw [show c * (2 * (s.discordantEdges.card : ℝ)) =
+            2 * (c * (s.discordantEdges.card : ℝ)) by ring, hdC]
+        linarith
+      have h2 : c * ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * (N : ℝ)) ≤ 2 := by
+        rw [show c * ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * (N : ℝ)) =
+            (c * (s.discordantEdges.card : ℝ)) * (N : ℝ) / (Nat.choose N 2 : ℝ) by ring]
+        rw [hdC, div_le_iff₀ hC]
+        nlinarith [hN', hNpos.le, hCN]
+      nlinarith [h1, h2]
+    have hsum : ‖discAdjMatrix s‖ + ‖((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖
+        ≤ 2 * (s.discordantEdges.card : ℝ) +
+          (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * (N : ℝ) := by
+      linarith [hAd, hJ2]
+    nlinarith [hsplit, hsum, hkey, hc0']
+  have hdecomp : incA q s t = (adjMatrix t - adjMatrix s) -
+      (edgeDensity N t - edgeDensity N s) • onesMatrix N +
+      c • (discAdjMatrix s - ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N) := by
+    rw [hcdef]; rfl
+  rw [hdecomp]
+  calc ‖(adjMatrix t - adjMatrix s) - (edgeDensity N t - edgeDensity N s) • onesMatrix N
+        + c • (discAdjMatrix s - ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N)‖
+      ≤ ‖(adjMatrix t - adjMatrix s) - (edgeDensity N t - edgeDensity N s) • onesMatrix N‖
+        + ‖c • (discAdjMatrix s - ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N)‖ :=
+        norm_add_le _ _
+    _ ≤ (‖adjMatrix t - adjMatrix s‖ + ‖(edgeDensity N t - edgeDensity N s) • onesMatrix N‖) + 4 := by
+        gcongr
+        exact norm_sub_le _ _
+    _ ≤ (2 * (N : ℝ) + 2) + 4 := by gcongr
+    _ = 2 * (N : ℝ) + 6 := by ring
+
+/-! ## Concrete Freedman witnesses and the mass-bound assembly -/
+
+/-- The degree increment has a proved jump bound, so the Freedman witness needs no
+external hypothesis. -/
+noncomputable def witnessDegHProved {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) (v : Fin N) :
+    FreedmanWitness (bootstrapStop q ε η γ γt N) q hq0 hq1 1 :=
+  witnessDegH v (2 * (N : ℝ) + 2) (by positivity)
+    (fun s t' hs ht' => norm_incDegH_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) v hN ht')
+
+/-- The centered-adjacency increment has a proved jump bound. -/
+noncomputable def witnessAProved {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) :
+    FreedmanWitness (bootstrapStop q ε η γ γt N) q hq0 hq1 N :=
+  witnessA (2 * (N : ℝ) + 6) (by positivity)
+    (fun s t' hs ht' => norm_incA_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN ht')
+
+set_option maxHeartbeats 1000000 in
+/-- Freedman tail for the degree increment with the jump bound discharged. -/
+theorem mass_eventDegH_le' {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 2 ≤ N) (v : Fin N) (L : ℕ)
+    (s0 : State N) {t : ℝ} (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incDegH q v)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) /
+          (2 * ((L : ℝ) * (2 * (N : ℝ) + 2) ^ 2 + (2 * (N : ℝ) + 2) * t / 3))) := by
+  exact mass_eventDegH_le (N := N) hF v L s0 (RD := 2 * (N : ℝ) + 2) (by positivity)
+    (fun s t' hs ht' => norm_incDegH_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) v hN ht') ht
+
+set_option maxHeartbeats 1000000 in
+/-- Freedman tail for the centered-adjacency increment with the jump bound discharged. -/
+theorem mass_eventA_le' {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : 2 ≤ N) (L : ℕ)
+    (s0 : State N) {t : ℝ} (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * (N : ℝ) * Real.exp (-(t ^ 2) /
+          (2 * ((L : ℝ) * (2 * (N : ℝ) + 6) ^ 2 + (2 * (N : ℝ) + 6) * t / 3))) := by
+  exact mass_eventA_le (N := N) hF L s0 (RA := 2 * (N : ℝ) + 6) (by positivity)
+    (fun s t' hs ht' => norm_incA_le q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN ht') ht
+
+/-! ## The five bad events and the epoch mass-bound assembly -/
+
+/-- The centered-adjacency bad event. -/
+@[expose] def evA {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q)
+    (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The degree bad event. -/
+@[expose] def evDegH {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (v : Fin N) (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incDegH q v)
+    (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The centered spin-product bad event. -/
+@[expose] def evPhiPhi {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incPhiPhi q)
+    (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The mean-phi bad event. -/
+@[expose] def evMuPhi {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (i : Fin N) (L : ℕ) (t : ℝ)
+    (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incMuPhi q i)
+    (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The row-Z bad event. -/
+@[expose] def evRowZ {N : ℕ} (q : ℝ) {ε η γ γt : ℝ} (a : Fin N → ℝ) (v : Fin N)
+    (L : ℕ) (t : ℝ) (ω : Fin (L + 1) → State N) : Prop :=
+  t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incRowZ q a v)
+    (ω (Fin.castSucc n)) (ω n.succ)‖
+
+/-- The `A` good event family. -/
+@[expose] def bAOf (q : ℝ) (ε η γ γt : ℝ) (L : ℕ → ℕ) (tA : ℕ → ℝ) :
+    ∀ N, (Fin (L N + 1) → State N) → Prop :=
+  fun N ω => ¬ evA (ε := ε) (η := η) (γ := γ) (γt := γt) q (L N) (tA N) ω
+
+/-- The degree good event family. -/
+@[expose] def bDOf (q : ℝ) (ε η γ γt : ℝ) (vD : (N : ℕ) → Fin N) (L : ℕ → ℕ) (tD : ℕ → ℝ) :
+    ∀ N, (Fin (L N + 1) → State N) → Prop :=
+  fun N ω => ¬ evDegH (ε := ε) (η := η) (γ := γ) (γt := γt) q (vD N) (L N) (tD N) ω
+
+/-- The `P` good event family. -/
+@[expose] def bPOf (q : ℝ) (ε η γ γt : ℝ) (L : ℕ → ℕ) (tP : ℕ → ℝ) :
+    ∀ N, (Fin (L N + 1) → State N) → Prop :=
+  fun N ω => ¬ evPhiPhi (ε := ε) (η := η) (γ := γ) (γt := γt) q (L N) (tP N) ω
+
+/-- The `M` good event family. -/
+@[expose] def bMOf (q : ℝ) (ε η γ γt : ℝ) (iM : (N : ℕ) → Fin N) (L : ℕ → ℕ) (tM : ℕ → ℝ) :
+    ∀ N, (Fin (L N + 1) → State N) → Prop :=
+  fun N ω => ¬ evMuPhi (ε := ε) (η := η) (γ := γ) (γt := γt) q (iM N) (L N) (tM N) ω
+
+/-- The `R` good event family. -/
+@[expose] def bROf (q : ℝ) (ε η γ γt : ℝ) (aR : (N : ℕ) → Fin N → ℝ) (vR : (N : ℕ) → Fin N)
+    (L : ℕ → ℕ) (tR : ℕ → ℝ) :
+    ∀ N, (Fin (L N + 1) → State N) → Prop :=
+  fun N ω => ¬ evRowZ (ε := ε) (η := η) (γ := γ) (γt := γt) q (aR N) (vR N) (L N) (tR N) ω
+
+/-- **From five Freedman tail bounds to the epoch concentration mass bound.** The
+deterministic teleology (`hTele`) is still an input; the five probabilistic bounds are
+discharged. -/
+theorem epochConcGoodMassBound_of_five_freedman
+    {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γmax γtmax : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD tP tM tR : ℕ → ℝ} {errA errD errP errM errR : ℕ → ℝ}
+    {vD : (N : ℕ) → Fin N} {iM : (N : ℕ) → Fin N}
+    {aR : (N : ℕ) → Fin N → ℝ} {vR : (N : ℕ) → Fin N}
+    (hA : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evA (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N) (tA N) ω)) ≤ errA N)
+    (hD : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evDegH (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (vD N) (L N) (tD N) ω)) ≤ errD N)
+    (hP : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evPhiPhi (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N) (tP N) ω)) ≤ errP N)
+    (hM : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evMuPhi (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (iM N) (L N) (tM N) ω)) ≤ errM N)
+    (hR : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evRowZ (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (aR N) (vR N) (L N) (tR N) ω)) ≤ errR N)
+    (hTele : ∀ (k N : ℕ) (s0 : State N) (ω : Fin (L N + 1) → State N),
+      ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))) →
+        ¬ EpochMartingaleGood
+          (bAOf q ε η γmax γtmax L tA N)
+          (bDOf q ε η γmax γtmax vD L tD N)
+          (bPOf q ε η γmax γtmax L tP N)
+          (bMOf q ε η γmax γtmax iM L tM N)
+          (bROf q ε η γmax γtmax aR vR L tR N) ω) :
+    EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L
+      (fun N => errA N + errD N + errP N + errM N + errR N) := by
+  classical
+  refine epochConcGoodMassBound_of_five
+    (bA := bAOf q ε η γmax γtmax L tA)
+    (bD := bDOf q ε η γmax γtmax vD L tD)
+    (bP := bPOf q ε η γmax γtmax L tP)
+    (bM := bMOf q ε η γmax γtmax iM L tM)
+    (bR := bROf q ε η γmax γtmax aR vR L tR)
+    hTele ?_
+  intro k N s0 hgood hstop
+  have hu := massOf_not_epochMartingaleGood_le
+    (μ := EJP.Lib.Probability.pathPMF
+      (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+    (bAOf q ε η γmax γtmax L tA N) (bDOf q ε η γmax γtmax vD L tD N)
+    (bPOf q ε η γmax γtmax L tP N) (bMOf q ε η γmax γtmax iM L tM N)
+    (bROf q ε η γmax γtmax aR vR L tR N)
+  have hsetA : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bAOf q ε η γmax γtmax L tA N ω) =
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        evA (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N) (tA N) ω) := by
+    apply Finset.filter_congr; intro ω _; simp [bAOf]
+  have hsetD : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bDOf q ε η γmax γtmax vD L tD N ω) =
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        evDegH (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (vD N) (L N) (tD N) ω) := by
+    apply Finset.filter_congr; intro ω _; simp [bDOf]
+  have hsetP : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bPOf q ε η γmax γtmax L tP N ω) =
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        evPhiPhi (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N) (tP N) ω) := by
+    apply Finset.filter_congr; intro ω _; simp [bPOf]
+  have hsetM : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bMOf q ε η γmax γtmax iM L tM N ω) =
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        evMuPhi (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (iM N) (L N) (tM N) ω) := by
+    apply Finset.filter_congr; intro ω _; simp [bMOf]
+  have hsetR : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bROf q ε η γmax γtmax aR vR L tR N ω) =
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        evRowZ (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (aR N) (vR N) (L N) (tR N) ω) := by
+    apply Finset.filter_congr; intro ω _; simp [bROf]
+  rw [hsetA, hsetD, hsetP, hsetM, hsetR] at hu
+  linarith [hu, hA N s0, hD N s0, hP N s0, hM N s0, hR N s0]
+
+/-- **Assembly with the `A` and `D` tails discharged.** The two increments whose jump
+bounds are proved (`incA` and `incDegH`) contribute their explicit Freedman tails; the
+other three remain as mass-bound hypotheses. -/
+theorem epochConcGoodMassBound_of_five_freedman_two_proved
+    (hF : External.DiscreteMatrixFreedmanStatement) (hN : ∀ N, 2 ≤ N)
+    {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γmax γtmax : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD : ℕ → ℝ} (htA : ∀ N, 0 < tA N) (htD : ∀ N, 0 < tD N)
+    {errP errM errR : ℕ → ℝ}
+    {vD : (N : ℕ) → Fin N} {iM : (N : ℕ) → Fin N}
+    {aR : (N : ℕ) → Fin N → ℝ} {vR : (N : ℕ) → Fin N}
+    (hP : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evPhiPhi (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N) (tP N) ω)) ≤ errP N)
+    (hM : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evMuPhi (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (iM N) (L N) (tM N) ω)) ≤ errM N)
+    (hR : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evRowZ (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (aR N) (vR N) (L N) (tR N) ω)) ≤ errR N)
+    (hTele : ∀ (k N : ℕ) (s0 : State N) (ω : Fin (L N + 1) → State N),
+      ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))) →
+        ¬ EpochMartingaleGood
+          (bAOf q ε η γmax γtmax L tA N)
+          (bDOf q ε η γmax γtmax vD L tD N)
+          (bPOf q ε η γmax γtmax L tP N)
+          (bMOf q ε η γmax γtmax iM L tM N)
+          (bROf q ε η γmax γtmax aR vR L tR N) ω) :
+    EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L
+      (fun N => 2 * (N : ℝ) * Real.exp (-(tA N ^ 2) /
+          (2 * ((L N : ℝ) * (2 * (N : ℝ) + 6) ^ 2 + (2 * (N : ℝ) + 6) * tA N / 3)))
+        + 2 * Real.exp (-(tD N ^ 2) /
+          (2 * ((L N : ℝ) * (2 * (N : ℝ) + 2) ^ 2 + (2 * (N : ℝ) + 2) * tD N / 3)))
+        + errP N + errM N + errR N) := by
+  classical
+  refine epochConcGoodMassBound_of_five_freedman
+    (errA := fun N => 2 * (N : ℝ) * Real.exp (-(tA N ^ 2) /
+      (2 * ((L N : ℝ) * (2 * (N : ℝ) + 6) ^ 2 + (2 * (N : ℝ) + 6) * tA N / 3))))
+    (errD := fun N => 2 * Real.exp (-(tD N ^ 2) /
+      (2 * ((L N : ℝ) * (2 * (N : ℝ) + 2) ^ 2 + (2 * (N : ℝ) + 2) * tD N / 3))))
+    (vD := vD) (iM := iM) (aR := aR) (vR := vR) ?_ ?_ hP hM hR hTele
+  · intro N s0
+    have hset : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evA (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (L N) (tA N) ω) =
+        Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          tA N ≤ ‖∑ n : Fin (L N),
+            stoppedIncrement (bootstrapStop q ε η γmax γtmax N) (incA q)
+              (ω (Fin.castSucc n)) (ω n.succ)‖) := by
+      apply Finset.filter_congr
+      intro ω _
+      simp [evA]
+    rw [hset]
+    exact mass_eventA_le' (N := N) hF (hN N) (L N) s0 (htA N)
+  · intro N s0
+    have hset : Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          evDegH (ε := ε) (η := η) (γ := γmax) (γt := γtmax) q (vD N) (L N) (tD N) ω) =
+        Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          tD N ≤ ‖∑ n : Fin (L N),
+            stoppedIncrement (bootstrapStop q ε η γmax γtmax N) (incDegH q (vD N))
+              (ω (Fin.castSucc n)) (ω n.succ)‖) := by
+      apply Finset.filter_congr
+      intro ω _
+      simp [evDegH]
+    rw [hset]
+    exact mass_eventDegH_le' (N := N) hF (hN N) (vD N) (L N) s0 (htD N)
+
+end EJP.P25_EJP1465
