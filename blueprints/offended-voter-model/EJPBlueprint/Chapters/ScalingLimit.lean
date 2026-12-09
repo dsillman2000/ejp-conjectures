@@ -17,6 +17,7 @@ import EJP.P25_EJP1465.EpochNorms
 import EJP.P25_EJP1465.EpochIncrements
 import EJP.P25_EJP1465.EpochFreedman
 import EJP.P25_EJP1465.EpochJumpBounds
+import EJP.P25_EJP1465.EpochStopped
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
 import EJP.P25_EJP1465.EpochStep
@@ -956,6 +957,35 @@ The deterministic drift control: the cumulative discordant-edge drift is bounded
 
 :::theorem "ovmodel_epochConcGood_of_incA_incDegH" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGood_of_incA_incDegH") (uses := "ovmodel_sum_incA_eq, ovmodel_sum_incDegH_eq, ovmodel_EpochDriftControl")
 *Proved (epoch teleology, unstopped).* If the cumulative centered-adjacency and degree sums are below their thresholds and the drift control holds, the endpoint is `EpochConcGood` with tolerances `t_A + Δ_A` and `t_d + Δ_d`. This is the deterministic implication behind `hTele`.
+:::
+
+The stopped chain has its own telescoping identity: on a supported stopped path the
+stopped increments sum to the endpoint difference plus the drift of the active steps, with
+the drift gated by the stopping predicate. This yields the stopped epoch teleology with the
+good-start and path-support hypotheses.
+
+:::theorem "ovmodel_pathPMF_step_mem_support" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.pathPMF_step_mem_support") (uses := "ovmodel_pathPMF")
+*Proved.* Every consecutive pair of a supported path is a supported kernel step.
+:::
+
+:::theorem "ovmodel_sum_stoppedIncrement_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_stoppedIncrement_eq") (uses := "ovmodel_pathPMF_step_mem_support, ovmodel_sum_sub_succ_castSucc")
+*Proved (stopped telescoping).* On a supported stopped path, the stopped increments of `(f t - f s) + drift s` sum to the endpoint difference plus the gated drift sum.
+:::
+
+:::theorem "ovmodel_scalarMatrix_add_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.scalarMatrix_add'")
+*Proved.* Scalar matrices are additive.
+:::
+
+:::theorem "ovmodel_scalarMatrix_sub_prime" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.scalarMatrix_sub'")
+*Proved.* Scalar matrices are subtractive.
+:::
+
+:::definition "ovmodel_StoppedEpochDriftControl" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.StoppedEpochDriftControl") (uses := "ovmodel_EpochDriftControl")
+The gated drift control: the cumulative discordant-edge drift and the per-vertex degree drift are bounded with the stopping predicate gating each summand.
+:::
+
+:::theorem "ovmodel_epochConcGood_of_stopped_incA_incDegH" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGood_of_stopped_incA_incDegH") (uses := "ovmodel_sum_stoppedIncrement_eq, ovmodel_StoppedEpochDriftControl")
+*Proved (stopped epoch teleology).* With the good-start and path-support hypotheses, the stopped `A` and `D` martingale bounds plus the gated drift control imply `EpochConcGood` at the endpoint. This is the deterministic content of `hTele`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
