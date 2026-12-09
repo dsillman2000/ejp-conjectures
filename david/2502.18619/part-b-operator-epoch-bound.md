@@ -1007,3 +1007,80 @@ Remaining for the unconditional `NoDenseDisconnection`: the tail/absorption-time
 estimate (the mass still outside the stopping region after `K(N)` epochs tends to zero
 when `K(N) * L(N) >> N^2`) and the numerical choice `K(N) * err N -> 0`, `eta -> 0`.
 These are analytic inputs, not new graph-theoretic or martingale content.
+
+## 10.7 Lean roadmap for Part B (Gemini brainstorm, 2026-12-09)
+
+**Do not bypass the spin-product route.** Bounding `||A_{n+1} - p_{n+1}J||` directly
+from the deletion process fails because the expected deletion matrix
+`D_n/d_n = A_n o (J - P_n)/(2d_n)` has `Theta(1)` spatial correlation with `s_n`; the
+epoch time-average of `P_n` is essential. Coalescing random walks are strictly heavier
+in Lean (dual process + blocking + `O(N^2)` union bound).
+
+**Keep `MatrixFreedmanStatement` as the single external concentration interface.**
+Matrix Azuma on the deletion martingale gives `O(sqrt L) = O(N^{5/6})`, too weak; Matrix
+Freedman gives `O(sqrt(Delta p N log N)) = O(N^{1/3} sqrt(log N))`. Scalar Freedman is
+the `1 x 1` specialization (or a short mgf proof), and vector Freedman for
+`M^{(mu phi)}` is its `(N+1) x (N+1)` Hermitian dilation.
+
+**Audit of (6.41) and (6.29).** The scalings are correct, with two fixes:
+
+* Conjugate the `P_n` drift by `Pi_perp = I - J/N` to kill `mu_n` cleanly. The exact
+  identity has the `1/(q p_t N L)` factor only on the boundary and martingale terms;
+  the diagonal and `Delta L` terms carry `1/(p_t N L)`.
+* The martingale jump is `O(sqrt N)`, the predictable quadratic variation is
+  `O(q L N)`, and Matrix Freedman gives
+  `O(sqrt(q L N log N) + sqrt N log N)`; the Bernstein linear term
+  `sqrt N log N/(qL)` is absorbed by the boundary term `N/(qL)`.
+
+**Dynamic stopping time: use Option B (one-step drift + Matrix Freedman on the
+`L`-step path space + deterministic bootstrap).** Do not union-bound over the `L` steps
+and do not add a separate supermartingale. Two Lean-critical points:
+
+* `stoppedStep` already freezes on `bootstrapStop`, so every increment is zero after
+  the stopping time. Work with the **unnormalized** sum
+  `S_phi = sum_{n<L} 1_{n<sigma} phi_n phi_n^T/d_n`; the boundary term `2/(q p_t)` is
+  then independent of `sigma`, and every summed drift/variance term is monotone in
+  `sigma <= L`.
+* Deleted degrees are monotone in time, so one endpoint bound on `deg_{H_L}(v)`
+  controls `max_{n<=L, v} deg_{H_n}(v)` without a second stopping time.
+
+**Recommended Lean dependency order.**
+
+1. `EJP/Lib/Probability/PathPMF.lean`: path-space adapter
+   `pathPMF K L s0 : PMF (Fin (L+1) -> alpha)` and the kernel-level wrapper
+   `matrixFreedman_of_kernel`, so downstream files never touch
+   `MeasureTheory.condExp`/`Filtration`.
+2. `EJP/P25_EJP1465/SpinDrift.lean`: exact one-step conditional drifts for `stepPMF`
+   (adjacency, `phi phi^T`, `mu phi`, row sums). Unconditional finite-sum algebra.
+3. `EJP/P25_EJP1465/EpochMartingales.lean`: the path event `EpochConcGood` bundling
+   the five concentration bounds (deletion matrix, deleted degrees, `phi phi^T`
+   martingale, `mu phi` martingale, row-sum scalar martingales), and
+   `massOf_not_epochConcGood_le <= err N`.
+4. `EJP/P25_EJP1465/EpochDeterministic.lean`: deterministic path closure
+   `endpoint_goodGraph_of_epochConcGood`, feeding the Gronwall inequality.
+5. `EJP/P25_EJP1465/EpochStep.lean`: push the concentration bound along the endpoint
+   projection to discharge `OneEpochBootstrapProp` conditionally on
+   `MatrixFreedmanStatement`.
+
+**Nested schedule formulas.** Use one shared schedule
+`gamma_s(N,k) = gamma_ts(N,k) = g(N,k)` and symmetric outer envelope
+`gamma_max = gamma_t_max = 1/8`. With
+`L(N) = floor(N^{5/3})`,
+`K(N) = ceil((1 - eps/2) C(N,2) / ((1-q) L(N)))`,
+`Delta p_N = 2(1-q) L(N)/N^2`, and `delta_N = N^{-1/3} sqrt(log N)`, set
+
+```text
+g(N,k) = (1/N + (B/A) delta_N) (1 + A Delta p_N)^k - (B/A) delta_N,
+```
+
+where `A, B` are the explicit multiplicative/additive Gronwall constants. Then
+`g(N,0) = 1/N` matches `balancedInit` (whose spectral defect is `||A-J|| = 1`),
+`g(N,k) <= g(N,k+1)`, the Gronwall step holds with equality, and
+`g(N,K(N)) <= e^A (1/N + (B/A) delta_N) -> 0`, so `g <= 1/8` eventually.
+Choosing Freedman thresholds at `t = C sqrt(3 V log N)` gives `err(N) = C_0/N`
+after the `N`-vertex union bound, hence `K(N) err(N) = O(N^{-2/3}) -> 0`.
+
+**Highest-risk step.** The `PathPMF.lean` adapter between the discrete
+`PMF`/`iterateKernel` chain and `MatrixFreedmanStatement`'s measure-theoretic
+filtration signature. Build `matrixFreedman_of_kernel` first and verify it with
+`#print axioms`; once it compiles, the rest is finite-sum linear algebra.
