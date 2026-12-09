@@ -25,6 +25,7 @@ import EJP.P25_EJP1465.EpochInitial
 import EJP.P25_EJP1465.EpochGatedDrift
 import EJP.P25_EJP1465.EpochGatedBound
 import EJP.P25_EJP1465.EpochCrudeDrift
+import EJP.P25_EJP1465.EpochSixEvent
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1321,6 +1322,14 @@ The sharp `O(γpN/K)` estimate (Lemma B.2) therefore remains necessary.
 
 :::theorem "ovmodel_stoppedEpochDriftControl_crude" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_crude") (uses := "ovmodel_discCard_ge_of_goodGraph_not_nearBoundary, ovmodel_StoppedEpochDriftControl")
 *Proved (crude structural drift).* Off the stopping region the per-step drift is at most `8/(εη(1−η)N)`, giving `8L/(εη(1−η)N)` per epoch for both the operator-norm and per-vertex drift.
+:::
+
+The epoch assembly now accepts six concentration events: the five Freedman events and
+the probabilistic gated edge-bias event. This is the form needed to consume Lemma B.2
+without a deterministic path-uniform drift hypothesis.
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_six" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_six") (uses := "ovmodel_EpochConcGoodMassBound, ovmodel_GatedEpochDriftMassBound")
+*Proved (six-event assembly).* If failure of `EpochConcGood` forces one of the six events to fail, and the six-fold failure has mass at most `errConc N`, then `EpochConcGoodMassBound` holds.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
