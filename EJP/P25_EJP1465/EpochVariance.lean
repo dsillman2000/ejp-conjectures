@@ -733,4 +733,58 @@ theorem norm_sum_expectMatrix_incA_sq_le_of_density {N : ℕ} (q : ℝ) (hq0 : 0
         rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
         ring
 
+/-- **Density floor along a supported path.** Each stopped step freezes the state and each
+unstopped step changes the density by at most `1/C`, so after `n` steps the density has
+dropped by at most `n/C`. -/
+theorem edgeDensity_path_ge {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {stop : State N → Prop} [DecidablePred stop] (hN : 2 ≤ N) :
+    ∀ (L : ℕ) (s0 : State N) (ω : Fin (L + 1) → State N),
+      ω ∈ (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 stop) L s0).support →
+      ∀ n : Fin (L + 1),
+        edgeDensity N s0 - (n : ℝ) / (Nat.choose N 2 : ℝ) ≤ edgeDensity N (ω n) := by
+  intro L
+  induction L with
+  | zero =>
+      intro s0 ω hω n
+      rw [EJP.Lib.Probability.pathPMF_zero] at hω
+      rw [PMF.mem_support_pure_iff] at hω
+      subst hω
+      simp
+  | succ L ih =>
+      intro s0 ω hω n
+      rw [EJP.Lib.Probability.pathPMF_succ] at hω
+      obtain ⟨s1, hs1, hω⟩ :=
+        (PMF.mem_support_bind_iff (p := stoppedStep q hq0 hq1 stop s0)
+          (f := fun s1 => (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 stop) L s1).map
+            (fun ω => Fin.cons s0 ω)) (b := ω)).mp hω
+      obtain ⟨ω', hω', hcons⟩ :=
+        (PMF.mem_support_map_iff (f := fun ω => Fin.cons s0 ω)
+          (p := EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 stop) L s1)
+          (b := ω)).mp hω
+      rw [← hcons]
+      have hstep : edgeDensity N s0 - 1 / (Nat.choose N 2 : ℝ) ≤ edgeDensity N s1 := by
+        by_cases hs : stop s0
+        · rw [stoppedStep_of_stop q hq0 hq1 hs] at hs1
+          rw [PMF.mem_support_pure_iff] at hs1
+          subst hs1
+          have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+            have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+            exact_mod_cast this
+          have : (0 : ℝ) ≤ 1 / (Nat.choose N 2 : ℝ) := by positivity
+          linarith
+        · rw [stoppedStep_of_not_stop q hq0 hq1 hs] at hs1
+          have hdp := abs_edgeDensity_sub_le q hq0 hq1 s0 hs1 hN
+          rw [abs_le] at hdp
+          linarith [hdp.1]
+      refine Fin.cases ?_ (fun k => ?_) n
+      · simp
+      · have hk := ih s1 ω' hω' k
+        rw [Fin.cons_succ]
+        have hk' : edgeDensity N s0 - ((k : ℝ) + 1) / (Nat.choose N 2 : ℝ) ≤
+            edgeDensity N (ω' k) := by
+          have : (k : ℝ) / (Nat.choose N 2 : ℝ) + 1 / (Nat.choose N 2 : ℝ) =
+              ((k : ℝ) + 1) / (Nat.choose N 2 : ℝ) := by ring
+          linarith [hk, hstep, this.ge, this.le]
+        simpa [Fin.val_succ, Nat.cast_add, Nat.cast_one] using hk'
+
 end EJP.P25_EJP1465

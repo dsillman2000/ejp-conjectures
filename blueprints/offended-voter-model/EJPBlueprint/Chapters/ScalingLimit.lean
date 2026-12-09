@@ -1255,6 +1255,10 @@ The edge part of the centered-adjacency increment: the one-step adjacency change
 *Proved (path-level sharp variance).* Along any path the cumulative conditional second moment is at most the sum of `20N/|D(ω_n)|` over the non-stopped states.
 :::
 
+:::theorem "ovmodel_edgeDensity_path_ge" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.edgeDensity_path_ge") (uses := "ovmodel_abs_edgeDensity_sub_le")
+*Proved (density floor).* Along a supported path each step drops the density by at most `1/C`, so after `n` steps the density is at least `p(s_0) − n/C`. This discharges the pathwise density floor needed by the sharp variance.
+:::
+
 :::theorem "ovmodel_norm_sum_expectMatrix_incA_sq_le_of_density" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_expectMatrix_incA_sq_le_of_density") (uses := "ovmodel_norm_sum_expectMatrix_incA_sq_le, ovmodel_discCard_ge_of_goodGraph_not_nearBoundary")
 *Proved (sharp `V`).* If every non-stopped state along the path is good, outside the near-boundary region, and has density at least `p`, the cumulative variation is at most `80L/(pNη(1−η))`, i.e. `O(L/N)` at constant density.
 :::
