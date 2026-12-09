@@ -493,12 +493,20 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 **Proved.** The terminal dense-disconnected mass is at most the terminal disconnected mass, since the dense-disconnected states are a subset of the disconnected states.
 :::
 
+:::theorem "ovmodel_tendsto_massOf_chain_absorbed" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.tendsto_massOf_chain_absorbed")
+**Proved (monotone convergence).** The mass of a finite set of absorbed states converges to the sum of their terminal masses. This is the glue lemma that removes the separate `hSplit` decomposition.
+:::
+
+:::theorem "ovmodel_probDenseDisconnected_le_uniform_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.probDenseDisconnected_le_uniform_epoch_bound") (uses := "ovmodel_chain_dense_le_uniform_epoch_bound, ovmodel_tendsto_massOf_chain_absorbed")
+**Proved (terminal bound).** The terminal dense-disconnected probability is at most the uniform epoch bound, by passing the finite-horizon bound to the limit. This eliminates `hSplit`.
+:::
+
 :::theorem "ovmodel_probDenseDisconnected_le_chainDense_add_binom_tail" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.probDenseDisconnected_le_chainDense_add_binom_tail") (uses := "ovmodel_probDenseDisconnected_le_probDisconnected, ovmodel_partition")
 **Proved (finite-horizon bridge).** The terminal dense-disconnected probability is at most the horizon-$`n`$ dense mass plus the binomial upper tail of the deletion count and the walk survival probability. This is the finite-horizon variant of {bpref "ovmodel_probDisconnected_le_dense_add_binom_tail"}[the dense/deletion/survival split].
 :::
 
 :::theorem "ovmodel_noDenseDisconnection_of_epoch_and_boundary" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.noDenseDisconnection_of_epoch_and_boundary") (uses := "ovmodel_chain_dense_le_uniform_epoch_bound, ovmodel_probDenseDisconnected_le_chainDense_add_binom_tail, ovmodel_NoDenseDisconnection")
-**CONDITIONAL CLOSURE, not an unconditional proof.** This assembles the proved epoch chain into `NoDenseDisconnection` modulo two explicit hypotheses. `hSplit` is a measure-theoretic glue lemma (monotone convergence of the absorbed-state masses: a path entering the dense-disconnected set after time $`n` must be non-absorbed and dense at time $`n`); it is expected to be provable directly and is not a mathematical gap. `hMain` is the substantive numerical input and should be split into the explicit {bpref "ovmodel_OneEpochBootstrapProp"}[one-epoch bootstrap], {bpref "ovmodel_NearBoundaryExitProp"}[near-boundary exit], and the tendsto conditions on the epoch error, binomial lower tail, and boundary error. The cut bound, multi-epoch induction, first-entry comparison, stopped-kernel tail, binomial lower-tail bridge, and finite-horizon bridge are all proved. **The conjectures remain OPEN**: `hSplit` and `hMain` are not yet discharged.
+**CONDITIONAL CLOSURE, not an unconditional proof.** This assembles the proved epoch chain into `NoDenseDisconnection` modulo the two explicit Props: {bpref "ovmodel_OneEpochBootstrapProp"}[the one-epoch bootstrap] and {bpref "ovmodel_NearBoundaryExitProp"}[the near-boundary exit], together with the schedule/envelope/initial-state hypotheses and the numerical inequality on the proved uniform bound. The measure-theoretic glue (`hSplit`) has been eliminated by {bpref "ovmodel_probDenseDisconnected_le_uniform_epoch_bound"}[the terminal-bound monotone-convergence lemma]. **The conjectures remain OPEN**: the two Props are not yet discharged.
 :::
 
 :::theorem "ovmodel_chain_dense_le_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_bad_le_epochs, ovmodel_connected_of_goodGraph_dense")

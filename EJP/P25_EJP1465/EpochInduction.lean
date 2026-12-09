@@ -685,6 +685,49 @@ theorem probDenseDisconnected_le_probDisconnected {N : ℕ} (q : ℝ) (hq0 : 0 �
     unfold terminalStatePMF
     exact Real.sSup_nonneg (by rintro _ ⟨n, -, rfl⟩; exact ENNReal.toReal_nonneg)
 
+/-- **Terminal dense-disconnection bound from the uniform epoch bound.** The terminal
+mass is the limit of the finite-horizon dense masses, so the uniform bound passes to
+the limit. This removes the separate `hSplit` decomposition. -/
+theorem probDenseDisconnected_le_uniform_epoch_bound {N : ℕ} {q ε η γmax γtmax C : ℝ}
+    {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {hγ : γmax + γtmax ≤ 1 / 4} {hN : 8 ≤ N} {hε0 : 0 < ε} {hε1 : ε < 1}
+    {γs γts : ℕ → ℕ → ℝ} {L : ℕ → ℕ} {err : ℕ → ℝ} {K : ℕ}
+    (hEpoch : OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L err)
+    (hsched : GoodGraphSchedule γs γts)
+    (henv : GoodGraphEnvelope γmax γtmax γs γts N K)
+    (hBoundary : NearBoundaryExitProp q hq0 hq1 ε η γmax γtmax C err)
+    (hq0' : 0 < q) (hq1' : q < 1) (hN2 : 2 ≤ N)
+    (hC : 0 ≤ C) (herr : 0 ≤ err N)
+    (hgood : GoodGraph N (γs N 0) (γts N 0) (State.balancedInit N))
+    (hnotstop : ¬ bootstrapStop q ε η γmax γtmax N (State.balancedInit N)) :
+    probDenseDisconnected N q hq0 hq1 ε ≤
+      (K : ℝ) * err N +
+      (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (K * L N) (1 - q) k) +
+      (C * Real.sqrt η + err N) := by
+  classical
+  have hTail := massOf_stopped_compl_le_binom_lower_tail (N := N) q hq0' hq1'
+    ε η γmax γtmax hε0 hε1 hN2 (K * L N)
+  have hbound : ∀ n, EJP.Lib.Probability.massOf
+      (chainPMF q hq0 hq1 (State.balancedInit N) n) (absDenseDisconnected N ε) ≤
+      (K : ℝ) * err N +
+      (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (K * L N) (1 - q) k) +
+      (C * Real.sqrt η + err N) := by
+    intro n
+    exact chain_dense_le_uniform_epoch_bound (hγ := hγ) (hN := hN) (hε0 := hε0) (hε1 := hε1)
+      hEpoch hsched henv hBoundary hC herr hgood hnotstop hTail n
+  have hss : ∀ s ∈ absDenseDisconnected N ε, s.IsAbsorbed := by
+    intro s hs
+    exact (Finset.mem_filter.mp (Finset.mem_filter.mp hs).1).2.1
+  have htend := tendsto_massOf_chain_absorbed q hq0 hq1 (State.balancedInit N)
+    (absDenseDisconnected N ε) hss
+  have hlim : (∑ s ∈ absDenseDisconnected N ε,
+      terminalStatePMF q hq0 hq1 (State.balancedInit N) s) =
+      probDenseDisconnected N q hq0 hq1 ε := rfl
+  rw [hlim] at htend
+  exact le_of_tendsto htend (Filter.Eventually.of_forall hbound)
+
 /-- **Finite-horizon dense-disconnection bridge.** The terminal dense-disconnected
 probability is at most the horizon-`n` dense mass plus the binomial upper tail of the
 deletion count and the walk survival probability. -/
@@ -830,37 +873,41 @@ theorem absDenseDisconnected_eq_empty_of_one_le {N : ℕ} (hN : 1 ≤ N) {ε : �
   have hnotconn : ¬ s.toSimpleGraph.Connected := (Finset.mem_filter.mp hmem.1).2.2
   exact hnotconn hconn
 
-/-- **Final assembly.** If the terminal dense-disconnected probability is bounded by the
-finite-horizon dense mass plus the dense non-absorbed mass, and that finite-horizon
-bound can be made arbitrarily small, then `NoDenseDisconnection` holds. -/
+/-- **Final assembly, modulo the two explicit Props.** If for every `eps` and `delta`
+there are parameters satisfying the nested epoch hypotheses and making the proved
+uniform bound smaller than `delta`, then `NoDenseDisconnection` holds. The remaining
+inputs are exactly `OneEpochBootstrapProp` (Part B) and `NearBoundaryExitProp` (Part C),
+plus the numerical rate conditions. -/
 theorem noDenseDisconnection_of_epoch_and_boundary {q : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
-    (hSplit : ∀ (ε : ℝ), 0 < ε → ε < 1 → ∀ (N n : ℕ),
-      probDenseDisconnected N q hq0.le hq1.le ε ≤
-        EJP.Lib.Probability.massOf
-          (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
-          (absDenseDisconnected N ε) +
-        EJP.Lib.Probability.massOf
-          (chainPMF q hq0.le hq1.le (State.balancedInit N) n)
-          (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed ∧ ¬ Sparse N ε s)))
     (hMain : ∀ (ε : ℝ), 0 < ε → ε < 1 → ∀ δ : ℝ, 0 < δ →
-      ∃ T : ℕ → ℕ, ∀ᶠ N : ℕ in Filter.atTop,
-        EJP.Lib.Probability.massOf
-          (chainPMF q hq0.le hq1.le (State.balancedInit N) (T N))
-          (absDenseDisconnected N ε) +
-        EJP.Lib.Probability.massOf
-          (chainPMF q hq0.le hq1.le (State.balancedInit N) (T N))
-          (Finset.univ.filter (fun s : State N => ¬ s.IsAbsorbed ∧ ¬ Sparse N ε s)) < δ) :
+      ∃ (η γmax γtmax C : ℝ) (γs γts : ℕ → ℕ → ℝ) (K L : ℕ → ℕ) (err : ℕ → ℝ),
+        γmax + γtmax ≤ 1 / 4 ∧ 0 ≤ C ∧
+        (∀ᶠ N : ℕ in Filter.atTop,
+          8 ≤ N ∧ 2 ≤ N ∧
+          GoodGraph N (γs N 0) (γts N 0) (State.balancedInit N) ∧
+          ¬ bootstrapStop q ε η γmax γtmax N (State.balancedInit N) ∧
+          GoodGraphSchedule γs γts ∧
+          GoodGraphEnvelope γmax γtmax γs γts N (K N) ∧
+          OneEpochBootstrapProp q hq0.le hq1.le ε η γmax γtmax γs γts L err ∧
+          NearBoundaryExitProp q hq0.le hq1.le ε η γmax γtmax C err ∧
+          0 ≤ err N ∧
+          (K N : ℝ) * err N +
+            (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+              EJP.Lib.Probability.binomProb (K N * L N) (1 - q) k) +
+            (C * Real.sqrt η + err N) < δ)) :
     NoDenseDisconnection q := by
   unfold NoDenseDisconnection
   intro hq0' hq1' ε hε
   by_cases hε1 : ε < 1
   · rw [Metric.tendsto_atTop]
     intro δ hδ
-    obtain ⟨T, hT⟩ := hMain ε hε hε1 δ hδ
-    obtain ⟨N₀, hN₀⟩ := Filter.eventually_atTop.mp hT
+    obtain ⟨η, γmax, γtmax, C, γs, γts, K, L, err, hγ, hC, hEv⟩ := hMain ε hε hε1 δ hδ
+    obtain ⟨N₀, hN₀⟩ := Filter.eventually_atTop.mp hEv
     refine ⟨N₀, fun N hN => ?_⟩
-    have hsplit := hSplit ε hε hε1 N (T N)
-    have hbound := hN₀ N hN
+    obtain ⟨hN8, hN2, hgood, hnotstop, hsched, henv, hEpoch, hBoundary, herr, hbound⟩ := hN₀ N hN
+    have hterm := probDenseDisconnected_le_uniform_epoch_bound (hγ := hγ) (hN := hN8)
+      (hε0 := hε) (hε1 := hε1)
+      hEpoch hsched henv hBoundary hq0 hq1 hN2 hC herr hgood hnotstop
     rw [Real.dist_eq, sub_zero,
       abs_of_nonneg (show 0 ≤ probDenseDisconnected N q hq0' hq1' ε from by
         unfold probDenseDisconnected

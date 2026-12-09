@@ -661,6 +661,60 @@ theorem chain_mass_le_terminal {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 
   change ((chainPMF q hq0 hq1 (State.balancedInit N) n) s).toReal ≤ sSup (f '' Set.univ)
   exact le_csSup hbdd hmem
 
+/-- Monotonicity of the mass at an absorbed state, from an arbitrary start. -/
+theorem chain_mass_mono_of_absorbed_from {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s₀ : State N) (s : State N) (hs : s.IsAbsorbed) :
+    Monotone (fun n : ℕ => ((chainPMF q hq0 hq1 s₀ n) s).toReal) := by
+  refine monotone_nat_of_le_succ ?_
+  intro n
+  have hmono := EJP.Lib.Probability.massOf_mono_of_fixed (stepPMF q hq0 hq1)
+    ({s} : Finset (State N))
+    (by intro a ha; simp at ha; subst a; exact stepPMF_fixed_of_absorbed q hq0 hq1 s hs)
+    s₀ n
+  unfold EJP.Lib.Probability.massOf at hmono
+  simp at hmono
+  simpa [chainPMF] using hmono
+
+/-- The mass of a finite set of absorbed states converges to the sum of their terminal
+masses. -/
+theorem tendsto_massOf_chain_absorbed {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s₀ : State N) (ss : Finset (State N)) (hss : ∀ a ∈ ss, a.IsAbsorbed) :
+    Filter.Tendsto (fun n : ℕ => EJP.Lib.Probability.massOf (chainPMF q hq0 hq1 s₀ n) ss)
+      Filter.atTop (nhds (∑ s ∈ ss, terminalStatePMF q hq0 hq1 s₀ s)) := by
+  classical
+  let f : State N → ℕ → ℝ := fun s n => ((chainPMF q hq0 hq1 s₀ n) s).toReal
+  have hbdd : ∀ s : State N, BddAbove (Set.range (f s)) := by
+    intro s
+    refine ⟨1, ?_⟩
+    rintro y ⟨n, rfl⟩
+    have hle : (chainPMF q hq0 hq1 s₀ n s).toReal ≤
+        ∑ a, (chainPMF q hq0 hq1 s₀ n a).toReal := by
+      have h := EJP.Lib.Probability.massOf_le_massOf
+        (chainPMF q hq0 hq1 s₀ n) (Finset.subset_univ ({s} : Finset (State N)))
+      unfold EJP.Lib.Probability.massOf at h
+      simpa [Finset.sum_singleton] using h
+    have huniv : (∑ a, (chainPMF q hq0 hq1 s₀ n a).toReal) = 1 := by
+      have h := EJP.Lib.Probability.massOf_univ (chainPMF q hq0 hq1 s₀ n)
+      simpa [EJP.Lib.Probability.massOf] using h
+    linarith
+  have htend_f : ∀ s : State N, s.IsAbsorbed → Filter.Tendsto (f s) Filter.atTop
+      (nhds (terminalStatePMF q hq0 hq1 s₀ s)) := by
+    intro s hs
+    apply tendsto_atTop_isLUB (chain_mass_mono_of_absorbed_from q hq0 hq1 s₀ s hs)
+    simpa [terminalStatePMF, f] using (isLUB_csSup (Set.range_nonempty (f s)) (hbdd s))
+  have htend_subset : ∀ (t : Finset (State N)), (∀ a ∈ t, a.IsAbsorbed) →
+      Filter.Tendsto (fun n : ℕ => ∑ a ∈ t, f a n) Filter.atTop
+        (nhds (∑ a ∈ t, terminalStatePMF q hq0 hq1 s₀ a)) := by
+    intro t ht
+    induction t using Finset.induction_on with
+    | empty => simp
+    | @insert a t ha ih =>
+        have haabs : a.IsAbsorbed := ht a (Finset.mem_insert_self a t)
+        have hrest : ∀ b ∈ t, b.IsAbsorbed := by intro b hb; exact ht b (by simp [hb])
+        simp only [Finset.sum_insert ha]
+        exact (htend_f a haabs).add (ih hrest)
+  simpa [EJP.Lib.Probability.massOf, f] using (htend_subset ss hss)
+
 /-- The finite-time mass of dense disconnected states is below the terminal probability. -/
 theorem probDenseDisconnected_ge_chain {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (ε : ℝ) (n : ℕ) :
