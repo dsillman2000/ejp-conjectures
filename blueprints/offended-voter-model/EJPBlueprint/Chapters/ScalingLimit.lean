@@ -1093,4 +1093,32 @@ so every Freedman application in the epoch layer is unconditional in its jump hy
 *Proved.* The unconditional Freedman tail for the centered spin-product increment.
 :::
 
+The stopped drift control is now proved: each gated drift step is bounded by `4` in
+operator norm and by `N+1` per vertex, so the cumulative drift is at most `4L` and
+`(N+1)L`. The end-to-end epoch mass bound therefore needs no drift hypothesis.
+
+:::theorem "ovmodel_norm_gatedDriftA_step_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_gatedDriftA_step_le") (uses := "ovmodel_l2_opNorm_discAdjMatrix_le, ovmodel_l2_opNorm_onesMatrix_le, ovmodel_deletionCoef_bounds")
+*Proved.* Off the stopping region one gated `A`-drift step is at most `4` in operator norm.
+:::
+
+:::theorem "ovmodel_abs_gatedDriftD_step_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_gatedDriftD_step_le") (uses := "ovmodel_discRowSum_bounds, ovmodel_deletionCoef_bounds")
+*Proved.* Off the stopping region one gated degree-drift step is at most `N+1`.
+:::
+
+:::theorem "ovmodel_isAbsorbed_of_le_one" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.isAbsorbed_of_le_one")
+*Proved.* For `N ≤ 1` every state is absorbed.
+:::
+
+:::theorem "ovmodel_stoppedEpochDriftControl_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_le") (uses := "ovmodel_norm_gatedDriftA_step_le, ovmodel_abs_gatedDriftD_step_le, ovmodel_StoppedEpochDriftControl")
+*Proved.* For `N ≥ 2`, the gated drift control holds with constants `4L` and `(N+1)L`.
+:::
+
+:::theorem "ovmodel_stoppedEpochDriftControl_all" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_all") (uses := "ovmodel_stoppedEpochDriftControl_le, ovmodel_isAbsorbed_of_le_one")
+*Proved.* The gated drift control holds for every `N`, with the degenerate `N ≤ 1` case handled by absorption.
+:::
+
+:::theorem "ovmodel_epochConcGoodMassBound_of_five_freedman_noDrift" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochConcGoodMassBound_of_five_freedman_noDrift") (uses := "ovmodel_epochConcGoodMassBound_of_five_freedman_support, ovmodel_stoppedEpochDriftControl_all")
+*Proved (end-to-end, no drift hypothesis).* The five bad-set mass bounds and the threshold inequalities give `EpochConcGoodMassBound`; the stopped drift control is discharged with constants `4L` and `(N+1)L`.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

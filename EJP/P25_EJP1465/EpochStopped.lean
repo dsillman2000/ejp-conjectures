@@ -482,4 +482,253 @@ theorem epochConcGoodMassBound_of_five_freedman_support
           (bROf q ε η γmax γtmax aR vR L tR N) hEMG)
     _ ≤ errA N + errD N + errP N + errM N + errR N := hupper
 
+/-- Per-step bound for the gated `A` drift. -/
+theorem norm_gatedDriftA_step_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {ε η γ γt : ℝ} {s : State N} (hs : ¬ bootstrapStop q ε η γ γt N s) (hN : 2 ≤ N) :
+    ‖((1 - q) / (s.discordantEdges.card : ℝ)) •
+        (discAdjMatrix s -
+          ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N)‖ ≤ 4 := by
+  have hne := discordantEdges_nonempty_of_not_bootstrapStop hs
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hd1 : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+    exact_mod_cast this
+  have hCN : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  obtain ⟨hc0, hc1⟩ := deletionCoef_bounds q hq0 hq1 s hne
+  have hAd : ‖discAdjMatrix s‖ ≤ 2 * (s.discordantEdges.card : ℝ) := l2_opNorm_discAdjMatrix_le s
+  have hJ : ‖onesMatrix N‖ ≤ (N : ℝ) := l2_opNorm_onesMatrix_le
+  have hsplit : ‖discAdjMatrix s -
+      ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖ ≤
+      2 * (s.discordantEdges.card : ℝ) +
+        ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * (N : ℝ) := by
+    calc ‖discAdjMatrix s -
+          ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖
+        ≤ ‖discAdjMatrix s‖ + ‖((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) • onesMatrix N‖ :=
+          norm_sub_le _ _
+      _ ≤ 2 * (s.discordantEdges.card : ℝ) +
+          ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * (N : ℝ) := by
+          gcongr
+          rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+          gcongr
+  rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hc0]
+  have hNdiv : (N : ℝ) / (Nat.choose N 2 : ℝ) ≤ 2 := by
+    rw [hCN]
+    have hden : (0:ℝ) < (N:ℝ) * ((N:ℝ) - 1) / 2 := by
+      have : (0:ℝ) < (N:ℝ) - 1 := by linarith
+      positivity
+    rw [div_le_iff₀ hden]
+    nlinarith [hN2, hNpos.le]
+  have hkey : (1 - q) / (s.discordantEdges.card : ℝ) *
+      (2 * (s.discordantEdges.card : ℝ) +
+        ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * (N : ℝ)) ≤ 4 := by
+    have h1 : (1 - q) / (s.discordantEdges.card : ℝ) *
+        (2 * (s.discordantEdges.card : ℝ)) ≤ 2 := by
+      rw [show (1 - q) / (s.discordantEdges.card : ℝ) *
+          (2 * (s.discordantEdges.card : ℝ)) =
+          2 * ((1 - q) / (s.discordantEdges.card : ℝ) * (s.discordantEdges.card : ℝ)) by ring,
+        div_mul_cancel₀ _ (ne_of_gt hd)]
+      linarith
+    have h2 : (1 - q) / (s.discordantEdges.card : ℝ) *
+        (((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * (N : ℝ)) ≤ 2 := by
+      rw [show (1 - q) / (s.discordantEdges.card : ℝ) *
+          (((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * (N : ℝ)) =
+          (1 - q) * ((N : ℝ) / (Nat.choose N 2 : ℝ)) by
+        field_simp]
+      nlinarith [hq0, hq1, hNdiv]
+    nlinarith [h1, h2]
+  nlinarith [hsplit, hkey, hc0]
+
+/-- Per-step bound for the gated degree drift. -/
+theorem abs_gatedDriftD_step_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {ε η γ γt : ℝ} {s : State N} (hs : ¬ bootstrapStop q ε η γ γt N s) (hN : 2 ≤ N)
+    (v : Fin N) :
+    |((1 - q) / (s.discordantEdges.card : ℝ)) *
+        (discRowSum s v -
+          ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1))| ≤
+      (N : ℝ) + 1 := by
+  have hne := discordantEdges_nonempty_of_not_bootstrapStop hs
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hd1 : (1 : ℝ) ≤ (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+    exact_mod_cast this
+  have hCN : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  obtain ⟨hc0, hc1⟩ := deletionCoef_bounds q hq0 hq1 s hne
+  obtain ⟨hrow0, hrow1⟩ := discRowSum_bounds s v
+  have hz0 : 0 ≤ ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1) := by
+    have : (0:ℝ) ≤ (N:ℝ) - 1 := by linarith
+    positivity
+  have hinner : |discRowSum s v -
+      ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1)| ≤
+      (N : ℝ) + ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1) := by
+    rw [abs_le]
+    constructor <;> nlinarith [hrow0, hrow1, hz0]
+  rw [abs_mul, abs_of_nonneg hc0]
+  have hkey : (1 - q) / (s.discordantEdges.card : ℝ) *
+      ((N : ℝ) + ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1)) ≤
+      (N : ℝ) + 1 := by
+    have h1 : (1 - q) / (s.discordantEdges.card : ℝ) * (N : ℝ) ≤ (N : ℝ) := by
+      rw [div_mul_eq_mul_div, div_le_iff₀ hd]
+      nlinarith [hq0, hq1, hd1, hNpos.le]
+    have h2 : (1 - q) / (s.discordantEdges.card : ℝ) *
+        (((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1)) ≤ 1 := by
+      rw [show (1 - q) / (s.discordantEdges.card : ℝ) *
+          (((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1)) =
+          (1 - q) * (((N : ℝ) - 1) / (Nat.choose N 2 : ℝ)) by
+        field_simp]
+      have hle : ((N : ℝ) - 1) / (Nat.choose N 2 : ℝ) ≤ 1 := by
+        rw [div_le_one hC]
+        nlinarith [hCN, hN2]
+      nlinarith [hq0, hq1, hle]
+    nlinarith [h1, h2]
+  nlinarith [hinner, hkey, hc0]
+
+/-- **The stopped drift control is provable with explicit constants.** The operator-norm
+drift is at most `4L` and the per-vertex degree drift at most `(N+1)L`, by the per-step
+bounds and the triangle inequality. -/
+theorem stoppedEpochDriftControl_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) (L : ℕ) (ω : Fin (L + 1) → State N) :
+    StoppedEpochDriftControl (ε := ε) (η := η) (γ := γ) (γt := γt) q L
+      (4 * (L : ℝ)) (((N : ℝ) + 1) * (L : ℝ)) ω := by
+  constructor
+  · calc ‖∑ n : Fin L,
+          if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+          else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+            (discAdjMatrix (ω n.castSucc) -
+              (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                onesMatrix N)‖
+        ≤ ∑ n : Fin L,
+            ‖if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+              else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+                (discAdjMatrix (ω n.castSucc) -
+                  (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                    onesMatrix N)‖ := norm_sum_le _ _
+      _ ≤ ∑ _n : Fin L, (4 : ℝ) := by
+          refine Finset.sum_le_sum fun n _ => ?_
+          by_cases h : bootstrapStop q ε η γ γt N (ω n.castSucc)
+          · simp [h]
+          · simp only [h, ite_false]
+            exact norm_gatedDriftA_step_le q hq0 hq1 h hN
+      _ = 4 * (L : ℝ) := by simp; ring
+  · intro v
+    calc |∑ n : Fin L,
+          if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+          else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+            (discRowSum (ω n.castSucc) v -
+              ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                ((N : ℝ) - 1))|
+        ≤ ∑ n : Fin L,
+            |if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+              else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+                (discRowSum (ω n.castSucc) v -
+                  ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                    ((N : ℝ) - 1))| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ _n : Fin L, ((N : ℝ) + 1) := by
+          refine Finset.sum_le_sum fun n _ => ?_
+          by_cases h : bootstrapStop q ε η γ γt N (ω n.castSucc)
+          · simp [h]; positivity
+          · simp only [h, ite_false]
+            exact abs_gatedDriftD_step_le q hq0 hq1 h hN v
+      _ = ((N : ℝ) + 1) * (L : ℝ) := by simp; ring
+
+set_option linter.style.haveILetI false in
+/-- For `N ≤ 1` every state is absorbed. -/
+theorem isAbsorbed_of_le_one {N : ℕ} (hN : N ≤ 1) (s : State N) : s.IsAbsorbed := by
+  haveI : Subsingleton (Fin N) := ⟨fun a b => Fin.ext (by omega)⟩
+  have hnot : ∀ e, e ∉ s.edges := by
+    intro e he
+    have hdiag : e.IsDiag := by
+      induction e using Sym2.ind with
+      | _ a b =>
+          rw [Sym2.mk_isDiag_iff]
+          exact Subsingleton.elim a b
+    exact s.loopless e he hdiag
+  have hempty : s.edges = ∅ := by
+    ext e
+    simp [hnot e]
+  simp [State.IsAbsorbed, State.discordantEdges, hempty]
+
+/-- **The stopped drift control, for every `N`.** For `N ≥ 2` it is the per-step bound;
+for `N ≤ 1` every state is absorbed and the gated sums vanish. -/
+theorem stoppedEpochDriftControl_all {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {ε η γ γt : ℝ} (L : ℕ) (ω : Fin (L + 1) → State N) :
+    StoppedEpochDriftControl (ε := ε) (η := η) (γ := γ) (γt := γt) q L
+      (4 * (L : ℝ)) (((N : ℝ) + 1) * (L : ℝ)) ω := by
+  by_cases hN : 2 ≤ N
+  · exact stoppedEpochDriftControl_le q hq0 hq1 hN L ω
+  · have hN1 : N ≤ 1 := by omega
+    have hstop : ∀ n : Fin L, bootstrapStop q ε η γ γt N (ω n.castSucc) :=
+      fun n => Or.inl (isAbsorbed_of_le_one hN1 _)
+    constructor
+    · have hzero : ∀ n : Fin L,
+          (if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+            else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) •
+              (discAdjMatrix (ω n.castSucc) -
+                (((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) •
+                  onesMatrix N)) = 0 := fun n => by simp [hstop n]
+      simp only [hzero, Finset.sum_const_zero, norm_zero]
+      positivity
+    · intro v
+      have hzero : ∀ n : Fin L,
+          (if bootstrapStop q ε η γ γt N (ω n.castSucc) then 0
+            else ((1 - q) / ((ω n.castSucc).discordantEdges.card : ℝ)) *
+              (discRowSum (ω n.castSucc) v -
+                ((ω n.castSucc).discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) *
+                  ((N : ℝ) - 1))) = 0 := fun n => by simp [hstop n]
+      simp only [hzero, Finset.sum_const_zero, abs_zero]
+      positivity
+
+/-- **End-to-end epoch mass bound with no drift hypothesis.** The gated drift control is
+discharged with constants `4L` and `(N+1)L`; the threshold inequalities absorb them. -/
+theorem epochConcGoodMassBound_of_five_freedman_noDrift
+    {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γmax γtmax : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD tP tM tR : ℕ → ℝ} {errA errD errP errM errR : ℕ → ℝ}
+    {iM : (N : ℕ) → Fin N} {aR : (N : ℕ) → Fin N → ℝ} {vR : (N : ℕ) → Fin N}
+    (hA : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bAOf q ε η γmax γtmax L tA N ω)) ≤ errA N)
+    (hD : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bDOfAll q ε η γmax γtmax L tD N ω)) ≤ errD N)
+    (hP : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bPOf q ε η γmax γtmax L tP N ω)) ≤ errP N)
+    (hM : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bMOf q ε η γmax γtmax iM L tM N ω)) ≤ errM N)
+    (hR : ∀ (N : ℕ) (s0 : State N),
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.pathPMF
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ bROf q ε η γmax γtmax aR vR L tR N ω)) ≤ errR N)
+    (hδA : ∀ (N k : ℕ), tA N + 4 * (L N : ℝ) ≤ δA N k)
+    (hδd : ∀ (N k : ℕ), tD N + ((N : ℝ) + 1) * (L N : ℝ) ≤ δd N k) :
+    EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L
+      (fun N => errA N + errD N + errP N + errM N + errR N) := by
+  exact epochConcGoodMassBound_of_five_freedman_support
+    (ΔA := fun N _ => 4 * (L N : ℝ)) (Δd := fun N _ => ((N : ℝ) + 1) * (L N : ℝ))
+    hA hD hP hM hR
+    (fun k N s0 ω _ => stoppedEpochDriftControl_all q hq0 hq1 (L N) ω) hδA hδd
+
 end EJP.P25_EJP1465
