@@ -1151,6 +1151,14 @@ quantitatively non-vacuous Freedman tail.
 *Proved (sharp jump).* The centered-adjacency increment jumps by at most `8` on a supported step.
 :::
 
+:::theorem "ovmodel_norm_incDegH_le_two" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incDegH_le_two") (uses := "ovmodel_stepPMF_support, ovmodel_incDegH, ovmodel_discRowSum_le_discCard, ovmodel_deletionCoef_bounds")
+*Proved (sharp jump, `R = 2`).* The signed one-step analysis gives `|Δdeg − (N−1)Δp| ≤ 1` and `|c(discRowSum − (d/C)(N−1))| ≤ 1`, so the degree increment jumps by at most `2`.
+:::
+
+:::theorem "ovmodel_mass_eventDegH_le_two" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventDegH_le_two") (uses := "ovmodel_norm_incDegH_le_two, ovmodel_mass_eventDegH_le")
+*Proved.* The Freedman tail for the degree increment with `R = 2`.
+:::
+
 :::theorem "ovmodel_mass_eventDegH_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_eventDegH_le_sharp") (uses := "ovmodel_norm_incDegH_le_sharp, ovmodel_mass_eventDegH_le")
 *Proved.* The Freedman tail for the degree increment with `R = 4`.
 :::

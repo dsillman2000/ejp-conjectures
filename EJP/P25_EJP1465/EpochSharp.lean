@@ -308,4 +308,147 @@ theorem mass_eventA_le_sharp {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
   exact mass_eventA_le (N := N) hF L s0 (RA := 8) (by norm_num)
     (fun s t' hs ht' => norm_incA_le_sharp q hq0 hq1 s hs hN ht') ht
 
+set_option maxHeartbeats 4000000 in
+/-- The degree increment has the sharp jump bound `2`. -/
+theorem norm_incDegH_le_two {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 2 ≤ N) (v : Fin N)
+    {t : State N} (ht : t ∈ (stepPMF q hq0 hq1 s).support) :
+    ‖incDegH q v s t‖ ≤ 2 := by
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hd : (0 : ℝ) < (s.discordantEdges.card : ℝ) := by exact_mod_cast hne.card_pos
+  have hC : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos hN
+    exact_mod_cast this
+  have hCN : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  obtain ⟨hc0, _⟩ := deletionCoef_bounds q hq0 hq1 s hne
+  set c : ℝ := (1 - q) / (s.discordantEdges.card : ℝ) with hcdef
+  have hc0' : 0 ≤ c := by rw [hcdef]; exact hc0
+  have hrow : discRowSum s v ≤ (s.discordantEdges.card : ℝ) := discRowSum_le_discCard s v
+  have hrow0 : 0 ≤ discRowSum s v := (discRowSum_bounds s v).1
+  have hN1 : (0 : ℝ) ≤ (N : ℝ) - 1 := by linarith
+  have hratio : ((N : ℝ) - 1) / (Nat.choose N 2 : ℝ) ≤ 1 := by
+    rw [div_le_one hC]
+    nlinarith [hCN, hN2]
+  have hratio0 : 0 ≤ ((N : ℝ) - 1) / (Nat.choose N 2 : ℝ) := div_nonneg hN1 hC.le
+  have hcrow : c * discRowSum s v ≤ 1 - q := by
+    rw [hcdef]
+    have h := mul_le_mul_of_nonneg_left hrow (div_nonneg (sub_nonneg.mpr hq1) hd.le)
+    rwa [div_mul_cancel₀ _ (ne_of_gt hd)] at h
+  have hcz : c * (((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1)) =
+      (1 - q) * (((N : ℝ) - 1) / (Nat.choose N 2 : ℝ)) := by
+    rw [hcdef]; field_simp
+  have hdrift : |c * (discRowSum s v -
+      ((s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ)) * ((N : ℝ) - 1))| ≤ 1 := by
+    rw [mul_sub, hcz, abs_le]
+    have ha0 : 0 ≤ c * discRowSum s v := mul_nonneg hc0' hrow0
+    have hb0 : 0 ≤ (1 - q) * (((N : ℝ) - 1) / (Nat.choose N 2 : ℝ)) :=
+      mul_nonneg (sub_nonneg.mpr hq1) hratio0
+    have hb1 : (1 - q) * (((N : ℝ) - 1) / (Nat.choose N 2 : ℝ)) ≤ 1 - q := by
+      nlinarith [hratio, sub_nonneg.mpr hq1]
+    constructor <;> linarith
+  have hmain : |(t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+      - ((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s)| ≤ 1 := by
+    rcases stepPMF_support q hq0 hq1 s ht with rfl | ⟨e, he, rfl | rfl | rfl⟩
+    · simp
+    · have hdeg : (s.adoptOne e).toSimpleGraph.degree v = s.toSimpleGraph.degree v := by
+        rw [← SimpleGraph.card_neighborFinset_eq_degree, ← SimpleGraph.card_neighborFinset_eq_degree]
+        congr 1
+      have hden : edgeDensity N (s.adoptOne e) = edgeDensity N s := rfl
+      rw [hdeg, hden]; simp
+    · have hdeg : (s.adoptZero e).toSimpleGraph.degree v = s.toSimpleGraph.degree v := by
+        rw [← SimpleGraph.card_neighborFinset_eq_degree, ← SimpleGraph.card_neighborFinset_eq_degree]
+        congr 1
+      have hden : edgeDensity N (s.adoptZero e) = edgeDensity N s := rfl
+      rw [hdeg, hden]; simp
+    · have hsub : (s.deleteEdge e).toSimpleGraph.neighborFinset v ⊆
+          s.toSimpleGraph.neighborFinset v := by
+        intro w hw
+        rw [SimpleGraph.mem_neighborFinset] at hw ⊢
+        exact (Finset.mem_erase.mp hw).2
+      have hsdiff_le :
+          (s.toSimpleGraph.neighborFinset v \
+            (s.deleteEdge e).toSimpleGraph.neighborFinset v).card ≤ 1 := by
+        refine Finset.card_le_one.mpr fun w₁ hw₁ w₂ hw₂ => ?_
+        rw [Finset.mem_sdiff, SimpleGraph.mem_neighborFinset, SimpleGraph.mem_neighborFinset] at hw₁ hw₂
+        have h1 : s(v, w₁) = e := by
+          by_contra hne
+          exact hw₁.2 (Finset.mem_erase.mpr ⟨hne, hw₁.1⟩)
+        have h2 : s(v, w₂) = e := by
+          by_contra hne
+          exact hw₂.2 (Finset.mem_erase.mpr ⟨hne, hw₂.1⟩)
+        have h12 : s(v, w₁) = s(v, w₂) := h1.trans h2.symm
+        rw [Sym2.eq_iff] at h12
+        rcases h12 with ⟨_, rfl⟩ | ⟨rfl, rfl⟩ <;> rfl
+      have hle1 : (s.deleteEdge e).toSimpleGraph.degree v ≤ s.toSimpleGraph.degree v := by
+        rw [← SimpleGraph.card_neighborFinset_eq_degree, ← SimpleGraph.card_neighborFinset_eq_degree]
+        exact Finset.card_le_card hsub
+      have hle2 : s.toSimpleGraph.degree v ≤ (s.deleteEdge e).toSimpleGraph.degree v + 1 := by
+        rw [← SimpleGraph.card_neighborFinset_eq_degree, ← SimpleGraph.card_neighborFinset_eq_degree]
+        have hcard := Finset.card_sdiff_add_card_eq_card hsub
+        omega
+      have hle1' : ((s.deleteEdge e).toSimpleGraph.degree v : ℝ) ≤ (s.toSimpleGraph.degree v : ℝ) := by
+        exact_mod_cast hle1
+      have hle2' : (s.toSimpleGraph.degree v : ℝ) ≤ ((s.deleteEdge e).toSimpleGraph.degree v : ℝ) + 1 := by
+        exact_mod_cast hle2
+      have he_mem : e ∈ s.edges := (Finset.mem_filter.mp he).1
+      have hcard_del : ((s.deleteEdge e).edges.card : ℝ) = (s.edges.card : ℝ) - 1 := by
+        have hpos : 1 ≤ s.edges.card := Finset.one_le_card.mpr ⟨e, he_mem⟩
+        have hnat : (s.deleteEdge e).edges.card + 1 = s.edges.card := by
+          rw [State.edges_card_deleteEdge s he_mem]
+          omega
+        have hcast : ((s.deleteEdge e).edges.card : ℝ) + 1 = (s.edges.card : ℝ) := by
+          exact_mod_cast hnat
+        linarith
+      have hden_diff : edgeDensity N (s.deleteEdge e) - edgeDensity N s =
+          -(1 / (Nat.choose N 2 : ℝ)) := by
+        unfold edgeDensity
+        rw [hcard_del]
+        ring
+      have hterm : -(((N : ℝ) - 1) * (edgeDensity N (s.deleteEdge e) - edgeDensity N s)) =
+          ((N : ℝ) - 1) / (Nat.choose N 2 : ℝ) := by
+        rw [hden_diff]
+        ring
+      rw [abs_le]
+      constructor <;> linarith
+  have hnorm : ‖incDegH q v s t‖ ≤ |incDegH q v s t 0 0| := by
+    simpa only [incDegH, scalarMatrix] using norm_scalarMatrix_le
+      ((t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+        - ((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s)
+        + c * (discRowSum s v -
+            (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)))
+  refine hnorm.trans ?_
+  have hxdef : incDegH q v s t 0 0 =
+      ((t.toSimpleGraph.degree v : ℝ) - (s.toSimpleGraph.degree v : ℝ)
+        - ((N : ℝ) - 1) * (edgeDensity N t - edgeDensity N s))
+      + c * (discRowSum s v -
+          (s.discordantEdges.card : ℝ) / (Nat.choose N 2 : ℝ) * ((N : ℝ) - 1)) := by
+    rw [hcdef]; simp [incDegH, scalarMatrix]
+  rw [hxdef]
+  calc |_ + c * _| ≤ _ + _ := abs_add_le _ _
+    _ ≤ 1 + 1 := by linarith [hmain, hdrift]
+    _ = 2 := by norm_num
+
+/-- The degree increment with the sharp jump bound `2`. -/
+noncomputable def witnessDegHTwo {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hN : 2 ≤ N) (v : Fin N) :
+    FreedmanWitness (bootstrapStop q ε η γ γt N) q hq0 hq1 1 :=
+  witnessDegH v 2 (by norm_num)
+    (fun s t' hs ht' => norm_incDegH_le_two q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN v ht')
+
+/-- Freedman tail for the degree increment with `R = 2`. -/
+theorem mass_eventDegH_le_two {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+    {ε η γ γt : ℝ} (hF : External.DiscreteMatrixFreedmanStatement) (hN : 2 ≤ N)
+    (v : Fin N) (L : ℕ) (s0 : State N) {t : ℝ} (ht : 0 < t) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incDegH q v)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * Real.exp (-(t ^ 2) / (2 * ((L : ℝ) * 2 ^ 2 + 2 * t / 3))) := by
+  exact mass_eventDegH_le (N := N) hF v L s0 (RD := 2) (by norm_num)
+    (fun s t' hs ht' => norm_incDegH_le_two q hq0 hq1 s
+      (discordantEdges_nonempty_of_not_bootstrapStop hs) hN v ht') ht
+
 end EJP.P25_EJP1465
