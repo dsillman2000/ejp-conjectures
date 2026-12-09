@@ -127,6 +127,33 @@ theorem expectMatrix_smul {α : Type*} [Fintype α] {N : ℕ}
   intro a _
   rw [smul_comm]
 
+/-- Expectation is additive over a finite sum of functions. -/
+theorem expect_sum {α ι : Type*} [Fintype α] [Fintype ι] (p : PMF α) (f : ι → α → ℝ) :
+    expect p (fun a => ∑ i, f i a) = ∑ i, expect p (f i) := by
+  unfold expect
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [Finset.mul_sum]
+
+/-- Left multiplication passes through `expectMatrix`. -/
+theorem expectMatrix_mul_left {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (M : Matrix (Fin N) (Fin N) ℝ) (f : α → Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ (fun a => M * f a) = M * expectMatrix μ f := by
+  rw [expectMatrix_eq_sum, expectMatrix_eq_sum, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro a _
+  rw [Matrix.mul_smul]
+
+/-- Right multiplication passes through `expectMatrix`. -/
+theorem expectMatrix_mul_right {α : Type*} [Fintype α] {N : ℕ}
+    (μ : PMF α) (M : Matrix (Fin N) (Fin N) ℝ) (f : α → Matrix (Fin N) (Fin N) ℝ) :
+    expectMatrix μ (fun a => f a * M) = expectMatrix μ f * M := by
+  rw [expectMatrix_eq_sum, expectMatrix_eq_sum, Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro a _
+  rw [Matrix.smul_mul]
+
 /-- Mass of an event is the expectation of its indicator. -/
 theorem massOf_filter_eq_expect {α : Type*} [Fintype α] (p : PMF α) (P : α → Prop)
     [DecidablePred P] :

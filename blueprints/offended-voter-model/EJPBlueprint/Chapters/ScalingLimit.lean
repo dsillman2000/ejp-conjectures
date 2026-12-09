@@ -13,6 +13,7 @@ import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
 import EJP.P25_EJP1465.EpochBootstrap
 import EJP.P25_EJP1465.SpinDrift
+import EJP.Lib.Probability.PathPMF
 import EJP.P25_EJP1465.EpochCut
 import EJP.P25_EJP1465.EpochInduction
 import EJP.Lib.Probability.StoppedKernel
@@ -504,6 +505,58 @@ The schedule stays below the outer envelope up to epoch $`K`: $`\gamma_s(N,k)\le
 
 :::theorem "ovmodel_expect_stepPMF_adjMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_adjMatrix") (uses := "ovmodel_expect_stepPMF_edges_card")
 **Proved (adjacency drift).** The entrywise expected one-step change of the adjacency matrix is $`-((1-q)/|D|)\,\mathrm{discAdjMatrix}(s)`, where $`D` is the discordant edge set. This is the matrix drift (1.1) consumed by the operator-norm epoch estimate.
+:::
+
+:::theorem "ovmodel_expectMatrix_mul" (parent := "near_boundary") (lean := "EJP.Lib.Probability.expectMatrix_mul_left") (uses := "ovmodel_expect_stepPMF_adjMatrix")
+**Proved (linearity).** Left and right matrix multiplication pass through `expectMatrix`. This is the algebraic step that lets $`\Pi_\perp`$ conjugation be pulled outside the one-step expectation.
+:::
+
+:::definition "ovmodel_piPerp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.piPerp")
+The centering projector $`\Pi_\perp = I - \frac1N J`.
+:::
+
+:::definition "ovmodel_phiMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.phiMatrix") (uses := "ovmodel_piPerp")
+The centered spin-product matrix $`\phi_n\phi_n^\top = \Pi_\perp s_n s_n^\top \Pi_\perp`.
+:::
+
+:::theorem "ovmodel_graphLaplacian_mul_piPerp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.graphLaplacian_mul_piPerp")
+**Proved.** The graph Laplacian annihilates the all-ones direction, so $`L_{A_n}\Pi_\perp = L_{A_n}`$ (and $`\Pi_\perp L_{A_n} = L_{A_n}`$).
+:::
+
+:::theorem "ovmodel_expect_stepPMF_phiMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_phiMatrix") (uses := "ovmodel_expect_stepPMF_spinProd, ovmodel_graphLaplacian_mul_piPerp")
+**Proved (exact centered drift, (6.42)).** Conjugating the exact spin-product drift by $`\Pi_\perp`$ gives $`\mathbb E[\phi_{n+1}\phi_{n+1}^\top - \phi_n\phi_n^\top \mid \mathcal F_n] = -\frac{q}{2d_n}(L_n P_n + P_n L_n) + \frac{2q}{d_n}\Pi_\perp\operatorname{diag}(d_D)\Pi_\perp`$.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_meanSpin" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_meanSpin") (uses := "ovmodel_expect_stepPMF_spinVec")
+**Proved (mean-spin martingale).** Summing the spin-vector drift over vertices and using $`\sum_i (L_n s_n)_i = 0`$ gives $`\mathbb E[\mu_{n+1} - \mu_n \mid \mathcal F_n] = 0`$.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_muPhi" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_muPhi") (uses := "ovmodel_expect_stepPMF_meanSpin")
+**Proved (mean-phi drift).** The exact one-step drift of $`\mu_n \phi_n(i)`$, including the single-flip covariation term $`\frac{2q}{Nd_n}(d_D(i) - 2d_n/N)`$.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_rowZ" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_rowZ") (uses := "ovmodel_expect_stepPMF_spinVec")
+**Proved (row-Z drift).** The exact one-step drift of the degree-recursion row functional $`s_n(v)\sum_i a_i \phi_n(i)`$. Together with the spun-product drift, this closes the parallel degree recursion.
+:::
+
+:::definition "ovmodel_pathPMF" (parent := "near_boundary") (lean := "EJP.Lib.Probability.pathPMF")
+The finite path distribution of $`L`$ kernel steps, as a `PMF` on $`\mathrm{Fin}(L+1)\to\alpha`$. This is the path-space adapter that keeps the discrete concentration interface free of measure-theoretic filtrations.
+:::
+
+:::definition "ovmodel_DiscreteMatrixFreedmanStatement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.External.DiscreteMatrixFreedmanStatement") (uses := "ovmodel_pathPMF, ovmodel_MatrixFreedmanStatement")
+**EXTERNAL INPUT, discrete form.** Matrix Freedman for a finite Markov kernel, with Markov-step increments $`Y_n(s,t')`$, zero conditional mean, a support-restricted uniform bound, and a support-restricted predictable quadratic variation bound. This is the interface consumed by the epoch martingale layer; it is not proved here.
+:::
+
+:::definition "ovmodel_stoppedIncrement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedIncrement")
+The stopped increment: set to zero on the bootstrap stopping region, otherwise the given state-dependent matrix increment.
+:::
+
+:::theorem "ovmodel_expectMatrix_stoppedIncrement_of_stop" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_stoppedIncrement_of_stop") (uses := "ovmodel_stoppedIncrement, ovmodel_bootstrapStop")
+**Proved.** On the stopping region the stopped kernel is `pure s` and the stopped increment is zero, so its expectation is zero.
+:::
+
+:::theorem "ovmodel_expectMatrix_stoppedIncrement_of_not_stop" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_stoppedIncrement_of_not_stop") (uses := "ovmodel_stoppedIncrement")
+**Proved.** Off the stopping region the stopped increment agrees with the original increment.
 :::
 
 :::theorem "ovmodel_chain_dense_le_uniform_epoch_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.chain_dense_le_uniform_epoch_bound") (uses := "ovmodel_massOf_iterate_le_stopped, ovmodel_massOf_stopped_bad_mono, ovmodel_massOf_stopped_add_le, ovmodel_massOf_bad_le_epochs, ovmodel_massOf_stopped_compl_le_binom_lower_tail")

@@ -332,4 +332,358 @@ theorem expect_stepPMF_spinProd {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤
     rw [h1, h2, h3]
     split_ifs <;> ring
 
+/-- The orthogonal projection `I - (1/N) J` onto the zero-sum subspace. -/
+@[expose] noncomputable def piPerp (N : ℕ) : Matrix (Fin N) (Fin N) ℝ :=
+  1 - (1 / (N : ℝ)) • (Matrix.of fun _ _ => (1 : ℝ))
+
+/-- The centered spin-product matrix `Π_⊥ (s sᵀ) Π_⊥`. -/
+@[expose] noncomputable def phiMatrix {N : ℕ} (s : State N) : Matrix (Fin N) (Fin N) ℝ :=
+  piPerp N * spinProd s * piPerp N
+
+lemma graphLaplacian_mul_piPerp {N : ℕ} (s : State N) (hN : 0 < N) :
+    EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * piPerp N =
+      EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) := by
+  have _ := hN
+  rw [piPerp, Matrix.mul_sub, Matrix.mul_one, Matrix.mul_smul]
+  have hJ : EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *
+      (Matrix.of fun _ _ => (1 : ℝ)) = 0 := by
+    ext i j
+    simpa [Matrix.mul_apply, mul_one] using
+      EJP.P25_EJP1465.SpinProduct.graphLaplacian_row_sum (adjMatrix s) i
+  rw [hJ, smul_zero, sub_zero]
+
+lemma piPerp_mul_graphLaplacian {N : ℕ} (s : State N) (hN : 0 < N) :
+    piPerp N * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) =
+      EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) := by
+  have _ := hN
+  rw [piPerp, Matrix.sub_mul, Matrix.one_mul, Matrix.smul_mul]
+  have hJ : (Matrix.of fun _ _ => (1 : ℝ)) *
+      EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) = 0 := by
+    ext i j
+    simp only [Matrix.mul_apply, Matrix.of_apply, one_mul, Matrix.zero_apply]
+    have hsym : ∑ k : Fin N, EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) k j =
+        ∑ k : Fin N, EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) j k :=
+      Finset.sum_congr rfl fun k _ => graphLaplacian_adjMatrix_symm s k j
+    rw [hsym, EJP.P25_EJP1465.SpinProduct.graphLaplacian_row_sum]
+  rw [hJ, smul_zero, sub_zero]
+
+/-- One-step drift of the centered spin-product matrix `phiMatrix`. -/
+theorem expect_stepPMF_phiMatrix {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 0 < N) :
+    EJP.Lib.Probability.expectMatrix (stepPMF q hq0 hq1 s)
+      (fun t => phiMatrix t - phiMatrix s) =
+      -(q / (2 * (s.discordantEdges.card : ℝ))) •
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s +
+          phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)) +
+      ((2 * q) / (s.discordantEdges.card : ℝ)) •
+        (piPerp N * Matrix.diagonal (discDeg s) * piPerp N) := by
+  have hsub : (fun t => phiMatrix t - phiMatrix s) =
+      (fun t => piPerp N * (spinProd t - spinProd s) * piPerp N) := by
+    funext t
+    simp only [phiMatrix, Matrix.mul_sub, Matrix.sub_mul]
+  rw [hsub, EJP.Lib.Probability.expectMatrix_mul_right,
+    EJP.Lib.Probability.expectMatrix_mul_left,
+    expect_stepPMF_spinProd q hq0 hq1 s hne]
+  rw [Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul,
+    Matrix.mul_smul, Matrix.smul_mul]
+  congr 1
+  congr 1
+  rw [Matrix.mul_add, Matrix.add_mul]
+  have hL1 : piPerp N * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * spinProd s) * piPerp N =
+      EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s := by
+    calc piPerp N * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * spinProd s) * piPerp N
+        = (piPerp N * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)) * spinProd s * piPerp N := by
+            simp only [Matrix.mul_assoc]
+      _ = EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * spinProd s * piPerp N := by
+            rw [piPerp_mul_graphLaplacian s hN]
+      _ = (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * piPerp N) * spinProd s * piPerp N := by
+            rw [graphLaplacian_mul_piPerp s hN]
+      _ = EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * phiMatrix s := by
+            simp only [phiMatrix, Matrix.mul_assoc]
+  have hL2 : piPerp N * (spinProd s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)) * piPerp N =
+      phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) := by
+    calc piPerp N * (spinProd s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)) * piPerp N
+        = piPerp N * spinProd s * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * piPerp N) := by
+            simp only [Matrix.mul_assoc]
+      _ = piPerp N * spinProd s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) := by
+            rw [graphLaplacian_mul_piPerp s hN]
+      _ = piPerp N * spinProd s * (piPerp N * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)) := by
+            rw [piPerp_mul_graphLaplacian s hN]
+      _ = phiMatrix s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) := by
+            simp only [phiMatrix, Matrix.mul_assoc]
+  rw [hL1, hL2]
+
+/-- The mean spin of a voter state. -/
+@[expose] noncomputable def stateMeanSpin {N : ℕ} (s : State N) : ℝ :=
+  EJP.P25_EJP1465.SpinProduct.meanSpin (spinVec s)
+
+private lemma sum_graphLaplacian_mulVec_spinVec {N : ℕ} (s : State N) :
+    ∑ i : Fin N, (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i = 0 := by
+  simp only [Matrix.mulVec, dotProduct]
+  rw [Finset.sum_comm]
+  apply Finset.sum_eq_zero
+  intro j _
+  rw [← Finset.sum_mul]
+  have hcol : ∑ i : Fin N, EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) i j = 0 := by
+    have hsym : ∑ i : Fin N, EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) i j =
+        ∑ i : Fin N, EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) j i :=
+      Finset.sum_congr rfl fun i _ => graphLaplacian_adjMatrix_symm s i j
+    rw [hsym, EJP.P25_EJP1465.SpinProduct.graphLaplacian_row_sum]
+  rw [hcol, zero_mul]
+
+/-- The mean spin is a martingale: its expected one-step change is zero. -/
+theorem expect_stepPMF_meanSpin {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) :
+    EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s)
+      (fun t => stateMeanSpin t - stateMeanSpin s) = 0 := by
+  have hsub : (fun t => stateMeanSpin t - stateMeanSpin s) =
+      (fun t => (N : ℝ)⁻¹ * ∑ i : Fin N, (spinVec t i - spinVec s i)) := by
+    funext t
+    simp only [stateMeanSpin, EJP.P25_EJP1465.SpinProduct.meanSpin, ← mul_sub,
+      Finset.sum_sub_distrib]
+  rw [hsub, EJP.Lib.Probability.expect_const_mul, EJP.Lib.Probability.expect_sum]
+  simp_rw [expect_stepPMF_spinVec q hq0 hq1 s hne]
+  rw [← Finset.mul_sum, sum_graphLaplacian_mulVec_spinVec, mul_zero, mul_zero]
+
+/-- The centered spin vector `φ = s - μ 1` of a voter state. -/
+@[expose] noncomputable def statePhiVec {N : ℕ} (s : State N) : Fin N → ℝ :=
+  EJP.P25_EJP1465.SpinProduct.phiVec (spinVec s)
+
+/-- The row-weighted spin-phi inner product `s_v * (a · φ)`. -/
+@[expose] noncomputable def rowZ {N : ℕ} (a : Fin N → ℝ) (v : Fin N) (s : State N) : ℝ :=
+  spinVec s v * (∑ i, a i * statePhiVec s i)
+
+private lemma statePhiVec_apply {N : ℕ} (s : State N) (i : Fin N) :
+    statePhiVec s i = spinVec s i - stateMeanSpin s := by
+  simp [statePhiVec, stateMeanSpin, EJP.P25_EJP1465.SpinProduct.phiVec,
+    EJP.P25_EJP1465.SpinProduct.onesVec]
+
+private lemma laplacian_mulVec_statePhiVec {N : ℕ} (s : State N) (i : Fin N) :
+    (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i =
+      (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i := by
+  simp only [Matrix.mulVec, dotProduct, statePhiVec_apply, mul_sub, Finset.sum_sub_distrib,
+    ← Finset.sum_mul, EJP.P25_EJP1465.SpinProduct.graphLaplacian_row_sum, zero_mul, sub_zero]
+
+private lemma expect_stepPMF_spinVec_mul {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (i j : Fin N) :
+    EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s)
+      (fun t => spinVec t i * spinVec t j - spinVec s i * spinVec s j) =
+      -(q / (2 * (s.discordantEdges.card : ℝ))) *
+        ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i * spinVec s j +
+         spinVec s i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) j) +
+      ((2 * q) / (s.discordantEdges.card : ℝ)) * (if i = j then discDeg s i else 0) := by
+  have h := congr_fun (congr_fun (expect_stepPMF_spinProd q hq0 hq1 s hne) i) j
+  simp only [EJP.Lib.Probability.expectMatrix, Matrix.of_apply, Matrix.sub_apply,
+    Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.diagonal_apply] at h
+  have hL1 : (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) * spinProd s) i j =
+      (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i * spinVec s j := by
+    simp only [Matrix.mul_apply, spinProd, Matrix.of_apply, Matrix.mulVec, dotProduct,
+      Finset.sum_mul, mul_assoc]
+  have hL2 : (spinProd s * EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s)) i j =
+      spinVec s i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) j := by
+    simp only [Matrix.mul_apply, spinProd, Matrix.of_apply, Matrix.mulVec, dotProduct,
+      Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro k _
+    rw [graphLaplacian_adjMatrix_symm s k j]
+    ring
+  rw [hL1, hL2] at h
+  simpa [spinProd] using h
+
+private lemma sum_discDeg {N : ℕ} (s : State N) :
+    ∑ i : Fin N, discDeg s i = 2 * (s.discordantEdges.card : ℝ) := by
+  have h1 : ∀ i : Fin N, discDeg s i =
+      ∑ e ∈ s.discordantEdges, (if i ∈ e then (1 : ℝ) else 0) := by
+    intro i
+    unfold discDeg
+    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, mul_one]
+  simp_rw [h1]
+  rw [Finset.sum_comm]
+  have h2 : ∀ e ∈ s.discordantEdges,
+      ∑ i : Fin N, (if i ∈ e then (1 : ℝ) else 0) = 2 := by
+    intro e he
+    have hd : s.isDiscordant e = true := (Finset.mem_filter.mp he).2
+    induction e using Sym2.ind with
+    | _ u v =>
+      rw [State.isDiscordant_mk] at hd
+      have huv : u ≠ v := by
+        intro h
+        subst h
+        simp at hd
+      have hset : Finset.univ.filter (fun i : Fin N => i ∈ s(u, v)) = {u, v} := by
+        ext i
+        simp [Sym2.mem_iff]
+      rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul,
+        mul_one, hset, Finset.card_pair huv]
+      norm_num
+  rw [Finset.sum_congr rfl h2, Finset.sum_const, nsmul_eq_mul]
+  ring
+
+/-- One-step drift of the mean-phi product `μ * φ_i`. -/
+theorem expect_stepPMF_muPhi {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 0 < N) (i : Fin N) :
+    EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s)
+      (fun t => stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i) =
+      -(q / (2 * (s.discordantEdges.card : ℝ))) * stateMeanSpin s *
+        (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i +
+      ((2 * q) / ((N : ℝ) * (s.discordantEdges.card : ℝ))) *
+        (discDeg s i - (2 * (s.discordantEdges.card : ℝ)) / (N : ℝ)) := by
+  have hdecomp : ∀ t : State N,
+      stateMeanSpin t * statePhiVec t i =
+        (N : ℝ)⁻¹ * (∑ j : Fin N, spinVec t j * spinVec t i) -
+        ((N : ℝ)⁻¹ * (N : ℝ)⁻¹) * (∑ j : Fin N, ∑ k : Fin N, spinVec t j * spinVec t k) := by
+    intro t
+    rw [statePhiVec_apply, mul_sub]
+    simp only [stateMeanSpin, EJP.P25_EJP1465.SpinProduct.meanSpin]
+    have h1 : (N : ℝ)⁻¹ * (∑ j : Fin N, spinVec t j) * spinVec t i =
+        (N : ℝ)⁻¹ * ∑ j : Fin N, spinVec t j * spinVec t i := by
+      rw [mul_assoc, Finset.sum_mul]
+    have h2 : ((N : ℝ)⁻¹ * ∑ j : Fin N, spinVec t j) * ((N : ℝ)⁻¹ * ∑ k : Fin N, spinVec t k) =
+        ((N : ℝ)⁻¹ * (N : ℝ)⁻¹) * ∑ j : Fin N, ∑ k : Fin N, spinVec t j * spinVec t k := by
+      rw [mul_mul_mul_comm, Finset.sum_mul_sum]
+    rw [h1, h2]
+  have hsub : (fun t => stateMeanSpin t * statePhiVec t i - stateMeanSpin s * statePhiVec s i) =
+      (fun t =>
+        (N : ℝ)⁻¹ * (∑ j : Fin N, (spinVec t j * spinVec t i - spinVec s j * spinVec s i)) +
+        (-((N : ℝ)⁻¹ * (N : ℝ)⁻¹)) *
+          (∑ j : Fin N, ∑ k : Fin N, (spinVec t j * spinVec t k - spinVec s j * spinVec s k))) := by
+    funext t
+    rw [hdecomp t, hdecomp s]
+    simp only [Finset.sum_sub_distrib]
+    ring
+  rw [hsub]
+  have hexp_add : ∀ (f g : State N → ℝ),
+      EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s) (fun t => f t + g t) =
+        EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s) f +
+        EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s) g := by
+    intro f g
+    have h := EJP.Lib.Probability.expect_sum (stepPMF q hq0 hq1 s)
+      (fun b : Bool => if b then g else f)
+    simpa [Fintype.sum_bool, add_comm] using h
+  rw [hexp_add, EJP.Lib.Probability.expect_const_mul,
+    EJP.Lib.Probability.expect_const_mul, EJP.Lib.Probability.expect_sum,
+    EJP.Lib.Probability.expect_sum]
+  simp_rw [EJP.Lib.Probability.expect_sum, expect_stepPMF_spinVec_mul q hq0 hq1 s hne]
+  have hterm1 :
+      ∑ j : Fin N,
+        (-(q / (2 * (s.discordantEdges.card : ℝ))) *
+          ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) j * spinVec s i +
+           spinVec s j * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i) +
+         (2 * q) / (s.discordantEdges.card : ℝ) * (if j = i then discDeg s j else 0)) =
+      -(q / (2 * (s.discordantEdges.card : ℝ))) *
+        ((∑ j : Fin N, spinVec s j) *
+          (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i) +
+      (2 * q) / (s.discordantEdges.card : ℝ) * discDeg s i := by
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_add_distrib,
+      ← Finset.sum_mul, ← Finset.sum_mul, sum_graphLaplacian_mulVec_spinVec, zero_mul, zero_add]
+    simp only [Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
+  have hterm2 :
+      ∑ j : Fin N, ∑ k : Fin N,
+        (-(q / (2 * (s.discordantEdges.card : ℝ))) *
+          ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) j * spinVec s k +
+           spinVec s j * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) k) +
+         (2 * q) / (s.discordantEdges.card : ℝ) * (if j = k then discDeg s j else 0)) =
+      (2 * q) / (s.discordantEdges.card : ℝ) * (2 * (s.discordantEdges.card : ℝ)) := by
+    have hinner : ∀ j : Fin N,
+        ∑ k : Fin N,
+          (-(q / (2 * (s.discordantEdges.card : ℝ))) *
+            ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) j * spinVec s k +
+             spinVec s j * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) k) +
+           (2 * q) / (s.discordantEdges.card : ℝ) * (if j = k then discDeg s j else 0)) =
+        -(q / (2 * (s.discordantEdges.card : ℝ))) *
+          ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) j *
+            ∑ k : Fin N, spinVec s k) +
+        (2 * q) / (s.discordantEdges.card : ℝ) * discDeg s j := by
+      intro j
+      rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_add_distrib,
+        ← Finset.mul_sum, ← Finset.mul_sum, sum_graphLaplacian_mulVec_spinVec, mul_zero, add_zero]
+      simp only [Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
+    simp_rw [hinner]
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, ← Finset.sum_mul,
+      sum_graphLaplacian_mulVec_spinVec, zero_mul, mul_zero, zero_add, sum_discDeg]
+  rw [hterm1, hterm2, laplacian_mulVec_statePhiVec]
+  simp only [stateMeanSpin, EJP.P25_EJP1465.SpinProduct.meanSpin]
+  have hN0 : (N : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hN.ne'
+  have hd0 : (s.discordantEdges.card : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hne.card_pos.ne'
+  field_simp
+  ring
+
+/-- One-step drift of the row-weighted spin-phi inner product `rowZ`. -/
+theorem expect_stepPMF_rowZ {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (s : State N) (hne : s.discordantEdges.Nonempty) (hN : 0 < N)
+    (a : Fin N → ℝ) (v : Fin N) :
+    EJP.Lib.Probability.expect (stepPMF q hq0 hq1 s)
+      (fun t => rowZ a v t - rowZ a v s) =
+      -(q / (2 * (s.discordantEdges.card : ℝ))) *
+        (spinVec s v * (∑ i, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i)
+         + (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) v * (∑ i, a i * statePhiVec s i)) +
+      ((2 * q) / (s.discordantEdges.card : ℝ)) *
+        discDeg s v * (a v - (1 / (N : ℝ)) * ∑ i, a i) := by
+  have _ := hN
+  let c : Fin N → ℝ := fun i => a i - (1 / (N : ℝ)) * ∑ j : Fin N, a j
+  have hrowZ : ∀ t : State N, rowZ a v t = ∑ i : Fin N, c i * (spinVec t v * spinVec t i) := by
+    intro t
+    simp only [rowZ, c, statePhiVec_apply, stateMeanSpin, EJP.P25_EJP1465.SpinProduct.meanSpin,
+      mul_sub, sub_mul, Finset.sum_sub_distrib, Finset.mul_sum]
+    congr 1
+    · apply Finset.sum_congr rfl; intro i _; ring
+    · simp_rw [Finset.sum_mul]
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro x _
+      apply Finset.sum_congr rfl
+      intro i _
+      ring
+  have hsub : (fun t => rowZ a v t - rowZ a v s) =
+      (fun t => ∑ i : Fin N, c i * (spinVec t v * spinVec t i - spinVec s v * spinVec s i)) := by
+    funext t
+    rw [hrowZ t, hrowZ s, ← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+  rw [hsub, EJP.Lib.Probability.expect_sum]
+  simp_rw [EJP.Lib.Probability.expect_const_mul, expect_stepPMF_spinVec_mul q hq0 hq1 s hne]
+  have hsplit :
+      ∑ i : Fin N,
+        c i * (-(q / (2 * (s.discordantEdges.card : ℝ))) *
+          ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) v * spinVec s i +
+           spinVec s v * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i) +
+         (2 * q) / (s.discordantEdges.card : ℝ) * (if v = i then discDeg s v else 0)) =
+      -(q / (2 * (s.discordantEdges.card : ℝ))) *
+        ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) v *
+          (∑ i : Fin N, c i * spinVec s i) +
+         spinVec s v *
+          (∑ i : Fin N, c i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i)) +
+      (2 * q) / (s.discordantEdges.card : ℝ) * discDeg s v * c v := by
+    have h1 : ∀ i : Fin N,
+        c i * (-(q / (2 * (s.discordantEdges.card : ℝ))) *
+          ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) v * spinVec s i +
+           spinVec s v * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i) +
+         (2 * q) / (s.discordantEdges.card : ℝ) * (if v = i then discDeg s v else 0)) =
+        -(q / (2 * (s.discordantEdges.card : ℝ))) *
+          ((EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) v * (c i * spinVec s i) +
+           spinVec s v * (c i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i)) +
+        (if v = i then (2 * q) / (s.discordantEdges.card : ℝ) * discDeg s v * c i else 0) := by
+      intro i
+      split_ifs <;> ring
+    simp_rw [h1]
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_add_distrib,
+      ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_ite_eq]
+    simp only [Finset.mem_univ, ↓reduceIte]
+  rw [hsplit]
+  have hc_s : ∑ i : Fin N, c i * spinVec s i = ∑ i : Fin N, a i * statePhiVec s i := by
+    simp only [c, statePhiVec_apply, stateMeanSpin, EJP.P25_EJP1465.SpinProduct.meanSpin,
+      sub_mul, mul_sub, Finset.sum_sub_distrib]
+    congr 1
+    rw [← Finset.mul_sum, ← Finset.sum_mul]
+    ring
+  have hc_Ls :
+      ∑ i : Fin N, c i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ spinVec s) i =
+      ∑ i : Fin N, a i * (EJP.P25_EJP1465.SpinProduct.graphLaplacian (adjMatrix s) *ᵥ statePhiVec s) i := by
+    simp only [c, sub_mul, Finset.sum_sub_distrib, ← Finset.mul_sum,
+      sum_graphLaplacian_mulVec_spinVec, mul_zero, sub_zero, laplacian_mulVec_statePhiVec]
+  rw [hc_s, hc_Ls, ← laplacian_mulVec_statePhiVec]
+  simp only [c]
+  ring
+
 end EJP.P25_EJP1465

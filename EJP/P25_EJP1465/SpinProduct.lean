@@ -35,7 +35,7 @@ variable {N : ℕ}
 def allOnes (N : ℕ) : Matrix (Fin N) (Fin N) ℝ := fun _ _ => 1
 
 /-- The all-ones vector. -/
-def onesVec (N : ℕ) : Fin N → ℝ := fun _ => 1
+@[expose] def onesVec (N : ℕ) : Fin N → ℝ := fun _ => 1
 
 /-- The spin-product matrix `s sᵀ`. -/
 def spinMatrix (s : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ := fun i j => s i * s j
@@ -57,14 +57,14 @@ noncomputable def deltaL (A : Matrix (Fin N) (Fin N) ℝ) (p : ℝ) :
   graphLaplacian A - T0 p N
 
 /-- The mean spin `μ = (1/N) Σ s_i`. -/
-noncomputable def meanSpin (s : Fin N → ℝ) : ℝ := (N : ℝ)⁻¹ * ∑ i, s i
+@[expose] noncomputable def meanSpin (s : Fin N → ℝ) : ℝ := (N : ℝ)⁻¹ * ∑ i, s i
 
 /-- `Q = P - μ² J`. -/
 noncomputable def Q (s : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℝ :=
   spinMatrix s - (meanSpin s)^2 • allOnes N
 
 /-- The centered spin vector `φ = s - μ1`. -/
-noncomputable def phiVec (s : Fin N → ℝ) : Fin N → ℝ :=
+@[expose] noncomputable def phiVec (s : Fin N → ℝ) : Fin N → ℝ :=
   s - (meanSpin s) • onesVec N
 
 /-- The centered spin-product matrix `φ φᵀ`. -/

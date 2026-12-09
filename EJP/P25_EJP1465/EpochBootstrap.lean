@@ -3,6 +3,7 @@ module
 public import EJP.P25_EJP1465.Conjectures
 public import EJP.P25_EJP1465.NearBoundary
 public import EJP.P25_EJP1465.MatrixL2
+public import EJP.Lib.Probability.Expect
 
 open scoped BigOperators Matrix.Norms.L2Operator
 
@@ -89,6 +90,36 @@ theorem GoodGraph.opNorm_bound {N : ℕ} {γ γt : ℝ} {s : State N}
     ‖adjMatrix s - edgeDensity N s • (Matrix.of fun _ _ => (1 : ℝ))‖ ≤
       γ * edgeDensity N s * N :=
   h.2
+
+/-- The stopped increment: set to zero on the stopping region, otherwise the given
+state-dependent matrix increment. -/
+@[expose] noncomputable def stoppedIncrement {N : ℕ} (stop : State N → Prop) [DecidablePred stop]
+    (Y : State N → State N → Matrix (Fin N) (Fin N) ℝ) (s t : State N) :
+    Matrix (Fin N) (Fin N) ℝ :=
+  if stop s then 0 else Y s t
+
+/-- On the stopping region the stopped increment has zero expectation. -/
+theorem expectMatrix_stoppedIncrement_of_stop {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {stop : State N → Prop} [DecidablePred stop] {s : State N} (hs : stop s)
+    (Y : State N → State N → Matrix (Fin N) (Fin N) ℝ) :
+    EJP.Lib.Probability.expectMatrix (stoppedStep q hq0 hq1 stop s)
+      (stoppedIncrement stop Y s) = 0 := by
+  rw [stoppedStep_of_stop q hq0 hq1 hs]
+  unfold stoppedIncrement
+  simp only [ite_eq_left hs]
+  rw [EJP.Lib.Probability.expectMatrix_eq_sum]
+  simp
+
+/-- Off the stopping region the stopped increment agrees with the original increment. -/
+theorem expectMatrix_stoppedIncrement_of_not_stop {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    {stop : State N → Prop} [DecidablePred stop] {s : State N} (hs : ¬ stop s)
+    (Y : State N → State N → Matrix (Fin N) (Fin N) ℝ) :
+    EJP.Lib.Probability.expectMatrix (stoppedStep q hq0 hq1 stop s)
+      (stoppedIncrement stop Y s) =
+      EJP.Lib.Probability.expectMatrix (stepPMF q hq0 hq1 s) (Y s) := by
+  rw [stoppedStep_of_not_stop q hq0 hq1 hs]
+  unfold stoppedIncrement
+  simp only [ite_eq_right hs]
 
 /-- Monotonicity of the good-graph invariant in the two error parameters. -/
 theorem GoodGraph.mono {N : ℕ} {γ γ' γt γt' : ℝ} {s : State N}

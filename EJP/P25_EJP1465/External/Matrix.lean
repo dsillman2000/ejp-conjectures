@@ -6,9 +6,11 @@ public import Mathlib.Analysis.Convex.Integral
 public import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 public import Mathlib.Analysis.Matrix.Order
 public import EJP.P25_EJP1465.MatrixL2
+public import EJP.Lib.Probability.PathPMF
+public import EJP.Lib.Probability.Expect
 
 open MeasureTheory ProbabilityTheory
-open scoped Matrix.Norms.L2Operator
+open scoped Matrix.Norms.L2Operator BigOperators
 
 public section
 
@@ -59,6 +61,27 @@ def MatrixFreedmanStatement : Prop :=
     μ.real {ω | ∃ k ≤ N,
         t ≤ ‖∑ j ∈ Finset.range k, D j ω‖ ∧ ‖quadVar k ω‖ ≤ v} ≤
       2 * (d : ℝ) * Real.exp (-(t ^ 2 / 2) / (v + R * t / 3))
+
+/-- **Discrete matrix Freedman (kernel-level interface).** A path-space form of the
+Matrix Freedman inequality for a finite Markov kernel `K`, with Markov-step increments
+`Y n s t'`. This is the interface consumed by `EpochMartingales.lean`; it avoids
+measure-theoretic filtrations downstream. The measure-theoretic `MatrixFreedmanStatement`
+is the cited external source. -/
+def DiscreteMatrixFreedmanStatement : Prop :=
+  ∀ {α : Type*} [Fintype α] [DecidableEq α] {d : ℕ}
+    (K : α → PMF α) (L : ℕ) (s0 : α)
+    (Y : Fin L → α → α → Matrix (Fin d) (Fin d) ℝ)
+    (R V t : ℝ),
+    0 ≤ R → 0 ≤ V → 0 < t →
+    (∀ n s t', (Y n s t').IsSymm) →
+    (∀ n s, EJP.Lib.Probability.expectMatrix (K s) (Y n s) = 0) →
+    (∀ n s t', t' ∈ (K s).support → ‖Y n s t'‖ ≤ R) →
+    (∀ ω ∈ (EJP.Lib.Probability.pathPMF K L s0).support,
+      ‖∑ n : Fin L, EJP.Lib.Probability.expectMatrix (K (ω (Fin.castSucc n)))
+        (fun t' => Y n (ω (Fin.castSucc n)) t' * Y n (ω (Fin.castSucc n)) t')‖ ≤ V) →
+    EJP.Lib.Probability.massOf (EJP.Lib.Probability.pathPMF K L s0)
+      {ω | t ≤ ‖∑ n : Fin L, Y n (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * (d : ℝ) * Real.exp (-(t ^ 2) / (2 * (V + R * t / 3)))
 
 /-- **Lieb concavity (external input).** For symmetric real `H`, the map
 `P ↦ trace (exp (H + P))` is concave on positive-definite matrices. This mirrors
