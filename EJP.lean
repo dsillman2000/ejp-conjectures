@@ -23,6 +23,7 @@ import EJP.P25_EJP1465.EpochFreedman
 import EJP.P25_EJP1465.EpochJumpBounds
 import EJP.P25_EJP1465.EpochStopped
 import EJP.P25_EJP1465.EpochSharp
+import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.Lib.Probability.PMF
