@@ -21,6 +21,7 @@ import EJP.P25_EJP1465.EpochStopped
 import EJP.P25_EJP1465.EpochSharp
 import EJP.P25_EJP1465.EpochVariation
 import EJP.P25_EJP1465.EpochVariance
+import EJP.P25_EJP1465.EpochInitial
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1261,6 +1262,19 @@ The edge part of the centered-adjacency increment: the one-step adjacency change
 
 :::theorem "ovmodel_norm_sum_expectMatrix_incA_sq_le_of_density" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_expectMatrix_incA_sq_le_of_density") (uses := "ovmodel_norm_sum_expectMatrix_incA_sq_le, ovmodel_discCard_ge_of_goodGraph_not_nearBoundary")
 *Proved (sharp `V`).* If every non-stopped state along the path is good, outside the near-boundary region, and has density at least `p`, the cumulative variation is at most `80L/(pNη(1−η))`, i.e. `O(L/N)` at constant density.
+:::
+
+The initial-state conjuncts of the epoch parameter bundle are now verified: the balanced
+complete-graph start is a good graph, and it lies outside the bootstrap stopping region.
+The near-boundary hypothesis is parity-aware, `ηN < (N−1)/2`, because for odd `N` the
+minority count is `(N−1)/2` rather than `N/2`.
+
+:::theorem "ovmodel_goodGraph_balancedInit" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.goodGraph_balancedInit") (uses := "ovmodel_GoodGraph")
+*Proved (initial good graph).* The balanced complete-graph start is a good graph for `γt ≥ 0` and `γ ≥ 1/N`.
+:::
+
+:::theorem "ovmodel_not_bootstrapStop_balancedInit" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.not_bootstrapStop_balancedInit") (uses := "ovmodel_goodGraph_balancedInit, ovmodel_bootstrapStop")
+*Proved (initial non-stopping).* The balanced start is outside the bootstrap stopping region for `ε < 1`, `ηN < (N−1)/2`, `γt ≥ 0`, `γ ≥ 1/N`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
