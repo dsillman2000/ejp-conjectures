@@ -1,0 +1,45 @@
+EJP/P25_EJP1465/EpochNorms.lean
+  s_b96c274eff972a::t_d5b76512c96222 11
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_368e696ade5303 19
+  s_b96c274eff972a::t_bfa0a5f6b49513 804-884
+blueprints/offended-voter-model/EJPBlueprint/Blueprint.lean
+  s_b96c274eff972a::t_62c94b67deb9fc 40
+EJP/P25_EJP1465/EpochJumpBounds.lean
+  s_b96c274eff972a::t_c423209af74623 155-157,201
+  s_b96c274eff972a::t_eefdc3a3a561f3 171-173,192-193
+  s_b96c274eff972a::t_d506e2839526fd 206-230,238-239,247,249-252,255,257-272,274-279,281-283,285,287-293
+  s_b96c274eff972a::t_01b52f3df268eb 377-402,445-449,454-458,464-466,468,471,473,476,478,481,483,486,488,491
+  s_b96c274eff972a::t_dc113af376647e 546-556,558-568
+  s_b96c274eff972a::t_cc2a86ef2f6bc0 302,310,313,329
+  s_b96c274eff972a::t_4caf1450f43305 111-112,114-115
+  s_b96c274eff972a::t_deeed326dd50ff 495-538,540-545,557,569
+  s_b96c274eff972a::t_bc244159770f8f 3,294-301,303-309,311-312,314-324,328,330-340,344
+  s_b96c274eff972a::t_ee608e825be7ea 325-327,341-343
+  s_b96c274eff972a::t_4a48c02edba3a1 231-237,240-246,248,253-254,256,273,280,284,286
+  s_b96c274eff972a::t_34b2fc33b063d6 29-32,60-61,72
+  s_b96c274eff972a::t_73cf699d9c7813 130-131,147
+  s_b96c274eff972a::t_57d097c5464552 79
+  s_b96c274eff972a::t_e0238414a95a94 345-376,403-444,450-453,459-463,467,469-470,472,474-475,477,479-480,482,484-485,487,489-490,492-494
+  s_b96c274eff972a::t_e67522e4120f82 125-126,132-142,144,146,148-154,159-170,174-184,194,197-200,202-203
+  s_b96c274eff972a::t_d5b76512c96222 1-2,4-28,33-59,62-71,73-78,80-110,113,116-124,127-129,143,145,158,185-191,195-196,204-205,570
+  s_b96c274eff972a::t_df31cc1300d3db 539
+EJP.lean
+  s_b96c274eff972a::t_bc244159770f8f 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a97399026e4af8720633a5778cc195d03c2492a3",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
