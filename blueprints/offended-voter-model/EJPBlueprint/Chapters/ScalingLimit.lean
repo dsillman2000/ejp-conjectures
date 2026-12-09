@@ -24,6 +24,7 @@ import EJP.P25_EJP1465.EpochVariance
 import EJP.P25_EJP1465.EpochInitial
 import EJP.P25_EJP1465.EpochGatedDrift
 import EJP.P25_EJP1465.EpochGatedBound
+import EJP.P25_EJP1465.EpochCrudeDrift
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1309,6 +1310,17 @@ The gated edge-bias event: the epoch drift is at most `N/(C(K+1))`.
 
 :::definition "ovmodel_GatedEpochDriftMassBound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.GatedEpochDriftMassBound") (uses := "ovmodel_GatedDriftEvent")
 The probabilistic gated edge-bias estimate (paper Lemma B.2): the stopped path distribution puts mass at most `errDrift N` on paths whose drift exceeds the gated scale. This is the remaining Part B input; the crude path-uniform estimate is insufficient at this scale.
+:::
+
+The crude structural drift bound is now proved: using `d ≥ εN²η(1−η)/4` and
+`‖A_D‖ ≤ N`, the gated drift per step is at most `8/(εη(1−η)N)`, hence `8L/(εη(1−η)N)`
+per epoch. This is a factor `N` better than the earlier `4L`, but the constant is still
+too large for the `γmax ≤ 1/4` envelope: over `K ≈ N²/(2(1−q)L)` epochs the cumulative
+relative drift is `4/((1−q)ε²η(1−η)) ≥ 4`, while the envelope allows less than `1/4`.
+The sharp `O(γpN/K)` estimate (Lemma B.2) therefore remains necessary.
+
+:::theorem "ovmodel_stoppedEpochDriftControl_crude" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_crude") (uses := "ovmodel_discCard_ge_of_goodGraph_not_nearBoundary, ovmodel_StoppedEpochDriftControl")
+*Proved (crude structural drift).* Off the stopping region the per-step drift is at most `8/(εη(1−η)N)`, giving `8L/(εη(1−η)N)` per epoch for both the operator-norm and per-vertex drift.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
