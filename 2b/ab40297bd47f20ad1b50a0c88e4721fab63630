@@ -1,0 +1,26 @@
+EJP.lean
+  s_b96c274eff972a::t_6bd8eb130c9b44 55
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_6bd8eb130c9b44 51,1649-1672
+  s_b96c274eff972a::t_7380885f0bf789 1673-1674
+david/2502.18619/gemini-b1-b2-strategy.md
+  s_b96c274eff972a::t_6bd8eb130c9b44 114-117
+EJP/P25_EJP1465/EpochMuPhiCoord.lean
+  s_b96c274eff972a::t_a45cd013144c6c 1-630
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2bab40297bd47f20ad1b50a0c88e4721fab63630",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
