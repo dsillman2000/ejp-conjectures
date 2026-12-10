@@ -35,6 +35,7 @@ import EJP.P25_EJP1465.EpochLaplacian
 import EJP.P25_EJP1465.EpochGenerator
 import EJP.P25_EJP1465.EpochMuPhiGenerator
 import EJP.P25_EJP1465.EpochTelescoping
+import EJP.P25_EJP1465.EpochMuPhiTelescoping
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral

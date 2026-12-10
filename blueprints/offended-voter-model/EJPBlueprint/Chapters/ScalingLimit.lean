@@ -31,6 +31,7 @@ import EJP.P25_EJP1465.EpochLaplacian
 import EJP.P25_EJP1465.EpochGenerator
 import EJP.P25_EJP1465.EpochMuPhiGenerator
 import EJP.P25_EJP1465.EpochTelescoping
+import EJP.P25_EJP1465.EpochMuPhiTelescoping
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1411,6 +1412,14 @@ lemma.
 
 :::theorem "ovmodel_sum_phiMatrix_drift_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_phiMatrix_drift_eq") (uses := "ovmodel_sum_drift_add_martingale_eq_boundary, ovmodel_expect_stepPMF_phiMatrix_contraction")
 *Proved (drift equation).* The gated `φφᵀ` contraction drift equals `(1−q)/(2qN)` times the endpoint, martingale, `deltaL` and quadratic-variation terms.
+:::
+
+The `μ φ_i` drift is decomposed by the same telescope: the gated contraction drift
+equals `(1−q)/(qN)` times the endpoint, martingale, `deltaL` and quadratic-variation
+terms. This is Gemini's equation (6), completing the pair of drift equations.
+
+:::theorem "ovmodel_sum_muPhi_drift_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_muPhi_drift_eq") (uses := "ovmodel_sum_drift_add_martingale_eq_boundary, ovmodel_expect_stepPMF_muPhi_contraction")
+*Proved (drift equation).* The gated `μ φ_i` contraction drift equals `(1−q)/(qN)` times the endpoint, martingale, `deltaL` and quadratic-variation terms.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
