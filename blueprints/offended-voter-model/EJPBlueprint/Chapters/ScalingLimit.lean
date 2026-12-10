@@ -36,6 +36,7 @@ import EJP.P25_EJP1465.EpochLoewner
 import EJP.P25_EJP1465.EpochMartingaleVariance
 import EJP.P25_EJP1465.EpochMuPhiVariance
 import EJP.P25_EJP1465.EpochScaledVariance
+import EJP.P25_EJP1465.EpochFreedmanPhi
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1479,6 +1480,18 @@ The scaled `φφᵀ` martingale now has its path-level variance bound:
 
 :::theorem "ovmodel_norm_sum_scaled_phiMartingale_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_phiMartingale_sq_le") (uses := "ovmodel_norm_expectMatrix_phiMartingale_sq_le, ovmodel_expectMatrix_const_smul")
 *Proved (path-level scaled `V_φφ`).* The cumulative conditional second moment of the scaled `φφᵀ` martingale is at most `L c² (16384 N)`.
+:::
+
+L6 is complete: both scaled martingales are fed to the explicit-`V` Matrix Freedman
+interface. The `φφᵀ` tail has `d = N`, `R = c(32√N+32)`, `V = L c²(16384N)`; the `μφᵢ`
+tail has `d = 1`, `R = c′·14/(εη(1−η))`, `V = L c′²(14/(εη(1−η)))²`.
+
+:::theorem "ovmodel_mass_phiMartingale_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_phiMartingale_tail_le") (uses := "ovmodel_mass_freedman_stopped_tail_le_var, ovmodel_norm_sum_scaled_phiMartingale_sq_le")
+*Proved (Freedman tail, `φφᵀ`).* The scaled `φφᵀ` martingale satisfies the sub-exponential Freedman tail with `V = L c² 16384N` and `R = c(32√N+32)`.
+:::
+
+:::theorem "ovmodel_mass_muPhiMartingale_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_muPhiMartingale_tail_le") (uses := "ovmodel_mass_freedman_stopped_tail_le_var, ovmodel_norm_sum_scaled_incMuPhi_sq_le")
+*Proved (Freedman tail, `μφ`).* The scaled `μφᵢ` martingale satisfies the tail with `V = L c′²(14/(εη(1−η)))²` and `R = c′·14/(εη(1−η))`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
