@@ -64,6 +64,7 @@ import EJP.P25_EJP1465.EpochDegreeDuhamelBound
 import EJP.P25_EJP1465.EpochDegreeSharp2
 import EJP.P25_EJP1465.EpochDegreeSharp3
 import EJP.P25_EJP1465.EpochMuStability
+import EJP.P25_EJP1465.EpochMuPhiCoordTail
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral

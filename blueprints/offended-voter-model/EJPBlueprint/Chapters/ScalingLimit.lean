@@ -60,6 +60,7 @@ import EJP.P25_EJP1465.EpochDegreeDuhamelBound
 import EJP.P25_EJP1465.EpochDegreeSharp2
 import EJP.P25_EJP1465.EpochDegreeSharp3
 import EJP.P25_EJP1465.EpochMuStability
+import EJP.P25_EJP1465.EpochMuPhiCoordTail
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1875,6 +1876,17 @@ turns the endpoint Freedman tail into a maximum-over-`k` bound.
 
 :::theorem "ovmodel_mass_muStability_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_muStability_tail_le") (uses := "ovmodel_massOf_pathPMF_prefix, ovmodel_mass_muIncrement_prefix_tail_le")
 *Proved (μ-stability tail).* `mass {∃ k ≤ L, δμ ≤ |μ_k − μ_0|} ≤ (L+1)·2 exp(−δμ²/(2(L(4/N)² + (4/N)δμ/3)))`.
+:::
+
+The coordinatewise μφ martingale now has its sharp Freedman tail, with the cubic
+variance `muPhiCoordConst ε η·(1−q)²L/(qN³)` instead of the crude `O(L/N²)`.
+
+:::theorem "ovmodel_norm_sum_scaled_incMuPhi_sq_cubic_gated" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_incMuPhi_sq_cubic_gated") (uses := "ovmodel_norm_expectMatrix_incMuPhi_sq_le_coord")
+*Proved.* The sharp coordinatewise variance bound holds for every supported path (stopped steps contribute zero).
+:::
+
+:::theorem "ovmodel_mass_muPhiCoord_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_muPhiCoord_tail_le") (uses := "ovmodel_norm_sum_scaled_incMuPhi_sq_cubic_gated, ovmodel_mass_freedman_stopped_tail_le_var")
+*Proved (coordinate μφ Freedman tail).* `V = muPhiCoordConst ε η·(1−q)²L/(qN³)`, `R = c_μ·14/(εη(1−η))`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
