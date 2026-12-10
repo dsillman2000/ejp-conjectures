@@ -32,6 +32,7 @@ import EJP.P25_EJP1465.EpochGenerator
 import EJP.P25_EJP1465.EpochMuPhiGenerator
 import EJP.P25_EJP1465.EpochTelescoping
 import EJP.P25_EJP1465.EpochMuPhiTelescoping
+import EJP.P25_EJP1465.EpochLoewner
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1420,6 +1421,20 @@ terms. This is Gemini's equation (6), completing the pair of drift equations.
 
 :::theorem "ovmodel_sum_muPhi_drift_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_muPhi_drift_eq") (uses := "ovmodel_sum_drift_add_martingale_eq_boundary, ovmodel_expect_stepPMF_muPhi_contraction")
 *Proved (drift equation).* The gated `μ φ_i` contraction drift equals `(1−q)/(qN)` times the endpoint, martingale, `deltaL` and quadratic-variation terms.
+:::
+
+The Loewner comparison for the rank-two square is proved in the correct `ℓ²` form:
+`(uφᵀ + φuᵀ)²` is dominated by `2(u·u) φφᵀ + 2(φ·φ) uuᵀ`. The default norm on
+`Fin N → ℝ` is the sup norm, so the statement must use dot products (equivalently the
+`ℓ²` norm), not the ambient `‖·‖`. The `φφᵀ` observable also has its supported-step jump
+bound `16√N + 16`.
+
+:::theorem "ovmodel_rankOne_add_sq_quadform_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.rankOne_add_sq_quadform_le_dotProduct")
+*Proved (Loewner comparison).* For all `x`, `xᵀ(uφᵀ + φuᵀ)²x ≤ xᵀ(2(u·u)φφᵀ + 2(φ·φ)uuᵀ)x`.
+:::
+
+:::theorem "ovmodel_norm_phiMatrix_diff_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_phiMatrix_diff_le")
+*Proved (jump bound).* Along one supported voter step, `‖φ_tφ_tᵀ − φ_sφ_sᵀ‖ ≤ 16√N + 16`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
