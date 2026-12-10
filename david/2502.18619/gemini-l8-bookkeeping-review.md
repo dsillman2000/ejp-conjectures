@@ -135,6 +135,29 @@ also follows from Matrix Freedman on the independent edge variables.
 | ℓ2 vs ℓ1–ℓ∞ in L8 | √N loss in `Δ_d` | row-wise `ℓ1–ℓ∞` bounds |
 | unscaled vs scaled thresholds | rescaling glue | parameterize by `(t_φ,t_μ)` and derive the drift control internally |
 
+## Correction found while implementing step 1
+
+The answer's displayed row-sum identity is exact and is now formalized as
+`discRowSum_decomp` (numerically checked on random graphs). Its parenthetical
+normalization warning about `d_D/C` is a slip: the complete graph gives
+`d_D = d_n`, so the current `(d_n/C)(N−1)` centering in `StoppedEpochDriftControl`
+is correct.
+
+However, the answer's coefficient in the L8 term (i),
+`-(1-q)/(N-1) sum (mu_n phi_n)_v`, is **not** the coefficient of the exact identity.
+From `discRowSum_decomp` the term is
+`-(1/2)(1-q)N sum (p_n/d_n)(mu_n phi_n)_v`, which is exactly
+`-N` times the left-hand side of the muphi drift equation (6). Therefore
+
+```
+(i) = -N * c_mu * B_v = -((1-q)/q) * B_v,
+```
+
+where `B_v` is the full bracket of `sum_muPhi_drift_eq` (endpoint + martingale +
+δL + Q). This is `O(1)` (endpoint and Q terms), which is `<= O(Δ_d)` for the
+`L = N^{3/2}` schedule, so it is harmless, but step 3 must use this exact
+coefficient rather than the answer's `(1-q)/(N-1)`.
+
 ## Independent check notes
 
 - The complete-graph computation confirms the current `StoppedEpochDriftControl`
