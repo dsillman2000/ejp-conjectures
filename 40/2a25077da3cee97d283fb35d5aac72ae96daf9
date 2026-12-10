@@ -1,0 +1,19 @@
+EJP/P25_EJP1465/EpochMartingaleVariance.lean
+  s_b96c274eff972a::t_5cbe56b70d76d0 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "402a25077da3cee97d283fb35d5aac72ae96daf9",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
