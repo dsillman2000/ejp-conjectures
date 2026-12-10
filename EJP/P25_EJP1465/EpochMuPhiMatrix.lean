@@ -74,7 +74,7 @@ private lemma abs_spinVec_le_one {N : ℕ} (s : State N) (i : Fin N) :
   unfold spinVec
   split_ifs <;> norm_num
 
-private lemma sum_abs_spinVec_sub_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+lemma sum_abs_spinVec_sub_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (s t : State N) (ht : t ∈ (stepPMF q hq0 hq1 s).support) :
     ∑ i : Fin N, |spinVec t i - spinVec s i| ≤ 4 := by
   rcases stepPMF_support q hq0 hq1 s ht with rfl | ⟨e, _, rfl | rfl | rfl⟩

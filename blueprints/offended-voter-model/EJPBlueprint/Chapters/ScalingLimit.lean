@@ -59,6 +59,7 @@ import EJP.P25_EJP1465.EpochDegreeDuhamelTail
 import EJP.P25_EJP1465.EpochDegreeDuhamelBound
 import EJP.P25_EJP1465.EpochDegreeSharp2
 import EJP.P25_EJP1465.EpochDegreeSharp3
+import EJP.P25_EJP1465.EpochMuStability
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1847,6 +1848,33 @@ operator norm `‖E_A‖ ≤ (γ+1/N)pN`, so it is homogeneous in `γ` plus `O(L
 
 :::theorem "ovmodel_stoppedEpochDriftControl_sharp3" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_sharp3") (uses := "ovmodel_stoppedEpochDriftControl_sharp2, ovmodel_abs_sum_gated_globalEA_le_sharp")
 *Proved (final Gronwall-closing drift control).* Both components of `StoppedEpochDriftControl` hold with the sharpened `Δd`, whose `O(L/N)` part is homogeneous in `γ, γ_t` and whose `t_μ√N` is replaced by `(1−q)/q·t_{μ,coord}`.
+:::
+
+The μ-stability event now has its mass bound, including the path-prefix marginal that
+turns the endpoint Freedman tail into a maximum-over-`k` bound.
+
+:::theorem "ovmodel_massOf_pathPMF_prefix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_pathPMF_prefix")
+*Proved.* The mass of a prefix event under `pathPMF K L s0` equals its mass under `pathPMF K n s0`.
+:::
+
+:::theorem "ovmodel_sum_abs_spinVec_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_abs_spinVec_sub_le")
+*Proved.* Along a supported voter step, `Σ_i |σ_t(i) − σ_s(i)| ≤ 4`.
+:::
+
+:::theorem "ovmodel_norm_muIncrement_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_muIncrement_le") (uses := "ovmodel_sum_abs_spinVec_sub_le")
+*Proved.* The mean-spin increment is at most `4/N` in absolute value.
+:::
+
+:::theorem "ovmodel_expect_muIncrement" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_muIncrement")
+*Proved.* The mean-spin increment has zero conditional mean.
+:::
+
+:::theorem "ovmodel_mass_muIncrement_prefix_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_muIncrement_prefix_tail_le") (uses := "ovmodel_mass_freedman_stopped_tail_le_var, ovmodel_norm_muIncrement_le")
+*Proved.* The mean-spin martingale satisfies a Freedman tail with `R = 4/N`, `V = n(4/N)²`.
+:::
+
+:::theorem "ovmodel_mass_muStability_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_muStability_tail_le") (uses := "ovmodel_massOf_pathPMF_prefix, ovmodel_mass_muIncrement_prefix_tail_le")
+*Proved (μ-stability tail).* `mass {∃ k ≤ L, δμ ≤ |μ_k − μ_0|} ≤ (L+1)·2 exp(−δμ²/(2(L(4/N)² + (4/N)δμ/3)))`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
