@@ -39,6 +39,7 @@ import EJP.P25_EJP1465.EpochScaledVariance
 import EJP.P25_EJP1465.EpochFreedmanPhi
 import EJP.P25_EJP1465.EpochDriftDecomp
 import EJP.P25_EJP1465.EpochDriftSharp
+import EJP.P25_EJP1465.EpochDriftSum
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1517,6 +1518,14 @@ pointwise drift is `O(1/N)` per step:
 
 :::theorem "ovmodel_norm_epochDrift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_epochDrift_le") (uses := "ovmodel_epochDrift_eq_decomp, ovmodel_norm_driftEgood_le")
 *Proved (sharp pointwise drift).* `‖epochDrift‖ ≤ 8(1−q)pN/d + 4(1−q)(γ+1/N)pN/d`.
+:::
+
+The gated epoch drift is the sum of the rank-two spin terms and the `E_good` sum; the
+rank-two sum is exactly the drift sum controlled by the L4/L4f equations and the L6
+Freedman tails.
+
+:::theorem "ovmodel_sum_epochDrift_eq_decomp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_epochDrift_eq_decomp") (uses := "ovmodel_epochDrift_eq_decomp")
+*Proved (aggregate drift decomposition).* The gated epoch drift sum equals the rank-two spin sum plus the `E_good` sum.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
