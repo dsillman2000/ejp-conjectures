@@ -120,10 +120,13 @@ axioms:
   `EpochDegreeDuhamelTail`, `EpochDegreeDuhamelBound`, `EpochDegreeSharp2`,
   `EpochDegreeSharp3`). The final `Δd` is Gronwall-closing: the `O(L/N)` part is
   homogeneous in `γ, γ_t`, `t_μ√N` is replaced by `(1−q)/q·t_{μ,coord}`, and the
-  inhomogeneous terms are `O(L/N²)`, `O(L/(pN²ηq))`, and `O(L t_W/(pN²η))`. The
-  remaining bookkeeping is the mass of the μ-stability/coordinate-μφ/Duhamel events,
-  then the three-event wiring, the operator Gronwall bridge, the schedule, and
-  `NearBoundaryExitProp`.
+  inhomogeneous terms are `O(L/N²)`, `O(L/(pN²ηq))`, and `O(L t_W/(pN²η))`.
+- **Step 3 of the Δd sharpening (event masses, complete)** `massOf_pathPMF_prefix`,
+  `mass_muStability_tail_le`, `mass_muPhiCoord_tail_le`, `mass_duhamel_all_tail_le`,
+  `mass_badDrift_le` (`EpochMuStability`, `EpochMuPhiCoordTail`, `EpochDuhamelUnion`,
+  `EpochDriftMassSharp`). The remaining bookkeeping is the three-event wiring
+  (`epochConcGoodMassBound_of_drift`, in progress), the operator Gronwall bridge, the
+  schedule, and `NearBoundaryExitProp`.
 
 Deviations from the constants stated below: the Loewner comparison is used in its correct
 `ℓ²` form (the sup-norm form is false). The sharpened `V_φφ`
