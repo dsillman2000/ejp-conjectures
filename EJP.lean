@@ -50,6 +50,7 @@ import EJP.P25_EJP1465.EpochDriftAssembly
 import EJP.P25_EJP1465.EpochMuPhiMatrix
 import EJP.P25_EJP1465.EpochDriftMass
 import EJP.P25_EJP1465.EpochDriftFinal
+import EJP.P25_EJP1465.EpochScaledJumps
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral

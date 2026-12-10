@@ -46,6 +46,7 @@ import EJP.P25_EJP1465.EpochDriftAssembly
 import EJP.P25_EJP1465.EpochMuPhiMatrix
 import EJP.P25_EJP1465.EpochDriftMass
 import EJP.P25_EJP1465.EpochDriftFinal
+import EJP.P25_EJP1465.EpochScaledJumps
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1608,6 +1609,18 @@ deterministic terms are absorbed using `L(1−q) = N Δp (N−1)/2`, and the noi
 
 :::theorem "ovmodel_mass_epochDrift_le_deltaP" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_epochDrift_le_deltaP") (uses := "ovmodel_mass_sum_epochDrift_gt_le")
 *Proved (L7 epoch drift bound, replacing B.2).* For `L ≥ 64 log N`, with probability at least `1 − 4/N^15` the gated epoch drift is at most `pN(C_det (γ+γ_t+1/N) Δp/p + C_noise √(Δp log N/(p²N)))`, i.e. `O((γ+γ_t)Δp/p + √(Δp log N/(p²N)))`.
+:::
+
+The unscaled jumps turn into the paper's scaled jump budgets under the drift-equation
+scalings: `(1−q)/(2qN)` for `φφᵀ` gives `O((1−q)/(q√N))`, and `(1−q)/(qN)` for `μ φ_i`
+gives `O((1−q)/(qN))`.
+
+:::theorem "ovmodel_norm_scaled_phiMartingale_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_scaled_phiMartingale_le") (uses := "ovmodel_norm_phiMatrix_diff_le")
+*Proved (scaled `φφᵀ` jump).* One supported step changes the scaled spin-product martingale by at most `((1−q)/(2qN))(32√N+32) = O((1−q)/(q√N))`.
+:::
+
+:::theorem "ovmodel_norm_scaled_incMuPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_scaled_incMuPhi_le") (uses := "ovmodel_norm_incMuPhi_le_uniform")
+*Proved (scaled `μ φ` jump).* Off the stopping region, one supported step changes `((1−q)/(qN)) μ φ_i` by at most `((1−q)/(qN))·14/(εη(1−η)) = O((1−q)/(qN))`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

@@ -43,7 +43,7 @@ private lemma expectMatrix_phiMartingale {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq
     Matrix.of_apply, Matrix.sub_apply, Matrix.zero_apply, mul_sub, Finset.sum_sub_distrib]
   simp only [← Finset.sum_mul, hsum, one_mul, sub_self]
 
-private lemma norm_phiMartingale_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+lemma norm_phiMartingale_le {N : ℕ} (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
     (s t' : State N) (ht' : t' ∈ (stepPMF q hq0 hq1 s).support) :
     ‖phiMartingale q hq0 hq1 s t'‖ ≤ 32 * Real.sqrt (N : ℝ) + 32 := by
   set R0 : ℝ := 16 * Real.sqrt (N : ℝ) + 16
