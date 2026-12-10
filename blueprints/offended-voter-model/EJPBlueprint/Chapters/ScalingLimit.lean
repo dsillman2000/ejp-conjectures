@@ -1338,7 +1338,7 @@ identifies the problematic drift with the conditional drift of `φφᵀ` and `μ
 existing increments already control, so the edge-bias estimate no longer needs the
 fast-mixing Lemma B.1.
 
-:::theorem "ovmodel_discAdjMatrix_eq_half_sub_conj" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discAdjMatrix_eq_half_sub_conj") (uses := "ovmodel_discAdjMatrix, ovmodel_adjMatrix")
+:::theorem "ovmodel_discAdjMatrix_eq_half_sub_conj" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discAdjMatrix_eq_half_sub_conj") 
 *Proved (spin conjugation).* With `S = diagonal (spinVec s)`, the discordant adjacency is `(A − S A S)/2`.
 :::
 
