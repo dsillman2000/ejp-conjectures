@@ -53,6 +53,7 @@ import EJP.P25_EJP1465.EpochDegreeDecomp
 import EJP.P25_EJP1465.EpochDegreeMuPhi
 import EJP.P25_EJP1465.EpochDegreeRowZ
 import EJP.P25_EJP1465.EpochDegreeSharp
+import EJP.P25_EJP1465.EpochDegreeDuhamel
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1747,6 +1748,24 @@ of `StoppedEpochDriftControl` are bounded with explicit `ΔA`, `Δd`.
 
 :::theorem "ovmodel_stoppedEpochDriftControl_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_sharp") (uses := "ovmodel_norm_sum_epochDrift_le, ovmodel_abs_sum_gated_muPhi_le_sharp, ovmodel_abs_sum_gated_Y_le, ovmodel_abs_sum_gated_globalEA_le, ovmodel_discRowSum_decomp")
 *Proved (L7 + L8 gated drift control).* On a supported path, given the scaled `φφᵀ` and rank-two `μ φ` martingale bounds, both the adjacency and degree components of `StoppedEpochDriftControl` hold with explicit `ΔA`, `Δd`.
+:::
+
+The `Δd` sharpening starts from the exact constant-rate recursion for
+`W_v = (E_A φ)_v`. Let `λ_s = q p_s N/(2d_s)` and `E_D = diag(deg − p(N−1))`; then
+`E[W_v(t) − W_v(s)] = −λ_s W_v(s) + R_v(s)`, where the residual is homogeneous in
+`γ, γ_t` and `O(1/q)` after division by `λ_s`. This is the algebraic foundation for the
+Duhamel decay that removes the inhomogeneous `O(L/N)` terms.
+
+:::theorem "ovmodel_expect_stepPMF_edgeDensity" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_edgeDensity")
+*Proved.* One voter step changes the edge density in expectation by `−(1−q)/C(N,2)`.
+:::
+
+:::theorem "ovmodel_expect_Wcoord_step" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_Wcoord_step") (uses := "ovmodel_expect_stepPMF_adjMatrix, ovmodel_expect_stepPMF_edgeDensity, ovmodel_graphLaplacian_mulVec_statePhiVec")
+*Proved (exact `W_v` recursion).* `E[W_v(t) − W_v(s)] = −λ_s W_v(s) + R_v(s)` with `λ_s = q p_s N/(2d_s)`.
+:::
+
+:::theorem "ovmodel_abs_Rcoord_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_Rcoord_le") (uses := "ovmodel_abs_mulVec_adjPerturb_le, ovmodel_abs_statePhiVec_le")
+*Proved (homogeneous residual).* `|R_v| ≤ λ_s[(2γ_t(2+γ_t) + γ√(2+γ_t)/√ε)p_sN + 16(1+γ_t)/q]`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
