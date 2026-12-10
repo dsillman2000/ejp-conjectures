@@ -1511,6 +1511,10 @@ pointwise drift is `O(1/N)` per step:
 *Proved (sharp drift decomposition).* `epochDrift = −(p/2)(φφᵀ + μ(1φᵀ+φ1ᵀ))·((1−q)/d) + ((1−q)/d)·E_good`.
 :::
 
+:::theorem "ovmodel_norm_driftEgood_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_driftEgood_le") (uses := "ovmodel_norm_discAdj_decomp_le")
+*Proved.* `‖E_good‖ ≤ 4(γ + 1/N)pN`.
+:::
+
 :::theorem "ovmodel_norm_epochDrift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_epochDrift_le") (uses := "ovmodel_epochDrift_eq_decomp, ovmodel_norm_driftEgood_le")
 *Proved (sharp pointwise drift).* `‖epochDrift‖ ≤ 8(1−q)pN/d + 4(1−q)(γ+1/N)pN/d`.
 :::
