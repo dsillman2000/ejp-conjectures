@@ -45,6 +45,7 @@ import EJP.P25_EJP1465.EpochDriftBoundary
 import EJP.P25_EJP1465.EpochDriftAssembly
 import EJP.P25_EJP1465.EpochMuPhiMatrix
 import EJP.P25_EJP1465.EpochDriftMass
+import EJP.P25_EJP1465.EpochDriftFinal
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1599,4 +1600,14 @@ probabilistic epoch drift bound.
 *Proved (probabilistic epoch drift bound).* The mass of paths whose gated epoch drift exceeds `E` is at most the sum of the `φφᵀ` and `μ φ` Freedman tails, where `E` is the deterministic assembly bound with thresholds `t_φ`, `t_μ`.
 :::
 
-Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
+With the thresholds chosen as `t_φ = 8√(V_φφ log N)` and `t_μ = 8√(V_μφ log N)`, both
+Freedman exponents are at least `16 log N`, so the exceptional mass is `O(N^{-15})`. The
+deterministic terms are absorbed using `L(1−q) = N Δp (N−1)/2`, and the noise terms using
+`√(N Δp log N)`; this yields the final epoch drift bound in the paper's shape, with
+`Δp = L(1−q)/C(N,2)`.
+
+:::theorem "ovmodel_mass_epochDrift_le_deltaP" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_epochDrift_le_deltaP") (uses := "ovmodel_mass_sum_epochDrift_gt_le")
+*Proved (L7 epoch drift bound, replacing B.2).* For `L ≥ 64 log N`, with probability at least `1 − 4/N^15` the gated epoch drift is at most `pN(C_det (γ+γ_t+1/N) Δp/p + C_noise √(Δp log N/(p²N)))`, i.e. `O((γ+γ_t)Δp/p + √(Δp log N/(p²N)))`.
+:::
+
+Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

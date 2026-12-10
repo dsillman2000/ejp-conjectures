@@ -84,6 +84,35 @@ V_μφ = O((1−q)² L/(qN³)),     R_μφ = O((1−q)/(qN)).
 - (c) direct second moment: still needs the Laplacian contraction (3) for the time
   correlations, and Chebyshev is too weak for the epoch union bound.
 
+## Formalization status (2026-12-09)
+
+The L1–L7 programme below is formalized in `EJP/P25_EJP1465/` with no `sorry` and no new
+axioms:
+
+- **L1** `discAdjMatrix_eq_half_sub_conj`, `discRowSum_eq_half` (`EpochDiscordantDecomp`).
+- **L2** `graphLaplacian_mulVec_statePhiVec`, `norm_deltaL_le` (`EpochLaplacian`).
+- **L3** `expect_stepPMF_phiMatrix_contraction`, `norm_piPerp_diagonal_discDeg_piPerp_le`,
+  `expect_stepPMF_muPhi_contraction`, `abs_muPhi_drift_le` (`EpochGenerator`,
+  `EpochMuPhiGenerator`).
+- **L4** `sum_phiMatrix_drift_eq`, `sum_muPhi_drift_eq` (`EpochTelescoping`,
+  `EpochMuPhiTelescoping`).
+- **L5** `rankOne_add_sq_quadform_le_dotProduct`, `norm_phiMatrix_diff_le`,
+  `norm_expectMatrix_phiMartingale_sq_le`, `norm_sum_scaled_phiMartingale_sq_le`,
+  `norm_incMuPhi_le_uniform`, `norm_sum_scaled_incMuPhi_sq_le`, and the sharp joint jump
+  `norm_incMuPhiVec_le` (`EpochLoewner`, `EpochMartingaleVariance`,
+  `EpochMuPhiVariance`, `EpochScaledVariance`, `EpochMuPhiMatrix`).
+- **L6** `mass_phiMartingale_tail_le`, `mass_muPhiMatrix_tail_le` (`EpochFreedmanPhi`,
+  `EpochMuPhiMatrix`).
+- **L7** `epochDrift_eq_decomp`, `sum_epochDrift_eq_decomp`, `norm_sum_epochDrift_le`,
+  `mass_sum_epochDrift_gt_le`, and the final explicit bound in
+  `O((γ+γ_t)Δp/p + √(Δp log N/(p²N)))` form (`EpochDriftSharp`, `EpochDriftSum`,
+  `EpochDriftAssembly`, `EpochDriftMass`, `EpochDriftFinal`).
+
+Deviations from the constants stated below: the Loewner comparison is used in its correct
+`ℓ²` form (the sup-norm form is false), and the `φφᵀ` variance carries a `1/q` relative to
+the display. The `μ φ` martingale is handled as a rank-two `N×N` matrix (not
+coordinatewise), which removes the `√N` loss in the final drift bound.
+
 ## Ranked formalization plan
 
 - **L1.** `A_D = ½(A − SAS)` and the `GoodGraph` decomposition (2). Pure linear algebra.
