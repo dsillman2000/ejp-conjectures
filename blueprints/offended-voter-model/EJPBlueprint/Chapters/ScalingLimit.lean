@@ -62,6 +62,7 @@ import EJP.P25_EJP1465.EpochDegreeSharp3
 import EJP.P25_EJP1465.EpochMuStability
 import EJP.P25_EJP1465.EpochMuPhiCoordTail
 import EJP.P25_EJP1465.EpochDuhamelUnion
+import EJP.P25_EJP1465.EpochDriftMassSharp
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1899,6 +1900,15 @@ The Duhamel martingale bound is uniform over all coordinates and all prefixes:
 
 :::theorem "ovmodel_mass_duhamel_all_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_duhamel_all_tail_le") (uses := "ovmodel_mass_duhamel_tail_le, ovmodel_massOf_biUnion_le")
 *Proved.* The union bound over `Fin N × Fin (L+1)` gives the uniform Duhamel event mass.
+:::
+
+The five event tails are assembled into the failure mass of the gated drift control:
+`errDrift = errPhi + errMuMatrix + N·errMuCoord + errMuStab + errDuhamel`, via the
+containment `Bad ∩ support ⊆ E_φ ∪ E_μ ∪ E_{μ,coord} ∪ E_{μ-stab} ∪ E_W` and the union
+bound.
+
+:::theorem "ovmodel_mass_badDrift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_badDrift_le") (uses := "ovmodel_mass_phiMartingale_tail_le, ovmodel_mass_muPhiMatrix_tail_le, ovmodel_mass_muPhiCoord_tail_le, ovmodel_mass_muStability_tail_le, ovmodel_mass_duhamel_all_tail_le, ovmodel_stoppedEpochDriftControl_sharp3")
+*Proved (drift-failure mass).* `mass {¬StoppedEpochDriftControl ΔA Δd} ≤ errDrift`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
