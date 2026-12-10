@@ -158,6 +158,34 @@ where `B_v` is the full bracket of `sum_muPhi_drift_eq` (endpoint + martingale +
 `L = N^{3/2}` schedule, so it is harmless, but step 3 must use this exact
 coefficient rather than the answer's `(1-q)/(N-1)`.
 
+## Further implementation notes (steps 3–5)
+
+- **The `(i)` term feeds the sharp `S` bound, not a `N`-loose one.** The exact identity
+  gives `(i) = -N * S` with `S = sum gated ((1-q)p/(2d))(mu phi)`. The drift equation
+  gives `S = c_mu B`, so the natural bound on `|(i)| = N|S|` is `N c_mu (4 + ...)`. Step 3
+  must therefore be stated with the **natural** `1/N` factors on E/M/R/Q; the first
+  version of `abs_sum_gated_muPhi_le` was `N` times too loose. The sharpened
+  `abs_sum_gated_muPhi_le_sharp` fixes this.
+- **The `R_i` term needs the row-l1 bound of `Delta L`, not the operator norm.**
+  `Delta L = E_D - E_A`; its row l1 mass is `O((1+gamma_t)pN)`, so
+  `|(Delta L phi)_i| = O((1+gamma_t)pN)`, and after `1/d = O(1/(pN^2))` the per-step
+  contribution is `O((1+gamma_t)/(N eta))`. The operator/`l2` route
+  `||Delta L|| * ||phi||_2` loses a factor `sqrt(N)` (or `N` if `||phi||_2 <= 2N`), which
+  makes `Delta_d` too large for the Gronwall.
+- **The six-event infrastructure is the intended B.2 wiring.** `EpochSixEvent.lean`
+  already provides `epochConcGoodMassBound_of_six` with a sixth `bZ` gated edge-bias
+  event, and `EpochGatedBound.lean` defines `GatedDriftEvent`/`GatedEpochDriftMassBound`.
+  So contrary to the advice in the answer, the repo's design **does** add a sixth event
+  for the B.2 replacement; `mass_epochDrift_le_deltaP` supplies its mass bound. The
+  five-event teleology's `M` event is coordinatewise, while the L7 assembly needs the
+  rank-two matrix event; the six-event `bZ` route avoids changing `evMuPhi`.
+- **Schedule caveat for `Delta_d`:** with `Delta_d = O(L/N)` (the crude deterministic
+  `Y_v`/`E_A` sums plus the sharp `mu phi` term), the degree Gronwall accumulation is
+  `K Delta_d/(pN)`. At `L = N^{3/2}`, `K = N^{1/2}`, this is `O(1/p)` per unit `N`, so the
+  degree error may need the sharper rowZ telescoping from the answer, or a different
+  `L`, before the final numerical smallness can be closed. This is the remaining
+  bookkeeping risk.
+
 ## Independent check notes
 
 - The complete-graph computation confirms the current `StoppedEpochDriftControl`
