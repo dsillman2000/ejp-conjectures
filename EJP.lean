@@ -46,6 +46,7 @@ import EJP.P25_EJP1465.EpochDriftSharp
 import EJP.P25_EJP1465.EpochDriftSum
 import EJP.P25_EJP1465.EpochDriftEgoodSum
 import EJP.P25_EJP1465.EpochDriftBoundary
+import EJP.P25_EJP1465.EpochDriftAssembly
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral

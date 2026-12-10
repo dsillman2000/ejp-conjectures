@@ -42,6 +42,7 @@ import EJP.P25_EJP1465.EpochDriftSharp
 import EJP.P25_EJP1465.EpochDriftSum
 import EJP.P25_EJP1465.EpochDriftEgoodSum
 import EJP.P25_EJP1465.EpochDriftBoundary
+import EJP.P25_EJP1465.EpochDriftAssembly
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1545,6 +1546,28 @@ The endpoint boundary terms in the two drift equations are `O(N)` and `O(1)`:
 
 :::theorem "ovmodel_abs_muPhi_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_muPhi_sub_le")
 *Proved.* `|μ_tφ_t(i) − μ_sφ_s(i)| ≤ 4`.
+:::
+
+The deterministic assembly of L7 is complete: substituting the `φφᵀ` and `μ φ` drift
+equations into the gated drift decomposition turns the epoch drift into the endpoint
+terms, the two martingales, the `deltaL` and quadratic-variation errors, and the
+`E_good` sum. Every term except the martingales is bounded deterministically by
+`d ≥ p N² η(1−η)/4`; the martingales are supplied by L6.
+
+:::theorem "ovmodel_norm_rankTwo_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_rankTwo_le")
+*Proved.* If `|v i| ≤ b` for all `i`, then `‖1 vᵀ + v 1ᵀ‖ ≤ 2 N b`.
+:::
+
+:::theorem "ovmodel_sum_phiMartingale_eq_stopped" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_phiMartingale_eq_stopped") (uses := "ovmodel_mass_phiMartingale_tail_le")
+*Proved.* On a supported stopped path, the ungated centered `φφᵀ` increments are the stopped `phiMartingale` increments.
+:::
+
+:::theorem "ovmodel_sum_incMuPhiVec_eq_stopped" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_incMuPhiVec_eq_stopped") (uses := "ovmodel_mass_muPhiMartingale_tail_le")
+*Proved.* On a supported stopped path, the `μ φ` martingale vector is the stopped sum of `incMuPhiVec`.
+:::
+
+:::theorem "ovmodel_norm_sum_epochDrift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_epochDrift_le") (uses := "ovmodel_sum_epochDrift_eq_decomp, ovmodel_sum_phiMatrix_drift_eq, ovmodel_sum_muPhi_drift_eq, ovmodel_norm_sum_driftEgood_le")
+*Proved (deterministic epoch drift bound).* On a supported stopped path, given the two scaled martingale sums bounded by `t_φ` and `t_μ`, the gated epoch drift is at most `12(1−q)/q + t_φ + 2t_μ + O((γ+γ_t+1/N)L/(Nη(1−η)))` with explicit constants.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
