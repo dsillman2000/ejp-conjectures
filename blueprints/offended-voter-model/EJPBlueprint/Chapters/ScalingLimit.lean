@@ -1589,4 +1589,13 @@ and the matrix jump is `O(√N)`. This yields a Freedman tail at the same scale 
 *Proved (matrix Freedman tail, `μ φ`).* The scaled rank-two `μ φ` martingale satisfies the sub-exponential Freedman tail with `d = N`, `V = L R²` and `R = ((1−q)/(qN))·2√N·64(1+4q/(εη(1−η)))`.
 :::
 
+The two Freedman tails are now combined with the deterministic assembly: on paths whose
+scaled `φφᵀ` and rank-two `μ φ` martingale sums stay below `t_φ` and `t_μ`, the gated epoch
+drift is at most `E`. Taking the union bound over the two tail events gives the
+probabilistic epoch drift bound.
+
+:::theorem "ovmodel_mass_sum_epochDrift_gt_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_sum_epochDrift_gt_le") (uses := "ovmodel_norm_sum_epochDrift_le, ovmodel_mass_phiMartingale_tail_le, ovmodel_mass_muPhiMatrix_tail_le")
+*Proved (probabilistic epoch drift bound).* The mass of paths whose gated epoch drift exceeds `E` is at most the sum of the `φφᵀ` and `μ φ` Freedman tails, where `E` is the deterministic assembly bound with thresholds `t_φ`, `t_μ`.
+:::
+
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
