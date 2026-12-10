@@ -54,6 +54,8 @@ import EJP.P25_EJP1465.EpochScaledJumps
 import EJP.P25_EJP1465.EpochScaledVarianceQ
 import EJP.P25_EJP1465.EpochMuPhiCoord
 import EJP.P25_EJP1465.EpochDegreeDecomp
+import EJP.P25_EJP1465.EpochDegreeMuPhi
+import EJP.P25_EJP1465.EpochDegreeRowZ
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral

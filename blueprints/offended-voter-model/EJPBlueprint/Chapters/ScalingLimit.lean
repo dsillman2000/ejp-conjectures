@@ -50,6 +50,8 @@ import EJP.P25_EJP1465.EpochScaledJumps
 import EJP.P25_EJP1465.EpochScaledVarianceQ
 import EJP.P25_EJP1465.EpochMuPhiCoord
 import EJP.P25_EJP1465.EpochDegreeDecomp
+import EJP.P25_EJP1465.EpochDegreeMuPhi
+import EJP.P25_EJP1465.EpochDegreeRowZ
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1697,6 +1699,32 @@ factor `√N`).
 
 :::theorem "ovmodel_abs_EA_phi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_EA_phi_le") (uses := "ovmodel_abs_mulVec_adjPerturb_le")
 *Proved.* The deterministic `E_A φ` row term is `O(pN)`.
+:::
+
+The three summands of the row-sum decomposition are now bounded. The `μφ` term is exactly
+`−N` times the left-hand side of the μφ drift equation, so its bound follows from the
+endpoint, the rank-two μφ martingale, and the δL/Q residuals; the coordinate bound
+`|w_i| ≤ ‖rankTwo w‖/√N` uses `w ⟂ 1`. The `Y_v` and global `E_A` terms are bounded
+directly by the row-wise ℓ1–ℓ∞ estimates.
+
+:::theorem "ovmodel_incMuPhiVec_dot_ones" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.incMuPhiVec_dot_ones")
+*Proved.* The mean-phi increment vector sums to zero, i.e. it is orthogonal to `1`.
+:::
+
+:::theorem "ovmodel_abs_coord_le_rankTwo_div_sqrt" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_coord_le_rankTwo_div_sqrt")
+*Proved.* If `w ⬝ 1 = 0`, then `|w i| ≤ ‖rankTwo w‖/√N`.
+:::
+
+:::theorem "ovmodel_abs_sum_gated_muPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_sum_gated_muPhi_le") (uses := "ovmodel_sum_muPhi_drift_eq, ovmodel_abs_muPhi_sub_le, ovmodel_abs_coord_le_rankTwo_div_sqrt")
+*Proved (gated μφ term).* The μφ contribution to the degree drift is at most `4(1−q)/q + t_μ√N + O((1−q)L/(Nη) + (1−q)(1+γ_t)L/(εηN²))`.
+:::
+
+:::theorem "ovmodel_abs_sum_gated_Y_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_sum_gated_Y_le") (uses := "ovmodel_abs_Y_le")
+*Proved.* The `Y_v` sum is `O((1−q)(2+γ_t)L/(Nη(1−η)))`.
+:::
+
+:::theorem "ovmodel_abs_sum_gated_globalEA_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_sum_gated_globalEA_le") (uses := "ovmodel_abs_EA_phi_le, ovmodel_abs_mulVec_adjPerturb_le")
+*Proved.* The global `E_A` residual sum is `O((1−q)(2+γ_t)L/(Nη(1−η)))`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
