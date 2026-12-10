@@ -109,8 +109,10 @@ axioms:
   `EpochDriftAssembly`, `EpochDriftMass`, `EpochDriftFinal`).
 
 Deviations from the constants stated below: the Loewner comparison is used in its correct
-`ℓ²` form (the sup-norm form is false), and the `φφᵀ` variance carries a `1/q` relative to
-the display. The `μ φ` martingale is handled as a rank-two `N×N` matrix (not
+`ℓ²` form (the sup-norm form is false). The sharpened `V_φφ`
+(`norm_sum_scaled_phiMartingale_sq_le_q`) is `O((1−q)²L/(qN))` up to
+`(1+γ_t)²/(η(1−η))²`; the L7 assembly uses the cruder `16384N` budget, which only
+weakens constants. The `μ φ` martingale is handled as a rank-two `N×N` matrix (not
 coordinatewise), which removes the `√N` loss in the final drift bound.
 
 ## Ranked formalization plan

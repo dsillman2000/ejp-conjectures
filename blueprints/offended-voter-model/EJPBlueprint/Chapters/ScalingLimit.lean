@@ -47,6 +47,7 @@ import EJP.P25_EJP1465.EpochMuPhiMatrix
 import EJP.P25_EJP1465.EpochDriftMass
 import EJP.P25_EJP1465.EpochDriftFinal
 import EJP.P25_EJP1465.EpochScaledJumps
+import EJP.P25_EJP1465.EpochScaledVarianceQ
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1621,6 +1622,27 @@ gives `O((1−q)/(qN))`.
 
 :::theorem "ovmodel_norm_scaled_incMuPhi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_scaled_incMuPhi_le") (uses := "ovmodel_norm_incMuPhi_le_uniform")
 *Proved (scaled `μ φ` jump).* Off the stopping region, one supported step changes `((1−q)/(qN)) μ φ_i` by at most `((1−q)/(qN))·14/(εη(1−η)) = O((1−q)/(qN))`.
+:::
+
+The extra `1/q` in the crude `V_φφ` is removed: a deletion leaves the spin product
+unchanged, so only the opinion-adoption outcomes (total mass `q`) contribute to the
+variance of the centered increment. This gives the paper's
+`V_φφ = O((1−q)²L/(qN))` up to the `(1+γ_t)²/(η(1−η))²` constants.
+
+:::theorem "ovmodel_massOf_adoptionSet_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_adoptionSet_le")
+*Proved.* The total mass of opinion-adoption outcomes of one voter step is at most `q`.
+:::
+
+:::theorem "ovmodel_phiMatrix_eq_of_not_mem_adoptionSet" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.phiMatrix_eq_of_not_mem_adoptionSet")
+*Proved.* Off the adoption outcomes the spin product is unchanged, so the `φφᵀ` increment vanishes.
+:::
+
+:::theorem "ovmodel_norm_expectMatrix_phiMartingale_sq_le_q" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_expectMatrix_phiMartingale_sq_le_q") (uses := "ovmodel_massOf_adoptionSet_le, ovmodel_phiMatrix_eq_of_not_mem_adoptionSet, ovmodel_norm_phiMatrix_diff_le")
+*Proved (sharpened conditional second moment).* `‖E[M² | s]‖ ≤ q·65536 N (1+γ_t)²/(η(1−η))²`, gaining the adoption-probability factor `q`.
+:::
+
+:::theorem "ovmodel_norm_sum_scaled_phiMartingale_sq_le_q" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_phiMartingale_sq_le_q") (uses := "ovmodel_norm_expectMatrix_phiMartingale_sq_le_q")
+*Proved (sharpened `V_φφ`).* The path-level scaled variance is `O((1−q)²L/(qN))`, removing the extra `1/q`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
