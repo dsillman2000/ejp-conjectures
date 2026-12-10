@@ -1,0 +1,18 @@
+EJP.lean
+  h_4cc74772b10fd4 36
+EJP/P25_EJP1465/EpochMuPhiGenerator.lean
+  h_4cc74772b10fd4 1-138
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  h_4cc74772b10fd4 32,1390-1401
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dafa339b1e268e16f6236dda672899fdda47bb22",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
