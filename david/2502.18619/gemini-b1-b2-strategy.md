@@ -107,6 +107,10 @@ axioms:
   `mass_sum_epochDrift_gt_le`, and the final explicit bound in
   `O((γ+γ_t)Δp/p + √(Δp log N/(p²N)))` form (`EpochDriftSharp`, `EpochDriftSum`,
   `EpochDriftAssembly`, `EpochDriftMass`, `EpochDriftFinal`).
+- **L8** `discRowSum_decomp`, `abs_mulVec_adjPerturb_le`, `abs_sum_gated_muPhi_le`,
+  `abs_sum_gated_Y_le`, `abs_sum_gated_globalEA_le`, and the assembled
+  `stoppedEpochDriftControl_sharp` (`EpochDegreeDecomp`, `EpochDegreeMuPhi`,
+  `EpochDegreeRowZ`, `EpochDegreeSharp`).
 
 Deviations from the constants stated below: the Loewner comparison is used in its correct
 `ℓ²` form (the sup-norm form is false). The sharpened `V_φφ`
