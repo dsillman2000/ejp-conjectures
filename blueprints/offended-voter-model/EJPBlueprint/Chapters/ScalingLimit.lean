@@ -43,6 +43,7 @@ import EJP.P25_EJP1465.EpochDriftSum
 import EJP.P25_EJP1465.EpochDriftEgoodSum
 import EJP.P25_EJP1465.EpochDriftBoundary
 import EJP.P25_EJP1465.EpochDriftAssembly
+import EJP.P25_EJP1465.EpochMuPhiMatrix
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1568,6 +1569,24 @@ terms, the two martingales, the `deltaL` and quadratic-variation errors, and the
 
 :::theorem "ovmodel_norm_sum_epochDrift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_epochDrift_le") (uses := "ovmodel_sum_epochDrift_eq_decomp, ovmodel_sum_phiMatrix_drift_eq, ovmodel_sum_muPhi_drift_eq, ovmodel_norm_sum_driftEgood_le")
 *Proved (deterministic epoch drift bound).* On a supported stopped path, given the two scaled martingale sums bounded by `t_φ` and `t_μ`, the gated epoch drift is at most `12(1−q)/q + t_φ + 2t_μ + O((γ+γ_t+1/N)L/(Nη(1−η)))` with explicit constants.
+:::
+
+The `μ φ` martingale is handled in its natural matrix form: the rank-two matrix
+`1 vᵀ + v 1ᵀ` built from the whole increment vector `v = (incMuPhi_i)`. Because a single
+voter step changes the spin vector in at most two coordinates, the vector jump is `O(1)`
+and the matrix jump is `O(√N)`. This yields a Freedman tail at the same scale as the
+`φφᵀ` one, avoiding the `√N` loss of a coordinatewise assembly.
+
+:::theorem "ovmodel_sum_spinVec_sub_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_spinVec_sub_sq_le")
+*Proved.* Along a supported voter step, `∑ i (σ_t(i) − σ_s(i))² ≤ 8`: at most two coordinates change, each by at most `2`.
+:::
+
+:::theorem "ovmodel_norm_incMuPhiVec_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_incMuPhiVec_le") (uses := "ovmodel_sum_spinVec_sub_sq_le, ovmodel_norm_incMuPhi_le_uniform")
+*Proved (sharp joint jump).* Off the stopping region, the whole `μ φ` increment vector has `ℓ²` norm at most `64(1 + 4q/(εη(1−η)))`.
+:::
+
+:::theorem "ovmodel_mass_muPhiMatrix_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_muPhiMatrix_tail_le") (uses := "ovmodel_mass_freedman_stopped_tail_le_var, ovmodel_norm_incMuPhiVec_le")
+*Proved (matrix Freedman tail, `μ φ`).* The scaled rank-two `μ φ` martingale satisfies the sub-exponential Freedman tail with `d = N`, `V = L R²` and `R = ((1−q)/(qN))·2√N·64(1+4q/(εη(1−η)))`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
