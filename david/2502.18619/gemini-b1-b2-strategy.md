@@ -111,9 +111,10 @@ axioms:
 Deviations from the constants stated below: the Loewner comparison is used in its correct
 `ℓ²` form (the sup-norm form is false). The sharpened `V_φφ`
 (`norm_sum_scaled_phiMartingale_sq_le_q`) is `O((1−q)²L/(qN))` up to
-`(1+γ_t)²/(η(1−η))²`; the L7 assembly uses the cruder `16384N` budget, which only
-weakens constants. The `μ φ` martingale is handled as a rank-two `N×N` matrix (not
-coordinatewise), which removes the `√N` loss in the final drift bound.
+`(1+γ_t)²/(η(1−η))²`, and the coordinatewise `V_μφ`
+(`norm_sum_scaled_incMuPhi_sq_le_cubic`) is `O((1−q)²L/(qN³))`; the L7 assembly uses
+the cruder budgets, which only weaken constants. The `μ φ` martingale is also handled
+as a rank-two `N×N` matrix, which removes the `√N` loss in the final drift bound.
 
 ## Ranked formalization plan
 

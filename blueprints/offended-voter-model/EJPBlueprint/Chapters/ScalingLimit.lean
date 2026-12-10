@@ -48,6 +48,7 @@ import EJP.P25_EJP1465.EpochDriftMass
 import EJP.P25_EJP1465.EpochDriftFinal
 import EJP.P25_EJP1465.EpochScaledJumps
 import EJP.P25_EJP1465.EpochScaledVarianceQ
+import EJP.P25_EJP1465.EpochMuPhiCoord
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1643,6 +1644,32 @@ variance of the centered increment. This gives the paper's
 
 :::theorem "ovmodel_norm_sum_scaled_phiMartingale_sq_le_q" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_phiMartingale_sq_le_q") (uses := "ovmodel_norm_expectMatrix_phiMartingale_sq_le_q")
 *Proved (sharpened `V_φφ`).* The path-level scaled variance is `O((1−q)²L/(qN))`, removing the extra `1/q`.
+:::
+
+The coordinatewise `V_μφ` now has the paper's `1/N³` scaling. The point is that a fixed
+vertex `i` is the flipped endpoint of the chosen discordant edge with probability
+`discDeg(i)/|D| = O(1/N)`, so the `O(1)` worst-case increment only occurs with mass
+`O(q/N)`; the deletion outcomes have zero increment and the flips at other vertices are
+`O(1/N)`.
+
+:::theorem "ovmodel_massOf_spinChangedSet_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_spinChangedSet_le") (uses := "ovmodel_massOf_adoptionSet_le")
+*Proved.* The total mass of outcomes whose spin vector changes is at most `q`.
+:::
+
+:::theorem "ovmodel_massOf_spinChangedAt_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_spinChangedAt_le") (uses := "ovmodel_massOf_adoptionSet_le")
+*Proved (local flip probability).* A fixed vertex flips with probability at most `4q/(εNη(1−η))`.
+:::
+
+:::theorem "ovmodel_norm_expectMatrix_incMuPhi_sq_le_coord" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_expectMatrix_incMuPhi_sq_le_coord") (uses := "ovmodel_massOf_spinChangedAt_le, ovmodel_massOf_spinChangedSet_le")
+*Proved (per-coordinate second moment).* `E[incMuPhi_i² | s] ≤ (q/N)·4096/(εη(1−η))² = O(q/N)`.
+:::
+
+:::theorem "ovmodel_norm_sum_scaled_incMuPhi_sq_le_coord" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_incMuPhi_sq_le_coord") (uses := "ovmodel_norm_expectMatrix_incMuPhi_sq_le_coord")
+*Proved (path-level coordinatewise `V_μφ`).* The cumulative scaled second moment is `L((1−q)/(qN))²·O(q/N)`.
+:::
+
+:::theorem "ovmodel_norm_sum_scaled_incMuPhi_sq_le_cubic" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_incMuPhi_sq_le_cubic") (uses := "ovmodel_norm_sum_scaled_incMuPhi_sq_le_coord")
+*Proved (`V_μφ = O((1−q)²L/(qN³))`).* `V_μφ ≤ C (1−q)² L/(qN³)` coordinatewise, matching the paper.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
