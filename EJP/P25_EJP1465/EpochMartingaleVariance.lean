@@ -14,7 +14,7 @@ namespace EJP.P25_EJP1465
 # Conditional second moment of the `φφᵀ` martingale
 -/
 
-private lemma norm_expectMatrix_le_of_bound {α : Type*} [Fintype α] {d : ℕ}
+lemma norm_expectMatrix_le_of_bound {α : Type*} [Fintype α] {d : ℕ}
     (μ : PMF α) (f : α → Matrix (Fin d) (Fin d) ℝ) (R : ℝ)
     (hbound : ∀ t, t ∈ μ.support → ‖f t‖ ≤ R) :
     ‖EJP.Lib.Probability.expectMatrix μ f‖ ≤ R := by
