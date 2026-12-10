@@ -30,6 +30,7 @@ import EJP.P25_EJP1465.EpochDiscordantDecomp
 import EJP.P25_EJP1465.EpochLaplacian
 import EJP.P25_EJP1465.EpochGenerator
 import EJP.P25_EJP1465.EpochMuPhiGenerator
+import EJP.P25_EJP1465.EpochTelescoping
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1397,6 +1398,19 @@ completes the pair of generator identities needed for the time-averaged cancella
 
 :::theorem "ovmodel_abs_muPhi_drift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_muPhi_drift_le") (uses := "ovmodel_expect_stepPMF_muPhi_contraction")
 *Proved.* The `μ φ` quadratic-variation drift is at most `2q(1+γ_t)/d + 4q/N²` per coordinate.
+:::
+
+The `φφᵀ` drift is now decomposed exactly: the gated contraction drift equals the
+endpoint difference, the martingale sum, the `deltaL` error and the quadratic-variation
+drift, rescaled by `(1−q)/(2qN)`. This is the time-averaged replacement for the edge-bias
+lemma.
+
+:::theorem "ovmodel_sum_drift_add_martingale_eq_boundary" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_drift_add_martingale_eq_boundary")
+*Proved (drift–martingale telescope).* For any matrix-valued observable, the sum of conditional drifts plus the sum of martingale increments equals the endpoint difference.
+:::
+
+:::theorem "ovmodel_sum_phiMatrix_drift_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_phiMatrix_drift_eq") (uses := "ovmodel_sum_drift_add_martingale_eq_boundary, ovmodel_expect_stepPMF_phiMatrix_contraction")
+*Proved (drift equation).* The gated `φφᵀ` contraction drift equals `(1−q)/(2qN)` times the endpoint, martingale, `deltaL` and quadratic-variation terms.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
