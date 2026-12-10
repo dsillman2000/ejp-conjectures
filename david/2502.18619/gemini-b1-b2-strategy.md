@@ -115,8 +115,12 @@ axioms:
   `discCard_eq_four`, `lambdaRate_eq_four`, `Wcoord_duhamel`,
   `abs_Wcoord_sub_le`, `mass_duhamel_tail_le`, `abs_lambdaRate_sub_le`,
   `abs_Wcoord_le_duhamel`, `abs_sum_gated_muPhi_sharp2`, and
-  `stoppedEpochDriftControl_sharp2` (`EpochDegreeDuhamel`, `EpochDegreeDuhamelExp`,
-  `EpochDegreeDuhamelTail`, `EpochDegreeDuhamelBound`, `EpochDegreeSharp2`). The
+  `stoppedEpochDriftControl_sharp2`, `abs_sum_gated_globalEA_le_sharp`, and
+  `stoppedEpochDriftControl_sharp3` (`EpochDegreeDuhamel`, `EpochDegreeDuhamelExp`,
+  `EpochDegreeDuhamelTail`, `EpochDegreeDuhamelBound`, `EpochDegreeSharp2`,
+  `EpochDegreeSharp3`). The final `Δd` is Gronwall-closing: the `O(L/N)` part is
+  homogeneous in `γ, γ_t`, `t_μ√N` is replaced by `(1−q)/q·t_{μ,coord}`, and the
+  inhomogeneous terms are `O(L/N²)`, `O(L/(pN²ηq))`, and `O(L t_W/(pN²η))`. The
   remaining bookkeeping is the mass of the μ-stability/coordinate-μφ/Duhamel events,
   then the three-event wiring, the operator Gronwall bridge, the schedule, and
   `NearBoundaryExitProp`.
