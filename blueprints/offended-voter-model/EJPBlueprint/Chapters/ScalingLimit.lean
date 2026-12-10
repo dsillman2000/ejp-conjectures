@@ -35,6 +35,7 @@ import EJP.P25_EJP1465.EpochMuPhiTelescoping
 import EJP.P25_EJP1465.EpochLoewner
 import EJP.P25_EJP1465.EpochMartingaleVariance
 import EJP.P25_EJP1465.EpochMuPhiVariance
+import EJP.P25_EJP1465.EpochScaledVariance
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1466,6 +1467,18 @@ conditional second moment `O((εη)⁻²)` and scaled `V_μφ = O(L/(N²(εη)²
 
 :::theorem "ovmodel_norm_sum_scaled_incMuPhi_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_incMuPhi_sq_le") (uses := "ovmodel_norm_expectMatrix_incMuPhi_sq_le")
 *Proved (path-level scaled `V_μφ`).* With the drift-equation scaling, the cumulative second moment is at most `L(1−q)²/(qN)²·(14/(εη(1−η)))²`.
+:::
+
+The scaled `φφᵀ` martingale now has its path-level variance bound:
+`V_φφ ≤ L c² (16384 N) = O((1−q)²L/(q²N))` with `c = (1−q)/(2qN)`. Together with the
+`μφ` analogue, both inputs to the Freedman interface are in place.
+
+:::theorem "ovmodel_expectMatrix_const_smul" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expectMatrix_const_smul")
+*Proved.* The entrywise expectation commutes with a constant scalar.
+:::
+
+:::theorem "ovmodel_norm_sum_scaled_phiMartingale_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_phiMartingale_sq_le") (uses := "ovmodel_norm_expectMatrix_phiMartingale_sq_le, ovmodel_expectMatrix_const_smul")
+*Proved (path-level scaled `V_φφ`).* The cumulative conditional second moment of the scaled `φφᵀ` martingale is at most `L c² (16384 N)`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
