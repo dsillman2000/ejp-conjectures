@@ -52,6 +52,7 @@ import EJP.P25_EJP1465.EpochMuPhiCoord
 import EJP.P25_EJP1465.EpochDegreeDecomp
 import EJP.P25_EJP1465.EpochDegreeMuPhi
 import EJP.P25_EJP1465.EpochDegreeRowZ
+import EJP.P25_EJP1465.EpochDegreeSharp
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1725,6 +1726,27 @@ directly by the row-wise ℓ1–ℓ∞ estimates.
 
 :::theorem "ovmodel_abs_sum_gated_globalEA_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_sum_gated_globalEA_le") (uses := "ovmodel_abs_EA_phi_le, ovmodel_abs_mulVec_adjPerturb_le")
 *Proved.* The global `E_A` residual sum is `O((1−q)(2+γ_t)L/(Nη(1−η)))`.
+:::
+
+L8 is now assembled. The centered Laplacian is `ΔL = E_D − E_A`, so its row-ℓ1 mass is
+`O((1+γ_t)pN)` and the `μ φ` `R_i` term gains the required `1/N`; with the sharpened
+`μφ` sum, the `Y_v` and global `E_A` sums, and the L7 adjacency assembly, both components
+of `StoppedEpochDriftControl` are bounded with explicit `ΔA`, `Δd`.
+
+:::theorem "ovmodel_deltaL_eq_diagonal_sub_adjPerturb" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.deltaL_eq_diagonal_sub_adjPerturb")
+*Proved.* `ΔL = E_D − E_A`.
+:::
+
+:::theorem "ovmodel_abs_deltaL_mulVec_statePhiVec_coord_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_deltaL_mulVec_statePhiVec_coord_le") (uses := "ovmodel_abs_mulVec_adjPerturb_le, ovmodel_GoodGraph")
+*Proved (coordinate `ΔL φ` bound).* `|(ΔL φ)_i| ≤ 4(1+γ_t)pN`, giving the sharp `1/N` scaling after division by `d`.
+:::
+
+:::theorem "ovmodel_abs_sum_gated_muPhi_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_sum_gated_muPhi_le_sharp") (uses := "ovmodel_abs_sum_gated_muPhi_le, ovmodel_abs_deltaL_mulVec_statePhiVec_coord_le")
+*Proved (sharp gated μφ bound).* The μφ term is at most `4(1−q)/(qN) + t_μ/√N + O((1−q)(1+γ_t)L/(εN²η))`.
+:::
+
+:::theorem "ovmodel_stoppedEpochDriftControl_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_sharp") (uses := "ovmodel_norm_sum_epochDrift_le, ovmodel_abs_sum_gated_muPhi_le_sharp, ovmodel_abs_sum_gated_Y_le, ovmodel_abs_sum_gated_globalEA_le, ovmodel_discRowSum_decomp")
+*Proved (L7 + L8 gated drift control).* On a supported path, given the scaled `φφᵀ` and rank-two `μ φ` martingale bounds, both the adjacency and degree components of `StoppedEpochDriftControl` hold with explicit `ΔA`, `Δd`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
