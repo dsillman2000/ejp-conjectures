@@ -54,6 +54,7 @@ import EJP.P25_EJP1465.EpochDegreeMuPhi
 import EJP.P25_EJP1465.EpochDegreeRowZ
 import EJP.P25_EJP1465.EpochDegreeSharp
 import EJP.P25_EJP1465.EpochDegreeDuhamel
+import EJP.P25_EJP1465.EpochDegreeDuhamelExp
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1766,6 +1767,28 @@ Duhamel decay that removes the inhomogeneous `O(L/N)` terms.
 
 :::theorem "ovmodel_abs_Rcoord_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_Rcoord_le") (uses := "ovmodel_abs_mulVec_adjPerturb_le, ovmodel_abs_statePhiVec_le")
 *Proved (homogeneous residual).* `|R_v| ≤ λ_s[(2γ_t(2+γ_t) + γ√(2+γ_t)/√ε)p_sN + 16(1+γ_t)/q]`.
+:::
+
+The exact `d` and `λ` formulas and the Duhamel expansion are now in place:
+`d = (pN²(1−μ²) − σᵀE_Aσ)/4`, `λ = 2q/(N(1−μ² − σᵀE_Aσ/(pN²)))`, and
+`W_v(n) = r^n W_v(0) + Σ r^{n−1−k}((λ_0−λ_k)W_v(k)+R_v(k)) + Σ r^{n−1−k}ξ_v(k+1)`.
+The remaining Step-2 ingredients are the `μ`-stability Freedman event, the Duhamel
+martingale variance, and the final `Δd` assembly.
+
+:::theorem "ovmodel_sum_adjPerturb_eq_zero" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_adjPerturb_eq_zero")
+*Proved.* The perturbation `E_A` has total mass zero.
+:::
+
+:::theorem "ovmodel_discCard_eq_four" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discCard_eq_four") (uses := "ovmodel_sum_discAdjMatrix_eq, ovmodel_sum_adjPerturb_eq_zero")
+*Proved.* `d = (pN²(1−μ²) − σᵀE_Aσ)/4`.
+:::
+
+:::theorem "ovmodel_lambdaRate_eq_four" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.lambdaRate_eq_four") (uses := "ovmodel_discCard_eq_four")
+*Proved.* `λ = 2q/(N(1−μ² − σᵀE_Aσ/(pN²)))`.
+:::
+
+:::theorem "ovmodel_Wcoord_duhamel" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.Wcoord_duhamel") (uses := "ovmodel_expect_Wcoord_step, ovmodel_lambdaRate_eq_four")
+*Proved (Duhamel expansion).* `W_v(n) = r^n W_v(0) + Σ r^{n−1−k}((λ_0−λ_k)W_v(k)+R_v(k)) + Σ r^{n−1−k}ξ_v(k+1)`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
