@@ -111,10 +111,15 @@ axioms:
   `abs_sum_gated_Y_le`, `abs_sum_gated_globalEA_le`, and the assembled
   `stoppedEpochDriftControl_sharp` (`EpochDegreeDecomp`, `EpochDegreeMuPhi`,
   `EpochDegreeRowZ`, `EpochDegreeSharp`).
-- **Step 2 of the Δd sharpening** `expect_Wcoord_step`, `abs_Rcoord_le`,
-  `discCard_eq_four`, `lambdaRate_eq_four`, `Wcoord_duhamel`
-  (`EpochDegreeDuhamel`, `EpochDegreeDuhamelExp`). The probabilistic Duhamel events and
-  the final sharpened `Δd` assembly remain.
+- **Step 2 of the Δd sharpening (complete)** `expect_Wcoord_step`, `abs_Rcoord_le`,
+  `discCard_eq_four`, `lambdaRate_eq_four`, `Wcoord_duhamel`,
+  `abs_Wcoord_sub_le`, `mass_duhamel_tail_le`, `abs_lambdaRate_sub_le`,
+  `abs_Wcoord_le_duhamel`, `abs_sum_gated_muPhi_sharp2`, and
+  `stoppedEpochDriftControl_sharp2` (`EpochDegreeDuhamel`, `EpochDegreeDuhamelExp`,
+  `EpochDegreeDuhamelTail`, `EpochDegreeDuhamelBound`, `EpochDegreeSharp2`). The
+  remaining bookkeeping is the mass of the μ-stability/coordinate-μφ/Duhamel events,
+  then the three-event wiring, the operator Gronwall bridge, the schedule, and
+  `NearBoundaryExitProp`.
 
 Deviations from the constants stated below: the Loewner comparison is used in its correct
 `ℓ²` form (the sup-norm form is false). The sharpened `V_φφ`
