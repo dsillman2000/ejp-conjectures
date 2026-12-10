@@ -38,6 +38,7 @@ import EJP.P25_EJP1465.EpochTelescoping
 import EJP.P25_EJP1465.EpochMuPhiTelescoping
 import EJP.P25_EJP1465.EpochLoewner
 import EJP.P25_EJP1465.EpochMartingaleVariance
+import EJP.P25_EJP1465.EpochMuPhiVariance
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
