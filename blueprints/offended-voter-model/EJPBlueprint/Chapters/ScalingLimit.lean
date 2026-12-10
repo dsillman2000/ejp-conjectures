@@ -41,6 +41,7 @@ import EJP.P25_EJP1465.EpochDriftDecomp
 import EJP.P25_EJP1465.EpochDriftSharp
 import EJP.P25_EJP1465.EpochDriftSum
 import EJP.P25_EJP1465.EpochDriftEgoodSum
+import EJP.P25_EJP1465.EpochDriftBoundary
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1534,6 +1535,16 @@ giving the `O((γ+1/N)Δp/p)` term after dividing by `pN`.
 
 :::theorem "ovmodel_norm_sum_driftEgood_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_driftEgood_le") (uses := "ovmodel_norm_driftEgood_le, ovmodel_discCard_ge_of_goodGraph_not_nearBoundary")
 *Proved (`E_good` sum).* `‖∑ ((1−q)/d) E_good‖ ≤ L · 16(1−q)(γ+1/N)/(εη(1−η)N)`.
+:::
+
+The endpoint boundary terms in the two drift equations are `O(N)` and `O(1)`:
+
+:::theorem "ovmodel_norm_phiMatrix_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_phiMatrix_sub_le") (uses := "ovmodel_norm_phiMatrix_le")
+*Proved.* `‖φ_tφ_tᵀ − φ_sφ_sᵀ‖ ≤ 8N`.
+:::
+
+:::theorem "ovmodel_abs_muPhi_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_muPhi_sub_le")
+*Proved.* `|μ_tφ_t(i) − μ_sφ_s(i)| ≤ 4`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
