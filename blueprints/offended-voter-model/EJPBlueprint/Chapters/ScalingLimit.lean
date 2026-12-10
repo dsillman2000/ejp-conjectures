@@ -58,6 +58,7 @@ import EJP.P25_EJP1465.EpochDegreeDuhamelExp
 import EJP.P25_EJP1465.EpochDegreeDuhamelTail
 import EJP.P25_EJP1465.EpochDegreeDuhamelBound
 import EJP.P25_EJP1465.EpochDegreeSharp2
+import EJP.P25_EJP1465.EpochDegreeSharp3
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1834,6 +1835,18 @@ inhomogeneous terms are `O(L/N²)` or `O(L t_W/N²)`.
 
 :::theorem "ovmodel_stoppedEpochDriftControl_sharp2" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_sharp2") (uses := "ovmodel_stoppedEpochDriftControl_sharp, ovmodel_abs_sum_gated_muPhi_sharp2, ovmodel_abs_Wcoord_le_duhamel")
 *Proved (Gronwall-closing drift control).* Both components of `StoppedEpochDriftControl` hold with the sharpened `Δd`; the `O(L/N)` part is homogeneous in `γ, γ_t`, and `t_μ√N` is replaced by `(1−q)/q·t_{μ,coord}`.
+:::
+
+The last inhomogeneous `O(L/N)` term is removed. The global `E_A` residual uses the
+operator norm `‖E_A‖ ≤ (γ+1/N)pN`, so it is homogeneous in `γ` plus `O(L/N²)`:
+`16(1−q)(γ+1/N)L/(Nη(1−η))`. The final `Δd` is then Gronwall-closing.
+
+:::theorem "ovmodel_abs_sum_gated_globalEA_le_sharp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_sum_gated_globalEA_le_sharp") (uses := "ovmodel_GoodGraph, ovmodel_discCard_ge_of_goodGraph_not_nearBoundary")
+*Proved (sharp global `E_A` residual).* `≤ 16(1−q)(γ+1/N)L/(Nη(1−η))`.
+:::
+
+:::theorem "ovmodel_stoppedEpochDriftControl_sharp3" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.stoppedEpochDriftControl_sharp3") (uses := "ovmodel_stoppedEpochDriftControl_sharp2, ovmodel_abs_sum_gated_globalEA_le_sharp")
+*Proved (final Gronwall-closing drift control).* Both components of `StoppedEpochDriftControl` hold with the sharpened `Δd`, whose `O(L/N)` part is homogeneous in `γ, γ_t` and whose `t_μ√N` is replaced by `(1−q)/q·t_{μ,coord}`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
