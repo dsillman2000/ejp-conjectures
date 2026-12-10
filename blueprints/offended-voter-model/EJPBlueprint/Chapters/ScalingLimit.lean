@@ -29,6 +29,7 @@ import EJP.P25_EJP1465.EpochSixEvent
 import EJP.P25_EJP1465.EpochDiscordantDecomp
 import EJP.P25_EJP1465.EpochLaplacian
 import EJP.P25_EJP1465.EpochGenerator
+import EJP.P25_EJP1465.EpochMuPhiGenerator
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1384,6 +1385,18 @@ cancellation that replaces the fast-mixing lemma.
 
 :::theorem "ovmodel_norm_piPerp_diagonal_discDeg_piPerp_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_piPerp_diagonal_discDeg_piPerp_le") (uses := "ovmodel_norm_piPerp_le, ovmodel_GoodGraph")
 *Proved.* `‖Π⊥ diag(d_D) Π⊥‖ ≤ 4(1+γ_t) pN`.
+:::
+
+The `μ φ` increment has the same generator structure: contraction at rate `q p N/(2d)`,
+a `deltaL` error, and a quadratic-variation drift of size `O(1/N²)` per coordinate. This
+completes the pair of generator identities needed for the time-averaged cancellation.
+
+:::theorem "ovmodel_expect_stepPMF_muPhi_contraction" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_muPhi_contraction") (uses := "ovmodel_expect_stepPMF_muPhi, ovmodel_graphLaplacian_mulVec_statePhiVec")
+*Proved (generator identity).* The conditional drift of `μ φ_i` is `−(q p N/(2d)) μ φ_i` plus the `deltaL` error and the quadratic-variation drift.
+:::
+
+:::theorem "ovmodel_abs_muPhi_drift_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_muPhi_drift_le") (uses := "ovmodel_expect_stepPMF_muPhi_contraction")
+*Proved.* The `μ φ` quadratic-variation drift is at most `2q(1+γ_t)/d + 4q/N²` per coordinate.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].

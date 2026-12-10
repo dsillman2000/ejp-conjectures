@@ -33,6 +33,7 @@ import EJP.P25_EJP1465.EpochSixEvent
 import EJP.P25_EJP1465.EpochDiscordantDecomp
 import EJP.P25_EJP1465.EpochLaplacian
 import EJP.P25_EJP1465.EpochGenerator
+import EJP.P25_EJP1465.EpochMuPhiGenerator
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
