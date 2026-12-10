@@ -49,6 +49,7 @@ import EJP.P25_EJP1465.EpochDriftFinal
 import EJP.P25_EJP1465.EpochScaledJumps
 import EJP.P25_EJP1465.EpochScaledVarianceQ
 import EJP.P25_EJP1465.EpochMuPhiCoord
+import EJP.P25_EJP1465.EpochDegreeDecomp
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1670,6 +1671,32 @@ vertex `i` is the flipped endpoint of the chosen discordant edge with probabilit
 
 :::theorem "ovmodel_norm_sum_scaled_incMuPhi_sq_le_cubic" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_sum_scaled_incMuPhi_sq_le_cubic") (uses := "ovmodel_norm_sum_scaled_incMuPhi_sq_le_coord")
 *Proved (`V_μφ = O((1−q)²L/(qN³))`).* `V_μφ ≤ C (1−q)² L/(qN³)` coordinatewise, matching the paper.
+:::
+
+L8 starts from the exact row-sum decomposition of the discordant degree. Writing
+`A = p(J−I) + E_A` and `σ = μ1 + φ`, the centered row sum is the `μφ` drift plus the
+`E_A` row term and a global `E_A` residual; the `φφᵀ` drift equation is not needed because
+`⟨φ,1⟩ = 0`. The row-wise ℓ1–ℓ∞ bound keeps the `pN` scaling (the ℓ2 route would lose a
+factor `√N`).
+
+:::theorem "ovmodel_sum_discAdjMatrix_eq" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.sum_discAdjMatrix_eq")
+*Proved.* The total discordant-adjacency mass is twice the number of discordant edges.
+:::
+
+:::theorem "ovmodel_discRowSum_decomp" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discRowSum_decomp") (uses := "ovmodel_discAdjMatrix_eq_half_sub_conj, ovmodel_sum_discAdjMatrix_eq")
+*Proved (row-sum decomposition).* `discRowSum_v − (d/C)(N−1) = −½pN(μφ)_v + ½(E_A1)_v − ½σ_v(E_Aσ)_v − (1/2N)(1ᵀE_A1 − σᵀE_Aσ)`.
+:::
+
+:::theorem "ovmodel_abs_mulVec_adjPerturb_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_mulVec_adjPerturb_le") (uses := "ovmodel_GoodGraph")
+*Proved (row-wise ℓ1–ℓ∞ bound).* On a good graph, `|(E_A x)_v| ≤ (2+γ_t)pN‖x‖_∞`.
+:::
+
+:::theorem "ovmodel_abs_Y_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_Y_le") (uses := "ovmodel_abs_mulVec_adjPerturb_le")
+*Proved.* The `Y_v` term is `O(pN)`.
+:::
+
+:::theorem "ovmodel_abs_EA_phi_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_EA_phi_le") (uses := "ovmodel_abs_mulVec_adjPerturb_le")
+*Proved.* The deterministic `E_A φ` row term is `O(pN)`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
