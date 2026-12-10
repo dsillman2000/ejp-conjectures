@@ -56,6 +56,7 @@ import EJP.P25_EJP1465.EpochDegreeSharp
 import EJP.P25_EJP1465.EpochDegreeDuhamel
 import EJP.P25_EJP1465.EpochDegreeDuhamelExp
 import EJP.P25_EJP1465.EpochDegreeDuhamelTail
+import EJP.P25_EJP1465.EpochDegreeDuhamelBound
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1806,6 +1807,19 @@ The Duhamel martingale now has its uniform jump bound and scalar Freedman tail:
 
 :::theorem "ovmodel_mass_duhamel_tail_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.mass_duhamel_tail_le") (uses := "ovmodel_abs_Wxi_le, ovmodel_mass_freedman_stopped_tail_le_var")
 *Proved (Duhamel martingale tail).* The weighted centered increments satisfy a scalar Freedman tail with `d=1`, `R = 64(1+γ_t)`, `V = O(N/(q(1−q)))`.
+:::
+
+Under `μ`-stability the running rate is within a quarter of the frozen rate, and the
+Duhamel expansion then gives the deterministic bound
+`|W_v(n)| ≤ 2ρ^n|W_v(0)| + C(γ+γ_t)pN + C/q + 2t_W`, which replaces the crude
+`|W_v| ≤ (2+γ_t)pN` and removes the inhomogeneous `O(L/N)` terms from `Δd`.
+
+:::theorem "ovmodel_abs_lambdaRate_sub_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_lambdaRate_sub_le") (uses := "ovmodel_lambdaRate_eq_four")
+*Proved.* Under `|μ_s−μ_0| ≤ δμ`, `δμ,γ ≤ η(1−η)/16`, the running rate differs from the frozen rate by at most `λ_0/4`.
+:::
+
+:::theorem "ovmodel_abs_Wcoord_le_duhamel" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.abs_Wcoord_le_duhamel") (uses := "ovmodel_Wcoord_duhamel, ovmodel_abs_lambdaRate_sub_le, ovmodel_abs_Rcoord_le, ovmodel_mass_duhamel_tail_le")
+*Proved (deterministic `W_v` bound).* `|W_v(n)| ≤ 2ρ^n|W_v(0)| + C(γ+γ_t)pN + C/q + 2t_W`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
