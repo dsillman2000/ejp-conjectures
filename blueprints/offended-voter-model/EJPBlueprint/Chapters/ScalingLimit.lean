@@ -33,6 +33,7 @@ import EJP.P25_EJP1465.EpochMuPhiGenerator
 import EJP.P25_EJP1465.EpochTelescoping
 import EJP.P25_EJP1465.EpochMuPhiTelescoping
 import EJP.P25_EJP1465.EpochLoewner
+import EJP.P25_EJP1465.EpochMartingaleVariance
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1435,6 +1436,18 @@ bound `16√N + 16`.
 
 :::theorem "ovmodel_norm_phiMatrix_diff_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_phiMatrix_diff_le")
 *Proved (jump bound).* Along one supported voter step, `‖φ_tφ_tᵀ − φ_sφ_sᵀ‖ ≤ 16√N + 16`.
+:::
+
+The `φφᵀ` martingale has conditional second moment `O(N)` per step. After the
+`(1−q)/(2qN)` normalization this is `O(1/(q²N))`, hence `V_φφ = O(L/N)` along an epoch —
+the same `N`-scaling as the objective's `O((1−q)²L/(qN))`.
+
+:::theorem "ovmodel_norm_expectMatrix_phiMartingale_sq_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_expectMatrix_phiMartingale_sq_le") (uses := "ovmodel_norm_phiMatrix_diff_le, ovmodel_norm_expectMatrix_le_of_bound")
+*Proved (conditional second moment).* `‖E[M Mᵀ | s]‖ ≤ 16384 N`.
+:::
+
+:::theorem "ovmodel_norm_expectMatrix_le_of_bound" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_expectMatrix_le_of_bound")
+*Proved.* The operator norm of an entrywise expectation is at most the support-restricted supremum.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
