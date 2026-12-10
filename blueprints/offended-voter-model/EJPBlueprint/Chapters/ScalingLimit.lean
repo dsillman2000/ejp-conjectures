@@ -28,6 +28,7 @@ import EJP.P25_EJP1465.EpochCrudeDrift
 import EJP.P25_EJP1465.EpochSixEvent
 import EJP.P25_EJP1465.EpochDiscordantDecomp
 import EJP.P25_EJP1465.EpochLaplacian
+import EJP.P25_EJP1465.EpochGenerator
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1358,6 +1359,31 @@ fast-mixing lemma.
 
 :::theorem "ovmodel_norm_deltaL_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_deltaL_le") (uses := "ovmodel_graphLaplacian_mulVec_statePhiVec, ovmodel_GoodGraph")
 *Proved.* On a good graph, `‖deltaL‖ ≤ (γ + γ_t + 1/N) pN`.
+:::
+
+The `φφᵀ` increment now has its exact generator identity in contraction form:
+`E[φφᵀ drift] = −(q p N/d) φφᵀ − (q/(2d))(δL φφᵀ + φφᵀ δL) + Q`, with
+`‖Q‖ ≤ 4(1+γ_t) pN`, i.e. `O(q/N)` after the `2q/d` scaling. This is the time-averaged
+cancellation that replaces the fast-mixing lemma.
+
+:::theorem "ovmodel_phiMatrix_eq_rankOne" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.phiMatrix_eq_rankOne")
+*Proved.* `phiMatrix s = φ φᵀ`.
+:::
+
+:::theorem "ovmodel_graphLaplacian_mul_phiMatrix" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.graphLaplacian_mul_phiMatrix") (uses := "ovmodel_graphLaplacian_mulVec_statePhiVec, ovmodel_phiMatrix_eq_rankOne")
+*Proved.* `L φφᵀ = pN φφᵀ + δL φφᵀ`.
+:::
+
+:::theorem "ovmodel_phiMatrix_mul_graphLaplacian" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.phiMatrix_mul_graphLaplacian")
+*Proved.* `φφᵀ L = pN φφᵀ + φφᵀ δL`.
+:::
+
+:::theorem "ovmodel_expect_stepPMF_phiMatrix_contraction" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_stepPMF_phiMatrix_contraction") (uses := "ovmodel_graphLaplacian_mul_phiMatrix, ovmodel_phiMatrix_mul_graphLaplacian, ovmodel_expect_stepPMF_phiMatrix")
+*Proved (generator identity).* The conditional drift of `φφᵀ` is the contraction term plus the quadratic-variation drift.
+:::
+
+:::theorem "ovmodel_norm_piPerp_diagonal_discDeg_piPerp_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_piPerp_diagonal_discDeg_piPerp_le") (uses := "ovmodel_norm_piPerp_le, ovmodel_GoodGraph")
+*Proved.* `‖Π⊥ diag(d_D) Π⊥‖ ≤ 4(1+γ_t) pN`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
