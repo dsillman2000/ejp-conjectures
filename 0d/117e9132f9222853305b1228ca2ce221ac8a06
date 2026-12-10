@@ -1,0 +1,19 @@
+david/2502.18619/gemini-l8-bookkeeping-review.md
+  s_b96c274eff972a::t_aaab1d6431dcaa 138-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0d117e9132f9222853305b1228ca2ce221ac8a06",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
