@@ -27,6 +27,7 @@ import EJP.P25_EJP1465.EpochGatedBound
 import EJP.P25_EJP1465.EpochCrudeDrift
 import EJP.P25_EJP1465.EpochSixEvent
 import EJP.P25_EJP1465.EpochDiscordantDecomp
+import EJP.P25_EJP1465.EpochLaplacian
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1344,6 +1345,19 @@ fast-mixing Lemma B.1.
 
 :::theorem "ovmodel_discRowSum_eq_half" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.discRowSum_eq_half") (uses := "ovmodel_discAdjMatrix_eq_half_sub_conj")
 *Proved.* The discordant degree is the row-sum form `(row sum A − σ_v (Aσ)_v)/2`.
+:::
+
+The centered spin vector is an eigenvector of the leading Laplacian `T0 = pN(I − J/N)`,
+and the graph Laplacian differs from it by `deltaL`, whose operator norm is
+`(γ + γ_t + 1/N) pN` on a good graph. This is the contraction that replaces the
+fast-mixing lemma.
+
+:::theorem "ovmodel_graphLaplacian_mulVec_statePhiVec" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.graphLaplacian_mulVec_statePhiVec") (uses := "ovmodel_discAdjMatrix_eq_half_sub_conj")
+*Proved (Laplacian contraction).* On `1^⊥`, `L φ = pN φ + deltaL φ`.
+:::
+
+:::theorem "ovmodel_norm_deltaL_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.norm_deltaL_le") (uses := "ovmodel_graphLaplacian_mulVec_statePhiVec, ovmodel_GoodGraph")
+*Proved.* On a good graph, `‖deltaL‖ ≤ (γ + γ_t + 1/N) pN`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
