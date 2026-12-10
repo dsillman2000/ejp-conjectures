@@ -111,6 +111,10 @@ axioms:
   `abs_sum_gated_Y_le`, `abs_sum_gated_globalEA_le`, and the assembled
   `stoppedEpochDriftControl_sharp` (`EpochDegreeDecomp`, `EpochDegreeMuPhi`,
   `EpochDegreeRowZ`, `EpochDegreeSharp`).
+- **Step 2 of the Δd sharpening** `expect_Wcoord_step`, `abs_Rcoord_le`,
+  `discCard_eq_four`, `lambdaRate_eq_four`, `Wcoord_duhamel`
+  (`EpochDegreeDuhamel`, `EpochDegreeDuhamelExp`). The probabilistic Duhamel events and
+  the final sharpened `Δd` assembly remain.
 
 Deviations from the constants stated below: the Loewner comparison is used in its correct
 `ℓ²` form (the sup-norm form is false). The sharpened `V_φφ`
