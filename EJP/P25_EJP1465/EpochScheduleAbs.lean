@@ -258,4 +258,77 @@ theorem eventually_L_div_sq_le_three_eighths {L : ℕ → ℕ} {c : ℝ} (hc : 0
     _ ≤ c * 1 := h1
     _ ≤ c * (N : ℝ) ^ (3 / 8 : ℝ) := h2
 
+/-- The `(2+Et)` term is bounded by its value at `Et = 1/4`. -/
+theorem schedAbsD_term2_le {q ε η Et : ℝ} (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η)
+    (hη1 : η < 1) (_hEt0 : 0 ≤ Et) (hEt : Et ≤ 1 / 4) :
+    32 * (1 - q) * (2 + Et) / (ε * q * η * (1 - η)) ≤
+      32 * (1 - q) * (9 / 4) / (ε * q * η * (1 - η)) := by
+  have h2Et : 2 + Et ≤ 9 / 4 := by linarith
+  have hden : 0 < ε * q * η * (1 - η) := by positivity
+  rw [div_le_div_iff₀ hden hden]
+  have h2' : 32 * (1 - q) * (2 + Et) ≤ 32 * (1 - q) * (9 / 4) := by
+    nlinarith [h2Et, hq1]
+  exact mul_le_mul_of_nonneg_right h2' (by positivity)
+
+/-- The `512(1+Et)L/(εN²η(1−η)q)` term is bounded by its value at `Et = 1/4`, `L = N²`. -/
+theorem schedAbsD_term3_le {q ε η Et : ℝ} {N : ℕ} {L : ℝ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1) (hN : 0 < N)
+    (hEt0 : 0 ≤ Et) (hEt : Et ≤ 1 / 4) (hL : L ≤ (N : ℝ) ^ 2) :
+    512 * (1 - q) * (1 + Et) * L / (ε * (N : ℝ) ^ 2 * η * (1 - η) * q) ≤
+      512 * (1 - q) * (5 / 4) / (ε * η * (1 - η) * q) := by
+  have h1Et : 1 + Et ≤ 5 / 4 := by linarith
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  have hden : 0 < ε * (N : ℝ) ^ 2 * η * (1 - η) * q := by positivity
+  rw [div_le_iff₀ hden]
+  have h2 : (1 + Et) * L ≤ (5 / 4) * (N : ℝ) ^ 2 := by nlinarith [h1Et, hL]
+  calc 512 * (1 - q) * (1 + Et) * L
+      = (512 * (1 - q)) * ((1 + Et) * L) := by ring
+    _ ≤ (512 * (1 - q)) * ((5 / 4) * (N : ℝ) ^ 2) :=
+        mul_le_mul_of_nonneg_left h2 (by positivity : (0 : ℝ) ≤ 512 * (1 - q))
+    _ = 512 * (1 - q) * (5 / 4) / (ε * η * (1 - η) * q) *
+          (ε * (N : ℝ) ^ 2 * η * (1 - η) * q) := by
+        field_simp
+
+/-- The `8(1+Et)L/(εη(1−η)N²)` term is bounded by its value at `Et = 1/4`, `L = N²`. -/
+theorem schedAbsD_term4_le {q ε η Et : ℝ} {N : ℕ} {L : ℝ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1) (hN : 0 < N)
+    (hEt0 : 0 ≤ Et) (hEt : Et ≤ 1 / 4) (hL : L ≤ (N : ℝ) ^ 2) :
+    8 * (1 - q) * (1 + Et) * L / (ε * η * (1 - η) * (N : ℝ) ^ 2) ≤
+      8 * (1 - q) * (5 / 4) / (ε * η * (1 - η)) := by
+  have h1Et : 1 + Et ≤ 5 / 4 := by linarith
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  have hden : 0 < ε * η * (1 - η) * (N : ℝ) ^ 2 := by positivity
+  rw [div_le_iff₀ hden]
+  have h2 : (1 + Et) * L ≤ (5 / 4) * (N : ℝ) ^ 2 := by nlinarith [h1Et, hL]
+  calc 8 * (1 - q) * (1 + Et) * L
+      = (8 * (1 - q)) * ((1 + Et) * L) := by ring
+    _ ≤ (8 * (1 - q)) * ((5 / 4) * (N : ℝ) ^ 2) :=
+        mul_le_mul_of_nonneg_left h2 (by positivity : (0 : ℝ) ≤ 8 * (1 - q))
+    _ = 8 * (1 - q) * (5 / 4) / (ε * η * (1 - η)) *
+          (ε * η * (1 - η) * (N : ℝ) ^ 2) := by
+        field_simp
+
+/-- The `4(1−q)L/N²` term is bounded by `4(1−q)`. -/
+theorem schedAbsD_term5_le {q : ℝ} {N : ℕ} {L : ℝ} (hq1 : q < 1) (hN : 0 < N)
+    (hL : L ≤ (N : ℝ) ^ 2) :
+    4 * (1 - q) * L / (N : ℝ) ^ 2 ≤ 4 * (1 - q) := by
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  rw [div_le_iff₀ (by positivity : (0 : ℝ) < (N : ℝ) ^ 2)]
+  exact mul_le_mul_of_nonneg_left hL (by linarith : (0 : ℝ) ≤ 4 * (1 - q))
+
+/-- The `16(1−q)L/(N²η(1−η))` term is bounded by `16(1−q)/(η(1−η))`. -/
+theorem schedAbsD_term6_le {q η : ℝ} {N : ℕ} {L : ℝ} (hq1 : q < 1)
+    (hη0 : 0 < η) (hη1 : η < 1) (hN : 0 < N) (hL : L ≤ (N : ℝ) ^ 2) :
+    16 * (1 - q) * L / ((N : ℝ) ^ 2 * η * (1 - η)) ≤ 16 * (1 - q) / (η * (1 - η)) := by
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+  have hden : 0 < (N : ℝ) ^ 2 * η * (1 - η) := by positivity
+  rw [div_le_div_iff₀ hden (by positivity)]
+  calc 16 * (1 - q) * L * (η * (1 - η))
+      = (16 * (1 - q)) * (L * (η * (1 - η))) := by ring
+    _ ≤ (16 * (1 - q)) * ((N : ℝ) ^ 2 * (η * (1 - η))) :=
+        mul_le_mul_of_nonneg_left
+          (mul_le_mul_of_nonneg_right hL (by positivity : (0 : ℝ) ≤ η * (1 - η)))
+          (by linarith : (0 : ℝ) ≤ 16 * (1 - q))
+    _ = 16 * (1 - q) * ((N : ℝ) ^ 2 * η * (1 - η)) := by ring
+
 end EJP.P25_EJP1465
