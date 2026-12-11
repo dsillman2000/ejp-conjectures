@@ -1067,4 +1067,129 @@ theorem eventually_errMuCoord_le {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
         mul_le_mul_of_nonneg_left hmain hN0.le
     _ = 2 / (N : ℝ) ^ 15 := by field_simp
 
+/-- The drift good-`N` predicate holds eventually. -/
+theorem eventually_scheduleGoodDrift {ε η : ℝ} (_hε0 : 0 < ε) (hη0 : 0 < η)
+    (hη1 : η < 1) :
+    ∀ᶠ N : ℕ in Filter.atTop, scheduleGoodDrift ε η scheduleL N := by
+  have h1 : ∀ᶠ N : ℕ in Filter.atTop, 8 ≤ N := Filter.eventually_ge_atTop (8 : ℕ)
+  have h2 : ∀ᶠ N : ℕ in Filter.atTop, 1 / (η * (1 - η)) ≤ (N : ℝ) :=
+    tendsto_natCast_atTop_atTop.eventually
+      (Filter.eventually_ge_atTop (1 / (η * (1 - η))))
+  have h3 : ∀ᶠ N : ℕ in Filter.atTop,
+      schedDMu scheduleL N ≤ η * (1 - η) / 16 := by
+    have hlog : ∀ᶠ N : ℕ in Filter.atTop,
+        Real.log (N : ℝ) ≤ ((η * (1 - η)) ^ 2 / 262144) * Real.sqrt (N : ℝ) :=
+      eventually_log_le_mul_sqrt _ (by positivity)
+    filter_upwards [hlog, Filter.eventually_ge_atTop 16] with N hlogN hN16
+    have hN1 : (1 : ℝ) ≤ (N : ℝ) := by
+      have : (16 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN16
+      linarith
+    have hN0 : (0 : ℝ) < (N : ℝ) := by linarith
+    have hLle : (scheduleL N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := scheduleL_le N
+    have hL0 : 0 ≤ (scheduleL N : ℝ) := Nat.cast_nonneg _
+    have hmul : (scheduleL N : ℝ) * Real.log (N : ℝ) ≤
+        ((η * (1 - η)) ^ 2 / 262144) * (N : ℝ) ^ 2 := by
+      have hprod : (scheduleL N : ℝ) * Real.log (N : ℝ) ≤
+          ((N : ℝ) * Real.sqrt (N : ℝ)) * (((η * (1 - η)) ^ 2 / 262144) * Real.sqrt (N : ℝ)) := by
+        exact mul_le_mul hLle hlogN (Real.log_nonneg hN1) (by positivity)
+      calc (scheduleL N : ℝ) * Real.log (N : ℝ)
+          ≤ ((N : ℝ) * Real.sqrt (N : ℝ)) * (((η * (1 - η)) ^ 2 / 262144) * Real.sqrt (N : ℝ)) := hprod
+        _ = ((η * (1 - η)) ^ 2 / 262144) * ((N : ℝ) * (Real.sqrt (N : ℝ)) ^ 2) := by ring
+        _ = ((η * (1 - η)) ^ 2 / 262144) * (N : ℝ) ^ 2 := by
+            rw [Real.sq_sqrt hN0.le]; ring
+    have hsq : (schedDMu scheduleL N) ^ 2 ≤ (η * (1 - η) / 16) ^ 2 := by
+      unfold schedDMu
+      rw [show (8 * Real.sqrt ((scheduleL N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ))) ^ 2 =
+          64 * (((scheduleL N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ))) by
+        rw [show (8 * Real.sqrt ((scheduleL N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ))) ^ 2 =
+            64 * (Real.sqrt ((scheduleL N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ))) ^ 2 by ring]
+        rw [Real.sq_sqrt (by positivity)]]
+      have hkey : 64 * ((scheduleL N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ)) ≤
+          (η * (1 - η) / 16) ^ 2 := by
+        rw [show 64 * ((scheduleL N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ)) =
+            1024 * ((scheduleL N : ℝ) * Real.log (N : ℝ)) / (N : ℝ) ^ 2 by field_simp; ring]
+        rw [div_le_iff₀ (by positivity : (0:ℝ) < (N : ℝ) ^ 2)]
+        have hkey2 : (η * (1 - η) / 16) ^ 2 * (N : ℝ) ^ 2 =
+            ((η * (1 - η)) ^ 2 / 256) * (N : ℝ) ^ 2 := by ring
+        rw [hkey2]
+        nlinarith [hmul]
+      linarith [hkey]
+    have hspos : 0 ≤ schedDMu scheduleL N := by unfold schedDMu; positivity
+    have htarget : 0 ≤ η * (1 - η) / 16 := by positivity
+    nlinarith [hsq, hspos, htarget, sq_nonneg (η * (1 - η) / 16 - schedDMu scheduleL N)]
+  filter_upwards [h1, h2, h3] with N hN8 hNc hNd
+  unfold scheduleGoodDrift
+  exact ⟨hN8, hNc, hNd⟩
+
+/-- `1/N^b ≤ 1/N^a` for `1 ≤ N` and `a ≤ b`. -/
+theorem inv_pow_le_inv_pow {N a b : ℕ} (hN : (1 : ℝ) ≤ (N : ℝ)) (hab : a ≤ b) :
+    (1 : ℝ) / (N : ℝ) ^ b ≤ 1 / (N : ℝ) ^ a := by
+  have hN0 : (0 : ℝ) < (N : ℝ) := by linarith
+  rw [div_le_div_iff₀ (pow_pos hN0 b) (pow_pos hN0 a)]
+  have h : (N : ℝ) ^ a ≤ (N : ℝ) ^ b := pow_le_pow_right₀ hN hab
+  nlinarith [h]
+
+/-- The total scheduled drift error is eventually below `20/N¹³`. -/
+theorem eventually_scheduleErrDriftAll_le {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hε1 : ε ≤ 1) (hη0 : 0 < η) (hη1 : η < 1) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      scheduleErrDriftAll q ε η (1 / 4) scheduleL N ≤ 20 / (N : ℝ) ^ 13 := by
+  filter_upwards [eventually_scheduleGoodDrift hε0 hη0 hη1,
+    eventually_errPhi_le hq0 hq1, eventually_errMuMatrix_le hq0 hq1 hε0 hη0 hη1,
+    eventually_errMuCoord_le hq0 hq1 hε0 hη0 hη1, eventually_errMuStab_le,
+    eventually_errDuhamel_le hq0 hq1 hε0 hε1,
+    Filter.eventually_ge_atTop 1] with N hgood hphi hmu hcoord hstab hduh hN1
+  unfold scheduleErrDriftAll
+  rw [ite_eq_left hgood]
+  unfold schedErrDrift
+  have hN1' : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN1
+  have hphi' : errPhi N (scheduleL N) q (schedTPhi q scheduleL N) ≤ 2 / (N : ℝ) ^ 13 := by
+    refine hphi.trans ?_
+    calc 2 / (N : ℝ) ^ 15 = 2 * (1 / (N : ℝ) ^ 15) := by ring
+      _ ≤ 2 * (1 / (N : ℝ) ^ 13) := by
+          exact mul_le_mul_of_nonneg_left (inv_pow_le_inv_pow hN1' (by norm_num : 13 ≤ 15))
+            (by norm_num)
+      _ = 2 / (N : ℝ) ^ 13 := by ring
+  have hmu' : errMuMatrix N (scheduleL N) q ε η (schedTMu q ε η scheduleL N) ≤ 2 / (N : ℝ) ^ 13 := by
+    refine hmu.trans ?_
+    calc 2 / (N : ℝ) ^ 15 = 2 * (1 / (N : ℝ) ^ 15) := by ring
+      _ ≤ 2 * (1 / (N : ℝ) ^ 13) := by
+          exact mul_le_mul_of_nonneg_left (inv_pow_le_inv_pow hN1' (by norm_num : 13 ≤ 15))
+            (by norm_num)
+      _ = 2 / (N : ℝ) ^ 13 := by ring
+  have hcoord' : (N : ℝ) * errMuCoord N (scheduleL N) q ε η
+      (((1 - q) / (q * (N : ℝ))) * schedTMuC q ε η scheduleL N) ≤ 2 / (N : ℝ) ^ 13 := by
+    refine hcoord.trans ?_
+    calc 2 / (N : ℝ) ^ 15 = 2 * (1 / (N : ℝ) ^ 15) := by ring
+      _ ≤ 2 * (1 / (N : ℝ) ^ 13) := by
+          exact mul_le_mul_of_nonneg_left (inv_pow_le_inv_pow hN1' (by norm_num : 13 ≤ 15))
+            (by norm_num)
+      _ = 2 / (N : ℝ) ^ 13 := by ring
+  have hstab' : errMuStab N (scheduleL N) (schedDMu scheduleL N) ≤ 4 / (N : ℝ) ^ 13 := by
+    refine hstab.trans ?_
+    calc 4 / (N : ℝ) ^ 14 = 4 * (1 / (N : ℝ) ^ 14) := by ring
+      _ ≤ 4 * (1 / (N : ℝ) ^ 13) := by
+          exact mul_le_mul_of_nonneg_left (inv_pow_le_inv_pow hN1' (by norm_num : 13 ≤ 14))
+            (by norm_num)
+      _ = 4 / (N : ℝ) ^ 13 := by ring
+  have hpos : 0 ≤ 1 / (N : ℝ) ^ 13 := by positivity
+  have hphi'' : errPhi N (scheduleL N) q (schedTPhi q scheduleL N) ≤
+      2 * (1 / (N : ℝ) ^ 13) := by
+    rw [show 2 * (1 / (N : ℝ) ^ 13) = 2 / (N : ℝ) ^ 13 by ring]; exact hphi'
+  have hmu'' : errMuMatrix N (scheduleL N) q ε η (schedTMu q ε η scheduleL N) ≤
+      2 * (1 / (N : ℝ) ^ 13) := by
+    rw [show 2 * (1 / (N : ℝ) ^ 13) = 2 / (N : ℝ) ^ 13 by ring]; exact hmu'
+  have hcoord'' : (N : ℝ) * errMuCoord N (scheduleL N) q ε η
+      (((1 - q) / (q * (N : ℝ))) * schedTMuC q ε η scheduleL N) ≤
+      2 * (1 / (N : ℝ) ^ 13) := by
+    rw [show 2 * (1 / (N : ℝ) ^ 13) = 2 / (N : ℝ) ^ 13 by ring]; exact hcoord'
+  have hstab'' : errMuStab N (scheduleL N) (schedDMu scheduleL N) ≤
+      4 * (1 / (N : ℝ) ^ 13) := by
+    rw [show 4 * (1 / (N : ℝ) ^ 13) = 4 / (N : ℝ) ^ 13 by ring]; exact hstab'
+  have hduh'' : errDuhamel N (scheduleL N) q (1 / 4) (schedTW q (1 / 4) N) ≤
+      4 * (1 / (N : ℝ) ^ 13) := by
+    rw [show 4 * (1 / (N : ℝ) ^ 13) = 4 / (N : ℝ) ^ 13 by ring]; exact hduh
+  rw [show (20 : ℝ) / (N : ℝ) ^ 13 = 20 * (1 / (N : ℝ) ^ 13) by ring]
+  nlinarith [hphi'', hmu'', hcoord'', hstab'', hduh'', hpos]
+
 end EJP.P25_EJP1465

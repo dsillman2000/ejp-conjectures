@@ -172,7 +172,7 @@ theorem mass_bDrift_sched {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
   linarith
 
 /-- The good-`N` predicate for the drift instantiation. -/
-noncomputable def scheduleGoodDrift (_ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : Prop :=
+@[expose] noncomputable def scheduleGoodDrift (_ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : Prop :=
   8 ≤ N ∧ 1 / (η * (1 - η)) ≤ (N : ℝ) ∧ schedDMu L N ≤ η * (1 - η) / 16
 
 /-- The total drift error, with small `N` absorbed into `1`. -/
