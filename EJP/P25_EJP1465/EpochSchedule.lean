@@ -51,4 +51,58 @@ theorem exists_eta_schedule (q ε δ : ℝ) (hq : 0 < q) (hε : 0 < ε) (hδ : 0
       _ = C * (δ / (4 * C)) := by rw [Real.sqrt_sq hδ4]
       _ = δ / 4 := by field_simp
 
+/-- The epoch length `L N = ⌊N√N⌋`. -/
+noncomputable def scheduleL (N : ℕ) : ℕ := ⌊(N : ℝ) * Real.sqrt (N : ℝ)⌋₊
+
+/-- **The endpoint density floor.** For every `ε > 0`, eventually
+`L N / C(N,2) ≤ ε/2`, with `L N = ⌊N√N⌋`. -/
+theorem eventually_scheduleL_div_choose_le (ε : ℝ) (hε : 0 < ε) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      (scheduleL N : ℝ) / (Nat.choose N 2 : ℝ) ≤ ε / 2 := by
+  have hbig : ∀ᶠ N : ℕ in Filter.atTop, (64 : ℝ) / ε ^ 2 ≤ (N : ℝ) :=
+    tendsto_natCast_atTop_atTop.eventually (Filter.eventually_ge_atTop (64 / ε ^ 2))
+  filter_upwards [hbig, Filter.eventually_ge_atTop 4] with N hN hN4
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN1 : (0 : ℝ) < (N : ℝ) - 1 := by
+    have : (4 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN4
+    linarith
+  have hMpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    have : 0 < Nat.choose N 2 := Nat.choose_pos (by omega)
+    exact_mod_cast this
+  have hchoose : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two ℝ N
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+  have hMge : (N : ℝ) ^ 2 / 4 ≤ (Nat.choose N 2 : ℝ) := by
+    rw [hchoose]; nlinarith
+  have hfloor : (scheduleL N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+    rw [scheduleL]
+    exact Nat.floor_le (by positivity)
+  have hsqrt_ge : 8 / ε ≤ Real.sqrt (N : ℝ) := by
+    rw [← Real.sqrt_sq (by positivity : (0 : ℝ) ≤ 8 / ε)]
+    apply Real.sqrt_le_sqrt
+    rw [div_pow]
+    have hε2 : (0 : ℝ) < ε ^ 2 := by positivity
+    rw [div_le_iff₀ hε2]
+    have h64 : (64 : ℝ) ≤ (N : ℝ) * ε ^ 2 := by
+      rw [div_le_iff₀ hε2] at hN
+      linarith
+    linarith
+  have hsq : Real.sqrt (N : ℝ) ^ 2 = (N : ℝ) := Real.sq_sqrt (by positivity)
+  have hsqrtpos : (0 : ℝ) < Real.sqrt (N : ℝ) := Real.sqrt_pos.mpr hNpos
+  calc (scheduleL N : ℝ) / (Nat.choose N 2 : ℝ)
+      ≤ ((N : ℝ) * Real.sqrt (N : ℝ)) / (Nat.choose N 2 : ℝ) :=
+        div_le_div_of_nonneg_right hfloor hMpos.le
+    _ ≤ ((N : ℝ) * Real.sqrt (N : ℝ)) / ((N : ℝ) ^ 2 / 4) := by
+        apply div_le_div_of_nonneg_left (by positivity) (by positivity) hMge
+    _ = 4 / Real.sqrt (N : ℝ) := by
+        field_simp
+        rw [hsq]
+    _ ≤ ε / 2 := by
+        rw [div_le_iff₀ hsqrtpos]
+        have h1 : (8 : ℝ) ≤ ε * Real.sqrt (N : ℝ) := by
+          have h2 := hsqrt_ge
+          rw [div_le_iff₀ hε] at h2
+          linarith
+        nlinarith [h1]
+
 end EJP.P25_EJP1465
