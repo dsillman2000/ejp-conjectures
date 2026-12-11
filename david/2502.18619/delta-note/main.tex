@@ -480,24 +480,25 @@ the drift budgets
 
 Let $T=K L$ and let $\mathrm{err}=\mathrm{err}_A+\mathrm{err}_D+\mathrm{err}_{\rm drift}$.
 We split $D_N(\eps)$ according to what happens first along the stopped path: an epoch
-fails, the path reaches the near-boundary region at some time $\sigma\le T$, or it stays
-good and interior up to $T$. The epoch failures are the six exceptional events of
+fails, the path reaches the near-boundary region at some time $\tau_\partial\le T$, or it
+stays good and interior up to $T$. The epoch failures are the six exceptional events of
 Section~\ref{sec:epoch}---the adjacency and degree concentrations, the three
 $\varphi\varphi^\top$/$\mu\varphi$ tails, and the gated edge-bias event---each of mass at
 most $\mathrm{err}$ per epoch and hence at most $K\,\mathrm{err}$ over the $K$ epochs. On
-$\{\sigma\le T\}$ the boundary estimate of Lemma~\ref{lem:nearboundary} applies, with the
-same $\mathrm{err}$. If neither happens, a terminal graph that is still disconnected with
+$\{\tau_\partial\le T\}$ the boundary estimate of Lemma~\ref{lem:nearboundary} applies,
+with the same $\mathrm{err}$. If neither happens, a terminal graph that is still disconnected with
 at least $\eps\Binom{N}{2}$ edges can only have arisen from fewer than
 $(1-\eps)\Binom{N}{2}$ deletions before $T$. Hence
 \[
-  D_N(\eps)\subseteq F_{\rm ep}\cup\{\sigma\le T\}
+  D_N(\eps)\subseteq F_{\rm ep}\cup\{\tau_\partial\le T\}
   \cup\Bigl\{Y_T\le(1-\eps)\Binom{N}{2}\Bigr\},
 \]
 where $F_{\rm ep}$ is the union of the epoch-failure events and $Y_T$ is the number of
-deletion marks before absorption. Since the stopped path makes at most $KL$ active steps,
-$Y_T$ has at most $KL$ Bernoulli trials, so it is stochastically dominated by
-$\mathrm{Bin}(KL,1-q)$; this is the only place where the frozen chain matters. Taking
-masses gives, for every $N$ large,
+deletion marks before absorption. The number of deletion marks in the first $KL$ steps is
+at most $Y_T$ (equality if absorption occurs before $T$, and fewer otherwise), so
+$\{Y_T\le(1-\eps)\Binom N2\}$ is contained in the event that a $\mathrm{Bin}(KL,1-q)$
+variable is at most $(1-\eps)\Binom N2$. This is the only place where the frozen chain
+matters. Taking masses gives, for every $N$ large,
 \begin{equation}\label{eq:final}
   \PP_N(D_N(\eps))
   \le K\,\mathrm{err}
