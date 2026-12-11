@@ -1,0 +1,33 @@
+EJP/P25_EJP1465/EpochScheduleDecay.lean
+  s_2e032876f6afea::t_45573ef619278a 1453,1464
+  s_2e032876f6afea::t_d16e3f2ee5fab9 1463,1465-1469,1473-1477,1480-1481
+  s_2e032876f6afea::t_a9ade49a72ee08 1421,1423
+  s_2e032876f6afea::t_3d4a152b3a8b39 1430,1445
+  s_2e032876f6afea::t_a3a4ffd1672d52 1428,1450,1454,1457
+  s_2e032876f6afea::t_a803f6ad12af42 1346,1381-1383,1387-1388
+  s_2e032876f6afea::t_3e221e8e7f91db 1419,1471-1472
+  s_2e032876f6afea::t_7fc1593fe2c84e 1431-1434
+  s_2e032876f6afea::t_ce307e7d3f41a9 1389-1409,1461-1462,1479,1484
+  s_2e032876f6afea::t_ed77b3bff2dae1 1470,1478
+  s_2e032876f6afea::t_93bef30ef2bd21 1295
+  s_2e032876f6afea::t_629a1ed3ef46d0 1330-1345,1347,1371-1372,1374-1380,1384-1386
+  s_2e032876f6afea::t_fa7cf4fa158497 77,289
+  s_2e032876f6afea::t_0782194917ab3b 1268-1288,1290-1294,1296-1329,1348-1370,1373,1410-1418,1420,1422,1424-1427,1429,1435-1444,1446-1449,1451-1452,1455-1456,1458-1460,1482-1483,1485-1486
+  s_2e032876f6afea::t_bd5b7c9231e6c6 1289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ae19059e20b0a953831f5dfc6878ccfe2469c887",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
