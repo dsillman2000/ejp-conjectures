@@ -259,30 +259,55 @@ schedule below.
 
 \subsection{The drift event}
 
-The gated drift control has two explicit tolerances $\Delta A$ and $\Delta d$,
+We first name the quantities that drift. Let $\sigma\in\{\pm1\}^N$ be the spin vector,
+$\mu=N^{-1}\sum_v\sigma_v$, $\varphi=\sigma-\mu\mathbf1$, and
+$\Phi=\Pi_\perp\sigma\sigma^\top\Pi_\perp=\varphi\varphi^\top$, where
+$\Pi_\perp=I-N^{-1}J$. Write $A_D$ for the adjacency matrix of the discordant edges,
+$d=|E_D|$, and $E_A=A-p(J-I)$. Two identities, both proved in the Lean development, are
+what the tails below control. On a good graph,
+\[
+  A_D-\frac{d}{\binom N2}J
+  =-\frac p2\bigl(\Phi+\mu(\mathbf1\varphi^\top+\varphi\mathbf1^\top)\bigr)+E,
+  \qquad \norm{E}\le 4\Bigl(\gamma+\frac1N\Bigr)pN,
+\]
+and, row by row, with $\mathrm{discRowSum}_v$ the number of discordant edges at $v$ and
+$\mathbf1$ the all-ones vector,
+\[
+  \mathrm{discRowSum}_v-\frac{d}{\binom N2}(N-1)
+  =-\frac12pN\,\mu\varphi_v
+  +\frac12(E_A\mathbf1)_v-\frac12\sigma_v(E_A\sigma)_v
+  -\frac1{2N}\bigl(\mathbf1^\top E_A\mathbf1-\sigma^\top E_A\sigma\bigr).
+\]
+The first identity splits the discordant adjacency into the $\varphi\varphi^\top$ and
+matrix $\mu\varphi$ terms plus an error of order $(\gamma+N^{-1})pN$. The second splits
+the centred degree into the $\mu\varphi$ drift, a row term, and a global residual. The row
+term is controlled through the one-step Duhamel decomposition of $W_v=(E_A\varphi)_v$,
+whose homogeneous part is bounded by $64(1+\gamma_t)$; the scalar process $\mu$ itself
+accounts for the $\mu$-stability tail.
+
+The gated drift control therefore has two explicit tolerances $\Delta A$ and $\Delta d$,
 obtained from five Freedman tails: the $\varphi\varphi^\top$ tail, the matrix
 $\mu\varphi$ tail, the coordinate $\mu\varphi$ tail, the $\mu$-stability tail, and the
 uniform Duhamel tail. The exact expressions are
 $\Delta A=\Delta A(\gamma,\gamma_t,L,N,t_\varphi,t_\mu)$ and
 $\Delta d=\Delta d(\gamma,\gamma_t,L,N,t_{\mu c},t_W)$, recorded in Appendix~\ref{app:drift}.
-The only point that matters below is that each tail is of the form
+Each tail is of the form
 \[
   2N\exp\!\left(-\frac{t^2}{2(V+Rt/3)}\right)
   \quad\text{or}\quad
   2\exp\!\left(-\frac{t^2}{2(V+Rt/3)}\right),
 \]
-with the variance and jump budgets used below, and with the thresholds
+with the variance and jump budgets of Table~\ref{tab:tails} and with the thresholds
 \[
   t_\varphi=8\sqrt{V_\varphi\log N},\quad
   t_\mu=8\sqrt{V_\mu\log N},\quad
   t_{\mu c}=8\sqrt{V_{\mu c}\log N},\quad
   t_W=8\sqrt{V_W\log N}.
 \]
-The five tails are summarized in Table~\ref{tab:tails}; two are matrix martingale
-bounds (the $\varphi\varphi^\top$ and matrix $\mu\varphi$ increments), one is a
-collection of scalar martingale bounds (the coordinate $\mu\varphi$), and two are
-deterministic perturbation estimates (the $\mu$-stability and Duhamel bounds). The total
-drift error is
+Two tails are matrix martingale bounds (the $\varphi\varphi^\top$ and matrix
+$\mu\varphi$ increments), one is a collection of scalar martingale bounds (the coordinate
+$\mu\varphi$), and two are scalar bounds built on deterministic perturbation estimates
+(the $\mu$-stability and Duhamel terms). The total drift error is
 \[
   \mathrm{err}_{\rm drift}
   =\mathrm{err}_\varphi+\mathrm{err}_{\mu}+\mathrm{err}_{\mu c}
@@ -291,29 +316,46 @@ drift error is
 
 \begin{table}[h]
 \centering
-\small
-\ra{1.4}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
 \begin{tabular}{llll}
 \hline
-component & type & variance budget & threshold \\
+component & variance budget $V$ & jump budget $R$ & threshold \\
 \hline
-$\varphi\varphi^\top$ & matrix Freedman &
-$V_\varphi=\frac{4096(1-q)^2}{q^2}\frac LN$ & $t_\varphi=8\sqrt{V_\varphi\log N}$ \\
-matrix $\mu\varphi$ & matrix Freedman &
-$V_\mu=\frac{4R_{\mu\varphi}^2(1-q)^2}{q^2}\frac LN$ & $t_\mu=8\sqrt{V_\mu\log N}$ \\
-coordinate $\mu\varphi$ & scalar Freedman &
-$V_{\mu c}=\frac{\mu_c(1-q)^2L}{qN^3}$ & $t_{\mu c}=8\sqrt{V_{\mu c}\log N}$ \\
-$\mu$-stability & scalar Freedman &
-$V_{\rm stab}=L(4/N)^2$ & $\delta_\mu=8\sqrt{V_{\rm stab}\log N}$ \\
-Duhamel & deterministic perturbation &
-$V_W=\frac{(64(1+\gamma_t))^2N}{q(1-q)}$ & $t_W=8\sqrt{V_W\log N}$ \\
+$\varphi\varphi^\top$ &
+$\frac{4096(1-q)^2}{q^2}\frac LN$ &
+$\frac{1-q}{2qN}(32\sqrt N+32)$ &
+$t_\varphi=8\sqrt{V_\varphi\log N}$ \\
+matrix $\mu\varphi$ &
+$\frac{4\rho^2(1-q)^2}{q^2}\frac LN$ &
+$\frac{1-q}{qN}\,2\sqrt N\,\rho$ &
+$t_\mu=8\sqrt{V_\mu\log N}$ \\
+coordinate $\mu\varphi$ &
+$\frac{\mu_c(1-q)^2L}{qN^3}$ &
+$\frac{1-q}{qN}\frac{14}{\eps\eta(1-\eta)}$ &
+$t_{\mu c}=8\sqrt{V_{\mu c}\log N}$ \\
+$\mu$-stability &
+$L(4/N)^2$ &
+$4/N$ &
+$\delta_\mu=8\sqrt{V_{\rm stab}\log N}$ \\
+Duhamel &
+$\frac{(64(1+\gamma_t))^2N}{q(1-q)}$ &
+$64(1+\gamma_t)$ &
+$t_W=8\sqrt{V_W\log N}$ \\
 \hline
 \end{tabular}
-\caption{The five components of the epoch drift error, with their variance and jump
-budgets used in the epoch bootstrap ($R_{\mu\varphi}$ the $\mu\varphi$ jump constant,
-$\mu_c=4096/(\eps\eta(1-\eta))^2$).}
+\caption{The five components of the epoch drift error, with the variance and jump
+budgets used in the epoch bootstrap; $\rho=64(1+4q/(\eps\eta(1-\eta)))$ and
+$\mu_c=4096/(\eps\eta(1-\eta))^2$.}
 \label{tab:tails}
 \end{table}
+
+With these jump bounds, $Rt/V\to0$ in every row, so each Freedman exponent is asymptotic
+to $32\log N$ up to the union factors. This is what yields the polynomial rates
+$\mathrm{err}_A=O(N^{-2})$, $\mathrm{err}_D=O(N^{-1})$ and
+$\mathrm{err}_{\rm drift}=O(N^{-13})$ used in Section~\ref{sec:assembly}; in the
+coordinate row, for instance, $R=O(1/N)$ is essential, since $V=\Theta(N^{-3/2})$ there.
 
 \subsection{One epoch}
 
@@ -437,7 +479,25 @@ the drift budgets
 \section{The final assembly}\label{sec:assembly}
 
 Let $T=K L$ and let $\mathrm{err}=\mathrm{err}_A+\mathrm{err}_D+\mathrm{err}_{\rm drift}$.
-The stopping argument of Section~\ref{sec:epoch} gives, for every $N$ large,
+We split $D_N(\eps)$ according to what happens first along the stopped path: an epoch
+fails, the path reaches the near-boundary region at some time $\sigma\le T$, or it stays
+good and interior up to $T$. The epoch failures are the six exceptional events of
+Section~\ref{sec:epoch}---the adjacency and degree concentrations, the three
+$\varphi\varphi^\top$/$\mu\varphi$ tails, and the gated edge-bias event---each of mass at
+most $\mathrm{err}$ per epoch and hence at most $K\,\mathrm{err}$ over the $K$ epochs. On
+$\{\sigma\le T\}$ the boundary estimate of Lemma~\ref{lem:nearboundary} applies, with the
+same $\mathrm{err}$. If neither happens, a terminal graph that is still disconnected with
+at least $\eps\Binom{N}{2}$ edges can only have arisen from fewer than
+$(1-\eps)\Binom{N}{2}$ deletions before $T$. Hence
+\[
+  D_N(\eps)\subseteq F_{\rm ep}\cup\{\sigma\le T\}
+  \cup\Bigl\{Y_T\le(1-\eps)\Binom{N}{2}\Bigr\},
+\]
+where $F_{\rm ep}$ is the union of the epoch-failure events and $Y_T$ is the number of
+deletion marks before absorption. Since the stopped path makes at most $KL$ active steps,
+$Y_T$ has at most $KL$ Bernoulli trials, so it is stochastically dominated by
+$\mathrm{Bin}(KL,1-q)$; this is the only place where the frozen chain matters. Taking
+masses gives, for every $N$ large,
 \begin{equation}\label{eq:final}
   \PP_N(D_N(\eps))
   \le K\,\mathrm{err}
@@ -529,7 +589,18 @@ The main argument above is formalized in Lean~4; the tape argument of Section~1 
 expository, and the same implication is formalized there by a different route (survival
 probability plus a binomial tail). The development is \texttt{sorry}-free and
 uses no axioms beyond Lean's standard foundational ones; its only external hypothesis is
-the matrix Freedman inequality of Theorem~\ref{thm:mf}. The literature review and the
+the matrix Freedman inequality of Theorem~\ref{thm:mf}. The inventory is:
+\begin{itemize}
+\item engine: Lean~4.36.0, mathlib revision \texttt{fc4f59e}, built with
+  \texttt{lake build EJP};
+\item exported theorems, in the namespace \texttt{EJP.P25\_EJP1465}:
+  \texttt{conj\_4\_1\_and\_4\_2\_of\_\allowbreak freedman},
+  \texttt{noDenseDisconnection\_\allowbreak of\_freedman}, and
+  \texttt{hMain\_\allowbreak of\_freedman} (schedule level);
+\item only hypothesis: \texttt{External.DiscreteMatrix\allowbreak FreedmanStatement};
+  \texttt{\#print axioms} reports \texttt{[propext, Classical.choice,
+  Quot.sound]}.
+\end{itemize} The literature review and the
 iterative formalization were carried out with AI assistance: Gemini AI Chat and Academia
 Co-Scientist AI for the literature review, and Anomaly OpenCode (DeepSeek V4.1 Flash and
 Muse Ember 1.1) for the formalization, its review, and the preparation of this note. The
