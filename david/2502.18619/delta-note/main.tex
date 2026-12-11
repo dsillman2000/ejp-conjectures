@@ -46,7 +46,7 @@ terminal events and the conjectures are yours, and what remains is a quantitativ
 of the good-graph epoch. That control, together with the near-boundary estimate it feeds,
 is the only new ingredient here. The note is deliberately a delta---the model, the
 notation and absorption are taken from~\cite{EHS26}---and the proof is conditional on one
-standard external input, Tropp's matrix Freedman inequality~\cite{Tro12}.
+standard external input, Tropp's matrix Freedman inequality~\cite{Tro11}.
 
 One clarification before we begin. The printed form of Conjecture~4.2 contains the
 exponent $(j+1)^2$. As you have kindly confirmed, this is a typo for the odd-mode exponent
@@ -100,8 +100,27 @@ disconnection} holds, written $\mathrm{NDD}(q)$, if for every $\eps>0$
 \]
 \end{definition}
 
-The derivation of the two conjectures from $\mathrm{NDD}(q)$ is carried out in the Lean
-development; the contribution of this note is the following.
+The implication from $\mathrm{NDD}(q)$ to the two conjectures is short, and we record it
+because it is the step an author will want to check first. Let $M=\Binom{N}{2}$, let $H_N$
+be the first time the opinion walk, started at $\lfloor N/2\rfloor$, hits $\{0,N\}$, and
+let $U_j$ be the number of update marks preceding the $j$-th deletion mark on the tape of
+\cite[Section~5]{EHS26}. Then $U_{\lfloor aM\rfloor}/N^2\to aq/(2(1-q))$ in probability
+and $\PP(H_N>N^2x)\to S(x)$. Fix $\eps\in(0,1)$ and set $j=\lfloor(1-\eps)M\rfloor$. On
+the common tape,
+\[
+  \{H_N>U_M\}\subseteq A_N,\qquad
+  A_N\subseteq D_N(\eps)\cup\{H_N>U_j\},\qquad
+  B_N\subseteq D_N(\eps)\cup\{U_j<H_N\le U_M\}.
+\]
+Writing $c=q/(2(1-q))$ and using $\mathrm{NDD}(q)$,
+\[
+  S(c)\le\liminf_{N}\PP(A_N)\le\limsup_{N}\PP(A_N)\le S((1-\eps)c),
+  \qquad
+  \limsup_{N}\PP(B_N)\le S((1-\eps)c)-S(c).
+\]
+Letting $\eps\downarrow0$ and using the continuity of $S$ gives Conjecture~4.1 and the
+corrected Conjecture~4.2. The contribution of this note is the proof of
+$\mathrm{NDD}(q)$.
 
 \begin{theorem}\label{thm:main}
 Assume Tropp's matrix Freedman inequality in the form stated in
@@ -110,10 +129,12 @@ consequently Conjecture~4.1 and the corrected Conjecture~4.2 hold.
 \end{theorem}
 
 We emphasize the logical status: the only external input is the matrix Freedman
-inequality, a standard and citable theorem~\cite{Tro12}. Everything else below is proved.
+inequality, a standard and citable theorem~\cite{Tro11}. Everything else is proved, in this
+note or in the formalization it describes.
 
 \paragraph{Idea of the fix.}
-Two features of your Part~B do the work. First, the predictable variance of the adjacency
+Two features of the epoch bootstrap in this note do the work. First, the predictable
+variance of the adjacency
 and degree martingales is not of order $L$ but of order $L/(\eps\eta N)$: off the stopping
 region the discordant set is large, so each step reveals only a tiny amount of randomness,
 and thresholds of size $N^{1/4}\sqrt{\log N}$ fit comfortably inside the Gronwall budget
@@ -149,12 +170,24 @@ started from a good graph and outside a stopping region, $L$ consecutive steps--
 Section~\ref{sec:schedule}.
 
 \paragraph{Part C (near boundary, this note).} The second new ingredient is a near-boundary
-exit estimate: there are constants $C_b=C_b(q,\eps)$ and an error
-$\mathrm{err}_{\partial}$ such that from a good, dense, near-boundary state the terminal
-dense-disconnected mass is at most $C_b\sqrt{\eta}+\mathrm{err}_{\partial}$. The proof,
-carried out in the Lean development, combines an entropy potential with deterministic
-deletion bridges; the explicit value recorded there is $C_b=2+1536/(q\eps)$, but only the
-dependence $C_b=C_b(q,\eps)$ is used.
+exit estimate. Its exact interface, as used below and as proved in the Lean development,
+is the following; we write $\PP_s$ for the law of the chain started from the state $s$.
+
+\begin{lemma}[Near-boundary exit]\label{lem:nearboundary}
+There are $C_b=C_b(q,\eps)$ and $N_0=N_0(q,\eps,\eta,\gamma,\gamma_t)$ such that for all
+$N\ge N_0$ and every state $s$ that is good, has $p(s)\ge\eps$ and lies near the boundary,
+\[
+  \PP_s\bigl(\text{the terminal graph is dense-disconnected}\bigr)
+  \le C_b\sqrt{\eta}+\mathrm{err}_{\partial}(N),
+\]
+with $\mathrm{err}_{\partial}(N)\to0$.
+\end{lemma}
+
+The proof, carried out in the Lean development, combines an entropy potential with
+deterministic deletion bridges; the explicit value recorded there is
+$C_b=2+1536/(q\eps)$, but only the dependence $C_b=C_b(q,\eps)$ is used. In the final
+assembly $\mathrm{err}_{\partial}$ is the same sequence $\mathrm{err}$ as in the epoch
+bound.
 
 \paragraph{Assembly.} Parts B and C control the two ways the argument can fail: the first
 exit from the good graph is handled by the epoch bootstrap, the near-boundary part by
@@ -165,11 +198,11 @@ Section~\ref{sec:assembly}.
 
 We use three standard inequalities.
 
-\begin{theorem}[Matrix Freedman; Tropp~\cite{Tro12}]\label{thm:mf}
-Let $(M_n)$ be a martingale of self-adjoint $d\times d$ matrices with increments
-$X_n=M_n-M_{n-1}$, predictable quadratic variation $W_n=\sum_{k\le n}\E[X_k^2\mid
-\mathcal F_{k-1}]$, and uniformly bounded increments $\norm{X_k}\le R$. Then for every
-$t>0$,
+\begin{theorem}[Matrix Freedman; Tropp~\cite{Tro11}]\label{thm:mf}
+Let $(M_n)_{n\ge0}$ be a martingale of self-adjoint $d\times d$ matrices with $M_0=0$,
+increments $X_n=M_n-M_{n-1}$, predictable quadratic variation
+$W_n=\sum_{k\le n}\E[X_k^2\mid\mathcal F_{k-1}]$, and uniformly bounded increments
+$\norm{X_k}\le R$. Then for every $t>0$ and $V>0$,
 \[
   \PP\Bigl(\exists n:\ \norm{M_n}\ge t,\ \norm{W_n}\le V\Bigr)
   \le 2d\,\exp\!\left(-\frac{t^2/2}{V+Rt/3}\right).
@@ -265,7 +298,7 @@ component & type & variance budget & threshold \\
 $\varphi\varphi^\top$ & matrix Freedman &
 $V_\varphi=\frac{4096(1-q)^2}{q^2}\frac LN$ & $t_\varphi=8\sqrt{V_\varphi\log N}$ \\
 matrix $\mu\varphi$ & matrix Freedman &
-$V_\mu=\frac{4J^2(1-q)^2}{q^2}\frac LN$ & $t_\mu=8\sqrt{V_\mu\log N}$ \\
+$V_\mu=\frac{4R_{\mu\varphi}^2(1-q)^2}{q^2}\frac LN$ & $t_\mu=8\sqrt{V_\mu\log N}$ \\
 coordinate $\mu\varphi$ & scalar Freedman &
 $V_{\mu c}=\frac{\mu_c(1-q)^2L}{qN^3}$ & $t_{\mu c}=8\sqrt{V_{\mu c}\log N}$ \\
 $\mu$-stability & scalar Freedman &
@@ -275,7 +308,7 @@ $V_W=\frac{(64(1+\gamma_t))^2N}{q(1-q)}$ & $t_W=8\sqrt{V_W\log N}$ \\
 \hline
 \end{tabular}
 \caption{The five components of the epoch drift error, with their variance and jump
-budgets used in the epoch bootstrap ($J=\mu\varphi$ jump constant,
+budgets used in the epoch bootstrap ($R_{\mu\varphi}$ the $\mu\varphi$ jump constant,
 $\mu_c=4096/(\eps\eta(1-\eta))^2$).}
 \label{tab:tails}
 \end{table}
@@ -289,7 +322,13 @@ $\alpha=L/(\eps_g\Binom{N}{2})$. Suppose
   \gamma_s(k+1)=\gamma_s(k)(1+\alpha)^2,\qquad
   \gamma_{t,s}(k+1)=\gamma_{t,s}(k)(1+\alpha)^2,
 \]
-and $\gamma_s(k+1)\le 1/4$. Then from
+that $\gamma_s(k+1)\le 1/4$, and that the drift budgets
+\[
+  t_A+\Delta A+p_0\alpha\le \gamma_s(k)\,p_0\,N\,\alpha,
+  \qquad
+  t_D+\Delta d\le \gamma_{t,s}(k)\,p_0\,N\,\alpha
+\]
+hold at step $k$. Then from
 $\mathrm{GoodGraph}_N(\gamma_s(k),\gamma_{t,s}(k))(s_0)$ and outside the stopping
 region, one epoch lands outside
 $\mathrm{GoodGraph}_N(\gamma_s(k+1),\gamma_{t,s}(k+1))$ with probability at most
@@ -297,13 +336,7 @@ $\mathrm{err}_A+\mathrm{err}_D+\mathrm{err}_{\rm drift}$.
 \end{proposition}
 
 The proof is deterministic: the A, D and drift events are excluded with the above
-probabilities. On their complement, the drift budgets
-\[
-  t_A+\Delta A+p_0\alpha\le \gamma_s(k)\,p_0\,N\,\alpha,
-  \qquad
-  t_D+\Delta d\le \gamma_{t,s}(k)\,p_0\,N\,\alpha
-\]
-of Section~\ref{sec:schedule} feed the deterministic Gronwall step
+probabilities. On their complement, the assumed drift budgets feed the Gronwall step
 (gated by the relative density drop $p_0\le p'(1+\alpha)$), which gives
 $\gamma_s(k)p_0N+\delta_A\le\gamma_s(k)(1+\alpha)^2p'N$ and the analogous
 $d$-inequality, hence the target good graph.
@@ -389,7 +422,10 @@ large $N$
   \Delta A_{\rm abs}+t_A\le \frac25B_k,\qquad
   \Delta d_{\rm abs}+t_D\le \frac25B_k .
 \]
-Combining the two halves gives the drift budgets
+For the adjacency budget the $1/4+2/5$ split leaves $7/20$ of $B_k$ for the term
+$p_0\alpha$; since $p_0\alpha/B_k=1/(\gamma_s(k)N)\le 1/(\gamma_0N)$, this holds once
+$\gamma_0N\ge 20/7$. The degree budget needs no such term. Combining the two halves gives
+the drift budgets
 \[
   t_A+\Delta A+p_0\alpha\le B_k,\qquad
   t_D+\Delta d\le B_k .
@@ -513,10 +549,11 @@ D.~A.~Freedman,
 \emph{On tail probabilities for martingales},
 Ann. Probab. \textbf{3} (1975), 100--118.
 
-\bibitem[Tro12]{Tro12}
+\bibitem[Tro11]{Tro11}
 J.~A.~Tropp,
-\emph{User-friendly tail bounds for sums of random matrices},
-Found. Comput. Math. \textbf{12} (2012), 389--434.
+\emph{Freedman's inequality for matrix martingales},
+Electron. Commun. Probab. \textbf{16} (2011), 262--270;
+\href{https://doi.org/10.1214/ECP.v16-1624}{doi:10.1214/ECP.v16-1624}.
 \end{thebibliography}
 
 \clearpage
