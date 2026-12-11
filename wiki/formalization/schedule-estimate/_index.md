@@ -4,7 +4,7 @@ desc: Paper-level derivation of the schedule smallness estimate K*err + binomial
 tags: []
 sources: []
 created: 2026-12-11T01:12:56Z
-updated: 2026-12-11T01:45:01Z
+updated: 2026-12-11T01:52:43Z
 ---
 
 # formalization/schedule-estimate
@@ -50,3 +50,5 @@ Epsilon_g resolution (Radio, DeepSeek + Muse): with gamma_ts(k) = gamma_s(k) =: 
 4. Envelope pitfalls: (1+alpha)^{2k} <= (1+alpha)^{2K} for k <= K needs alpha >= 0 (monotonicity); (1+alpha)^{2K} <= exp(2*K*alpha) via Real.add_one_le_exp; K*alpha <= 2/((1-q)*epsilon_g) + alpha via Nat.ceil_le_add_one and L = floor(N*sqrt N) lower bound L >= N*sqrt(N)/2 eventually. Keep everything eventually-in-N (Filter.atTop), never all-N: ceil/floor facts only need large N. gamma_0 choice interacts with point 1's budget — saturating gamma_max * (1+alpha)^{-2K} maximises the k=0 budget.
 
 5. Assembly shape: prefer (a) one hMain_schedule theorem producing the existential package for noDenseDisconnection_of_epoch_and_boundary, with the eventually-smallness as a separate lemma proved by filter_upwards from eventually facts for each term (< delta/4 each) rather than a single Tendsto of the ceil/floor expression. Bound K polynomially first (K <= sqrt(N)/(1-q) + 1 eventually), then K*err -> 0 by squeeze; avoid rewriting Nat.ceil inside tendsto goals.
+
+Resolution adopted (Radio, DeepSeek + Gemini + Muse): the kernel-comparison induction avoids the annulus entirely — per-epoch concentration bound restated at the k-dependent envelope E_k = gamma_s(k+1) (EpochConcGoodMassBoundSched + oneEpochBootstrapProp_of_drift_sched, otherwise verbatim), fixed-envelope OneEpochBootstrapProp recovered by massOf_stopped_bad_le_of_stop_subset (EpochStopped): mass_{stop2,L}(not-GoodGraph(gamma_s(k+1))) <= mass_{stop1,L}(not-GoodGraph(gamma_s(k+1))) <= err, with DeltaA(E_k) = DeltaA(gamma_s(k)) scaled by (1+alpha)^2 -> <=2 eventually (absolute terms unchanged), absorbed by the 1024 slack in epsilon_g. D event: E[incDegH^2 | F_t] <= 6N/|D| per step (deletions incident to v contribute (-1+2/N)^2, flips contribute 0 to degree increments; sharp form (1-q)*N/|D| via E[XX*]-DD*), hence V_D = O(L/(epsilon*eta*N)) and mass_eventDegH_le_var. Side condition: mass_badDrift_le needs gamma <= eta(1-eta)/16, so take gamma_max = gamma_tmax = eta/64 (eta <= 1/4096), inherited by every E_k; gamma_max+gamma_tmax = eta/32 <= 1/4.
