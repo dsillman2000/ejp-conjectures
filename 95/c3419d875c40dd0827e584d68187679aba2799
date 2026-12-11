@@ -1,0 +1,26 @@
+EJP/P25_EJP1465/EpochScheduleDeltaD.lean
+  s_2e032876f6afea::t_885dfec6092dd5 19,36
+EJP/P25_EJP1465/EpochScheduleAbsA.lean
+  s_2e032876f6afea::t_ed76758c16559d 505
+  s_2e032876f6afea::t_bc42e77b939863 394,414
+  s_2e032876f6afea::t_b708fe82f38801 379-383,411-412,418,420
+  s_2e032876f6afea::t_48297e95260ebe 393,395,401-402,413,415,421-422
+  s_2e032876f6afea::t_b9a4358cce7930 445-504,506-548
+  s_2e032876f6afea::t_98de8fb043d974 350-378,384-392,396-400,403-410,416-417,419,423-444
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "95c3419d875c40dd0827e584d68187679aba2799",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
