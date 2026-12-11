@@ -1,0 +1,61 @@
+.gitattributes
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-2
+wiki/.obsidian/plugins/wiki-root-links/manifest.json
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-10
+wiki/.obsidian/plugins/obsidian-front-matter-title-plugin/manifest.json
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-11
+wiki/.obsidian/plugins/obsidian-front-matter-title-plugin/main.js
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-11999
+wiki/.obsidian/app.json
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-3
+wiki/offended-voter-model/conjectures/_index.md
+  s_83456f47bfd0ee::t_a92e79e0df0e5f 1-26
+wiki/formalization/repository-map/_index.md
+  s_83456f47bfd0ee::t_a92e79e0df0e5f 1-22
+wiki/formalization/proof-status/_index.md
+  s_83456f47bfd0ee::t_a92e79e0df0e5f 1-2,4-17,19-21,23
+  s_83456f47bfd0ee::t_0952339152c2de 3
+  s_83456f47bfd0ee::t_1b5fd3e14d2736 22,24
+  s_83456f47bfd0ee::t_08c241efbbc1f5 18
+wiki/.wiki/settings.json
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-12
+wiki/offended-voter-model/_index.md
+  s_83456f47bfd0ee::t_a92e79e0df0e5f 1-26
+wiki/.obsidian/plugins/wiki-root-links/main.js
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-275
+wiki/.gitattributes
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-2
+wiki/formalization/_index.md
+  s_83456f47bfd0ee::t_a92e79e0df0e5f 1-6,8-13,15-26
+  s_83456f47bfd0ee::t_27aa32a0fb1b08 7,14
+wiki/_index.md
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-2,4-6,8-10,15-16
+  s_83456f47bfd0ee::t_a92e79e0df0e5f 7,11-14
+  s_83456f47bfd0ee::t_54bdd874a5d910 17-19,21-22
+  s_83456f47bfd0ee::t_ed0bcc7c8b067a 20
+  s_83456f47bfd0ee::t_6a94f5ad588961 3
+wiki/.obsidian/community-plugins.json
+  s_83456f47bfd0ee::t_99c7ad0f684ad5 1-4
+wiki/.obsidian/plugins/obsidian-front-matter-title-plugin/data.json
+  s_83456f47bfd0ee::t_7823cad1202e8a 1-43
+wiki/.wiki/obsidian/community-plugins.json
+  s_83456f47bfd0ee::t_b1682599eaa404 1-3
+wiki/.wiki/obsidian/plugins/obsidian-front-matter-title-plugin/data.json
+  s_83456f47bfd0ee::t_7acc545adb742f 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b9a9e7b3068f65ddbfd0045a44ef5acabd6cb3a3",
+  "prompts": {},
+  "sessions": {
+    "s_83456f47bfd0ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d844097ffeaQDmMoiwkBQPh6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
