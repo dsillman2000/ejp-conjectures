@@ -109,4 +109,59 @@ theorem eventually_scheduleT_le_quarter {ε η : ℝ} (hε0 : 0 < ε) (hη0 : 0 
   ring_nf
   exact le_refl _
 
+/-- Eventually `log N ≤ N^{1/4}`. -/
+theorem eventually_log_le_quarter :
+    ∀ᶠ N : ℕ in Filter.atTop, Real.log (N : ℝ) ≤ (N : ℝ) ^ (1 / 4 : ℝ) := by
+  have hlog : ∀ᶠ N : ℕ in Filter.atTop, Real.log (N : ℝ) ≤ 8 * (N : ℝ) ^ (1 / 8 : ℝ) := by
+    filter_upwards [Filter.eventually_ge_atTop 1] with N hN
+    have hN0 : (0 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (le_trans (by norm_num) hN)
+    calc Real.log (N : ℝ) ≤ (N : ℝ) ^ (1 / 8 : ℝ) / (1 / 8 : ℝ) :=
+          Real.log_le_rpow_div hN0 (by norm_num)
+      _ = 8 * (N : ℝ) ^ (1 / 8 : ℝ) := by ring
+  have hbig : ∀ᶠ N : ℕ in Filter.atTop, 8 ≤ (N : ℝ) ^ (1 / 8 : ℝ) := by
+    have hmono : Filter.Tendsto (fun N : ℕ => (N : ℝ) ^ (1 / 8 : ℝ)) Filter.atTop
+        Filter.atTop :=
+      (tendsto_rpow_atTop (by norm_num : (0 : ℝ) < 1 / 8)).comp
+        tendsto_natCast_atTop_atTop
+    exact hmono.eventually (Filter.eventually_ge_atTop 8)
+  filter_upwards [hlog, hbig, Filter.eventually_ge_atTop 1] with N h1 h2 hN1
+  have hNpos : (0 : ℝ) < (N : ℝ) := by
+    exact_mod_cast (lt_of_lt_of_le (by norm_num) hN1)
+  have hN18 : 0 ≤ (N : ℝ) ^ (1 / 8 : ℝ) := Real.rpow_nonneg hNpos.le _
+  have hmul := mul_le_mul_of_nonneg_right h2 hN18
+  have hsq : (N : ℝ) ^ (1 / 8 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ) =
+      (N : ℝ) ^ (1 / 4 : ℝ) := by
+    rw [← Real.rpow_add hNpos]; norm_num
+  rw [hsq] at hmul
+  linarith
+
+/-- Eventually, any fixed multiple of `N^{3/8}` is below any positive multiple of `√N`. -/
+theorem eventually_three_eighths_le_sqrt {C c : ℝ} (hc : 0 < c) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      C * (N : ℝ) ^ (3 / 8 : ℝ) ≤ c * Real.sqrt (N : ℝ) := by
+  have hmono : Filter.Tendsto (fun N : ℕ => (N : ℝ) ^ (1 / 8 : ℝ)) Filter.atTop
+      Filter.atTop :=
+    (tendsto_rpow_atTop (by norm_num : (0 : ℝ) < 1 / 8)).comp
+      tendsto_natCast_atTop_atTop
+  have hge : ∀ᶠ N : ℕ in Filter.atTop, C / c ≤ (N : ℝ) ^ (1 / 8 : ℝ) :=
+    hmono.eventually (Filter.eventually_ge_atTop (C / c))
+  filter_upwards [hge, Filter.eventually_ge_atTop 1] with N hN hN1
+  have hNpos : (0 : ℝ) < (N : ℝ) := by
+    exact_mod_cast (lt_of_lt_of_le (by norm_num) hN1)
+  have hN0 : (0 : ℝ) ≤ (N : ℝ) := hNpos.le
+  have hN38 : 0 ≤ (N : ℝ) ^ (3 / 8 : ℝ) := Real.rpow_nonneg hN0 _
+  have hle : C ≤ c * (N : ℝ) ^ (1 / 8 : ℝ) := by
+    rw [div_le_iff₀ hc] at hN
+    linarith [hN]
+  have hmul := mul_le_mul_of_nonneg_right hle hN38
+  have hmul2 : (N : ℝ) ^ (1 / 8 : ℝ) * (N : ℝ) ^ (3 / 8 : ℝ) =
+      (N : ℝ) ^ (1 / 2 : ℝ) := by
+    rw [← Real.rpow_add hNpos]; norm_num
+  have hsqrt : Real.sqrt (N : ℝ) = (N : ℝ) ^ (1 / 2 : ℝ) := Real.sqrt_eq_rpow N
+  calc C * (N : ℝ) ^ (3 / 8 : ℝ)
+      ≤ (c * (N : ℝ) ^ (1 / 8 : ℝ)) * (N : ℝ) ^ (3 / 8 : ℝ) := hmul
+    _ = c * ((N : ℝ) ^ (1 / 8 : ℝ) * (N : ℝ) ^ (3 / 8 : ℝ)) := by ring
+    _ = c * (N : ℝ) ^ (1 / 2 : ℝ) := by rw [hmul2]
+    _ = c * Real.sqrt (N : ℝ) := by rw [hsqrt]
+
 end EJP.P25_EJP1465
