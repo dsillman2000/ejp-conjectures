@@ -1,0 +1,38 @@
+EJP/P25_EJP1465/EpochConjecturesFinal.lean
+  s_2e032876f6afea::t_bc091ddf9b05b2 177
+  s_2e032876f6afea::t_c93ec2ea0569c8 20-21,188,202,213,221,232,235,244
+  s_2e032876f6afea::t_e3ed0dbd2554ae 179-181,205-206,214-215
+  s_2e032876f6afea::t_5b58f1e64a9864 216
+  s_2e032876f6afea::t_c6b31b8ebf11cb 225-227,229
+  s_2e032876f6afea::t_a0e446751fcf65 57-58,69-70
+  s_2e032876f6afea::t_9e4bd43cff618d 228
+  s_2e032876f6afea::t_a914b82efd0d12 23-56,60-68,72,90-111,113-165,167-176,178,182-183,207-212,217-220,222-224,230-231,233-234,236-243,245-263
+  s_2e032876f6afea::t_ae6befa482fed7 190
+  s_2e032876f6afea::t_f34cf3a104807f 1-19,22,264
+  s_2e032876f6afea::t_8a5ef3f50e6a79 73-89,112
+  s_2e032876f6afea::t_e908aa653cb0d0 166,184-187,189,191-201,203-204
+  s_2e032876f6afea::t_3f0ae85d116669 59,71
+EJP/P25_EJP1465/EpochScheduleHMain.lean
+  s_2e032876f6afea::t_413f6cec00282c 255-259,261-263
+  s_2e032876f6afea::t_e3ed0dbd2554ae 228-254,260,264
+EJP/P25_EJP1465/EpochSchedule.lean
+  s_2e032876f6afea::t_8086dfea42b936 22
+EJP.lean
+  s_2e032876f6afea::t_c93ec2ea0569c8 94-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3ca6ac76a5f1786d720fcf944fad226d3f5b4bbe",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
