@@ -164,6 +164,54 @@ theorem eventually_three_eighths_le_sqrt {C c : ℝ} (hc : 0 < c) :
     _ = c * (N : ℝ) ^ (1 / 2 : ℝ) := by rw [hmul2]
     _ = c * Real.sqrt (N : ℝ) := by rw [hsqrt]
 
+/-- **Pointwise budget lower bound.** Once the cap is inactive, the Gronwall budget
+`γs(k) p0 N α` is at least `γ0 ε √N/(2εg)`. -/
+theorem budget_ge_sqrt_pointwise {γ0 ε εg p0 : ℝ} {γs : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {N k : ℕ}
+    (hγ0 : 0 < γ0) (hε0 : 0 < ε) (hεg0 : 0 < εg)
+    (hγ0_le : γ0 ≤ γs N k) (hp0 : ε ≤ p0) (hN : 2 ≤ N)
+    (hLge : (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
+    γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg) ≤
+      γs N k * p0 * (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    exact_mod_cast Nat.choose_pos hN
+  have hCeq : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  have hCle : (Nat.choose N 2 : ℝ) ≤ (N : ℝ) ^ 2 / 2 := by
+    rw [hCeq]; nlinarith
+  have hsqrtpos : 0 < Real.sqrt (N : ℝ) := Real.sqrt_pos.mpr hN0
+  have hCL : Real.sqrt (N : ℝ) * (Nat.choose N 2 : ℝ) ≤ (N : ℝ) * (L N : ℝ) := by
+    have h1 : Real.sqrt (N : ℝ) * (Nat.choose N 2 : ℝ) ≤
+        Real.sqrt (N : ℝ) * ((N : ℝ) ^ 2 / 2) :=
+      mul_le_mul_of_nonneg_left hCle hsqrtpos.le
+    have h2 : Real.sqrt (N : ℝ) * ((N : ℝ) ^ 2 / 2) =
+        (N : ℝ) * ((N : ℝ) * Real.sqrt (N : ℝ) / 2) := by ring
+    have h3 : (N : ℝ) * ((N : ℝ) * Real.sqrt (N : ℝ) / 2) ≤ (N : ℝ) * (L N : ℝ) :=
+      mul_le_mul_of_nonneg_left hLge hN0.le
+    linarith
+  have hα : Real.sqrt (N : ℝ) / εg ≤
+      (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+    rw [show (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) =
+        (N : ℝ) * (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)) by ring]
+    rw [div_le_div_iff₀ hεg0 (by positivity)]
+    nlinarith [hCL, hεg0.le, hCpos.le]
+  have hγ : γ0 * ε ≤ γs N k * p0 := by nlinarith [hγ0_le, hp0, hγ0.le, hε0.le]
+  have hnonneg1 : 0 ≤ Real.sqrt (N : ℝ) / εg := by positivity
+  have hnonneg2 : 0 ≤ γs N k * p0 := le_trans (mul_nonneg hγ0.le hε0.le) hγ
+  calc γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg)
+      ≤ γ0 * ε * Real.sqrt (N : ℝ) / εg := by
+        rw [div_le_div_iff₀ (by positivity) hεg0]
+        have hnn : 0 ≤ γ0 * ε * Real.sqrt (N : ℝ) * εg :=
+          mul_nonneg (mul_nonneg (mul_nonneg hγ0.le hε0.le) (Real.sqrt_nonneg _)) hεg0.le
+        nlinarith [hnn]
+    _ = (γ0 * ε) * (Real.sqrt (N : ℝ) / εg) := by ring
+    _ ≤ (γs N k * p0) * ((N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) :=
+        mul_le_mul hγ hα hnonneg1 hnonneg2
+    _ = γs N k * p0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by ring
+
 end EJP.P25_EJP1465
 
 /-- **Uniform budget lower bound.** Once the cap is inactive, the Gronwall budget
