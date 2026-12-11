@@ -1,0 +1,22 @@
+EJP/P25_EJP1465/EpochBootstrapDrift.lean
+  s_b96c274eff972a::t_0182a84fae9225 31,71,103,109,115,122-123,149,152
+EJP/P25_EJP1465/NearBoundaryExit.lean
+  s_b96c274eff972a::t_6d66076536416b 1623,1630
+  s_b96c274eff972a::t_b4ef2913e79610 1607-1622,1624-1629,1631-1633
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "051415ebb5133da38d8436b04ee3950168a4d3ce",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
