@@ -41,7 +41,7 @@ noncomputable def schedTW (q γt : ℝ) (N : ℕ) : ℝ :=
   8 * Real.sqrt ((64 * (1 + γt)) ^ 2 * (N : ℝ) / (q * (1 - q)) * Real.log (N : ℝ))
 
 /-- The `ΔA` expression of `mass_badDrift_le` at `(γ, γt, L, N)`. -/
-noncomputable def schedDeltaA (q ε η γ γt : ℝ) (L N : ℕ) (tφ tμ : ℝ) : ℝ :=
+@[expose] noncomputable def schedDeltaA (q ε η γ γt : ℝ) (L N : ℕ) (tφ tμ : ℝ) : ℝ :=
   12 * (1 - q) / q + tφ + 2 * tμ
     + 16 * (1 - q) * (L : ℝ) * (γ + γt + 1 / (N : ℝ)) / ((N : ℝ) * η * (1 - η))
     + 16 * (1 - q) * (L : ℝ) * (1 + γt) / ((N : ℝ) ^ 2 * η * (1 - η))
@@ -50,7 +50,7 @@ noncomputable def schedDeltaA (q ε η γ γt : ℝ) (L N : ℕ) (tφ tμ : ℝ)
     + 16 * (1 - q) * (γ + 1 / (N : ℝ)) * (L : ℝ) / (ε * η * (1 - η) * (N : ℝ))
 
 /-- The `Δd` expression of `mass_badDrift_le` at `(γ, γt, L, N)`. -/
-noncomputable def schedDeltaD (q ε η γ γt : ℝ) (L N : ℕ) (tμc tW : ℝ) : ℝ :=
+@[expose] noncomputable def schedDeltaD (q ε η γ γt : ℝ) (L N : ℕ) (tμc tW : ℝ) : ℝ :=
   4 * (1 - q) / q + (1 - q) / q * tμc
     + 8 * (1 - q) * γt * (L : ℝ) / ((N : ℝ) * η * (1 - η))
     + 32 * (1 - q) * (2 * γt * (2 + γt) + γ * Real.sqrt (2 + γt) / Real.sqrt ε) *
