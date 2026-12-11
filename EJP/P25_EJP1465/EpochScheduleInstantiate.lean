@@ -35,7 +35,7 @@ noncomputable def scheduleVD (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   128 * (L N : ℝ) / (ε * (N : ℝ) * (η * (1 - η)))
 
 /-- The A-event error: `2N exp(−t²/(2(V_A + 8t/3)))`, absorbed into `1` for small `N`. -/
-noncomputable def scheduleErrA (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def scheduleErrA (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   if 8 ≤ N ∧ 1 / (η * (1 - η)) ≤ (N : ℝ) then
     2 * (N : ℝ) * Real.exp
       (-(scheduleT ε η N ^ 2) /
@@ -44,7 +44,7 @@ noncomputable def scheduleErrA (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :
 
 /-- The D-event error: the union over `v : Fin N` of `2 exp(−t²/(2(V_D + 2t/3)))`,
 absorbed into `1` for small `N`. -/
-noncomputable def scheduleErrD (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def scheduleErrD (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   if 8 ≤ N ∧ 1 / (η * (1 - η)) ≤ (N : ℝ) then
     (N : ℝ) * (2 * Real.exp
       (-(scheduleT ε η N ^ 2) /
@@ -56,10 +56,10 @@ set_option maxHeartbeats 1000000 in
 theorem mass_bA_sched {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η : ℝ}
     (hF : External.DiscreteMatrixFreedmanStatement)
     (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1) (hηsmall : η ≤ 3 / 4)
-    {γs γts : ℕ → ℕ → ℝ} (hγmax : ∀ N k : ℕ, γs N k ≤ η / 64)
+    {γs γts : ℕ → ℕ → ℝ}
     (hγs_nonneg : ∀ N k : ℕ, 0 ≤ γs N k)
     (L : ℕ → ℕ) :
-    ∀ (k N : ℕ) (s0 : State N),
+    ∀ (k N : ℕ) (s0 : State N), γs N (k + 1) ≤ η / 64 →
       EJP.Lib.Probability.massOf
         (EJP.Lib.Probability.pathPMF
           (stoppedStep q hq0 hq1
@@ -67,15 +67,14 @@ theorem mass_bA_sched {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η : ℝ}
         (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
           ¬ bAOf q ε η (γs N (k + 1)) (γts N (k + 1)) L (scheduleT ε η) N ω))
       ≤ scheduleErrA ε η L N := by
-  intro k N s0
+  intro k N s0 hEk
   by_cases hgood : 8 ≤ N ∧ 1 / (η * (1 - η)) ≤ (N : ℝ)
   · rw [scheduleErrA, ite_eq_left hgood]
     have hN : 2 ≤ N := le_trans (by norm_num) hgood.1
     have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
     have hηpos : 0 < η * (1 - η) := mul_pos hη0 (by linarith)
     have hγle : γs N (k + 1) ≤ η * (1 - η) := by
-      have h1 := hγmax N (k + 1)
-      nlinarith [hη0, hη1, hηsmall]
+      nlinarith [hEk, hη0, hη1, hηsmall]
     have htpos : 0 < scheduleT ε η N := by
       unfold scheduleT
       have hlog : 0 < Real.log (N : ℝ) := Real.log_pos (by exact_mod_cast (by omega : 1 < N))
@@ -129,10 +128,10 @@ set_option maxHeartbeats 1000000 in
 theorem mass_bD_sched {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η : ℝ}
     (hF : External.DiscreteMatrixFreedmanStatement)
     (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1) (hηsmall : η ≤ 3 / 4)
-    {γs γts : ℕ → ℕ → ℝ} (hγmax : ∀ N k : ℕ, γs N k ≤ η / 64)
+    {γs γts : ℕ → ℕ → ℝ}
     (hγs_nonneg : ∀ N k : ℕ, 0 ≤ γs N k)
     (L : ℕ → ℕ) :
-    ∀ (k N : ℕ) (s0 : State N),
+    ∀ (k N : ℕ) (s0 : State N), γs N (k + 1) ≤ η / 64 →
       EJP.Lib.Probability.massOf
         (EJP.Lib.Probability.pathPMF
           (stoppedStep q hq0 hq1
@@ -140,14 +139,13 @@ theorem mass_bD_sched {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η : ℝ}
         (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
           ¬ bDOfAll q ε η (γs N (k + 1)) (γts N (k + 1)) L (scheduleT ε η) N ω))
       ≤ scheduleErrD ε η L N := by
-  intro k N s0
+  intro k N s0 hEk
   by_cases hgood : 8 ≤ N ∧ 1 / (η * (1 - η)) ≤ (N : ℝ)
   · rw [scheduleErrD, ite_eq_left hgood]
     have hN : 2 ≤ N := le_trans (by norm_num) hgood.1
     have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
     have hγle : γs N (k + 1) ≤ η * (1 - η) := by
-      have h1 := hγmax N (k + 1)
-      nlinarith [hη0, hη1, hηsmall]
+      nlinarith [hEk, hη0, hη1, hηsmall]
     have htpos : 0 < scheduleT ε η N := by
       unfold scheduleT
       have hlog : 0 < Real.log (N : ℝ) := Real.log_pos (by exact_mod_cast (by omega : 1 < N))

@@ -63,7 +63,7 @@ drift mass bound. Small `N` is absorbed into an indicator, so the statement is t
     + 16 * (1 - q) * (γ + 1 / (N : ℝ)) * (L : ℝ) / ((N : ℝ) * η * (1 - η))
 
 /-- The total drift error at the envelope `γtmax`. -/
-noncomputable def schedErrDrift (q ε η γtmax : ℝ) (L : ℕ → ℕ) (N : ℕ)
+@[expose] noncomputable def schedErrDrift (q ε η γtmax : ℝ) (L : ℕ → ℕ) (N : ℕ)
     (tφ tμ tμc δμ tW : ℝ) : ℝ :=
   errPhi N (L N) q tφ + errMuMatrix N (L N) q ε η tμ
     + (N : ℝ) * errMuCoord N (L N) q ε η (((1 - q) / (q * (N : ℝ))) * tμc)
@@ -176,7 +176,7 @@ noncomputable def scheduleGoodDrift (_ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) :
   8 ≤ N ∧ 1 / (η * (1 - η)) ≤ (N : ℝ) ∧ schedDMu L N ≤ η * (1 - η) / 16
 
 /-- The total drift error, with small `N` absorbed into `1`. -/
-noncomputable def scheduleErrDriftAll (q ε η γtmax : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def scheduleErrDriftAll (q ε η γtmax : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   if scheduleGoodDrift ε η L N then
     schedErrDrift q ε η γtmax L N (schedTPhi q L N) (schedTMu q ε η L N)
       (schedTMuC q ε η L N) (schedDMu L N) (schedTW q γtmax N)
@@ -188,11 +188,12 @@ theorem mass_bDrift_sched_all {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η �
     (hF : External.DiscreteMatrixFreedmanStatement)
     (hq : 0 < q) (hq1lt : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1)
     (hηsmall : η ≤ 3 / 4) (hγtmax_nonneg : 0 ≤ γtmax)
-    {γs γts : ℕ → ℕ → ℝ} (hγmax : ∀ N k : ℕ, γs N k ≤ η / 64)
-    (hγtmax : ∀ N k : ℕ, γts N k ≤ γtmax)
+    {γs γts : ℕ → ℕ → ℝ}
     (hγs_nonneg : ∀ N k : ℕ, 0 ≤ γs N k) (hγts_nonneg : ∀ N k : ℕ, 0 ≤ γts N k)
     (L : ℕ → ℕ) (hLpos : ∀ N, scheduleGoodDrift ε η L N → 0 < L N) :
     ∀ (k N : ℕ) (s0 : State N),
+      γs N (k + 1) ≤ η / 64 →
+      γts N (k + 1) ≤ γtmax →
       ¬ bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N s0 →
       EJP.Lib.Probability.massOf
         (EJP.Lib.Probability.pathPMF
@@ -206,7 +207,7 @@ theorem mass_bDrift_sched_all {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η �
             (schedDeltaD q ε η (γs N (k + 1)) (γts N (k + 1)) (L N) N
               (schedTMuC q ε η L N) (schedTW q γtmax N)) ω))
       ≤ scheduleErrDriftAll q ε η γtmax L N := by
-  intro k N s0 hstop
+  intro k N s0 hEk hEkt hstop
   by_cases hg : scheduleGoodDrift ε η L N
   · rw [scheduleErrDriftAll, ite_eq_left hg]
     have hN : 2 ≤ N := le_trans (by norm_num) hg.1
@@ -215,9 +216,8 @@ theorem mass_bDrift_sched_all {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η �
       Real.log_pos (by exact_mod_cast (by omega : 1 < N))
     have hL : (0 : ℝ) < (L N : ℝ) := by exact_mod_cast hLpos N hg
     have hγ : γs N (k + 1) ≤ η * (1 - η) / 16 := by
-      have hE := hγmax N (k + 1)
-      nlinarith [hη0, hη1, hηsmall]
-    have hEt : γts N (k + 1) ≤ γtmax := hγtmax N (k + 1)
+      nlinarith [hEk, hη0, hη1, hηsmall]
+    have hEt : γts N (k + 1) ≤ γtmax := hEkt
     have hμ0 : |stateMeanSpin s0| ≤ 1 - 2 * η * (1 - η) := by
       have hnear : ¬ NearBoundary N η s0 :=
         fun h => hstop (bootstrapStop_of_nearBoundary h)

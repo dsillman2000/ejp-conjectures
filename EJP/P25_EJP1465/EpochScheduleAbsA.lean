@@ -268,12 +268,13 @@ theorem eventually_schedAbsA_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
       (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ)) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ N : ℕ in Filter.atTop,
       ∀ Et : ℝ, 0 ≤ Et → Et ≤ 1 / 4 →
-        schedTPhi q L N + schedTMu q ε η L N +
+        scheduleT ε η N +
             schedAbsA q ε η Et (L N) N (schedTPhi q L N) (schedTMu q ε η L N) ≤
           C * (N : ℝ) ^ (3 / 8 : ℝ) := by
   let C : ℝ := 12 * (1 - q) / q
-      + 1024 * (1 - q) / q
-      + 48 * muPhiJumpConst q ε η * (1 - q) / q
+      + 512 * (1 - q) / q
+      + 64 / Real.sqrt (ε * η)
+      + 32 * muPhiJumpConst q ε η * (1 - q) / q
       + 16 * (1 - q) / (η * (1 - η))
       + 16 * (1 - q) * (5 / 4) / (η * (1 - η))
       + 16 * (1 - q) * (5 / 4) / (ε * η * (1 - η))
@@ -281,12 +282,15 @@ theorem eventually_schedAbsA_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
       + 16 * (1 - q) / (ε * η * (1 - η))
   have hC0 : 0 ≤ C := by dsimp [C]; unfold muPhiJumpConst; positivity
   refine ⟨C, hC0, ?_⟩
-  filter_upwards [schedTPhi_le_three_eighths hq0 hq1 hL_le,
+  filter_upwards [scheduleT_le_three_eighths hε0 hη0,
+    schedTPhi_le_three_eighths hq0 hq1 hL_le,
     schedTMu_le_three_eighths hq0 hq1 hε0 hη0 hη1 hL_le,
     eventually_const_le_mul_three_eighths (c := 12 * (1 - q) / q) (by positivity),
-    eventually_const_le_mul_three_eighths (c := 1024 * (1 - q) / q) (by positivity),
+    eventually_const_le_mul_three_eighths (c := 512 * (1 - q) / q) (by positivity),
     eventually_const_le_mul_three_eighths
-      (c := 48 * muPhiJumpConst q ε η * (1 - q) / q) (by unfold muPhiJumpConst; positivity),
+      (c := 64 / Real.sqrt (ε * η)) (by positivity),
+    eventually_const_le_mul_three_eighths
+      (c := 32 * muPhiJumpConst q ε η * (1 - q) / q) (by unfold muPhiJumpConst; positivity),
     eventually_const_le_mul_three_eighths
       (c := 16 * (1 - q) / (η * (1 - η))) (by positivity),
     eventually_const_le_mul_three_eighths
@@ -297,7 +301,7 @@ theorem eventually_schedAbsA_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
     eventually_const_le_mul_three_eighths
       (c := 16 * (1 - q) / (ε * η * (1 - η))) (by positivity),
     hL_le, Filter.eventually_ge_atTop 1]
-    with N hPhi hMu hC1 hC2 hC3 hC4 hC5 hC6 hC7 hC8 hL hN
+    with N hT hPhi hMu hC1 hC2 hC2b hC3 hC4 hC5 hC6 hC7 hC8 hL hN
   intro Et hEt0 hEt
   have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
@@ -315,26 +319,17 @@ theorem eventually_schedAbsA_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
     rw [div_le_iff₀ (by positivity : (0 : ℝ) < (N : ℝ) ^ 2)]
     nlinarith [hLNN, hq0.le, hq1.le, (by positivity : (0 : ℝ) ≤ (L N : ℝ))]
   have ht5 := schedAbsA_termL2_eps_const_le hq0 hq1 hε0 hη0 hη1 (by omega : 0 < N) (Nat.cast_nonneg _) hLNN
-  have h2Phi : 2 * schedTPhi q L N ≤
-      2 * (512 * (1 - q) / q * (N : ℝ) ^ (3 / 8 : ℝ)) :=
-    mul_le_mul_of_nonneg_left hPhi (by norm_num)
-  have h3Mu : 3 * schedTMu q ε η L N ≤
-      3 * (16 * muPhiJumpConst q ε η * (1 - q) / q * (N : ℝ) ^ (3 / 8 : ℝ)) :=
-    mul_le_mul_of_nonneg_left hMu (by norm_num)
-  have h2Phi' : 2 * schedTPhi q L N ≤
-      (1024 * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by
-    calc 2 * schedTPhi q L N
-        ≤ 2 * (512 * (1 - q) / q * (N : ℝ) ^ (3 / 8 : ℝ)) := h2Phi
-      _ = (1024 * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by ring
-  have h3Mu' : 3 * schedTMu q ε η L N ≤
-      (48 * muPhiJumpConst q ε η * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by
-    calc 3 * schedTMu q ε η L N
-        ≤ 3 * (16 * muPhiJumpConst q ε η * (1 - q) / q * (N : ℝ) ^ (3 / 8 : ℝ)) := h3Mu
-      _ = (48 * muPhiJumpConst q ε η * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by ring
+  have h2Mu : 2 * schedTMu q ε η L N ≤
+      (32 * muPhiJumpConst q ε η * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by
+    calc 2 * schedTMu q ε η L N
+        ≤ 2 * (16 * muPhiJumpConst q ε η * (1 - q) / q * (N : ℝ) ^ (3 / 8 : ℝ)) :=
+          mul_le_mul_of_nonneg_left hMu (by norm_num)
+      _ = (32 * muPhiJumpConst q ε η * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by ring
   have hdist : C * (N : ℝ) ^ (3 / 8 : ℝ) =
       (12 * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ)
-      + (1024 * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ)
-      + (48 * muPhiJumpConst q ε η * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (512 * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (64 / Real.sqrt (ε * η)) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (32 * muPhiJumpConst q ε η * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ)
       + (16 * (1 - q) / (η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ)
       + (16 * (1 - q) * (5 / 4) / (η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ)
       + (16 * (1 - q) * (5 / 4) / (ε * η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ)
@@ -344,7 +339,7 @@ theorem eventually_schedAbsA_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
     ring
   rw [hdist]
   unfold schedAbsA
-  linarith [hPhi, hMu, h2Phi', h3Mu', hC1, hC2, hC3, hC4, hC5, hC6, hC7, hC8,
+  linarith [hT, hPhi, hMu, h2Mu, hC1, hC2, hC2b, hC3, hC4, hC5, hC6, hC7, hC8,
     ht1, ht2, ht3, ht4, ht5, hq0.le, hq1.le, hε0.le, hη0.le, hη1.le, hEt0]
 
 /-- The `γ`-proportional part of `schedDeltaA`, together with `p0·α`, is at most a
@@ -456,15 +451,15 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (hγs_rec : ∀ N k : ℕ,
       γs N (k + 1) = γs N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2)
     (hγts_eq : ∀ N k : ℕ, γts N k = γs N k)
-    (hγmax : ∀ N k : ℕ, γs N k ≤ 1 / 4)
     (hL_le : ∀ᶠ N : ℕ in Filter.atTop,
       (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ))
     (hL_ge : ∀ᶠ N : ℕ in Filter.atTop,
       (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
     ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
+      γs N (k + 1) ≤ 1 / 4 →
       ¬ bootstrapStop q ε η γmaxE γtmaxE N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
-      schedTPhi q L N + schedTMu q ε η L N +
+      scheduleT ε η N +
           schedDeltaA q ε η (γs N (k + 1)) (γts N (k + 1)) (L N) N
             (schedTPhi q L N) (schedTMu q ε η L N) +
           edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
@@ -476,7 +471,7 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
   filter_upwards [hAbs, hSmall, hα2, hL_le, hL_ge,
     Filter.eventually_ge_atTop 2, Filter.eventually_ge_atTop (Nat.ceil (64 / γ0))]
     with N hAbsN hSmallN hα2N hL hLge hN hNbig
-  intro k s0 hnotstop hgood
+  intro k s0 hEk14 hnotstop hgood
   have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
     exact_mod_cast Nat.choose_pos hN
@@ -502,7 +497,7 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (C := (Nat.choose N 2 : ℝ)) (p0 := edgeDensity N s0) (L := L N) (N := N)
     hq0 hq1 hε0 hε1 hη0 hη1 hεg0 hεgle hN0 rfl hCpos hCle hεp
     (hγs_nonneg N k) (by positivity) hα2N (hγs_rec N k) hGN
-  have habs := hAbsN (γs N (k + 1)) (hγs_nonneg N (k + 1)) (hγmax N (k + 1))
+  have habs := hAbsN (γs N (k + 1)) (hγs_nonneg N (k + 1)) hEk14
   have hbud := budget_ge_sqrt_pointwise (γ0 := γ0) (ε := ε) (εg := εg)
     (p0 := edgeDensity N s0) (γs := γs) (L := L) (N := N) (k := k)
     hγ0 hε0 hεg0 (hγ0_le N k) hεp hN hLge
@@ -525,11 +520,11 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (ne_of_gt hq0) (ne_of_gt hη0) (ne_of_gt (by linarith : 0 < 1 - η))
     (ne_of_gt hε0) (ne_of_gt hN0)
   rw [hEtEq]
-  calc schedTPhi q L N + schedTMu q ε η L N +
+  calc scheduleT ε η N +
         schedDeltaA q ε η (γs N (k + 1)) (γs N (k + 1)) (L N) N
           (schedTPhi q L N) (schedTMu q ε η L N) +
         edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))
-      = (schedTPhi q L N + schedTMu q ε η L N +
+      = (scheduleT ε η N +
           schedAbsA q ε η (γs N (k + 1)) (L N) N (schedTPhi q L N) (schedTMu q ε η L N)) +
         (schedPropA q ε η (γs N (k + 1)) (L N) N +
           edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by

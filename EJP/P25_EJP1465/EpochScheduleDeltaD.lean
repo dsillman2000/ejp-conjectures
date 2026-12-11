@@ -27,12 +27,12 @@ theorem eventually_deltaD_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (hγs_rec : ∀ N k : ℕ,
       γs N (k + 1) = γs N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2)
     (hγts_eq : ∀ N k : ℕ, γts N k = γs N k)
-    (hγmax : ∀ N k : ℕ, γs N k ≤ 1 / 4)
     (hL_le : ∀ᶠ N : ℕ in Filter.atTop,
       (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ))
     (hL_ge : ∀ᶠ N : ℕ in Filter.atTop,
       (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
     ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
+      γs N (k + 1) ≤ 1 / 4 →
       ¬ bootstrapStop q ε η γmaxE γtmaxE N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       scheduleT ε η N + schedDeltaD q ε η (γs N (k + 1)) (γts N (k + 1)) (L N) N
@@ -44,7 +44,7 @@ theorem eventually_deltaD_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (c := (2 / 5) * (γ0 * ε / (2 * εg))) (by positivity)
   filter_upwards [hAbs, hSmall, hα2, hL_le, hL_ge, Filter.eventually_ge_atTop 2]
     with N hAbsN hSmallN hα2N hL hLge hN
-  intro k s0 hnotstop hgood
+  intro k s0 hEk14 hnotstop hgood
   have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
     exact_mod_cast Nat.choose_pos hN
@@ -57,7 +57,7 @@ theorem eventually_deltaD_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     linarith
   have hα : (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)) =
       (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)) := rfl
-  have hE14 : γs N (k + 1) ≤ 1 / 4 := hγmax N (k + 1)
+  have hE14 : γs N (k + 1) ≤ 1 / 4 := hEk14
   have hEt14 : γts N (k + 1) ≤ 1 / 4 := by rw [hγts_eq]; exact hE14
   have hEt0 : 0 ≤ γts N (k + 1) := by rw [hγts_eq]; exact hγs_nonneg N (k + 1)
   have hEtE : γts N (k + 1) = γs N (k + 1) := hγts_eq N (k + 1)
