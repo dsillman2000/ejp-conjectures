@@ -158,4 +158,55 @@ theorem hdeltade_hMain {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
   have hk := hMainGamma_lt_K_of_le_quarter hεg0 hεg14 hE14
   exact hN k s0 hE14 hα2N (hMainGamma_step hk) hstop hgood
 
+/-- Eventually `L N ≤ (ε−εg)·C(N,2)`. -/
+theorem eventually_scheduleL_le_mul_choose {ε εg : ℝ} (hεg : εg < ε) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      (scheduleL N : ℝ) ≤ (ε - εg) * (Nat.choose N 2 : ℝ) := by
+  have hpos : 0 < ε - εg := by linarith
+  have hNge : ∀ᶠ N : ℕ in Filter.atTop, 4 / (ε - εg) ≤ Real.sqrt (N : ℝ) := by
+    have h := Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop
+    exact h.eventually (Filter.eventually_ge_atTop (4 / (ε - εg)))
+  filter_upwards [hNge, Filter.eventually_ge_atTop 8] with N hN hN8
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+  have hCeq : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  have hCge : (N : ℝ) ^ 2 / 4 ≤ (Nat.choose N 2 : ℝ) := by
+    rw [hCeq]; nlinarith
+  have hLle : (scheduleL N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+    unfold scheduleL
+    exact Nat.floor_le (a := (N : ℝ) * Real.sqrt (N : ℝ)) (by positivity)
+  have h3 : 4 ≤ (ε - εg) * Real.sqrt (N : ℝ) := by
+    rw [div_le_iff₀ hpos] at hN
+    linarith
+  have h5 := mul_le_mul_of_nonneg_right h3
+    (show 0 ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
+  have hsq2 : Real.sqrt (N : ℝ) * Real.sqrt (N : ℝ) = (N : ℝ) := by
+    rw [← sq]; exact Real.sq_sqrt hN0.le
+  have h1 : (N : ℝ) * Real.sqrt (N : ℝ) ≤ (ε - εg) * ((N : ℝ) ^ 2 / 4) := by
+    nlinarith [h5, hsq2, hN0, Real.sqrt_nonneg (N : ℝ)]
+  have h2 : (ε - εg) * ((N : ℝ) ^ 2 / 4) ≤ (ε - εg) * (Nat.choose N 2 : ℝ) := by
+    have : 0 ≤ ε - εg := hpos.le
+    nlinarith [hCge]
+  linarith [hLle, h1, h2]
+
+/-- The endpoint density floor. -/
+theorem hEpsP_hMain {ε εg : ℝ} (hεg : εg < ε) :
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ s0 s' : State N,
+      EpochReachable (scheduleL N) s0 s' → ε ≤ edgeDensity N s0 →
+        εg ≤ edgeDensity N s' := by
+  filter_upwards [eventually_scheduleL_le_mul_choose hεg, Filter.eventually_ge_atTop 2]
+    with N hL hN2
+  intro s0 s' hreach hp0
+  have hCpos : 0 < (Nat.choose N 2 : ℝ) := by
+    exact_mod_cast Nat.choose_pos (by omega : 2 ≤ N)
+  have hreach' : (s'.edges.card : ℝ) + (scheduleL N : ℝ) ≥ (s0.edges.card : ℝ) := by
+    exact_mod_cast hreach
+  have h0 : (s0.edges.card : ℝ) ≥ ε * (Nat.choose N 2 : ℝ) := by
+    have h := hp0
+    rw [edgeDensity, le_div_iff₀ hCpos] at h
+    exact h
+  rw [edgeDensity, le_div_iff₀ hCpos]
+  nlinarith [hreach', hL, h0, hCpos]
+
 end EJP.P25_EJP1465
