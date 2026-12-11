@@ -98,7 +98,7 @@ theorem discordantEdges_nonempty_of_not_bootstrapStop {N : ℕ} {q ε η γ γt 
   exact Or.inl (by simpa [State.IsAbsorbed] using hempty)
 
 /-- The witness for the centered-adjacency increment, given its jump bound. -/
-noncomputable def witnessA {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+@[expose] noncomputable def witnessA {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
     {ε η γ γt : ℝ} (RA : ℝ) (hRA : 0 ≤ RA)
     (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
       t' ∈ (stepPMF q hq0 hq1 s).support → ‖incA q s t'‖ ≤ RA) :

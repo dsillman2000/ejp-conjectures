@@ -1,8 +1,10 @@
 module
 
 public import EJP.P25_EJP1465.NearBoundaryExit
+public import EJP.P25_EJP1465.EpochVariation
+public import EJP.P25_EJP1465.EpochFreedman
 
-open scoped BigOperators
+open scoped BigOperators Matrix.Norms.L2Operator
 
 public section
 
@@ -104,5 +106,31 @@ theorem eventually_scheduleL_div_choose_le (ε : ℝ) (hε : 0 < ε) :
           rw [div_le_iff₀ hε] at h2
           linarith
         nlinarith [h1]
+
+/-- **Freedman application A with the sharp predictable variation.** The tail uses the
+sharp variance `V` instead of the crude `L R²`, which is what makes the A threshold
+`N^{1/4}√log N` fit inside the Gronwall budget `γ p₀ N α = O(√N)`. -/
+theorem mass_eventA_le_var {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η γ γt : ℝ}
+    (hF : External.DiscreteMatrixFreedmanStatement) (L : ℕ) (s0 : State N) {RA V t : ℝ}
+    (hRA : 0 ≤ RA)
+    (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
+      t' ∈ (stepPMF q hq0 hq1 s).support → ‖incA q s t'‖ ≤ RA)
+    (hV : 0 ≤ V) (ht : 0 < t)
+    (hvar : ∀ ω ∈ (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0).support,
+      ‖∑ n : Fin L, EJP.Lib.Probability.expectMatrix
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N) (ω (Fin.castSucc n)))
+        (fun t' => stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q)
+            (ω (Fin.castSucc n)) t' *
+          stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q)
+            (ω (Fin.castSucc n)) t')‖ ≤ V) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1 (bootstrapStop q ε η γ γt N)) L s0)
+      {ω : Fin (L + 1) → State N |
+        t ≤ ‖∑ n : Fin L, stoppedIncrement (bootstrapStop q ε η γ γt N) (incA q)
+          (ω (Fin.castSucc n)) (ω n.succ)‖}
+      ≤ 2 * (N : ℝ) * Real.exp (-(t ^ 2) / (2 * (V + RA * t / 3))) := by
+  exact mass_freedman_stopped_tail_le_var hF (witnessA RA hRA hjump) L s0 hV ht hvar
 
 end EJP.P25_EJP1465
