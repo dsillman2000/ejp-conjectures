@@ -234,6 +234,20 @@ theorem massOf_iterateKernel_bad_eq_zero_of_large {N L : ℕ} {q ε η γmax γt
     EJP.Lib.Probability.massOf_nonneg _ _
   linarith
 
+/-- If the next schedule value is at most `1/4`, the index is still in the growth phase. -/
+theorem hMainGamma_lt_K_of_le_quarter {q εg γmax : ℝ} {L : ℕ → ℕ} {N k : ℕ}
+    (hεg0 : 0 < εg) (hεg1 : εg ≤ 1 / 4)
+    (hk : hMainGamma q εg γmax L N (k + 1) ≤ 1 / 4) :
+    k < hMainK q L N := by
+  by_contra h
+  have hKle : hMainK q L N ≤ k := by omega
+  have hKlt : hMainK q L N < k + 1 := by omega
+  rw [hMainGamma_of_K_lt hKlt] at hk
+  have hgt : (1 / 4 : ℝ) < 1 / εg := by
+    rw [lt_div_iff₀ hεg0]
+    nlinarith [hεg1]
+  linarith
+
 /-- The schedule is nonnegative. -/
 theorem hMainGamma_nonneg {q εg γmax : ℝ} {L : ℕ → ℕ} {N k : ℕ}
     (hεg : 0 < εg) (hγmax : 0 ≤ γmax) :

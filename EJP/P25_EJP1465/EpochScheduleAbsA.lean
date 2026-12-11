@@ -446,10 +446,6 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (hεg0 : 0 < εg) (hεgle : εg ≤ ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
     (hγ0 : 0 < γ0) (hγ0_le : ∀ N k : ℕ, γ0 ≤ γs N k)
     (hγs_nonneg : ∀ N k : ℕ, 0 ≤ γs N k)
-    (hα2 : ∀ᶠ N : ℕ in Filter.atTop,
-      (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2 ≤ 2)
-    (hγs_rec : ∀ N k : ℕ,
-      γs N (k + 1) = γs N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2)
     (hγts_eq : ∀ N k : ℕ, γts N k = γs N k)
     (hL_le : ∀ᶠ N : ℕ in Filter.atTop,
       (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ))
@@ -457,6 +453,8 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
       (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
     ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
       γs N (k + 1) ≤ 1 / 4 →
+      (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2 ≤ 2 →
+      γs N (k + 1) = γs N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2 →
       ¬ bootstrapStop q ε η γmaxE γtmaxE N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       scheduleT ε η N +
@@ -468,10 +466,10 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
   obtain ⟨C, hC0, hAbs⟩ := eventually_schedAbsA_le_three_eighths hq0 hq1 hε0 hη0 hη1 hL_le
   have hSmall := eventually_three_eighths_le_sqrt (C := C)
     (c := (3 / 4) * (γ0 * ε / (2 * εg))) (by positivity)
-  filter_upwards [hAbs, hSmall, hα2, hL_le, hL_ge,
+  filter_upwards [hAbs, hSmall, hL_le, hL_ge,
     Filter.eventually_ge_atTop 2, Filter.eventually_ge_atTop (Nat.ceil (64 / γ0))]
-    with N hAbsN hSmallN hα2N hL hLge hN hNbig
-  intro k s0 hEk14 hnotstop hgood
+    with N hAbsN hSmallN hL hLge hN hNbig
+  intro k s0 hEk14 hα2N hγs_recN hnotstop hgood
   have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
     exact_mod_cast Nat.choose_pos hN
@@ -496,7 +494,7 @@ theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (α := (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))
     (C := (Nat.choose N 2 : ℝ)) (p0 := edgeDensity N s0) (L := L N) (N := N)
     hq0 hq1 hε0 hε1 hη0 hη1 hεg0 hεgle hN0 rfl hCpos hCle hεp
-    (hγs_nonneg N k) (by positivity) hα2N (hγs_rec N k) hGN
+    (hγs_nonneg N k) (by positivity) hα2N hγs_recN hGN
   have habs := hAbsN (γs N (k + 1)) (hγs_nonneg N (k + 1)) hEk14
   have hbud := budget_ge_sqrt_pointwise (γ0 := γ0) (ε := ε) (εg := εg)
     (p0 := edgeDensity N s0) (γs := γs) (L := L) (N := N) (k := k)
