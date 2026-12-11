@@ -1,0 +1,21 @@
+david/2502.18619/delta-note/fonts/OFL.txt
+  s_39040b841b1fae::t_0a2811b02a6611 1-93
+david/2502.18619/delta-note/main.tex
+  s_39040b841b1fae::t_11bffff322e844 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "66badc3aaf61e2d77ef42aceea2311d5de66bce3",
+  "prompts": {},
+  "sessions": {
+    "s_39040b841b1fae": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9a5c034dffeU1cFXtYT3DyHWY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
