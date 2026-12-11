@@ -479,26 +479,15 @@ the drift budgets
 \section{The final assembly}\label{sec:assembly}
 
 Let $T=K L$ and let $\mathrm{err}=\mathrm{err}_A+\mathrm{err}_D+\mathrm{err}_{\rm drift}$.
-We split $D_N(\eps)$ according to what happens first along the stopped path: an epoch
-fails, the path reaches the near-boundary region at some time $\tau_\partial\le T$, or it
-stays good and interior up to $T$. The epoch failures are the six exceptional events of
-Section~\ref{sec:epoch}---the adjacency and degree concentrations, the three
-$\varphi\varphi^\top$/$\mu\varphi$ tails, and the gated edge-bias event---each of mass at
-most $\mathrm{err}$ per epoch and hence at most $K\,\mathrm{err}$ over the $K$ epochs. On
-$\{\tau_\partial\le T\}$ the boundary estimate of Lemma~\ref{lem:nearboundary} applies,
-with the same $\mathrm{err}$. If neither happens, a terminal graph that is still disconnected with
-at least $\eps\Binom{N}{2}$ edges can only have arisen from fewer than
-$(1-\eps)\Binom{N}{2}$ deletions before $T$. Hence
-\[
-  D_N(\eps)\subseteq F_{\rm ep}\cup\{\tau_\partial\le T\}
-  \cup\Bigl\{Y_T\le(1-\eps)\Binom{N}{2}\Bigr\},
-\]
-where $F_{\rm ep}$ is the union of the epoch-failure events and $Y_T$ is the number of
-deletion marks before absorption. The number of deletion marks in the first $KL$ steps is
-at most $Y_T$ (equality if absorption occurs before $T$, and fewer otherwise), so
-$\{Y_T\le(1-\eps)\Binom N2\}$ is contained in the event that a $\mathrm{Bin}(KL,1-q)$
-variable is at most $(1-\eps)\Binom N2$. This is the only place where the frozen chain
-matters. Taking masses gives, for every $N$ large,
+The stopping argument runs the stopped kernel, which freezes on the stopping region
+(absorption, sparsity, near boundary, or failure of the good graph). The mass of
+$D_N(\eps)$ is then at most the sum of three terms. The first is the mass of paths that
+are outside the good graph at time $T$; the epoch bootstrap bounds it by $K\,\mathrm{err}$.
+The second is the mass of paths that are not stopped at all by time $T$: such a path is
+still dense and not absorbed, so it has suffered at most $(1-\eps)\Binom N2$ deletions in
+$T$ active steps, and the number of deletions in $T$ steps is $\mathrm{Bin}(T,1-q)$. The
+third is the mass of paths that are near the boundary at time $T$; the boundary estimate
+of Lemma~\ref{lem:nearboundary} bounds its contribution by $C_b\sqrt\eta+\mathrm{err}$. Hence, for every $N$ large,
 \begin{equation}\label{eq:final}
   \PP_N(D_N(\eps))
   \le K\,\mathrm{err}
