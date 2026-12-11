@@ -1,0 +1,20 @@
+EJP/P25_EJP1465/EpochScheduleArith.lean
+  s_2e032876f6afea::t_f5ee4d1aa94479 1-40,44-46,49-71,75-77,80-85
+  s_2e032876f6afea::t_2aae3858c7f581 41-43,47-48,72-74,78-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b0e3e0e8a1da62927ad7055addee4d76e111f2b",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
