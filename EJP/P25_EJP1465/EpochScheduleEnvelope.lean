@@ -70,6 +70,7 @@ theorem epochConcGoodMassBoundSched_of_drift
         (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
           ¬ bDOfAll q ε η (γs N (k + 1)) (γts N (k + 1)) L tD N ω)) ≤ errD N)
     (hDrift : ∀ (k N : ℕ) (s0 : State N),
+      ¬ bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N s0 →
       EJP.Lib.Probability.massOf
         (EJP.Lib.Probability.pathPMF
           (stoppedStep q hq0 hq1
@@ -82,7 +83,7 @@ theorem epochConcGoodMassBoundSched_of_drift
     (hδd : ∀ (N k : ℕ), tD N + Δd N k ≤ δd N k) :
     EpochConcGoodMassBoundSched q hq0 hq1 ε η γs γts δA δd L
       (fun N => errA N + errD N + errDrift N) := by
-  intro k N s0 _hgood _hstop
+  intro k N s0 _hgood hstop
   let p := EJP.Lib.Probability.pathPMF
     (stoppedStep q hq0 hq1
       (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0
@@ -137,7 +138,7 @@ theorem epochConcGoodMassBoundSched_of_drift
     hD k N s0
   have hDrift' : EJP.Lib.Probability.massOf p
       (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω)) ≤ errDrift N :=
-    hDrift k N s0
+    hDrift k N s0 hstop
   change EJP.Lib.Probability.massOf p
     (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
       ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))))) ≤
