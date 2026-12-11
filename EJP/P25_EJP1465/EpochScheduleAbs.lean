@@ -218,4 +218,44 @@ theorem schedTW_term_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
         field_simp
 
 
+/-- A nonnegative constant is eventually below its multiple by `N^{3/8}`. -/
+theorem eventually_const_le_mul_three_eighths {c : ℝ} (hc : 0 ≤ c) :
+    ∀ᶠ N : ℕ in Filter.atTop, c ≤ c * (N : ℝ) ^ (3 / 8 : ℝ) := by
+  filter_upwards [Filter.eventually_ge_atTop 1] with N hN
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hCN : (1 : ℝ) ≤ (N : ℝ) ^ (3 / 8 : ℝ) := by
+    rw [← Real.one_rpow (3 / 8 : ℝ)]
+    exact Real.rpow_le_rpow (by norm_num) hN1 (by norm_num)
+  nlinarith [hc, hCN]
+
+/-- `c·L/N²` is eventually below `c·N^{3/8}` once `L ≤ N√N`. -/
+theorem eventually_L_div_sq_le_three_eighths {L : ℕ → ℕ} {c : ℝ} (hc : 0 ≤ c)
+    (hL : ∀ᶠ N : ℕ in Filter.atTop,
+      (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ)) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      c * (L N : ℝ) / (N : ℝ) ^ 2 ≤ c * (N : ℝ) ^ (3 / 8 : ℝ) := by
+  filter_upwards [hL, Filter.eventually_ge_atTop 1] with N hL' hN
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hCN : (1 : ℝ) ≤ (N : ℝ) ^ (3 / 8 : ℝ) := by
+    rw [← Real.one_rpow (3 / 8 : ℝ)]
+    exact Real.rpow_le_rpow (by norm_num) hN1 (by norm_num)
+  have hLNN : (L N : ℝ) ≤ (N : ℝ) ^ 2 := by
+    calc (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := hL'
+      _ ≤ (N : ℝ) * (N : ℝ) := by
+          have hsqrtle : Real.sqrt (N : ℝ) ≤ (N : ℝ) := by
+            rw [Real.sqrt_le_iff]; constructor <;> nlinarith
+          exact mul_le_mul_of_nonneg_left hsqrtle hN0.le
+      _ = (N : ℝ) ^ 2 := by ring
+  have hfrac : (L N : ℝ) / (N : ℝ) ^ 2 ≤ 1 := by
+    rw [div_le_one (by positivity)]
+    exact hLNN
+  have h1 : c * ((L N : ℝ) / (N : ℝ) ^ 2) ≤ c * 1 :=
+    mul_le_mul_of_nonneg_left hfrac hc
+  have h2 : c * 1 ≤ c * (N : ℝ) ^ (3 / 8 : ℝ) :=
+    mul_le_mul_of_nonneg_left hCN hc
+  calc c * (L N : ℝ) / (N : ℝ) ^ 2 = c * ((L N : ℝ) / (N : ℝ) ^ 2) := by ring
+    _ ≤ c * 1 := h1
+    _ ≤ c * (N : ℝ) ^ (3 / 8 : ℝ) := h2
+
 end EJP.P25_EJP1465
