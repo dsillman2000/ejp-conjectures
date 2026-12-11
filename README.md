@@ -2,7 +2,7 @@
 
 Partial Lean 4 formalization of results from Eichhorn–Hermann–Seiler, "The offended voter model", Electron. J. Probab. 31 (2026), paper 4 ([arXiv:2502.18619](https://arxiv.org/abs/2502.18619)). It covers states, discordant edges, absorption, `Z_n`/`Z^{min}_n`, the events `A_N`/`B_N`/`C_N` with their partition lemmas, the survival series and its published typo, the finite spectral theory of the killed lazy walk, the diffusive scaling limit, the coupled walk–deletion lower bound, Theorem 3.1 for all $N$ (both parities) and the refutation of the literal printed Conjecture 4.2.
 
-Conjectures 4.1 and the corrected Conjecture 4.2 remain **open**; no proof is claimed. `EJP/P25_EJP1465/Conjectures.lean` states both as `Prop`-valued definitions and proves the reduction `(Conjecture 4.1 ∧ Conjecture 4.2) ↔ 1 - S(q/(2(1-q))) ≤ liminf_N P(C_N)`, together with its eventual (`ε`-form) counterpart. The literal printed `(j+1)^2` version of Conjecture 4.2 is refuted at `q = 1/2`.
+Conjectures 4.1 and the corrected Conjecture 4.2 remain **open unconditionally**; no unconditional proof is claimed. A full conditional proof is formalized in `EJP/P25_EJP1465/EpochConjecturesFinal.lean`: `conj_4_1_and_4_2_of_freedman` derives both conjectures from the explicit `External.DiscreteMatrixFreedmanStatement` `Prop` (Tropp's matrix Freedman inequality, kept as a hypothesis, not an axiom). `EJP/P25_EJP1465/Conjectures.lean` states both as `Prop`-valued definitions and proves the reduction `(Conjecture 4.1 ∧ Conjecture 4.2) ↔ 1 - S(q/(2(1-q))) ≤ liminf_N P(C_N)`, together with its eventual (`ε`-form) counterpart. The literal printed `(j+1)^2` version of Conjecture 4.2 is refuted at `q = 1/2`.
 
 ## Local development
 

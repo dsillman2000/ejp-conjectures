@@ -24,6 +24,14 @@ on the `liminf` of the connected-consensus probability `probC`, which is the
 formal attack surface for future work. The eventual (`ε`-form) version
 `conj_4_1_and_4_2_of_eventually_ge_probC` matches the shape of
 `theorem_3_1_eventually_ge`.
+
+A full conditional proof is also available: `conj_4_1_and_4_2_of_freedman` proves
+`Conjecture_4_1 q ∧ Conjecture_4_2_corrected q` from the explicit external input
+`External.DiscreteMatrixFreedmanStatement`, a `Prop` interface recording Tropp's
+matrix Freedman inequality (see `External/Matrix.lean` and
+`EpochConjecturesFinal.lean`). The external statement is a hypothesis, not an axiom,
+so the conjectures remain open unconditionally; no `sorry` occurs anywhere in that
+chain.
 -/
 
 /-- **Conjecture 4.1** (EHS p. 8), as a proposition: for fixed `q`, the probability of
