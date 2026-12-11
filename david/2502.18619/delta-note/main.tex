@@ -103,10 +103,11 @@ the good graph with small probability. We sharpen the epoch input in
 Section~\ref{sec:epoch}.
 
 \paragraph{Part C (near boundary).} The paper proves the near-boundary exit estimate:
-there are constants $C_b$ and an error $\mathrm{err}_{\partial}$ such that from a good,
-dense, near-boundary state the terminal dense-disconnected mass is at most
-$C_b\sqrt{\eta}+\mathrm{err}_{\partial}$. We use this as a black box with
-$C_b=2+1536/(q\eps)$; the proof is the paper's entropy-potential supermartingale.
+there are constants $C_b=C_b(q,\eps)$ and an error $\mathrm{err}_{\partial}$ such that
+from a good, dense, near-boundary state the terminal dense-disconnected mass is at most
+$C_b\sqrt{\eta}+\mathrm{err}_{\partial}$. We use this as a black box; the proof is the
+paper's entropy-potential supermartingale. The formalization records the explicit value
+$C_b=2+1536/(q\eps)$; only the dependence $C_b=C_b(q,\eps)$ is used.
 
 \paragraph{Assembly.} The paper's deterministic argument combines Parts B and C: the
 first exit from the good graph is controlled by the epoch bootstrap, the near-boundary
@@ -154,7 +155,14 @@ variance bounds give, for $p\ge\eps$ and $L\le N^{3/2}$,
   V_D:=\sum_{n<L}\E[H_n^2\mid\mathcal F_n]
   \le \frac{128L}{\eps N\eta(1-\eta)} .
 \]
-The increments obey $\norm{A_n}\le 8$ and $\abs{H_n}\le 2$. With
+These sharp predictable-variance bounds are \emph{proved here}, not quoted from the
+paper; the earlier crude estimate $V\le 64L$ would not fit the Gronwall budget. The
+proof is two lines: per step the conditional second moment of the appropriate scalar
+(or matrix) functional is at most $20N/\abs{D}$ for the adjacency and $32N/\abs{D}$
+for the degree, and off the stopping region the discordant set satisfies
+$\abs{D}\ge pN^2\eta(1-\eta)/4$, so the cumulative variation is at most
+$80L/(\eps N\eta(1-\eta))$ and $128L/(\eps N\eta(1-\eta))$ respectively. The
+increments obey $\norm{A_n}\le 8$ and $\abs{H_n}\le 2$. With
 \[
   t_A=t_D=64\sqrt{\frac{\sqrt N\log N}{\eps\eta}},
 \]
@@ -242,13 +250,16 @@ $\mathrm{err}_A+\mathrm{err}_D+\mathrm{err}_{\rm drift}$.
 \end{proposition}
 
 The proof is the paper's: the A, D and drift events are excluded with the above
-probabilities, and on their complement the deterministic Gronwall step
+probabilities. On their complement, the drift budgets
 \[
-  \gamma p_0N+\Delta A+\eps_g^{-1}\Delta p
-  \le \gamma(1+\alpha)^2p'N
+  t_A+\Delta A+p_0\alpha\le \gamma_s(k)\,p_0\,N\,\alpha,
+  \qquad
+  t_D+\Delta d\le \gamma_{t,s}(k)\,p_0\,N\,\alpha
 \]
-gives the target good graph; the last inequality is the drift budget of
-Section~\ref{sec:schedule}.
+of Section~\ref{sec:schedule} feed the deterministic Gronwall step
+(gated by the relative density drop $p_0\le p'(1+\alpha)$), which gives
+$\gamma_s(k)p_0N+\delta_A\le\gamma_s(k)(1+\alpha)^2p'N$ and the analogous
+$d$-inequality, hence the target good graph.
 
 \section{The schedule and the Gronwall budget}\label{sec:schedule}
 
@@ -279,7 +290,9 @@ $\alpha K\le 2/((1-q)\eps_g)$.
 The numerical constant $1024$ in $\eps_g$ is immaterial: what the proof uses is that
 $\eps_g$ is a sufficiently small quantity depending only on $q,\eps,\eta$. We keep
 $1024$ for definiteness. Likewise $L=\lfloor N\sqrt N\rfloor$ is the paper's epoch
-length and $K$ is chosen so that $KL\approx 2\binom N2/(1-q)$.
+length and $K$ is chosen so that $KL\approx 2\binom N2/(1-q)$; the rounding
+(floor versus ceiling) is absorbed by the $3/2$ slack in
+$KL\ge \frac32\binom N2/(1-q)$ used below.
 
 The Gronwall budget at step $k$ is
 \[
@@ -423,6 +436,38 @@ The argument above is the mathematical skeleton of a Lean~4 formalization in whi
 only external hypothesis is the matrix Freedman inequality of
 Theorem~\ref{thm:mf}; the formal development is \texttt{sorry}-free and contains no
 axioms beyond Lean's standard foundational axioms.
+
+\appendix
+\section{The explicit drift allowances}\label{app:drift}
+
+The tolerances $\Delta A$ and $\Delta d$ below are the sharp replacements for the
+paper's Lemma~B.2 used in the epoch bootstrap; they are assembled from the five tails of
+Table~\ref{tab:tails}. Write $L=L(N)$, $\gamma=\gamma_s(k)$ and
+$\gamma_t=\gamma_{t,s}(k)$, and let $t_\varphi,t_\mu,t_{\mu c},t_W$ be the thresholds
+of Table~\ref{tab:tails}. Then
+\begin{align*}
+  \Delta A&= \frac{12(1-q)}{q}+t_\varphi+2t_\mu \\
+  &\quad+\frac{16(1-q)L\,(\gamma+\gamma_t+N^{-1})}{N\eta(1-\eta)}
+   +\frac{16(1-q)L\,(1+\gamma_t)}{N^2\eta(1-\eta)} \\
+  &\quad+\frac{16(1-q)(1+\gamma_t)L}{\eps\eta(1-\eta)N^2}
+   +\frac{8(1-q)L}{N^2}
+   +\frac{16(1-q)(\gamma+N^{-1})L}{\eps\eta(1-\eta)N},
+\end{align*}
+and
+\begin{align*}
+  \Delta d&= \frac{4(1-q)}{q}+\frac{1-q}{q}\,t_{\mu c} \\
+  &\quad+\frac{8(1-q)\gamma_tL}{N\eta(1-\eta)}
+   +\frac{32(1-q)\bigl(2\gamma_t(2+\gamma_t)+\gamma\sqrt{2+\gamma_t}/\sqrt\eps\bigr)L}{\eps N\eta(1-\eta)} \\
+  &\quad+\frac{32(1-q)(2+\gamma_t)}{\eps q\eta(1-\eta)}
+   +\frac{512(1-q)(1+\gamma_t)L}{\eps N^2\eta(1-\eta)q}
+   +\frac{8(1-q)L\,t_W}{\eps N^2\eta(1-\eta)} \\
+  &\quad+\frac{8(1-q)(1+\gamma_t)L}{\eps\eta(1-\eta)N^2}
+   +\frac{4(1-q)L}{N^2}
+   +\frac{16(1-q)(\gamma+N^{-1})L}{N\eta(1-\eta)} .
+\end{align*}
+The $\gamma$- and $\gamma_t$-proportional terms are the ones estimated by
+$(3/5)B_k$ and $(1/4)B_k$ in Section~\ref{sec:schedule}; all remaining terms are
+$O(N^{3/8})$ and absorbed by the $2/5$ slack.
 
 \begin{thebibliography}{9}
 \bibitem{EHS}
