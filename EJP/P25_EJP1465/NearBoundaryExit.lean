@@ -1604,4 +1604,31 @@ theorem nearBoundaryExitProp_eventually {q ε η γ γt : ℝ}
   exact nearBoundaryExit_aux hq0 hq1 hε0 hη0 hηe hγ hN8 hgood hεp hnear
     hH2 hH4 hHle hHge hHκ
 
+/-- **Part C interface.** The eventual near-boundary bound yields `NearBoundaryExitProp`,
+with the small-`N` values absorbed into the error. -/
+theorem nearBoundaryExitProp_of_eventually {q ε η γ γt : ℝ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η)
+    (hηe : η ≤ Real.exp (-2)) (hη16 : η ≤ 1 / 16) (hηε : 2 * Real.sqrt η ≤ ε / 32)
+    (hγ : γ + γt ≤ 1 / 4) :
+    ∃ N₀ : ℕ, NearBoundaryExitProp q hq0.le hq1.le ε η γ γt
+      (2 + 1536 / (q * ε))
+      (fun N => 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) +
+        if N < N₀ then 1 else 0) := by
+  classical
+  obtain ⟨N₀, hN₀⟩ := nearBoundaryExitProp_eventually hq0 hq1 hε0 hη0 hηe hη16 hηε hγ
+  refine ⟨N₀, fun N s hgood hεp hnear => ?_⟩
+  by_cases hN : N < N₀
+  · have hle1 := probDenseDisconnectedFrom_le_one q hq0.le hq1.le ε s
+    have hif : (if N < N₀ then (1 : ℝ) else 0) = 1 := ite_eq_left hN
+    dsimp only
+    rw [hif]
+    have hC : 0 ≤ (2 + 1536 / (q * ε)) * Real.sqrt η := by positivity
+    have hexp : 0 ≤ 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) := by positivity
+    linarith
+  · have hbig := hN₀ N (by omega) s hgood hεp hnear
+    have hif : (if N < N₀ then (1 : ℝ) else 0) = 0 := ite_eq_right hN
+    dsimp only
+    rw [hif, add_zero]
+    linarith
+
 end EJP.P25_EJP1465

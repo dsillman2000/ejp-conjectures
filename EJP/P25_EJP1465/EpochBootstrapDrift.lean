@@ -28,6 +28,7 @@ theorem oneEpochBootstrapProp_of_epochConcGood_good {q : ℝ} {hq0 : 0 ≤ q} {h
     {L : ℕ → ℕ} {err : ℕ → ℝ}
     (hConc : EpochConcGoodMassBound q hq0 hq1 ε η γmax γtmax γs γts δA δd L err)
     (hGronwall : ∀ (k : ℕ) (N : ℕ) (s0 s' : State N),
+      ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       EpochConcGood (δA N k) (δd N k) s0 s' →
       EpochReachable (L N) s0 s' →
@@ -67,7 +68,7 @@ theorem oneEpochBootstrapProp_of_epochConcGood_good {q : ℝ} {hq0 : 0 ≤ q} {h
     by_cases hreach : EpochReachable (L N) s0 (ω (Fin.last (L N)))
     · left
       intro hconc
-      obtain ⟨h1, h2⟩ := hGronwall k N s0 (ω (Fin.last (L N))) hgood hconc hreach
+      obtain ⟨h1, h2⟩ := hGronwall k N s0 (ω (Fin.last (L N))) hnotstop hgood hconc hreach
       exact hω (endpoint_goodGraph_of_epochConcGood hgood hconc h1 h2)
     · right
       exact hreach
@@ -99,24 +100,27 @@ theorem oneEpochBootstrapProp_of_drift
     (hδA_le : ∀ N k : ℕ, δA N k ≤ tA N + ΔA N)
     (hδd_le : ∀ N k : ℕ, δd N k ≤ tD N + Δd N)
     (hδA : ∀ (N k : ℕ) (s0 : State N),
+      ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       tA N + ΔA N + edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
         γs N k * edgeDensity N s0 * (N : ℝ) *
           ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))))
     (hδd : ∀ (N k : ℕ) (s0 : State N),
+      ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       tD N + Δd N ≤
         γts N k * edgeDensity N s0 * (N : ℝ) *
           ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))))
     (hεs0 : ∀ (N k : ℕ) (s0 : State N),
+      ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 → εg ≤ edgeDensity N s0)
     (hεp : ∀ (N L₀ : ℕ) (s0 s' : State N),
       EpochReachable L₀ s0 s' → εg ≤ edgeDensity N s0 → εg ≤ edgeDensity N s') :
     OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L
       (fun N => errA N + errD N + errDrift N) := by
   refine oneEpochBootstrapProp_of_epochConcGood_good hConc ?_
-  intro k N s0 s' hgood hconc hreach
-  have hεp0 : εg ≤ edgeDensity N s0 := hεs0 N k s0 hgood
+  intro k N s0 s' hnotstop hgood hconc hreach
+  have hεp0 : εg ≤ edgeDensity N s0 := hεs0 N k s0 hnotstop hgood
   have hp0pos : 0 < edgeDensity N s0 := lt_of_lt_of_le hεg hεp0
   have hN : 2 ≤ N := by
     by_contra hlt
@@ -142,10 +146,10 @@ theorem oneEpochBootstrapProp_of_drift
   have hεp' : εg ≤ edgeDensity N s' := hεp N (L N) s0 s' hreach hεp0
   have hδA' : δA N k + edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
       γs N k * edgeDensity N s0 * (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
-    linarith [hδA_le N k, hδA N k s0 hgood]
+    linarith [hδA_le N k, hδA N k s0 hnotstop hgood]
   have hδd' : δd N k ≤
       γts N k * edgeDensity N s0 * (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) :=
-    le_trans (hδd_le N k) (hδd N k s0 hgood)
+    le_trans (hδd_le N k) (hδd N k s0 hnotstop hgood)
   rw [hγs N k, hγts N k]
   exact epochGronwallStep_gen hN hεg hγ0 hγt0 hgood hreach hεp' hconc hδA' hδd'
 
