@@ -89,3 +89,5 @@ import EJP.P25_EJP1465.DenseConsensus
 import EJP.P25_EJP1465.Conjectures
 
 import EJP.P25_EJP1465.EpochScheduleDecay
+
+import EJP.P25_EJP1465.EpochScheduleHMain
