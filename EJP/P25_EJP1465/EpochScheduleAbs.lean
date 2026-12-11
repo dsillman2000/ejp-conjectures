@@ -331,4 +331,76 @@ theorem schedAbsD_term6_le {q η : ℝ} {N : ℕ} {L : ℝ} (hq1 : q < 1)
           (by linarith : (0 : ℝ) ≤ 16 * (1 - q))
     _ = 16 * (1 - q) * ((N : ℝ) ^ 2 * η * (1 - η)) := by ring
 
+/-- The full absolute part of `Δd` is `O(N^{3/8})`. -/
+theorem eventually_schedAbsD_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1)
+    (hL_le : ∀ᶠ N : ℕ in Filter.atTop,
+      (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ)) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ N : ℕ in Filter.atTop,
+      ∀ Et : ℝ, 0 ≤ Et → Et ≤ 1 / 4 →
+        schedAbsD q ε η 0 Et (L N) N (schedTMuC q ε η L N) (schedTW q (1 / 4) N) +
+            scheduleT ε η N ≤
+          C * (N : ℝ) ^ (3 / 8 : ℝ) := by
+  let C : ℝ := 64 / Real.sqrt (ε * η)
+      + 8 * Real.sqrt (muPhiCoordConst ε η * (1 - q) ^ 2 / q)
+      + 4 * (1 - q) / q + 32 * (1 - q) * (9 / 4) / (ε * q * η * (1 - η))
+      + 512 * (1 - q) * (5 / 4) / (ε * η * (1 - η) * q)
+      + 8 * (1 - q) * 640 / Real.sqrt (q * (1 - q)) / (ε * η * (1 - η))
+      + 8 * (1 - q) * (5 / 4) / (ε * η * (1 - η))
+      + 4 * (1 - q) + 16 * (1 - q) / (η * (1 - η))
+  have hC0 : 0 ≤ C := by dsimp [C]; positivity
+  refine ⟨C, hC0, ?_⟩
+  filter_upwards [scheduleT_le_three_eighths hε0 hη0,
+    schedTMuC_term_le_three_eighths hq0 hq1 hε0 hη0 hη1 hL_le,
+    schedTW_term_le_three_eighths hq0 hq1 hε0 hη0 hη1 hL_le,
+    eventually_const_le_mul_three_eighths (c := 4 * (1 - q) / q) (by positivity),
+    eventually_const_le_mul_three_eighths
+      (c := 32 * (1 - q) * (9 / 4) / (ε * q * η * (1 - η))) (by positivity),
+    eventually_const_le_mul_three_eighths
+      (c := 512 * (1 - q) * (5 / 4) / (ε * η * (1 - η) * q)) (by positivity),
+    eventually_const_le_mul_three_eighths
+      (c := 8 * (1 - q) * (5 / 4) / (ε * η * (1 - η))) (by positivity),
+    eventually_const_le_mul_three_eighths (c := 4 * (1 - q)) (by positivity),
+    eventually_const_le_mul_three_eighths
+      (c := 16 * (1 - q) / (η * (1 - η))) (by positivity),
+    hL_le, Filter.eventually_ge_atTop 1]
+    with N hT hMu hTW hC1 hC2 hC3 hC4 hC5 hC6 hL hN
+  intro Et hEt0 hEt
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hq1q : 0 < q * (1 - q) := mul_pos hq0 (by linarith)
+  have hLNN : (L N : ℝ) ≤ (N : ℝ) ^ 2 := by
+    calc (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := hL
+      _ ≤ (N : ℝ) * (N : ℝ) := by
+          have hsqrtle : Real.sqrt (N : ℝ) ≤ (N : ℝ) := by
+            rw [Real.sqrt_le_iff]; constructor <;> nlinarith [hN1]
+          exact mul_le_mul_of_nonneg_left hsqrtle hN0.le
+      _ = (N : ℝ) ^ 2 := by ring
+  have ht2 := schedAbsD_term2_le hq0 hq1 hε0 hη0 hη1 hEt0 hEt
+  have ht3 := schedAbsD_term3_le hq0 hq1 hε0 hη0 hη1 (N := N) (by omega : 0 < N) hEt0 hEt hLNN
+  have ht4 := schedAbsD_term4_le hq0 hq1 hε0 hη0 hη1 (N := N) (by omega : 0 < N) hEt0 hEt hLNN
+  have ht5 := schedAbsD_term5_le (q := q) (N := N) hq1 (by omega : 0 < N) hLNN
+  have ht6 := schedAbsD_term6_le (q := q) (η := η) (N := N) hq1 hη0 hη1 (by omega : 0 < N) hLNN
+  have hA := ht2.trans hC2
+  have hB := ht3.trans hC3
+  have hB' := ht4.trans hC4
+  have hD := ht5.trans hC5
+  have hE := ht6.trans hC6
+  have hdist : C * (N : ℝ) ^ (3 / 8 : ℝ) =
+      (64 / Real.sqrt (ε * η)) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (8 * Real.sqrt (muPhiCoordConst ε η * (1 - q) ^ 2 / q)) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (4 * (1 - q) / q) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (32 * (1 - q) * (9 / 4) / (ε * q * η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (512 * (1 - q) * (5 / 4) / (ε * η * (1 - η) * q)) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (8 * (1 - q) * 640 / Real.sqrt (q * (1 - q)) / (ε * η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (8 * (1 - q) * (5 / 4) / (ε * η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (4 * (1 - q)) * (N : ℝ) ^ (3 / 8 : ℝ)
+      + (16 * (1 - q) / (η * (1 - η))) * (N : ℝ) ^ (3 / 8 : ℝ) := by
+    dsimp [C]
+    ring
+  rw [hdist]
+  unfold schedAbsD
+  linarith [hT, hMu, hTW, hC1, hC2, hC3, hC4, hC5, hC6, hA, hB, hB', hD, hE,
+    hq0.le, hq1.le, hε0.le, hη0.le, hη1.le, hEt0]
+
 end EJP.P25_EJP1465
