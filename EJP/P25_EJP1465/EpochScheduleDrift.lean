@@ -191,7 +191,7 @@ theorem mass_bDrift_sched_all {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η �
     {γs γts : ℕ → ℕ → ℝ} (hγmax : ∀ N k : ℕ, γs N k ≤ η / 64)
     (hγtmax : ∀ N k : ℕ, γts N k ≤ γtmax)
     (hγs_nonneg : ∀ N k : ℕ, 0 ≤ γs N k) (hγts_nonneg : ∀ N k : ℕ, 0 ≤ γts N k)
-    (L : ℕ → ℕ) (hLpos : ∀ N, 0 < L N) :
+    (L : ℕ → ℕ) (hLpos : ∀ N, scheduleGoodDrift ε η L N → 0 < L N) :
     ∀ (k N : ℕ) (s0 : State N),
       ¬ bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N s0 →
       EJP.Lib.Probability.massOf
@@ -213,7 +213,7 @@ theorem mass_bDrift_sched_all {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η �
     have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
     have hlog : 0 < Real.log (N : ℝ) :=
       Real.log_pos (by exact_mod_cast (by omega : 1 < N))
-    have hL : (0 : ℝ) < (L N : ℝ) := by exact_mod_cast hLpos N
+    have hL : (0 : ℝ) < (L N : ℝ) := by exact_mod_cast hLpos N hg
     have hγ : γs N (k + 1) ≤ η * (1 - η) / 16 := by
       have hE := hγmax N (k + 1)
       nlinarith [hη0, hη1, hηsmall]

@@ -186,13 +186,13 @@ theorem oneEpochBootstrapPropSched_of_drift
     (hγts_nonneg : ∀ N k : ℕ, 0 ≤ γts N k)
     (hδA_le : ∀ N k : ℕ, δA N k ≤ tA N + ΔA N k)
     (hδd_le : ∀ N k : ℕ, δd N k ≤ tD N + Δd N k)
-    (hδA : ∀ (N k : ℕ) (s0 : State N),
+    (hδA : ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
       ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       tA N + ΔA N k + edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
         γs N k * edgeDensity N s0 * (N : ℝ) *
           ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))))
-    (hδd : ∀ (N k : ℕ) (s0 : State N),
+    (hδd : ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
       ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       tD N + Δd N k ≤
@@ -203,7 +203,7 @@ theorem oneEpochBootstrapPropSched_of_drift
       GoodGraph N (γs N k) (γts N k) s0 → εg ≤ edgeDensity N s0)
     (hεp : ∀ (N : ℕ) (s0 s' : State N),
       EpochReachable (L N) s0 s' → ε ≤ edgeDensity N s0 → εg ≤ edgeDensity N s') :
-    ∀ (k N : ℕ) (s0 : State N),
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
       GoodGraph N (γs N k) (γts N k) s0 →
       ¬ bootstrapStop q ε η γmax γtmax N s0 →
       EJP.Lib.Probability.massOf
@@ -213,7 +213,8 @@ theorem oneEpochBootstrapPropSched_of_drift
         (Finset.univ.filter (fun t : State N =>
           ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)) ≤
         errA N + errD N + errDrift N := by
-  intro k N s0 hgood hnotstopMax
+  filter_upwards [hδA, hδd] with N hδA_N hδd_N
+  intro k s0 hgood hnotstopMax
   let Es : ℝ := γs N (k + 1)
   let Ets : ℝ := γts N (k + 1)
   have hα : 0 ≤ (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)) := by positivity
@@ -288,11 +289,11 @@ theorem oneEpochBootstrapPropSched_of_drift
     have hδA' : δA N k + edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
         γs N k * edgeDensity N s0 * (N : ℝ) *
           ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
-      linarith [hδA_le N k, hδA N k s0 hnotstopMax hgood]
+      linarith [hδA_le N k, hδA_N k s0 hnotstopMax hgood]
     have hδd' : δd N k ≤
         γts N k * edgeDensity N s0 * (N : ℝ) *
           ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) :=
-      le_trans (hδd_le N k) (hδd N k s0 hnotstopMax hgood)
+      le_trans (hδd_le N k) (hδd_N k s0 hnotstopMax hgood)
     rw [hγs N k, hγts N k]
     exact epochGronwallStep_gen hN hεg hγ0 hγt0 hgood hreach hεp' hconc hδA' hδd'
   -- Unfold the target as the path mass of the endpoint-bad set.
@@ -337,7 +338,7 @@ theorem oneEpochBootstrapProp_of_drift_sched
     {γs γts : ℕ → ℕ → ℝ}
     {L : ℕ → ℕ}
     {errA errD errDrift : ℕ → ℝ}
-    (hSched : ∀ (k N : ℕ) (s0 : State N),
+    (hSched : ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
       GoodGraph N (γs N k) (γts N k) s0 →
       ¬ bootstrapStop q ε η γmax γtmax N s0 →
       EJP.Lib.Probability.massOf
@@ -348,9 +349,17 @@ theorem oneEpochBootstrapProp_of_drift_sched
           ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)) ≤
         errA N + errD N + errDrift N)
     (hschedule : ∀ N k, γs N k ≤ γmax ∧ γts N k ≤ γtmax) :
-    OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L
-      (fun N => errA N + errD N + errDrift N) := by
-  intro k N s0 hgood hnotstopMax
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
+      GoodGraph N (γs N k) (γts N k) s0 →
+      ¬ bootstrapStop q ε η γmax γtmax N s0 →
+      EJP.Lib.Probability.massOf
+        (EJP.Lib.Probability.iterateKernel
+          (stoppedStep q hq0 hq1 (bootstrapStop q ε η γmax γtmax N)) (L N) s0)
+        (Finset.univ.filter (fun t : State N =>
+          ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)) ≤
+        errA N + errD N + errDrift N := by
+  filter_upwards [hSched] with N hSched_N
+  intro k s0 hgood hnotstopMax
   let Bad : Finset (State N) :=
     Finset.univ.filter (fun t : State N =>
       ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)
@@ -380,6 +389,6 @@ theorem oneEpochBootstrapProp_of_drift_sched
       (P := stepPMF q hq0 hq1)
       (stop₁ := bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)
       (stop₂ := bootstrapStop q ε η γmax γtmax N) Bad hsub hbad (L N) s0)
-    (hSched k N s0 hgood hnotstopMax)
+    (hSched_N k s0 hgood hnotstopMax)
 
 end EJP.P25_EJP1465
