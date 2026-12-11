@@ -6,7 +6,11 @@
 \setmathfont{STIX Two Math}
 \subject{Closing Conjectures 4.1 and 4.2: a delta-note}
 \sender{David Sillman}
+\hypersetup{citecolor=crimson}
+\fancypagestyle{hf-general}{\fancyhf{}\fancyfoot[C]{\thepage}}
+\fancypagestyle{hf-first}{\fancyhf{}\fancyfoot[C]{\thepage}}
 \makeatletter\def\@date{}\makeatother
+\setlength{\emergencystretch}{1.5em}
 
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -25,9 +29,7 @@
 \newcommand{\abs}[1]{\left\lvert #1\right\rvert}
 
 \title{Closing Conjectures 4.1 and 4.2 of\\ \emph{The Offended Voter Model}: a delta-note}
-\author{David Sillman\thanks{Independent researcher.
-  \href{https://www.dsillman.com}{www.dsillman.com}. This work was carried out with AI
-  assistance, as described in the Note on formalization.}}
+\author{David Sillman\\[2pt]{\small Independent researcher $\cdot$ \href{https://www.dsillman.com}{www.dsillman.com}}}
 
 \begin{document}
 \maketitle
@@ -186,7 +188,7 @@ Let $A_n$ be the centred adjacency increment and $H_n$ the centred degree increm
 of~\cite{EHS26}. Both are martingale increments. Off the stopping region, [EHS26, Part~B]
 gives the sharp predictable-variance bounds, for $p\ge\eps$ and $L\le N^{3/2}$,
 \[
-  V_A:=\Bigl\|\sum_{n<L}\E[A_n^2\mid\mathcal F_n]\Bigr\|
+  V_A:=\big\|\sum_{n<L}\E[A_n^2\mid\mathcal F_n]\big\|
   \le \frac{80L}{\eps N\eta(1-\eta)},\qquad
   V_D:=\sum_{n<L}\E[H_n^2\mid\mathcal F_n]
   \le \frac{128L}{\eps N\eta(1-\eta)} .
@@ -247,6 +249,7 @@ drift error is
 \begin{table}[h]
 \centering
 \small
+\ra{1.4}
 \begin{tabular}{llll}
 \hline
 component & type & variance budget & threshold \\
@@ -415,7 +418,7 @@ obtained from $\E[e^{-lX}]\le e^{-l\mu+l^2\mu/2}$) gives
   \sum_{k\le m}\PP\bigl(\mathrm{Bin}(KL,1-q)=k\bigr)
   \le \exp\bigl(lm-\mu(l-l^2/2)\bigr)
   =\exp\left(\frac m2-\frac{3\mu}{8}\right)
-  \le \exp\!\left(-\frac{\binom N2}{16}\right)\longrightarrow 0 ,
+  \le \exp\!\bigl(-\tfrac1{16}\binom N2\bigr)\longrightarrow 0 ,
 \]
 since $m/2\le(1-\eps)\binom N2/2$ and $3\mu/8\ge 9\binom N2/16$, whose difference is
 $-\binom N2(\frac1{16}+\frac\eps2)$. The three-halves bound is used only in this
@@ -485,6 +488,7 @@ Co-Scientist AI for the literature review, and Anomaly OpenCode (DeepSeek V4.1 F
 Muse Ember 1.1) for the formalization, its review, and the preparation of this note. The
 mathematical content and its verification remain the responsibility of the author.
 
+\clearpage
 \appendix
 \section{The explicit drift allowances}\label{app:drift}
 
