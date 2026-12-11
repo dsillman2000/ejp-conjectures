@@ -114,8 +114,8 @@ theorem oneEpochBootstrapProp_of_drift
     (hεs0 : ∀ (N k : ℕ) (s0 : State N),
       ¬ bootstrapStop q ε η γmax γtmax N s0 →
       GoodGraph N (γs N k) (γts N k) s0 → εg ≤ edgeDensity N s0)
-    (hεp : ∀ (N L₀ : ℕ) (s0 s' : State N),
-      EpochReachable L₀ s0 s' → εg ≤ edgeDensity N s0 → εg ≤ edgeDensity N s') :
+    (hεp : ∀ (N : ℕ) (s0 s' : State N),
+      EpochReachable (L N) s0 s' → ε ≤ edgeDensity N s0 → εg ≤ edgeDensity N s') :
     OneEpochBootstrapProp q hq0 hq1 ε η γmax γtmax γs γts L
       (fun N => errA N + errD N + errDrift N) := by
   refine oneEpochBootstrapProp_of_epochConcGood_good hConc ?_
@@ -143,7 +143,14 @@ theorem oneEpochBootstrapProp_of_drift
     have hprod : 0 < edgeDensity N s0 * (N : ℝ) := mul_pos hp0pos hNpos
     have hdeg' : 0 ≤ γts N k * (edgeDensity N s0 * (N : ℝ)) := by linarith
     exact nonneg_of_mul_nonneg_left hdeg' hprod
-  have hεp' : εg ≤ edgeDensity N s' := hεp N (L N) s0 s' hreach hεp0
+  have hε_le : ε ≤ edgeDensity N s0 := by
+    have hns : ¬ Sparse N ε s0 := fun h => hnotstop (bootstrapStop_of_sparse h)
+    have hge : ε * (Nat.choose N 2 : ℝ) ≤ (s0.edges.card : ℝ) := le_of_not_gt hns
+    have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+      exact_mod_cast Nat.choose_pos hN
+    rw [edgeDensity, le_div_iff₀ hCpos]
+    linarith
+  have hεp' : εg ≤ edgeDensity N s' := hεp N s0 s' hreach hε_le
   have hδA' : δA N k + edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
       γs N k * edgeDensity N s0 * (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
     linarith [hδA_le N k, hδA N k s0 hnotstop hgood]

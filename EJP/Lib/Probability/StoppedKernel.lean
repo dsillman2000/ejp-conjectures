@@ -312,4 +312,48 @@ theorem massOf_stopped_add_le {α : Type*} [Fintype α] [DecidableEq α]
     rw [Finset.sum_add_distrib, hBadTerm, hCompTerm]
   linarith
 
+/-- **Comparison of two stopped kernels.** If `stop₂ ⊆ stop₁` and the difference
+`stop₁ \ stop₂` is contained in `Bad`, then the `Bad`-mass of the `stop₂`-stopped chain is
+at most the `Bad`-mass of the `stop₁`-stopped chain. (The `stop₁`-chain freezes on the
+difference, where it contributes full mass to `Bad`.) -/
+theorem massOf_iterate_stopped_le_of_stop_subset
+    {α : Type*} [Fintype α] [DecidableEq α]
+    (P : α → PMF α) {stop₁ stop₂ : α → Prop}
+    [DecidablePred stop₁] [DecidablePred stop₂]
+    (Bad : Finset α)
+    (hsub : ∀ a, stop₂ a → stop₁ a)
+    (hbad : ∀ a, stop₁ a → ¬ stop₂ a → a ∈ Bad)
+    (n : ℕ) (a₀ : α) :
+    massOf (iterateKernel (fun a => if stop₂ a then PMF.pure a else P a) n a₀) Bad ≤
+      massOf (iterateKernel (fun a => if stop₁ a then PMF.pure a else P a) n a₀) Bad := by
+  classical
+  induction n generalizing a₀ with
+  | zero => simp [iterateKernel]
+  | succ n ih =>
+    rw [iterateKernel_succ_eq_bind, iterateKernel_succ_eq_bind]
+    by_cases h1 : stop₁ a₀
+    · by_cases h2 : stop₂ a₀
+      · rw [ite_eq_left h2, ite_eq_left h1, PMF.pure_bind, PMF.pure_bind]
+        exact ih a₀
+      · have hmem : a₀ ∈ Bad := hbad a₀ h1 h2
+        have hfix₁ : iterateKernel (fun a => if stop₁ a then PMF.pure a else P a) n a₀ =
+            PMF.pure a₀ :=
+          iterateKernel_fixed_of_fixed _ (by simp [h1]) n
+        have hR : massOf (iterateKernel (fun a => if stop₁ a then PMF.pure a else P a) n a₀)
+            Bad = 1 := by
+          rw [hfix₁, massOf_pure, ite_eq_left hmem]
+        rw [ite_eq_right h2, ite_eq_left h1, PMF.pure_bind, hR, massOf_bind]
+        have hsum : (∑ t : α, (P a₀ t).toReal) = 1 := by
+          simpa [massOf] using massOf_univ (P a₀)
+        calc ∑ t : α, (P a₀ t).toReal *
+              massOf (iterateKernel (fun a => if stop₂ a then PMF.pure a else P a) n t) Bad
+            ≤ ∑ t : α, (P a₀ t).toReal * 1 :=
+              Finset.sum_le_sum fun t _ =>
+                mul_le_mul_of_nonneg_left (massOf_le_one _ _) ENNReal.toReal_nonneg
+          _ = 1 := by simp [hsum]
+    · have h2 : ¬ stop₂ a₀ := fun h => h1 (hsub a₀ h)
+      rw [ite_eq_right h1, ite_eq_right h2, massOf_bind, massOf_bind]
+      exact Finset.sum_le_sum fun t _ =>
+        mul_le_mul_of_nonneg_left (ih t) ENNReal.toReal_nonneg
+
 end EJP.Lib.Probability

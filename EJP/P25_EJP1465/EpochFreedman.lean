@@ -112,7 +112,7 @@ theorem discordantEdges_nonempty_of_not_bootstrapStop {N : ℕ} {q ε η γ γt 
   hjump := hjump
 
 /-- The witness for the degree increment, given its jump bound. -/
-noncomputable def witnessDegH {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
+@[expose] noncomputable def witnessDegH {N : ℕ} {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1}
     {ε η γ γt : ℝ} (v : Fin N) (RD : ℝ) (hRD : 0 ≤ RD)
     (hjump : ∀ s t' : State N, ¬ bootstrapStop q ε η γ γt N s →
       t' ∈ (stepPMF q hq0 hq1 s).support → ‖incDegH q v s t'‖ ≤ RD) :
