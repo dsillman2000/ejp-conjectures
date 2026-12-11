@@ -1,0 +1,30 @@
+EJP.lean
+  s_83456f47bfd0ee::t_5c5bd07e73957b 10
+EJP/P25_EJP1465/EpochSchedule.lean
+  s_b96c274eff972a::t_c78e6b0dbcfbfa 50
+  s_b96c274eff972a::t_e8d83f2fcd0d6b 1-49,51-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2261cc3b961ed38bdbd99dce968d93218756a5cf",
+  "prompts": {},
+  "sessions": {
+    "s_83456f47bfd0ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d844097ffeaQDmMoiwkBQPh6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
