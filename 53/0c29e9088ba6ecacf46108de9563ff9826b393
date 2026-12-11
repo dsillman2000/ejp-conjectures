@@ -1,0 +1,25 @@
+david/2502.18619/delta-note/main.tex
+  s_83456f47bfd0ee::t_5d4068be623a6e 191
+  s_83456f47bfd0ee::t_52e9164e7cc3c0 491
+  s_83456f47bfd0ee::t_9f29d05fd3af8d 32
+  s_83456f47bfd0ee::t_1420c8ec3b374f 13
+  s_83456f47bfd0ee::t_8625b0849dc351 9-11
+  s_83456f47bfd0ee::t_003205a3475d5f 252
+  s_83456f47bfd0ee::t_2d71059a7bbf4b 421
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "530c29e9088ba6ecacf46108de9563ff9826b393",
+  "prompts": {},
+  "sessions": {
+    "s_83456f47bfd0ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d844097ffeaQDmMoiwkBQPh6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
