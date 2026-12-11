@@ -23,7 +23,8 @@
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\PP}{\mathbb{P}}
 \newcommand{\eps}{\varepsilon}
-\def\C{\binom}
+\newcommand{\Binom}[2]{\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)}
+\def\C{\Binom}
 \newcommand{\ind}{\mathbf{1}}
 \newcommand{\norm}[1]{\left\lVert #1\right\rVert}
 \newcommand{\abs}[1]{\left\lvert #1\right\rvert}
@@ -85,7 +86,7 @@ two conjectures are
 
 \begin{definition}[No dense disconnection]
 For $q\in(0,1)$ and $\eps>0$, let $D_N(\eps)$ be the event that the terminal graph is
-disconnected and has at least $\eps\binom N2$ edges. We say that \emph{no dense
+disconnected and has at least $\eps\Binom{N}{2}$ edges. We say that \emph{no dense
 disconnection} holds, written $\mathrm{NDD}(q)$, if for every $\eps>0$
 \[
   \PP_N\bigl(D_N(\eps)\bigr)\longrightarrow 0 .
@@ -276,7 +277,7 @@ $\mu_c=4096/(\eps\eta(1-\eta))^2$).}
 
 \begin{proposition}[Epoch bootstrap]\label{prop:epoch}
 Let $0<\eps_g<\eps$, let $p_0=p(s_0)\ge\eps$, and let
-$\alpha=L/(\eps_g\binom N2)$. Suppose
+$\alpha=L/(\eps_g\Binom{N}{2})$. Suppose
 \[
   \gamma_s(k+1)=\gamma_s(k)(1+\alpha)^2,\qquad
   \gamma_{t,s}(k+1)=\gamma_{t,s}(k)(1+\alpha)^2,
@@ -314,12 +315,12 @@ Set
   \gamma_{\max}=\gamma_{t,\max}=\frac{\eta}{64},\qquad
   \eps_g=\frac{\eps^{5/2}\eta(1-\eta)}{1024},\qquad
   L=\lfloor N\sqrt N\rfloor,\qquad
-  \alpha=\frac{L}{\eps_g\binom N2}.
+  \alpha=\frac{L}{\eps_g\Binom{N}{2}}.
 \]
 Choose
 \[
   \gamma_0=\gamma_{\max}\exp\!\left(-\frac{4}{(1-q)\eps_g}-1\right),\qquad
-  K=\left\lfloor\frac{2\binom N2}{(1-q)L}\right\rfloor,
+  K=\left\lfloor\frac{2\Binom{N}{2}}{(1-q)L}\right\rfloor,
 \]
 and define the schedule
 \[
@@ -334,14 +335,14 @@ The growth phase satisfies $\gamma_s(K)\le \gamma_{\max}e^{-1}<\gamma_{\max}$, a
 $\alpha K\le 2/((1-q)\eps_g)$.
 
 The epoch length is $L=\lfloor N\sqrt N\rfloor$, and $K$ is chosen so that
-$KL\approx 2\binom N2/(1-q)$; the rounding (floor versus ceiling) is absorbed by the
-$3/2$ slack in $KL\ge \frac32\binom N2/(1-q)$ used below.
+$KL\approx 2\Binom{N}{2}/(1-q)$; the rounding (floor versus ceiling) is absorbed by the
+$3/2$ slack in $KL\ge \frac32\Binom{N}{2}/(1-q)$ used below.
 
 The Gronwall budget at step $k$ is
 \[
   B_k=\gamma_s(k)\,p_0\,N\,\alpha .
 \]
-Since $\gamma_s(k)\ge\gamma_0$, $p_0\ge\eps$ and $\binom N2\le N^2/2$,
+Since $\gamma_s(k)\ge\gamma_0$, $p_0\ge\eps$ and $\Binom{N}{2}\le N^2/2$,
 \[
   B_k\ge \frac{\gamma_0\eps\sqrt N}{2\eps_g}
   =: B_{\min}.
@@ -354,11 +355,10 @@ $\Delta d$ the proportional part is
 \[
   \Delta d_{\rm prop}
   =\frac{8(1-q)\gamma_t L}{N\eta(1-\eta)}
-  +\frac{32(1-q)\bigl(2\gamma_t(2+\gamma_t)
-    +\gamma\sqrt{2+\gamma_t}/\sqrt\eps\bigr)L}{\eps N\eta(1-\eta)}
+  +\frac{32(1-q)\left(2\gamma_t(2+\gamma_t)+\gamma\sqrt{2+\gamma_t}/\sqrt\eps\right)L}{\eps N\eta(1-\eta)}
   +\frac{16(1-q)\gamma L}{N\eta(1-\eta)}.
 \]
-Using $L=\alpha\eps_g\binom N2\le \alpha\eps_gN^2/2$, $p_0\ge\eps$,
+Using $L=\alpha\eps_g\Binom{N}{2}\le \alpha\eps_gN^2/2$, $p_0\ge\eps$,
 $(1+\alpha)^2\le 2$ and $\gamma_{t,s}=\gamma_s$, one obtains
 \[
   \Delta d_{\rm prop}\le \frac{432(1-q)}{1024}\,B_k\le \frac35B_k .
@@ -396,7 +396,7 @@ The stopping argument of~\cite{EHS26} gives, for every $N$ large,
 \begin{equation}\label{eq:final}
   \PP_N(D_N(\eps))
   \le K\,\mathrm{err}
-  +\sum_{k\le (1-\eps)\binom N2}\PP\bigl(\mathrm{Bin}(KL,1-q)=k\bigr)
+  +\sum_{k\le (1-\eps)\Binom{N}{2}}\PP\bigl(\mathrm{Bin}(KL,1-q)=k\bigr)
   +C_b\sqrt\eta+\mathrm{err} .
 \end{equation}
 The three terms are estimated as follows.
@@ -410,21 +410,21 @@ $K\le 2\sqrt N/(1-q)$,
 \]
 This is smaller than $\delta/4$ for all sufficiently large $N$.
 
-\paragraph{The binomial tail.} We have $KL\ge \frac32\binom N2/(1-q)$ for large $N$.
-Write $\mu=KL(1-q)\ge\frac32\binom N2$ for the binomial mean and
-$m=(1-\eps)\binom N2$ for the threshold. The Chernoff bound~\cite{Che52} at $l=1/2$ (in the form
+\paragraph{The binomial tail.} We have $KL\ge \frac32\Binom{N}{2}/(1-q)$ for large $N$.
+Write $\mu=KL(1-q)\ge\frac32\Binom{N}{2}$ for the binomial mean and
+$m=(1-\eps)\Binom{N}{2}$ for the threshold. The Chernoff bound~\cite{Che52} at $l=1/2$ (in the form
 obtained from $\E[e^{-lX}]\le e^{-l\mu+l^2\mu/2}$) gives
 \[
   \sum_{k\le m}\PP\bigl(\mathrm{Bin}(KL,1-q)=k\bigr)
   \le \exp\bigl(lm-\mu(l-l^2/2)\bigr)
   =\exp\left(\frac m2-\frac{3\mu}{8}\right)
-  \le \exp\!\bigl(-\tfrac1{16}\binom N2\bigr)\longrightarrow 0 ,
+  \le \exp\!\left(-\tfrac1{16}\Binom{N}{2}\right)\longrightarrow 0 ,
 \]
-since $m/2\le(1-\eps)\binom N2/2$ and $3\mu/8\ge 9\binom N2/16$, whose difference is
-$-\binom N2(\frac1{16}+\frac\eps2)$. The three-halves bound is used only in this
+since $m/2\le(1-\eps)\Binom{N}{2}/2$ and $3\mu/8\ge 9\Binom{N}{2}/16$, whose difference is
+$-\Binom{N}{2}\left(\frac1{16}+\frac\eps2\right)$. The three-halves bound is used only in this
 direct exponent route; the packaged multiplicative form $\PP(X\le\mu/2)\le e^{-\mu/8}$
-would instead need the stronger $KL\ge 2(1-\eps/4)\binom N2/(1-q)$, which also holds
-eventually because $KL\to 2\binom N2/(1-q)$. We keep the direct route since it covers
+would instead need the stronger $KL\ge 2(1-\eps/4)\Binom{N}{2}/(1-q)$, which also holds
+eventually because $KL\to 2\Binom{N}{2}/(1-q)$. We keep the direct route since it covers
 all $\eps\in(0,1)$ with the weaker input.
 
 \paragraph{The boundary term and the choice of $\eta$.} Part~C gives
@@ -532,7 +532,7 @@ and
 \begin{align*}
   \Delta d&= \frac{4(1-q)}{q}+\frac{1-q}{q}\,t_{\mu c} \\
   &\quad+\frac{8(1-q)\gamma_tL}{N\eta(1-\eta)}
-   +\frac{32(1-q)\bigl(2\gamma_t(2+\gamma_t)+\gamma\sqrt{2+\gamma_t}/\sqrt\eps\bigr)L}{\eps N\eta(1-\eta)} \\
+   +\frac{32(1-q)\left(2\gamma_t(2+\gamma_t)+\gamma\sqrt{2+\gamma_t}/\sqrt\eps\right)L}{\eps N\eta(1-\eta)} \\
   &\quad+\frac{32(1-q)(2+\gamma_t)}{\eps q\eta(1-\eta)}
    +\frac{512(1-q)(1+\gamma_t)L}{\eps N^2\eta(1-\eta)q}
    +\frac{8(1-q)L\,t_W}{\eps N^2\eta(1-\eta)} \\
