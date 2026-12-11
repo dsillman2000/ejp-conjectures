@@ -19,7 +19,7 @@ the endpoint density above the floor `ε/2`.
 -/
 
 /-- The Part C error constant `C = 2 + 1536/(qε)`. -/
-noncomputable def scheduleC (q ε : ℝ) : ℝ := 2 + 1536 / (q * ε)
+@[expose] noncomputable def scheduleC (q ε : ℝ) : ℝ := 2 + 1536 / (q * ε)
 
 theorem scheduleC_pos {q ε : ℝ} (hq : 0 < q) (hε : 0 < ε) : 0 < scheduleC q ε := by
   unfold scheduleC

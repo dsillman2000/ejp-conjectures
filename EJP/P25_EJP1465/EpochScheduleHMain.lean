@@ -222,8 +222,44 @@ theorem scheduleL_pos_of_good {ε η : ℝ} {N : ℕ}
   unfold scheduleL
   have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
   have h1 : (0 : ℝ) < ((⌊(N : ℝ) * Real.sqrt (N : ℝ)⌋₊ : ℕ) : ℝ) := by
-    push_cast at hlt ⊢
     linarith
   exact_mod_cast h1
+
+/-- The schedule is monotone for every `N`. -/
+theorem hMainGamma_mono_all {q εg γmax : ℝ} (hq1 : q < 1) (hεg0 : 0 < εg)
+    (hγmax : 0 ≤ γmax) (hγmax1 : γmax ≤ 1) (hεg1 : εg ≤ 1) :
+    ∀ N, Monotone (hMainGamma q εg γmax scheduleL N) := by
+  intro N
+  by_cases hN : 2 ≤ N
+  · exact hMainGamma_mono (L := scheduleL) hq1 hεg0 hγmax hγmax1 hN hεg1
+  · have hC0 : Nat.choose N 2 = 0 := Nat.choose_eq_zero_of_lt (by omega)
+    have hα0 : hMainAlpha εg scheduleL N = 0 := by
+      unfold hMainAlpha; rw [hC0, Nat.cast_zero, mul_zero, div_zero]
+    have hK0 : hMainK q scheduleL N = 0 := by
+      unfold hMainK; rw [hC0, Nat.cast_zero, mul_zero, zero_div]; simp
+    have hγ0le : hMainGamma0 q εg γmax ≤ 1 / εg := by
+      unfold hMainGamma0
+      have hγmax_le : γmax ≤ 1 / εg := by
+        rw [le_div_iff₀ hεg0]; nlinarith [hγmax, hγmax1, hεg1]
+      have h1mq : 0 < 1 - q := by linarith
+      have hpos : 0 < (1 - q) * εg := mul_pos h1mq hεg0
+      have h4 : 0 ≤ 4 / ((1 - q) * εg) := div_nonneg (by norm_num) hpos.le
+      have he : Real.exp (-(4 / ((1 - q) * εg) + 1)) ≤ 1 :=
+        Real.exp_le_one_iff.mpr (by linarith)
+      nlinarith [Real.exp_pos (-(4 / ((1 - q) * εg) + 1)), hγmax_le]
+    intro a b hab
+    by_cases ha : a ≤ 0
+    · have ha0 : a = 0 := by omega
+      subst ha0
+      by_cases hb : b ≤ 0
+      · have hb0 : b = 0 := by omega
+        subst hb0; rfl
+      · have hbpos : 0 < b := by omega
+        rw [hMainGamma_zero,
+          hMainGamma_of_K_lt (k := b) (by omega : hMainK q scheduleL N < b)]
+        exact hγ0le
+    · have hapos : 0 < a := by omega
+      rw [hMainGamma_of_K_lt (k := a) (by omega : hMainK q scheduleL N < a),
+        hMainGamma_of_K_lt (k := b) (by omega : hMainK q scheduleL N < b)]
 
 end EJP.P25_EJP1465
