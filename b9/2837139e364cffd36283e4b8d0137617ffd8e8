@@ -1,0 +1,24 @@
+EJP/P25_EJP1465/EpochScheduleAbsA.lean
+  s_2e032876f6afea::t_16f4b4a640b47b 193,218-219,238-239,249
+  s_2e032876f6afea::t_2cad67b084803e 171
+  s_2e032876f6afea::t_d56eb37bd10da2 192,210,229-230,248,282,289,311-313,317
+  s_2e032876f6afea::t_687b3591886d5c 83-84,154-155
+  s_2e032876f6afea::t_82d54c8ba6fd5a 1-82,85-153,156-170,172-190,350
+  s_2e032876f6afea::t_4463a4b7496031 191,194-209,211-217,220-228,231-237,240-247,250-281,283-288,290-310,314-316,318-349
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b92837139e364cffd36283e4b8d0137617ffd8e8",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
