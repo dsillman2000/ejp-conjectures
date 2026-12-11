@@ -112,4 +112,241 @@ theorem goodGraph_of_one_le_mul_density {N : ℕ} {γ γt : ℝ} (s : State N) (
       nlinarith [h]
     exact (norm_adjMatrix_sub_smul_onesMatrix_le s hp0 hp1).trans htarget
 
+/-- **Per-epoch concentration assembly at a fixed `(N,k)`.** -/
+theorem epochConcSched_at {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD : ℕ → ℝ} {ΔA Δd : ℕ → ℕ → ℝ} {errA errD errDrift : ℕ → ℝ}
+    {N k : ℕ} {s0 : State N}
+    (hδA_le : tA N + ΔA N k ≤ δA N k)
+    (hδd_le : tD N + Δd N k ≤ δd N k)
+    (hA : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bAOf q ε η (γs N (k + 1)) (γts N (k + 1)) L tA N ω)) ≤ errA N)
+    (hD : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ bDOfAll q ε η (γs N (k + 1)) (γts N (k + 1)) L tD N ω)) ≤ errD N)
+    (hDrift : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ StoppedEpochDriftControl (ε := ε) (η := η)
+          (γ := γs N (k + 1)) (γt := γts N (k + 1)) q (L N) (ΔA N k) (Δd N k) ω))
+      ≤ errDrift N) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))))) ≤
+      errA N + errD N + errDrift N := by
+  let p := EJP.Lib.Probability.pathPMF
+    (stoppedStep q hq0 hq1
+      (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0
+  let bA : (Fin (L N + 1) → State N) → Prop :=
+    bAOf q ε η (γs N (k + 1)) (γts N (k + 1)) L tA N
+  let bD : (Fin (L N + 1) → State N) → Prop :=
+    bDOfAll q ε η (γs N (k + 1)) (γts N (k + 1)) L tD N
+  let bZ : (Fin (L N + 1) → State N) → Prop :=
+    StoppedEpochDriftControl (ε := ε) (η := η)
+      (γ := γs N (k + 1)) (γt := γts N (k + 1)) q (L N) (ΔA N k) (Δd N k)
+  have hmono :
+      EJP.Lib.Probability.massOf p
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))))) ≤
+      EJP.Lib.Probability.massOf p
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ (bA ω ∧ bD ω ∧ bZ ω))) := by
+    apply EJP.Lib.Probability.massOf_filter_mono_support
+    intro ω hω hECG ⟨hAω, hDω, hZω⟩
+    exact hECG (hTele_of_stopped_incA_incDegH
+      (δA := δA N k) (δd := δd N k) (tA := tA N) (tD := tD N)
+      (ΔA := ΔA N k) (Δd := Δd N k)
+      q hq0 hq1 (L N) ω s0
+      (EJP.Lib.Probability.pathPMF_support_zero
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0 hω)
+      hω hZω (hδA_le) (hδd_le)
+      (fun _ => True) (fun _ => True) (fun _ => True)
+      ⟨hAω, hDω, trivial, trivial, trivial⟩)
+  have hsub :
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ (bA ω ∧ bD ω ∧ bZ ω)) ⊆
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω) ∪
+        Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω)) ∪
+        Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω) := by
+    intro ω hω
+    simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and] at hω ⊢
+    tauto
+  have h1 := EJP.Lib.Probability.massOf_le_massOf p hsub
+  have h2 := EJP.Lib.Probability.massOf_union_le p
+    (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω) ∪
+      Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω))
+    (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω))
+  have h3 := EJP.Lib.Probability.massOf_union_le p
+    (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω))
+    (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω))
+  have hA' : EJP.Lib.Probability.massOf p
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω)) ≤ errA N := hA
+  have hD' : EJP.Lib.Probability.massOf p
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω)) ≤ errD N := hD
+  have hDrift' : EJP.Lib.Probability.massOf p
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω)) ≤ errDrift N := hDrift
+  change EJP.Lib.Probability.massOf p
+    (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+      ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))))) ≤
+    errA N + errD N + errDrift N
+  calc EJP.Lib.Probability.massOf p
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N)))))
+      ≤ EJP.Lib.Probability.massOf p
+          (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+            ¬ (bA ω ∧ bD ω ∧ bZ ω))) := hmono
+    _ ≤ EJP.Lib.Probability.massOf p
+          ((Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω) ∪
+            Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω)) ∪
+            Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω)) := h1
+    _ ≤ EJP.Lib.Probability.massOf p
+          (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω) ∪
+            Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω)) +
+          EJP.Lib.Probability.massOf p
+            (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω)) := h2
+    _ ≤ (EJP.Lib.Probability.massOf p
+            (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bA ω)) +
+          EJP.Lib.Probability.massOf p
+            (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bD ω))) +
+          EJP.Lib.Probability.massOf p
+            (Finset.univ.filter (fun ω : Fin (L N + 1) → State N => ¬ bZ ω)) := by
+        linarith [h3]
+    _ ≤ errA N + errD N + errDrift N := by linarith [hA', hD', hDrift']
+
+set_option maxHeartbeats 1000000 in
+/-- **Per-epoch bootstrap at a fixed `(N,k)`.** From the concentration bound at the
+scheduled envelope `E_k = γs(k+1)` and the arithmetic budget, the `E_k`-stopped epoch
+lands outside `GoodGraph(γs(k+1))` with mass at most `errA + errD + errDrift`. -/
+theorem epochStepSched_at {q : ℝ} {hq0 : 0 ≤ q} {hq1 : q ≤ 1} {ε η : ℝ}
+    {γs γts : ℕ → ℕ → ℝ} {δA δd : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {tA tD : ℕ → ℝ} {ΔA Δd : ℕ → ℕ → ℝ} {errA errD errDrift : ℕ → ℝ}
+    {εg : ℝ} (hεg : 0 < εg)
+    {N k : ℕ} {s0 : State N}
+    (hConc : EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.pathPMF
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0)
+      (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))))) ≤
+      errA N + errD N + errDrift N)
+    (hγs_step : γs N (k + 1) =
+      γs N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2)
+    (hγts_step : γts N (k + 1) =
+      γts N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2)
+    (hγs_nonneg : 0 ≤ γs N k) (hγts_nonneg : 0 ≤ γts N k)
+    (hδA_le : δA N k ≤ tA N + ΔA N k) (hδd_le : δd N k ≤ tD N + Δd N k)
+    (hδA : tA N + ΔA N k + edgeDensity N s0 *
+        ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
+      γs N k * edgeDensity N s0 * (N : ℝ) *
+        ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))))
+    (hδd : tD N + Δd N k ≤
+      γts N k * edgeDensity N s0 * (N : ℝ) *
+        ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))))
+    (hεs0 : εg ≤ edgeDensity N s0) (hε_le : ε ≤ edgeDensity N s0)
+    (hεp : ∀ s' : State N, EpochReachable (L N) s0 s' →
+      ε ≤ edgeDensity N s0 → εg ≤ edgeDensity N s')
+    (hgood : GoodGraph N (γs N k) (γts N k) s0) :
+    EJP.Lib.Probability.massOf
+      (EJP.Lib.Probability.iterateKernel
+        (stoppedStep q hq0 hq1
+          (bootstrapStop q ε η (γs N (k + 1)) (γts N (k + 1)) N)) (L N) s0)
+      (Finset.univ.filter (fun t : State N =>
+        ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)) ≤
+      errA N + errD N + errDrift N := by
+  let Es : ℝ := γs N (k + 1)
+  let Ets : ℝ := γts N (k + 1)
+  have hα : 0 ≤ (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)) := by positivity
+  have hγle : γs N k ≤ Es := by
+    rw [show Es = γs N (k + 1) from rfl, hγs_step]
+    have h1α : (1 : ℝ) ≤
+        (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2 := by
+      nlinarith [hα]
+    simpa using mul_le_mul_of_nonneg_left h1α hγs_nonneg
+  have hγtle : γts N k ≤ Ets := by
+    rw [show Ets = γts N (k + 1) from rfl, hγts_step]
+    have h1α : (1 : ℝ) ≤
+        (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2 := by
+      nlinarith [hα]
+    simpa using mul_le_mul_of_nonneg_left h1α hγts_nonneg
+  let K : State N → PMF (State N) :=
+    stoppedStep q hq0 hq1 (bootstrapStop q ε η Es Ets N)
+  let p : PMF (Fin (L N + 1) → State N) :=
+    EJP.Lib.Probability.pathPMF K (L N) s0
+  let bad : Finset (State N) :=
+    Finset.univ.filter (fun t : State N =>
+      ¬ GoodGraph N (γs N (k + 1)) (γts N (k + 1)) t)
+  have hmap : p.map (fun ω => ω (Fin.last (L N))) =
+      EJP.Lib.Probability.iterateKernel K (L N) s0 :=
+    EJP.Lib.Probability.pathPMF_map_last _ _ _
+  have hGronwall : ∀ (s' : State N),
+      EpochConcGood (δA N k) (δd N k) s0 s' →
+      EpochReachable (L N) s0 s' →
+        γs N k * edgeDensity N s0 * (N : ℝ) + δA N k ≤
+          γs N (k + 1) * edgeDensity N s' * (N : ℝ) ∧
+        γts N k * edgeDensity N s0 * (N : ℝ) + δd N k ≤
+          γts N (k + 1) * edgeDensity N s' * (N : ℝ) := by
+    intro s' hconc hreach
+    have hεp' : εg ≤ edgeDensity N s' := hεp s' hreach hε_le
+    have hδA' : δA N k + edgeDensity N s0 *
+        ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
+        γs N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+      linarith [hδA_le, hδA]
+    have hδd' : δd N k ≤
+        γts N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) :=
+      le_trans hδd_le hδd
+    rw [hγs_step, hγts_step]
+    exact epochGronwallStep_gen (L := L N) (ε := εg) (N := N)
+      (by
+        by_contra hlt
+        have hchoose : Nat.choose N 2 = 0 := Nat.choose_eq_zero_of_lt (by omega)
+        have hp0 : edgeDensity N s0 = 0 := by simp [edgeDensity, hchoose]
+        linarith [hεg, hεs0, hp0]) hεg
+      hγs_nonneg hγts_nonneg hgood hreach hεp' hconc hδA' hδd'
+  rw [← hmap, EJP.P25_EJP1465.massOf_map_eq]
+  let Bset : Finset (Fin (L N + 1) → State N) :=
+    Finset.univ.filter (fun ω =>
+      ¬ EpochConcGood (δA N k) (δd N k) s0 (ω (Fin.last (L N))))
+  let Cset : Finset (Fin (L N + 1) → State N) :=
+    Finset.univ.filter (fun ω => ¬ EpochReachable (L N) s0 (ω (Fin.last (L N))))
+  have hzero : EJP.Lib.Probability.massOf p Cset = 0 := by
+    exact massOf_pathPMF_not_reachable_eq_zero q hq0 hq1 (L N) s0
+  have hsub : (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+        (fun ω => ω (Fin.last (L N))) ω ∈ bad)) ⊆ Bset ∪ Cset := by
+    intro ω hω
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union,
+      Bset, Cset, bad] at hω ⊢
+    by_cases hreach : EpochReachable (L N) s0 (ω (Fin.last (L N)))
+    · left
+      intro hconc
+      exact hω (endpoint_goodGraph_of_epochConcGood hgood hconc
+        (hGronwall (ω (Fin.last (L N))) hconc hreach).1
+        (hGronwall (ω (Fin.last (L N))) hconc hreach).2)
+    · right
+      exact hreach
+  have hB : EJP.Lib.Probability.massOf p Bset ≤ errA N + errD N + errDrift N := hConc
+  calc EJP.Lib.Probability.massOf p
+        (Finset.univ.filter (fun ω : Fin (L N + 1) → State N =>
+          (fun ω => ω (Fin.last (L N))) ω ∈ bad))
+      ≤ EJP.Lib.Probability.massOf p (Bset ∪ Cset) :=
+        EJP.Lib.Probability.massOf_le_massOf _ hsub
+    _ ≤ EJP.Lib.Probability.massOf p Bset + EJP.Lib.Probability.massOf p Cset :=
+        EJP.Lib.Probability.massOf_union_le _ _ _
+    _ = EJP.Lib.Probability.massOf p Bset := by rw [hzero, add_zero]
+    _ ≤ errA N + errD N + errDrift N := hB
+
 end EJP.P25_EJP1465
