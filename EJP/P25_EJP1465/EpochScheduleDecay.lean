@@ -1192,4 +1192,77 @@ theorem eventually_scheduleErrDriftAll_le {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q
   rw [show (20 : ℝ) / (N : ℝ) ^ 13 = 20 * (1 / (N : ℝ) ^ 13) by ring]
   nlinarith [hphi'', hmu'', hcoord'', hstab'', hduh'', hpos]
 
+/-- The Part-C error `3N exp(-εN/32)` decays faster than `3/N²`. -/
+theorem eventually_errC_le {ε : ℝ} (hε0 : 0 < ε) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 3 / (N : ℝ) ^ 2 := by
+  have ht := (tendsto_rpow_mul_exp_neg_mul_atTop_nhds_zero (3 : ℝ) (ε / 32)
+    (by positivity)).comp tendsto_natCast_atTop_atTop
+  have hb : ∀ᶠ N : ℕ in Filter.atTop,
+      (N : ℝ) ^ (3 : ℝ) * Real.exp (-(ε / 32) * (N : ℝ)) ≤ 1 := by
+    have h := ht.eventually (isOpen_Iio.mem_nhds (show (0 : ℝ) < 1 by norm_num))
+    filter_upwards [h] with N hN
+    exact le_of_lt hN
+  filter_upwards [hb, Filter.eventually_ge_atTop 1] with N hN hN1
+  have hN1' : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN1
+  have hN0 : (0 : ℝ) < (N : ℝ) := by linarith
+  have hN3 : (N : ℝ) ^ (3 : ℝ) = (N : ℝ) ^ 3 := Real.rpow_natCast (N : ℝ) 3
+  rw [hN3] at hN
+  have harg : -(ε * (N : ℝ) / 32) = -(ε / 32) * (N : ℝ) := by ring
+  rw [harg]
+  calc 3 * (N : ℝ) * Real.exp (-(ε / 32) * (N : ℝ))
+      = 3 * ((N : ℝ) ^ 3 * Real.exp (-(ε / 32) * (N : ℝ))) / (N : ℝ) ^ 2 := by
+        field_simp
+    _ ≤ 3 * 1 / (N : ℝ) ^ 2 := by
+        have h3 : (0 : ℝ) ≤ 3 := by norm_num
+        have hN2 : (0 : ℝ) < (N : ℝ) ^ 2 := by positivity
+        gcongr
+    _ = 3 / (N : ℝ) ^ 2 := by ring
+
+/-- The number of epochs is eventually at most `2√N/(1-q)`. -/
+theorem eventually_hMainK_le_sqrt {q : ℝ} (hq1 : q < 1) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      (hMainK q scheduleL N : ℝ) ≤ 2 * Real.sqrt (N : ℝ) / (1 - q) := by
+  filter_upwards [Filter.eventually_ge_atTop 8] with N hN8
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 1 ≤ N)
+  have h1mq : 0 < 1 - q := by linarith
+  have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by exact_mod_cast Nat.choose_pos (by omega : 2 ≤ N)
+  have hCeq : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 := Nat.cast_choose_two (K := ℝ) N
+  have hCle : (Nat.choose N 2 : ℝ) ≤ (N : ℝ) ^ 2 / 2 := by rw [hCeq]; nlinarith
+  have hLge : (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (scheduleL N : ℝ) := by
+    unfold scheduleL
+    have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+    have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+      have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+      have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+        rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+        exact Real.sqrt_le_sqrt (by linarith)
+      nlinarith
+    have hf := Nat.floor_le (a := (N : ℝ) * Real.sqrt (N : ℝ))
+      (show (0 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
+    nlinarith
+  have hLpos : 0 < (scheduleL N : ℝ) := lt_of_lt_of_le (by positivity) hLge
+  have hK := hMainK_le (q := q) (L := scheduleL) (N := N) hq1 (by
+    rcases Nat.eq_zero_or_pos (scheduleL N) with h | h
+    · rw [h] at hLpos; norm_num at hLpos
+    · exact h)
+  have htarget : 2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) ≤
+      2 * Real.sqrt (N : ℝ) / (1 - q) := by
+    rw [div_le_div_iff₀ (by positivity) h1mq]
+    have h2 : 2 * (Nat.choose N 2 : ℝ) * (1 - q) ≤
+        (2 * Real.sqrt (N : ℝ)) * ((1 - q) * (scheduleL N : ℝ)) := by
+      have hbase : (Nat.choose N 2 : ℝ) ≤ Real.sqrt (N : ℝ) * (scheduleL N : ℝ) := by
+        calc (Nat.choose N 2 : ℝ) ≤ (N : ℝ) ^ 2 / 2 := hCle
+          _ = (N : ℝ) * (N : ℝ) / 2 := by ring
+          _ ≤ Real.sqrt (N : ℝ) * (scheduleL N : ℝ) := by
+              have h3 : (N : ℝ) * (N : ℝ) / 2 ≤ Real.sqrt (N : ℝ) * ((N : ℝ) * Real.sqrt (N : ℝ) / 2) := by
+                have hsq : Real.sqrt (N : ℝ) * Real.sqrt (N : ℝ) = (N : ℝ) := by
+                  rw [← sq]; exact Real.sq_sqrt hN0.le
+                nlinarith [hsq, Real.sqrt_nonneg (N : ℝ), hN0]
+              exact h3.trans (mul_le_mul_of_nonneg_left hLge (Real.sqrt_nonneg _))
+      nlinarith [hbase, h1mq.le]
+    nlinarith [h2]
+  exact le_trans hK (by simpa using htarget)
+
 end EJP.P25_EJP1465
