@@ -1,0 +1,20 @@
+wiki/formalization/proof-status/_index.md
+  s_83456f47bfd0ee::t_b0201c7f5e6da5 24
+  s_83456f47bfd0ee::t_a05b414368609a 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "449f8aef72d4bfd01d5b5bbcee83ea54c1a67a8d",
+  "prompts": {},
+  "sessions": {
+    "s_83456f47bfd0ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d844097ffeaQDmMoiwkBQPh6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
