@@ -215,11 +215,11 @@ $\mathrm{NDD}$ argument. The formal proof combines an entropy potential with det
 deletion bridges and records the explicit value $C_b=2+1536/(q\eps)$, of which only the
 dependence $C_b=C_b(q,\eps)$ is used. The interface is
 \texttt{NearBoundaryExitProp} in
-\texttt{EJP/}\allowbreak\texttt{P25\_EJP1465/}\allowbreak\texttt{EpochBootstrap.lean}, and
+\texttt{OffendedVoterModel/}\allowbreak\texttt{Proof/}\allowbreak\texttt{EpochBootstrap.lean}, and
 the deterministic bridge is
 \texttt{nearBoundary\_}\allowbreak\texttt{connected\_}\allowbreak\texttt{of\_}\allowbreak\texttt{deletions}
 in
-\texttt{EJP/}\allowbreak\texttt{P25\_EJP1465/}\allowbreak\texttt{NearBoundary.lean}. In the
+\texttt{OffendedVoterModel/}\allowbreak\texttt{Proof/}\allowbreak\texttt{NearBoundary.lean}. In the
 final assembly $\mathrm{err}_{\partial}$ is the same sequence $\mathrm{err}$ as in the
 epoch bound.
 
@@ -607,6 +607,7 @@ Section~1 records the correction and its numerical size.
 \end{itemize}
 
 \section*{Note on formalization}
+\begingroup\raggedright
 
 The main argument above is formalized in Lean~4; the tape argument of Section~1 is
 expository and is not the route checked in Lean, where the same implication is formalized
@@ -614,20 +615,20 @@ by a different route (survival probability plus a binomial tail). The correspond
 confirming the typo is separate from the formal proof. The development is
 \texttt{sorry}-free and uses no axioms beyond Lean's standard foundational ones; its only
 external hypothesis is the matrix Freedman inequality of Theorem~\ref{thm:mf}. It is
-public at \url{https://github.com/dsillman2000/ejp-conjectures},
-with the paper modules in \texttt{EJP/}\allowbreak\texttt{P25\_EJP1465/} and the reusable
-probability lemmas in \texttt{EJP/}\allowbreak\texttt{Lib/}\allowbreak\texttt{Probability/};
+public at \url{https://github.com/dsillman2000/OffendedVoterModelConjectures},
+with the paper modules in \texttt{OffendedVoterModel/}\allowbreak\texttt{Proof/} and the
+reusable lemmas in \texttt{OffendedVoterModel/}\allowbreak\texttt{Foundations/};
 the inventory is:
 \begin{itemize}
 \item engine: Lean~4.36.0, mathlib revision \texttt{fc4f59e}, built with
-  \texttt{lake build EJP};
-\item exported theorems, in the namespace \texttt{EJP.P25\_EJP1465}:
+  \texttt{lake build OffendedVoterModel};
+\item exported theorems, in the namespace \texttt{OffendedVoterModel.Proof}:
   \texttt{conj\_4\_1\_and\_4\_2\_of\_\allowbreak freedman},
   \texttt{noDenseDisconnection\_\allowbreak of\_freedman}, and
   \texttt{hMain\_\allowbreak of\_freedman} (schedule level);
 \item only hypothesis: \texttt{External.DiscreteMatrix\allowbreak FreedmanStatement},
   stated in
-  \texttt{EJP/}\allowbreak\texttt{P25\_EJP1465/}\allowbreak\texttt{External/};
+  \texttt{OffendedVoterModel/}\allowbreak\texttt{Proof/}\allowbreak\texttt{External/};
   \texttt{\#print axioms} reports
   \texttt{[propext, Classical.choice, Quot.sound]}. The exported result is an implication
   from this hypothesis: assessing its application here requires checking that it matches
@@ -639,6 +640,7 @@ iterative formalization were carried out with AI assistance: Gemini AI Chat and 
 Co-Scientist AI for the literature review, and Anomaly OpenCode (DeepSeek V4.1 Flash and
 Muse Ember 1.1) for the formalization, its review, and the preparation of this note. The
 mathematical content and its verification remain the responsibility of the author.
+\par\endgroup
 
 \begin{thebibliography}{9}
 \bibitem[Che52]{Che52}
