@@ -1,0 +1,23 @@
+david/2502.18619/delta-note/main.tex
+  s_2e032876f6afea::t_93cea2e93ce6a1 132-133,136-137,173,175-190,201-205,301,311
+  s_2e032876f6afea::t_6d03c440ac7860 103-123,174
+  s_2e032876f6afea::t_5518f973122243 49,325-331,339,425-428,552,554-556
+david/2502.18619/cosci-delta-note-review.md
+  s_2e032876f6afea::t_d0fa1e09e49501 1-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4526b340c2ab6a0323739af18ce5973687c1be8c",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
