@@ -152,7 +152,7 @@ theorem mass_muIncrement_prefix_tail_le {N : ℕ} (hF : External.DiscreteMatrixF
       hjump := fun s t' _ ht' => norm_muIncrement_le q hq0 hq1 s t' ht' }
   simpa [W] using mass_freedman_stopped_tail_le hF W n s0 ht
 
-private lemma massOf_biUnion_le {α ι : Type*} [Fintype α] [DecidableEq α] [DecidableEq ι]
+lemma massOf_biUnion_le {α ι : Type*} [Fintype α] [DecidableEq α] [DecidableEq ι]
     (p : PMF α) (I : Finset ι) (f : ι → Finset α) :
     EJP.Lib.Probability.massOf p (I.biUnion f) ≤ ∑ i ∈ I, EJP.Lib.Probability.massOf p (f i) := by
   induction I using Finset.induction_on with

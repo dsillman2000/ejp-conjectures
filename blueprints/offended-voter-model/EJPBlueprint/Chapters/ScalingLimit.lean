@@ -65,6 +65,7 @@ import EJP.P25_EJP1465.EpochDuhamelUnion
 import EJP.P25_EJP1465.EpochDriftMassSharp
 import EJP.P25_EJP1465.EpochConcGoodDrift
 import EJP.P25_EJP1465.EpochGronwallBridge
+import EJP.P25_EJP1465.EpochBootstrapDrift
 import EJP.P25_EJP1465.EpochStructure
 import EJP.P25_EJP1465.EpochDeterministic
 import EJP.P25_EJP1465.EpochMartingales
@@ -1932,6 +1933,20 @@ using `γN ≥ 1`, which follows from the `GoodGraph` diagonal.
 
 :::theorem "ovmodel_epochGronwallStep_gen" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.epochGronwallStep_gen") (uses := "ovmodel_gated_gronwall_step_gen, ovmodel_EpochConcGood, ovmodel_EpochReachable")
 *Proved (operator Gronwall bridge).* `EpochConcGood δA δd s0 s'` + `EpochReachable L s0 s'` + `ε ≤ p'` + the drift budgets ⇒ the `γ(1+α)²` endpoint comparison.
+:::
+
+The concentration mass bound and the Gronwall bridge now feed the one-epoch bootstrap.
+The good-start variant `oneEpochBootstrapProp_of_epochConcGood_good` carries the epoch-start
+`GoodGraph` hypothesis that `epochGronwallStep_gen` needs, and
+`oneEpochBootstrapProp_of_drift` discharges it from the drift events with the relative drop
+`α = L/(ε_g C(N,2))`.
+
+:::theorem "ovmodel_oneEpochBootstrapProp_of_epochConcGood_good" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.oneEpochBootstrapProp_of_epochConcGood_good") (uses := "ovmodel_oneEpochBootstrapProp_of_epochConcGood, ovmodel_EpochConcGoodMassBound")
+*Proved.* The one-epoch bootstrap with `GoodGraph s0` added to the `hGronwall` hypothesis.
+:::
+
+:::theorem "ovmodel_oneEpochBootstrapProp_of_drift" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.oneEpochBootstrapProp_of_drift") (uses := "ovmodel_oneEpochBootstrapProp_of_epochConcGood_good, ovmodel_epochGronwallStep_gen, ovmodel_epochConcGoodMassBound_of_drift")
+*Proved.* Drift concentration plus the schedule `γ(k+1) = γ(k)(1+α)²`, `α = L/(ε_g C(N,2))`, and the endpoint density floor give `OneEpochBootstrapProp`.
 :::
 
 Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
