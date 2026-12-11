@@ -8,6 +8,7 @@ import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.P25_EJP1465.PartialResults
 import EJP.P25_EJP1465.NearBoundary
+import EJP.P25_EJP1465.NearBoundaryExit
 import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.MatrixL2
 import EJP.P25_EJP1465.External.Matrix
@@ -447,6 +448,45 @@ Apply {uses "ovmodel_connected_of_cut_card_gt_deleted"}[the cut-margin theorem] 
 
 :::proof "ovmodel_eventC_of_nearBoundary_absorbed"
 The graph is connected by {uses "ovmodel_nearBoundary_connected_of_deletions"}[the deterministic exit]. Since `t` is absorbed, {uses "ovmodel_partition"}[the absorbed-state partition] lists the possibilities $`A_N`, $`B_N`, $`C_N`; the first two contain disconnectedness, so only $`C_N` remains.
+:::
+
+The probabilistic half of Part C is now formalized. The entropy potential
+$`\varphi_H(z) = z\log(H/z)`$ gives a uniform drift $`-q\kappa/(6N)`$ at every minority
+level; a half-stopped coupled chain freezes the voter coordinate on the stopping region while
+the deletion graph keeps thinning, so that $`\operatorname{probDenseDisconnected}`$ is harmonic;
+and the deletion-graph exponential moments give the min-degree and all-cuts tails.
+
+:::theorem "ovmodel_logPot_le_half_mul_log" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.logPot_le_half_mul_log")
+*Proved.* For $`\eta \le e^{-2}`$, $`1 \le z \le \eta N`$ and $`H \le \sqrt{\eta}N`$, the entropy potential satisfies $`z\log(H/z) \le \tfrac12 \eta \log(1/\eta) N`$.
+:::
+
+:::theorem "ovmodel_probDenseDisconnected_eq_expect_exitChain" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.probDenseDisconnected_eq_expect_exitChain") (uses := "ovmodel_logPot_le_half_mul_log")
+*Proved (harmonicity).* The dense-disconnection probability equals its expectation along the half-stopped coupled chain, for every horizon.
+:::
+
+:::theorem "ovmodel_expect_logPot_exitChain_le" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.expect_logPot_exitChain_le") (uses := "ovmodel_probDenseDisconnected_eq_expect_exitChain")
+*Proved (telescoped drift).* The expected entropy potential decreases by $`q\kappa/(6N)`$ for every step spent outside the stopping region.
+:::
+
+:::theorem "ovmodel_massOf_notStop_exitChain_antitone" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.massOf_notStop_exitChain_antitone") (uses := "ovmodel_expect_logPot_exitChain_le")
+*Proved.* The mass of the live region is antitone along the half-stopped chain, because the stopping region is absorbing.
+:::
+
+:::theorem "ovmodel_deletionGraph_minDegree_tail_of_goodGraph" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.deletionGraph_minDegree_tail_of_goodGraph")
+*Proved.* At the exit horizon $`\lceil N^2/8\rceil`$, a good dense graph loses so few edges that the deletion graph has minimum degree at least $`\varepsilon N/32`$, outside probability $`N e^{-\varepsilon N/32}`$.
+:::
+
+:::theorem "ovmodel_deletionGraph_disconnected_tail_of_goodGraph" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.deletionGraph_disconnected_tail_of_goodGraph") (uses := "ovmodel_deletionGraph_minDegree_tail_of_goodGraph")
+*Proved.* At the exit horizon, the deletion graph is disconnected with probability at most $`2N e^{-\varepsilon N/32}`$; both tails follow from the exponential-moment bound for surviving counts in an arbitrary edge set.
+:::
+
+:::theorem "ovmodel_nearBoundaryExit_aux" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.nearBoundaryExit_aux") (uses := "ovmodel_probDenseDisconnected_eq_expect_exitChain, ovmodel_expect_logPot_exitChain_le, ovmodel_massOf_notStop_exitChain_antitone, ovmodel_deletionGraph_minDegree_tail_of_goodGraph, ovmodel_deletionGraph_disconnected_tail_of_goodGraph")
+*Proved (Part C, quantitative).* From a good dense near-boundary state, with $`\kappa=\varepsilon/32`$ and a barrier $`\sqrt\eta N/2 \le H \le \sqrt\eta N`$, $`2H \le \kappa N`$,
+$`\operatorname{probDenseDisconnectedFrom} \le (2+1536/(q\varepsilon))\sqrt\eta + 3N e^{-\varepsilon N/32}`$.
+:::
+
+:::theorem "ovmodel_nearBoundaryExitProp_eventually" (parent := "near_boundary") (lean := "EJP.P25_EJP1465.nearBoundaryExitProp_eventually") (uses := "ovmodel_nearBoundaryExit_aux")
+*Proved (Part C).* For fixed $`q,\varepsilon,\eta`$ with $`\eta \le e^{-2}`$, $`\eta \le 1/16`$ and $`2\sqrt\eta \le \varepsilon/32`$, the near-boundary exit bound holds for all sufficiently large $`N`$ with $`C = 2 + 1536/(q\varepsilon)`$ and $`\operatorname{err}(N) = 3N e^{-\varepsilon N/32}`$.
 :::
 
 The deterministic algebra behind the direct `P_n = s_n s_n^T` route is formalized in `EJP.P25_EJP1465.SpinProduct`: the spin matrix, Laplacian, the leading operator $`T_0 = pN(I-J/N)`, the rank-one factorization $`\Delta L\,Q = w s^T`, and the Hadamard diagonal-scaling identity. These are the exact identities used by Part B; the probabilistic epoch estimates are not asserted.
