@@ -27,14 +27,15 @@
 \maketitle
 
 \begin{abstract}
-Eichhorn, Hermann and Seiler reduce their Conjectures~4.1 and~4.2 (the latter with the
-corrected series $S$) to a single statement, \emph{no dense disconnection}: for every
-$\eps>0$ the probability that the surviving graph is disconnected while keeping at least
-$\eps\binom N2$ edges tends to zero. We give a short proof of that statement modulo one
-standard external input, Tropp's matrix Freedman inequality. The note is a delta: Parts~A
-and~C of the paper are used as they stand; the new content is the epoch bootstrap for the
-good-graph invariant, the numerical schedule, and the final $\delta$-assembly. The printed
-$(j+1)^2$ form of Conjecture~4.2 remains false and is not used.
+The literal printed Conjecture~4.2 of Eichhorn, Hermann and Seiler contains the exponent
+$(j+1)^2$ and is \emph{false} at $q=1/2$; all statements below use their corrected series
+$S$ of odd Dirichlet modes. With that correction, the two conjectures reduce to a single
+statement, \emph{no dense disconnection}: for every $\eps>0$ the probability that the
+surviving graph is disconnected while keeping at least $\eps\binom N2$ edges tends to
+zero. We give a short proof of that statement modulo one standard external input,
+Tropp's matrix Freedman inequality. The note is a delta: Parts~A and~C of the paper are
+used as they stand; the new content is the epoch bootstrap for a \emph{new auxiliary}
+good-graph event, the numerical schedule, and the final $\delta$-assembly.
 \end{abstract}
 
 \section{Statement of the result}
@@ -94,9 +95,11 @@ density $p=p(s)$, the good-graph event is
   \quad
   \norm{A(s)-pJ}\le \gamma pN ,
 \]
-where $A(s)$ is the adjacency matrix and $J$ the all-ones matrix. The paper's Part~B
-shows that, started from a good graph and outside a stopping region, one epoch of
-length $L$ leaves the good graph with small probability. We sharpen the epoch input in
+where $A(s)$ is the adjacency matrix and $J$ the all-ones matrix. This event is an
+auxiliary object of the proof; it is \emph{not} one of the paper's terminal events
+$A_N,B_N,C_N$ and should not be confused with them. The paper's Part~B shows that,
+started from a good graph and outside a stopping region, one epoch of length $L$ leaves
+the good graph with small probability. We sharpen the epoch input in
 Section~\ref{sec:epoch}.
 
 \paragraph{Part C (near boundary).} The paper proves the near-boundary exit estimate:
@@ -126,7 +129,11 @@ $t>0$,
 \end{theorem}
 
 We use the scalar case $d=1$ as Freedman's inequality, and the matrix case for the
-adjacency martingale. We also use the multiplicative Chernoff bound for the binomial
+adjacency martingale. The kernel form used by the epoch bootstrap follows from
+Theorem~\ref{thm:mf} by the standard path-space construction (write the kernel chain as
+a martingale with respect to its natural filtration and apply the matrix inequality at
+the sequence of stopping times); we state the kernel form as a corollary and use it
+without further comment. We also use the multiplicative Chernoff bound for the binomial
 distribution and the elementary estimate $1+x\le e^x$.
 
 \section{The epoch bootstrap}\label{sec:epoch}
@@ -183,12 +190,40 @@ with variance and jump budgets of the paper, and with the thresholds
   t_{\mu c}=8\sqrt{V_{\mu c}\log N},\quad
   t_W=8\sqrt{V_W\log N}.
 \]
-The total drift error is
+The five tails are summarized in Table~\ref{tab:tails}; two are matrix martingale
+bounds (the $\varphi\varphi^\top$ and matrix $\mu\varphi$ increments), one is a
+collection of scalar martingale bounds (the coordinate $\mu\varphi$), and two are
+deterministic perturbation estimates (the $\mu$-stability and Duhamel bounds). The total
+drift error is
 \[
   \mathrm{err}_{\rm drift}
   =\mathrm{err}_\varphi+\mathrm{err}_{\mu}+\mathrm{err}_{\mu c}
   +\mathrm{err}_{\rm stab}+\mathrm{err}_W .
 \]
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llll}
+\hline
+component & type & variance budget & threshold \\
+\hline
+$\varphi\varphi^\top$ & matrix Freedman &
+$V_\varphi=\frac{4096(1-q)^2}{q^2}\frac LN$ & $t_\varphi=8\sqrt{V_\varphi\log N}$ \\
+matrix $\mu\varphi$ & matrix Freedman &
+$V_\mu=\frac{4J^2(1-q)^2}{q^2}\frac LN$ & $t_\mu=8\sqrt{V_\mu\log N}$ \\
+coordinate $\mu\varphi$ & scalar Freedman &
+$V_{\mu c}=\frac{\mu_c(1-q)^2L}{qN^3}$ & $t_{\mu c}=8\sqrt{V_{\mu c}\log N}$ \\
+$\mu$-stability & scalar Freedman &
+$V_{\rm stab}=L(4/N)^2$ & $\delta_\mu=8\sqrt{V_{\rm stab}\log N}$ \\
+Duhamel & deterministic perturbation &
+$V_W=\frac{(64(1+\gamma_t))^2N}{q(1-q)}$ & $t_W=8\sqrt{V_W\log N}$ \\
+\hline
+\end{tabular}
+\caption{The five components of the epoch drift error, with their variance and jump
+budgets as in the paper ($J=\mu\varphi$ jump constant, $\mu_c=4096/(\eps\eta(1-\eta))^2$).}
+\label{tab:tails}
+\end{table}
 
 \subsection{One epoch}
 
@@ -240,6 +275,11 @@ and define the schedule
 \]
 The growth phase satisfies $\gamma_s(K)\le \gamma_{\max}e^{-1}<\gamma_{\max}$, and
 $\alpha K\le 2/((1-q)\eps_g)$.
+
+The numerical constant $1024$ in $\eps_g$ is immaterial: what the proof uses is that
+$\eps_g$ is a sufficiently small quantity depending only on $q,\eps,\eta$. We keep
+$1024$ for definiteness. Likewise $L=\lfloor N\sqrt N\rfloor$ is the paper's epoch
+length and $K$ is chosen so that $KL\approx 2\binom N2/(1-q)$.
 
 The Gronwall budget at step $k$ is
 \[
@@ -310,13 +350,14 @@ The paper's stopping argument gives, for every $N$ large,
 \end{equation}
 The three terms are estimated as follows.
 
-\paragraph{The epoch term.} From the decay of the Freedman tails,
-$\mathrm{err}\le 20N^{-13}$ for large $N$. Since
+\paragraph{The epoch term.} The Freedman tails decay polynomially: the $A$ tail is
+$O(N^{-2})$, the drift tail is $O(N^{-13})$, and the degree tail is $O(N^{-1})$; hence
+$\mathrm{err}\le 3/N$ for large $N$. Since
 $K\le 2\sqrt N/(1-q)$,
 \[
-  K\,\mathrm{err}\le \frac{40}{(1-q)N^{25/2}}\longrightarrow 0 .
+  K\,\mathrm{err}\le \frac{6}{(1-q)\sqrt N}\longrightarrow 0 .
 \]
-This is far smaller than any $\delta/4$.
+This is smaller than $\delta/4$ for all sufficiently large $N$.
 
 \paragraph{The binomial tail.} We have $KL\ge \frac32\binom N2/(1-q)$ for large $N$.
 Hence $\mathrm{Bin}(KL,1-q)$ has mean at least $\frac32\binom N2$, while the threshold
