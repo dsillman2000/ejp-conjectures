@@ -1,0 +1,27 @@
+EJP/P25_EJP1465/EpochScheduleAbs.lean
+  s_2e032876f6afea::t_7c571924852d2e 185,187
+  s_2e032876f6afea::t_1a1407bf22e51e 150-152
+  s_2e032876f6afea::t_0b54870a388e91 190-192
+  s_2e032876f6afea::t_f9de5078351f78 210,213
+  s_2e032876f6afea::t_ce09bf144b23d3 214
+  s_2e032876f6afea::t_7ce5c72c733e25 180-181,184,197-199,201-209,211-212,215,219
+  s_2e032876f6afea::t_c24b3580f468be 183,186,188-189,193,196
+  s_2e032876f6afea::t_5d466bdd380242 130-149,153-179,182,200,216-218,220
+  s_2e032876f6afea::t_810515bfa10c7b 194-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "652b587e7f888f8f65845a0d15a5da260f8dae74",
+  "prompts": {},
+  "sessions": {
+    "s_2e032876f6afea": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d43ceb4ffezTfSNbz9GIvOGY",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
