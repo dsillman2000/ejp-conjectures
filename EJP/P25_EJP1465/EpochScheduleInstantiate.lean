@@ -23,7 +23,7 @@ hold for every `N` and the eventual decay is proved separately.
 
 /-- The common A/D Freedman threshold `64 N^{1/4}√(log N/(εη))`, written with square roots
 to avoid `rpow` bookkeeping. -/
-noncomputable def scheduleT (ε η : ℝ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def scheduleT (ε η : ℝ) (N : ℕ) : ℝ :=
   64 * Real.sqrt (Real.sqrt (N : ℝ) * Real.log (N : ℝ) / (ε * η))
 
 /-- The sharp A variation at density floor `p = ε`. -/

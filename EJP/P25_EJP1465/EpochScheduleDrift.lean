@@ -19,25 +19,25 @@ drift mass bound. Small `N` is absorbed into an indicator, so the statement is t
 -/
 
 /-- The `φφᵀ` Freedman threshold. -/
-noncomputable def schedTPhi (q : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def schedTPhi (q : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   8 * Real.sqrt (phiVarBudget N (L N) q * Real.log (N : ℝ))
 
 /-- The matrix `μφ` Freedman threshold. -/
-noncomputable def schedTMu (q ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def schedTMu (q ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   8 * Real.sqrt (muPhiVarBudget N (L N) q ε η * Real.log (N : ℝ))
 
 /-- The coordinate `μφ` threshold (before the `(1−q)/(qN)` scaling). -/
-noncomputable def schedTMuC (q ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def schedTMuC (q ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   8 * Real.sqrt (muPhiCoordConst ε η * (1 - q) ^ 2 * (L N : ℝ) /
       (q * (N : ℝ) ^ 3) * Real.log (N : ℝ)) /
     ((1 - q) / (q * (N : ℝ)))
 
 /-- The μ-stability threshold. -/
-noncomputable def schedDMu (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def schedDMu (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   8 * Real.sqrt ((L N : ℝ) * (4 / (N : ℝ)) ^ 2 * Real.log (N : ℝ))
 
 /-- The uniform Duhamel threshold, evaluated at the envelope `γt`. -/
-noncomputable def schedTW (q γt : ℝ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def schedTW (q γt : ℝ) (N : ℕ) : ℝ :=
   8 * Real.sqrt ((64 * (1 + γt)) ^ 2 * (N : ℝ) / (q * (1 - q)) * Real.log (N : ℝ))
 
 /-- The `ΔA` expression of `mass_badDrift_le` at `(γ, γt, L, N)`. -/
