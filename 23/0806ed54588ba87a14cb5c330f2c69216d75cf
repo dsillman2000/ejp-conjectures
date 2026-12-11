@@ -1,0 +1,39 @@
+EJP/P25_EJP1465/NearBoundaryExit.lean
+  s_b96c274eff972a::t_27bcbea038ee88 187-188
+  s_b96c274eff972a::t_913e80b621f6ab 69,76
+  s_b96c274eff972a::t_e1977340b0ef36 41,70,77
+  s_b96c274eff972a::t_1661cbbbe9bed5 95
+  s_b96c274eff972a::t_9add341785a6b7 134-137,149-156,181-183,186,215-216,219,242-246
+  s_b96c274eff972a::t_f5f224c5b6069d 66-68,71,78-79
+  s_b96c274eff972a::t_a8b1ed88c8d44e 83-92,97-98,100,119
+  s_b96c274eff972a::t_98aaf89520ec7b 40
+  s_b96c274eff972a::t_fd7607ace64189 44
+  s_b96c274eff972a::t_51f52476e151ee 123-133,140,146-147,158-175,184-185,189-201,203-206,222-227,231,233,247,255-257
+  s_b96c274eff972a::t_3733f89df1a77d 145,176-180,209,237-240
+  s_b96c274eff972a::t_8a2691d8bb4886 30-39,42-43,45-57,80-81
+  s_b96c274eff972a::t_4ed6d340f3ced8 93-94,96,99,101-118
+  s_b96c274eff972a::t_87d27182981d00 138-139,141-144,148,157,202,207-208,210-214,217-218,220-221,228-230,232,234-236,241,248-254
+  s_b96c274eff972a::t_5ca8ef109b322b 1-29,58-65,72-75,82,120-122
+EJP/P25_EJP1465/DeletionGraphCut.lean
+  s_b96c274eff972a::t_9d1c60a4729ff6 7-500,503-506
+  s_b96c274eff972a::t_51ac39d15cefd7 4-6
+  s_b96c274eff972a::t_61ae4c3cabf748 501-502
+  s_b96c274eff972a::t_860debcf1d6e2e 507-509
+  s_b96c274eff972a::t_313cdccc82899e 1-3,510-573
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "230806ed54588ba87a14cb5c330f2c69216d75cf",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
