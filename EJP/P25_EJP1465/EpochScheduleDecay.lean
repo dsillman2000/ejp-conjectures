@@ -74,7 +74,7 @@ theorem eventually_scheduleErrA_le {ε η : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 
         rw [← Real.rpow_add (by positivity)]; norm_num
       rw [h3] at h2
       rw [← hroot] at h2
-      exact h1.trans h2
+      simpa [one_div] using h1.trans h2
     exact h1.and (h2.and h3)
   filter_upwards [hbig] with N hbigN
   obtain ⟨hN8, hC, hlog⟩ := hbigN
@@ -286,7 +286,7 @@ theorem eventually_scheduleErrD_le {ε η : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 
         rw [← Real.rpow_add (by positivity)]; norm_num
       rw [h4] at h2
       rw [← hroot] at h2
-      exact h1.trans h2
+      simpa [one_div] using h1.trans h2
     exact h1.and (h2.and h3)
   filter_upwards [hbig] with N hbigN
   obtain ⟨hN8, hC, hlog⟩ := hbigN
@@ -1264,5 +1264,224 @@ theorem eventually_hMainK_le_sqrt {q : ℝ} (hq1 : q < 1) :
       nlinarith [hbase, h1mq.le]
     nlinarith [h2]
   exact le_trans hK (by simpa using htarget)
+
+/-- The binomial lower tail in the final epoch bound is eventually below `δ/4`. -/
+theorem eventually_binom_tail_le {q ε δ : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hε1 : ε < 1) (hδ : 0 < δ) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      (∑ k ∈ Finset.range (Nat.floor ((1 - ε) * (Nat.choose N 2 : ℝ)) + 1),
+        EJP.Lib.Probability.binomProb (hMainK q scheduleL N * scheduleL N) (1 - q) k) <
+        δ / 4 := by
+  have hCge : ∀ N : ℕ, 2 ≤ N → (N : ℝ) ^ 2 / 4 ≤ (Nat.choose N 2 : ℝ) := by
+    intro N hN
+    rw [Nat.cast_choose_two (K := ℝ) N]
+    have hN1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+    nlinarith
+  -- eventual: L ≤ C/(2(1−q))
+  have hLC : ∀ᶠ N : ℕ in Filter.atTop,
+      (scheduleL N : ℝ) ≤ (Nat.choose N 2 : ℝ) / (2 * (1 - q)) := by
+    have hbig : ∀ᶠ N : ℕ in Filter.atTop, 8 * (1 - q) ≤ Real.sqrt (N : ℝ) := by
+      have ht := (tendsto_rpow_atTop (show (0 : ℝ) < 1 / 2 by norm_num)).comp
+        tendsto_natCast_atTop_atTop
+      have h8 : ∀ᶠ N : ℕ in Filter.atTop, 8 * (1 - q) ≤ (N : ℝ) ^ (1 / 2 : ℝ) :=
+        ht.eventually (Filter.eventually_ge_atTop (8 * (1 - q)))
+      filter_upwards [h8] with N hN
+      simpa [Real.sqrt_eq_rpow] using hN
+    filter_upwards [hbig, Filter.eventually_ge_atTop 8] with N hN hN8
+    have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+    have h1mq : 0 < 1 - q := by linarith
+    have hLle : (scheduleL N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := scheduleL_le N
+    have hCge' : (N : ℝ) ^ 2 / 4 ≤ (Nat.choose N 2 : ℝ) := hCge N (by omega)
+    rw [le_div_iff₀ (by positivity : (0 : ℝ) < 2 * (1 - q))]
+    -- L * (2(1−q)) ≤ C
+    have h1 : (scheduleL N : ℝ) * (2 * (1 - q)) ≤ (N : ℝ) * Real.sqrt (N : ℝ) * (2 * (1 - q)) :=
+      mul_le_mul_of_nonneg_right hLle (by positivity)
+    have h2 : (N : ℝ) * Real.sqrt (N : ℝ) * (2 * (1 - q)) ≤ (N : ℝ) ^ 2 / 4 := by
+      nlinarith [hN, h1mq.le, Real.sqrt_nonneg (N : ℝ), Real.sq_sqrt hN0.le,
+        mul_le_mul_of_nonneg_right hN (by positivity : (0:ℝ) ≤ 2 * (1 - q))]
+    nlinarith [h1, h2, hCge']
+  have hKlow : ∀ᶠ N : ℕ in Filter.atTop,
+      (hMainK q scheduleL N : ℝ) * (scheduleL N : ℝ) ≥
+        (Nat.choose N 2 : ℝ) := by
+    filter_upwards [hLC, Filter.eventually_ge_atTop 8] with N hLCN hN8
+    have h1mq : 0 < 1 - q := by linarith
+    have hLpos : 0 < (scheduleL N : ℝ) := by
+      refine lt_of_lt_of_le (by positivity) ?_
+      unfold scheduleL
+      have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+      have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+        have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+        have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+          rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+          exact Real.sqrt_le_sqrt (by linarith)
+        nlinarith
+      have hf := Nat.floor_le (a := (N : ℝ) * Real.sqrt (N : ℝ))
+        (show (0 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
+      nlinarith
+    have hKlt := Nat.sub_one_lt_floor
+      (a := 2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)))
+    have hKlb : 2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1 ≤
+        (hMainK q scheduleL N : ℝ) := by
+      unfold hMainK
+      exact le_of_lt hKlt
+    have hmul : ((hMainK q scheduleL N : ℝ)) * (scheduleL N : ℝ) ≥
+        (2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1) * (scheduleL N : ℝ) :=
+      mul_le_mul_of_nonneg_right hKlb hLpos.le
+    have hcalc : (2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1) *
+        (scheduleL N : ℝ) = 2 * (Nat.choose N 2 : ℝ) / (1 - q) - (scheduleL N : ℝ) := by
+      field_simp
+    have h2 : 2 * (Nat.choose N 2 : ℝ) / (1 - q) - (scheduleL N : ℝ) ≥
+        2 * (Nat.choose N 2 : ℝ) / (1 - q) -
+          (Nat.choose N 2 : ℝ) / (2 * (1 - q)) := by linarith [hLCN]
+    have h3 : 2 * (Nat.choose N 2 : ℝ) / (1 - q) -
+          (Nat.choose N 2 : ℝ) / (2 * (1 - q)) =
+        (3 / 2) * (Nat.choose N 2 : ℝ) / (1 - q) := by
+      field_simp
+      ring
+    have h4 : (Nat.choose N 2 : ℝ) ≤ (3 / 2) * (Nat.choose N 2 : ℝ) / (1 - q) := by
+      rw [le_div_iff₀ h1mq]
+      have hCpos : 0 < (Nat.choose N 2 : ℝ) := by
+        exact_mod_cast Nat.choose_pos (by omega : 2 ≤ N)
+      nlinarith [hCpos, h1mq.le]
+    rw [hcalc] at hmul
+    linarith [h2, h3, h4, hmul]
+  have hKL3 : ∀ᶠ N : ℕ in Filter.atTop,
+      (3 / 2 : ℝ) * (Nat.choose N 2 : ℝ) ≤ (1 - q) * ((hMainK q scheduleL N : ℝ) * (scheduleL N : ℝ)) := by
+    filter_upwards [hLC, Filter.eventually_ge_atTop 8] with N hLCN hN8
+    have h1mq : 0 < 1 - q := by linarith
+    have hLpos : 0 < (scheduleL N : ℝ) := by
+      refine lt_of_lt_of_le (by positivity) ?_
+      unfold scheduleL
+      have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+      have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+        have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+        have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+          rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+          exact Real.sqrt_le_sqrt (by linarith)
+        nlinarith
+      have hf := Nat.floor_le (a := (N : ℝ) * Real.sqrt (N : ℝ))
+        (show (0 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
+      nlinarith
+    have hKlt := Nat.sub_one_lt_floor
+      (a := 2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)))
+    have hKlb : 2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1 <
+        (hMainK q scheduleL N : ℝ) := by
+      unfold hMainK
+      exact hKlt
+    have hmul : (2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1) *
+        (scheduleL N : ℝ) ≤ (hMainK q scheduleL N : ℝ) * (scheduleL N : ℝ) :=
+      mul_le_mul_of_nonneg_right hKlb.le hLpos.le
+    have hcalc : (2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1) *
+        (scheduleL N : ℝ) = 2 * (Nat.choose N 2 : ℝ) / (1 - q) - (scheduleL N : ℝ) := by
+      field_simp
+    have h1 : (1 - q) * (scheduleL N : ℝ) ≤ (Nat.choose N 2 : ℝ) / 2 := by
+      calc (1 - q) * (scheduleL N : ℝ) ≤ (1 - q) * ((Nat.choose N 2 : ℝ) / (2 * (1 - q))) :=
+            mul_le_mul_of_nonneg_left hLCN h1mq.le
+        _ = (Nat.choose N 2 : ℝ) / 2 := by field_simp
+    have hmul2 : (1 - q) * ((2 * (Nat.choose N 2 : ℝ) / ((1 - q) * (scheduleL N : ℝ)) - 1) *
+        (scheduleL N : ℝ)) ≤ (1 - q) * ((hMainK q scheduleL N : ℝ) * (scheduleL N : ℝ)) :=
+      mul_le_mul_of_nonneg_left hmul h1mq.le
+    have h2 : (1 - q) * (2 * (Nat.choose N 2 : ℝ) / (1 - q) - (scheduleL N : ℝ)) =
+        2 * (Nat.choose N 2 : ℝ) - (1 - q) * (scheduleL N : ℝ) := by
+      field_simp
+    rw [hcalc, h2] at hmul2
+    linarith [h1, hmul2]
+  have hbigC : ∀ᶠ N : ℕ in Filter.atTop, 64 / δ ≤ (Nat.choose N 2 : ℝ) := by
+    have hNge : ∀ᶠ M : ℕ in Filter.atTop, 32 / Real.sqrt δ ≤ (M : ℝ) :=
+      tendsto_natCast_atTop_atTop.eventually
+        (Filter.eventually_ge_atTop (32 / Real.sqrt δ))
+    filter_upwards [hNge, Filter.eventually_ge_atTop 2] with M hM hM2
+    have hδpos : 0 < Real.sqrt δ := Real.sqrt_pos.mpr hδ
+    have hNs : 32 ≤ (M : ℝ) * Real.sqrt δ := by
+      rw [div_le_iff₀ hδpos] at hM
+      linarith
+    have hNs2 : 1024 ≤ ((M : ℝ) * Real.sqrt δ) ^ 2 := by
+      nlinarith [hNs, Real.sqrt_nonneg δ]
+    have hsq : ((M : ℝ) * Real.sqrt δ) ^ 2 = (M : ℝ) ^ 2 * δ := by
+      rw [mul_pow, Real.sq_sqrt hδ.le]
+    rw [hsq] at hNs2
+    have hC' := hCge M hM2
+    have hgoal : 64 / δ ≤ (M : ℝ) ^ 2 / 4 := by
+      rw [div_le_div_iff₀ hδ (by norm_num : (0:ℝ) < 4)]
+      nlinarith [hNs2, hδ.le]
+    linarith
+  filter_upwards [hLC, hKlow, hKL3, hbigC, Filter.eventually_ge_atTop 8]
+    with N hLCN hKLlow hKL3N hbigN hN8
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+  have h1mq0 : 0 ≤ 1 - q := by linarith
+  have h1mq1 : 1 - q ≤ 1 := by linarith
+  have hCpos : 0 < (Nat.choose N 2 : ℝ) := by
+    exact_mod_cast Nat.choose_pos (by omega : 2 ≤ N)
+  set n : ℕ := hMainK q scheduleL N * scheduleL N with hn
+  set C : ℝ := (Nat.choose N 2 : ℝ) with hC
+  set m : ℝ := (1 - ε) * C with hm
+  have hCpos' : 0 < C := by rw [hC]; exact hCpos
+  have hnC : C ≤ (n : ℝ) := by
+    rw [hn, Nat.cast_mul, hC]; exact hKLlow
+  have hn3 : (3 / 2 : ℝ) * C ≤ (1 - q) * (n : ℝ) := by
+    rw [hn, Nat.cast_mul, hC]; exact hKL3N
+  have hmle : m ≤ (n : ℝ) := by
+    rw [hm]
+    have : (1 - ε) ≤ 1 := by linarith
+    nlinarith [hCpos, hnC]
+  have hm0 : 0 ≤ m := by rw [hm]; nlinarith [hCpos, hε1]
+  have hfloor : Nat.floor m + 1 ≤ n + 1 := by
+    have h1 : (Nat.floor m : ℝ) ≤ m := Nat.floor_le hm0
+    have h2 : Nat.floor m ≤ n := by
+      have h3 : (Nat.floor m : ℝ) ≤ (n : ℝ) := h1.trans hmle
+      exact_mod_cast h3
+    omega
+  have hsub : Finset.range (Nat.floor m + 1) ⊆
+      (Finset.range (n + 1)).filter (fun k : ℕ => (k : ℝ) ≤ m) := by
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [Finset.mem_filter, Finset.mem_range]
+    constructor
+    · omega
+    · have hk' : (k : ℝ) ≤ (Nat.floor m : ℝ) := by
+        have : k ≤ Nat.floor m := by omega
+        exact_mod_cast this
+      exact hk'.trans (Nat.floor_le hm0)
+  have hcher := EJP.Lib.Probability.binom_lower_tail_chernoff n (1 - q) h1mq0 h1mq1 m (1 / 2)
+    (by norm_num)
+  have hsum_le : (∑ k ∈ Finset.range (Nat.floor m + 1),
+        EJP.Lib.Probability.binomProb n (1 - q) k) ≤
+      Real.exp (1 / 2 * m - (n : ℝ) * (1 - q) * (1 / 2 - (1 / 2) ^ 2 / 2)) := by
+    refine (Finset.sum_le_sum_of_subset_of_nonneg hsub ?_).trans hcher
+    intro k _ _
+    exact binomProb_nonneg' n (1 - q) h1mq0 h1mq1 k
+  have hexp_le : Real.exp (1 / 2 * m - (n : ℝ) * (1 - q) * (1 / 2 - (1 / 2) ^ 2 / 2)) ≤
+      Real.exp (-(C / 16)) := by
+    apply Real.exp_le_exp.mpr
+    have hm2 : (1 / 2 : ℝ) * m = (1 - ε) * C / 2 := by rw [hm]; ring
+    have hcoef : (1 / 2 - (1 / 2) ^ 2 / 2 : ℝ) = 3 / 8 := by norm_num
+    rw [hm2, hcoef]
+    nlinarith [hn3, hCpos, hε1, hε0.le]
+  have hexp_small : Real.exp (-(C / 16)) < δ / 4 := by
+    have hCbig : 64 / δ ≤ C := by rw [hC]; exact hbigN
+    have hbound : Real.exp (-(C / 16)) < 16 / C := by
+      rw [Real.exp_neg]
+      have hx : (0 : ℝ) < C / 16 := by positivity
+      have h : 1 + C / 16 < Real.exp (C / 16) := by
+        simpa [add_comm] using Real.add_one_lt_exp (ne_of_gt hx)
+      have h1 : 1 / Real.exp (C / 16) < 1 / (1 + C / 16) :=
+        one_div_lt_one_div_of_lt (by positivity) h
+      have h2 : 1 / (1 + C / 16) ≤ 16 / C := by
+        rw [div_le_div_iff₀ (by positivity) hCpos']
+        nlinarith [hCpos']
+      exact lt_of_lt_of_le (by simpa [one_div] using h1) h2
+    have h64 : 64 ≤ δ * C := by
+      have := hCbig
+      rw [div_le_iff₀ hδ] at this
+      linarith
+    have h1 : 16 / C ≤ δ / 4 := by
+      rw [div_le_div_iff₀ hCpos' (by norm_num : (0:ℝ) < 4)]
+      nlinarith [h64]
+    exact lt_of_lt_of_le hbound h1
+  have hfin : (∑ k ∈ Finset.range (Nat.floor m + 1),
+        EJP.Lib.Probability.binomProb n (1 - q) k) < δ / 4 :=
+    lt_of_le_of_lt (hsum_le.trans hexp_le) hexp_small
+  simpa [hn, hm, hC] using hfin
 
 end EJP.P25_EJP1465
