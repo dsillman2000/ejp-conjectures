@@ -1,0 +1,31 @@
+david/2502.18619/delta-note/lualatex-math.lua
+  s_83456f47bfd0ee::t_1127ca40c5bd1d 1-42
+david/2502.18619/delta-note/wade.cls
+  s_83456f47bfd0ee::t_6e75d23107336c 162-165
+  s_83456f47bfd0ee::t_1861a9a7ae3cc6 1-25,28-161,166-209
+  s_83456f47bfd0ee::t_8db076e9b01ad8 26-27
+david/2502.18619/delta-note/main.tex
+  s_83456f47bfd0ee::t_7ec2db1a14d9ee 22
+  s_83456f47bfd0ee::t_4434e6570ee89c 34
+  s_83456f47bfd0ee::t_217eb425c93996 317
+  s_83456f47bfd0ee::t_591ead4b14a78a 1-4,6-9
+  s_83456f47bfd0ee::t_878ded7a741bf4 5
+david/2502.18619/delta-note/lualatex-math.sty
+  s_83456f47bfd0ee::t_1127ca40c5bd1d 1-301
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5adc5219e28d9b3f4fa93f3df269af76856a38e8",
+  "prompts": {},
+  "sessions": {
+    "s_83456f47bfd0ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d844097ffeaQDmMoiwkBQPh6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
