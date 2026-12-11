@@ -16,7 +16,7 @@ namespace EJP.P25_EJP1465
 /-- **`hδd` eventual lemma.** The `D` drift tolerance is eventually inside the Gronwall
 budget `γs(k) p0 N α`. -/
 theorem eventually_deltaD_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → ℕ → ℝ}
-    {L : ℕ → ℕ}
+    {L : ℕ → ℕ} {γmaxE γtmaxE : ℝ}
     (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hε1 : ε ≤ 1)
     (hη0 : 0 < η) (hη1 : η < 1)
     (hεg0 : 0 < εg) (hεgle : εg ≤ ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
@@ -33,7 +33,7 @@ theorem eventually_deltaD_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → 
     (hL_ge : ∀ᶠ N : ℕ in Filter.atTop,
       (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
     ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
-      ¬ bootstrapStop q ε η (1 / 4) (1 / 4) N s0 →
+      ¬ bootstrapStop q ε η γmaxE γtmaxE N s0 →
       GoodGraph N (γs N k) (γts N k) s0 →
       scheduleT ε η N + schedDeltaD q ε η (γs N (k + 1)) (γts N (k + 1)) (L N) N
           (schedTMuC q ε η L N) (schedTW q (1 / 4) N) ≤

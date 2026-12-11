@@ -347,4 +347,203 @@ theorem eventually_schedAbsA_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
   linarith [hPhi, hMu, h2Phi', h3Mu', hC1, hC2, hC3, hC4, hC5, hC6, hC7, hC8,
     ht1, ht2, ht3, ht4, ht5, hq0.le, hq1.le, hε0.le, hη0.le, hη1.le, hEt0]
 
+/-- The `γ`-proportional part of `schedDeltaA`, together with `p0·α`, is at most a
+quarter of the Gronwall budget. -/
+theorem schedPropA_le_budget {q ε η εg E G α C p0 : ℝ} {L N : ℕ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hε1 : ε ≤ 1)
+    (hη0 : 0 < η) (hη1 : η < 1) (hεg0 : 0 < εg)
+    (hεgle : εg ≤ ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
+    (hN0 : (0 : ℝ) < (N : ℝ))
+    (hαdef : α = (L : ℝ) / (εg * C)) (hC0 : 0 < C) (hCle : C ≤ (N : ℝ) ^ 2 / 2)
+    (hp0 : ε ≤ p0) (hG : 0 ≤ G) (hα0 : 0 ≤ α) (hα2 : (1 + α) ^ 2 ≤ 2)
+    (hE : E = G * (1 + α) ^ 2) (hGN : 64 ≤ G * (N : ℝ)) :
+    schedPropA q ε η E L N + p0 * α ≤ (1 / 4) * (G * p0 * (N : ℝ) * α) := by
+  have hp0nn : 0 ≤ p0 := le_trans hε0.le hp0
+  have hB0 : 0 ≤ G * p0 * (N : ℝ) * α := by positivity
+  have hP1 := budget_term_linear (c := 32 * (1 - q)) (E := E) (G := G)
+    (L := (L : ℝ)) (N := (N : ℝ)) (α := α) (εg := εg) (η := η) (ε := ε)
+    (C := C) (p0 := p0)
+    (by positivity) hG hE hα0 hα2 hε0 hη0 hη1 hεg0 hN0 hαdef hC0 hCle hp0
+  have hP2a := budget_term_linear_eps (c := 16 * (1 - q)) (E := E) (G := G)
+    (L := (L : ℝ)) (N := (N : ℝ)) (α := α) (εg := εg) (η := η) (ε := ε)
+    (C := C) (p0 := p0)
+    (by positivity) hG hE hα0 hα2 hε0 hη0 hη1 hεg0 hN0 hαdef hC0 hCle hp0
+  have hP2 : 16 * (1 - q) * E * (L : ℝ) / (ε * η * (1 - η) * (N : ℝ)) ≤
+      (2 * (16 * (1 - q)) * εg / (ε * η * (1 - η) * ε)) *
+        (G * p0 * (N : ℝ) * α) := by
+    simpa only [mul_assoc, mul_comm, mul_left_comm] using hP2a
+  have hε51 : ε ^ (5 / 2 : ℝ) ≤ ε := by
+    calc ε ^ (5 / 2 : ℝ) ≤ ε ^ (1 : ℝ) :=
+          Real.rpow_le_rpow_of_exponent_ge hε0 hε1 (by norm_num)
+      _ = ε := Real.rpow_one ε
+  have hε52 : ε ^ (5 / 2 : ℝ) ≤ ε * ε := by
+    have h := Real.rpow_le_rpow_of_exponent_ge (x := ε) (y := (5 / 2 : ℝ)) (z := (2 : ℝ))
+      hε0 hε1 (by norm_num)
+    rw [show (2 : ℝ) = ((2 : ℕ) : ℝ) by norm_num, Real.rpow_natCast] at h
+    simpa [pow_two] using h
+  have hc1 : 2 * (32 * (1 - q)) * εg / (η * (1 - η) * ε) ≤ (1 - q) / 16 := by
+    have hden : 0 < η * (1 - η) * ε := by positivity
+    rw [div_le_iff₀ hden]
+    have hs1 : 64 * (1 - q) * εg ≤
+        64 * (1 - q) * (ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024) :=
+      mul_le_mul_of_nonneg_left hεgle (by positivity)
+    have hs2 : 64 * (1 - q) * (ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024) ≤
+        64 * (1 - q) * (ε * η * (1 - η) / 1024) := by
+      have h52 : ε ^ (5 / 2 : ℝ) * η * (1 - η) ≤ ε * η * (1 - η) :=
+        mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_right hε51 (by positivity : (0 : ℝ) ≤ η))
+          (by positivity : (0 : ℝ) ≤ 1 - η)
+      calc 64 * (1 - q) * (ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
+          = (64 * (1 - q) / 1024) * (ε ^ (5 / 2 : ℝ) * η * (1 - η)) := by ring
+        _ ≤ (64 * (1 - q) / 1024) * (ε * η * (1 - η)) :=
+            mul_le_mul_of_nonneg_left h52 (by positivity)
+        _ = 64 * (1 - q) * (ε * η * (1 - η) / 1024) := by ring
+    calc 2 * (32 * (1 - q)) * εg = 64 * (1 - q) * εg := by ring
+      _ ≤ 64 * (1 - q) * (ε * η * (1 - η) / 1024) := hs1.trans hs2
+      _ = (1 - q) / 16 * (η * (1 - η) * ε) := by ring
+  have hc2 : 2 * (16 * (1 - q)) * εg / (ε * η * (1 - η) * ε) ≤ (1 - q) / 32 := by
+    have hden : 0 < ε * η * (1 - η) * ε := by positivity
+    rw [div_le_iff₀ hden]
+    have hs1 : 32 * (1 - q) * εg ≤
+        32 * (1 - q) * (ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024) :=
+      mul_le_mul_of_nonneg_left hεgle (by positivity)
+    have hs2 : 32 * (1 - q) * (ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024) ≤
+        32 * (1 - q) * (ε * ε * η * (1 - η) / 1024) := by
+      have h52 : ε ^ (5 / 2 : ℝ) * η * (1 - η) ≤ ε * ε * η * (1 - η) :=
+        mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_right hε52 (by positivity : (0 : ℝ) ≤ η))
+          (by positivity : (0 : ℝ) ≤ 1 - η)
+      calc 32 * (1 - q) * (ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
+          = (32 * (1 - q) / 1024) * (ε ^ (5 / 2 : ℝ) * η * (1 - η)) := by ring
+        _ ≤ (32 * (1 - q) / 1024) * (ε * ε * η * (1 - η)) :=
+            mul_le_mul_of_nonneg_left h52 (by positivity)
+        _ = 32 * (1 - q) * (ε * ε * η * (1 - η) / 1024) := by ring
+    calc 2 * (16 * (1 - q)) * εg = 32 * (1 - q) * εg := by ring
+      _ ≤ 32 * (1 - q) * (ε * ε * η * (1 - η) / 1024) := hs1.trans hs2
+      _ = (1 - q) / 32 * (ε * η * (1 - η) * ε) := by ring
+  have hP1' : 32 * (1 - q) * E * (L : ℝ) / ((N : ℝ) * η * (1 - η)) ≤
+      ((1 - q) / 16) * (G * p0 * (N : ℝ) * α) :=
+    hP1.trans (mul_le_mul_of_nonneg_right hc1 hB0)
+  have hP2' : 16 * (1 - q) * E * (L : ℝ) / (ε * η * (1 - η) * (N : ℝ)) ≤
+      ((1 - q) / 32) * (G * p0 * (N : ℝ) * α) :=
+    hP2.trans (mul_le_mul_of_nonneg_right hc2 hB0)
+  have hp : p0 * α ≤ (1 / 64) * (G * p0 * (N : ℝ) * α) := by
+    have hpa : 0 ≤ p0 * α := by positivity
+    calc p0 * α = (p0 * α) * 1 := by ring
+      _ ≤ (p0 * α) * (G * (N : ℝ) / 64) := by
+          have hgn : 1 ≤ G * (N : ℝ) / 64 := by linarith
+          exact mul_le_mul_of_nonneg_left hgn hpa
+      _ = (1 / 64) * (G * p0 * (N : ℝ) * α) := by ring
+  unfold schedPropA
+  have hsum : ((1 - q) / 16) * (G * p0 * (N : ℝ) * α) +
+        ((1 - q) / 32) * (G * p0 * (N : ℝ) * α) +
+        (1 / 64) * (G * p0 * (N : ℝ) * α) ≤
+      (1 / 4) * (G * p0 * (N : ℝ) * α) := by
+    nlinarith [hB0, hq0.le, hq1.le]
+  linarith [hP1', hP2', hp, hsum]
+
+/-- **`hδA` eventual lemma.** The `A` drift tolerance plus `tφ + tμ` and the
+`p0·α` term is eventually inside the Gronwall budget `γs(k) p0 N α`. -/
+theorem eventually_deltaA_le_budget {q ε η εg γ0 : ℝ} {γs γts : ℕ → ℕ → ℝ}
+    {L : ℕ → ℕ} {γmaxE γtmaxE : ℝ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hε1 : ε ≤ 1)
+    (hη0 : 0 < η) (hη1 : η < 1)
+    (hεg0 : 0 < εg) (hεgle : εg ≤ ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
+    (hγ0 : 0 < γ0) (hγ0_le : ∀ N k : ℕ, γ0 ≤ γs N k)
+    (hγs_nonneg : ∀ N k : ℕ, 0 ≤ γs N k)
+    (hα2 : ∀ᶠ N : ℕ in Filter.atTop,
+      (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2 ≤ 2)
+    (hγs_rec : ∀ N k : ℕ,
+      γs N (k + 1) = γs N k * (1 + (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ^ 2)
+    (hγts_eq : ∀ N k : ℕ, γts N k = γs N k)
+    (hγmax : ∀ N k : ℕ, γs N k ≤ 1 / 4)
+    (hL_le : ∀ᶠ N : ℕ in Filter.atTop,
+      (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ))
+    (hL_ge : ∀ᶠ N : ℕ in Filter.atTop,
+      (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
+      ¬ bootstrapStop q ε η γmaxE γtmaxE N s0 →
+      GoodGraph N (γs N k) (γts N k) s0 →
+      schedTPhi q L N + schedTMu q ε η L N +
+          schedDeltaA q ε η (γs N (k + 1)) (γts N (k + 1)) (L N) N
+            (schedTPhi q L N) (schedTMu q ε η L N) +
+          edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
+        γs N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+  obtain ⟨C, hC0, hAbs⟩ := eventually_schedAbsA_le_three_eighths hq0 hq1 hε0 hη0 hη1 hL_le
+  have hSmall := eventually_three_eighths_le_sqrt (C := C)
+    (c := (3 / 4) * (γ0 * ε / (2 * εg))) (by positivity)
+  filter_upwards [hAbs, hSmall, hα2, hL_le, hL_ge,
+    Filter.eventually_ge_atTop 2, Filter.eventually_ge_atTop (Nat.ceil (64 / γ0))]
+    with N hAbsN hSmallN hα2N hL hLge hN hNbig
+  intro k s0 hnotstop hgood
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    exact_mod_cast Nat.choose_pos hN
+  have hCle : (Nat.choose N 2 : ℝ) ≤ (N : ℝ) ^ 2 / 2 := by
+    rw [Nat.cast_choose_two (K := ℝ) N]; nlinarith
+  have hεp : ε ≤ edgeDensity N s0 := by
+    have hns : ¬ Sparse N ε s0 := fun hs => hnotstop (bootstrapStop_of_sparse hs)
+    have hge : ε * (Nat.choose N 2 : ℝ) ≤ (s0.edges.card : ℝ) := le_of_not_gt hns
+    rw [edgeDensity, le_div_iff₀ hCpos]
+    linarith
+  have hGN : 64 ≤ γs N k * (N : ℝ) := by
+    have hNR : 64 / γ0 ≤ (N : ℝ) := by
+      calc 64 / γ0 ≤ (Nat.ceil (64 / γ0) : ℝ) := Nat.le_ceil _
+        _ ≤ (N : ℝ) := by exact_mod_cast hNbig
+    rw [div_le_iff₀ hγ0] at hNR
+    have h1 : γ0 * (N : ℝ) ≤ γs N k * (N : ℝ) :=
+      mul_le_mul_of_nonneg_right (hγ0_le N k) (Nat.cast_nonneg N)
+    linarith
+  have hEtEq : γts N (k + 1) = γs N (k + 1) := hγts_eq N (k + 1)
+  have hProp := schedPropA_le_budget (q := q) (ε := ε) (η := η) (εg := εg)
+    (E := γs N (k + 1)) (G := γs N k)
+    (α := (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))
+    (C := (Nat.choose N 2 : ℝ)) (p0 := edgeDensity N s0) (L := L N) (N := N)
+    hq0 hq1 hε0 hε1 hη0 hη1 hεg0 hεgle hN0 rfl hCpos hCle hεp
+    (hγs_nonneg N k) (by positivity) hα2N (hγs_rec N k) hGN
+  have habs := hAbsN (γs N (k + 1)) (hγs_nonneg N (k + 1)) (hγmax N (k + 1))
+  have hbud := budget_ge_sqrt_pointwise (γ0 := γ0) (ε := ε) (εg := εg)
+    (p0 := edgeDensity N s0) (γs := γs) (L := L) (N := N) (k := k)
+    hγ0 hε0 hεg0 (hγ0_le N k) hεp hN hLge
+  have hsmall : C * (N : ℝ) ^ (3 / 8 : ℝ) ≤
+      (3 / 4) * (γs N k * edgeDensity N s0 * (N : ℝ) *
+        ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by
+    have h1 : C * (N : ℝ) ^ (3 / 8 : ℝ) ≤
+        (3 / 4) * (γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg)) := by
+      calc C * (N : ℝ) ^ (3 / 8 : ℝ)
+          ≤ (3 / 4) * (γ0 * ε / (2 * εg)) * Real.sqrt (N : ℝ) := hSmallN
+        _ = (3 / 4) * (γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg)) := by ring
+    have h2 : (3 / 4) * (γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg)) ≤
+        (3 / 4) * (γs N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by
+      have := hbud
+      linarith
+    linarith
+  have hsplit := schedDeltaA_eq_prop_add_abs q ε η (γs N (k + 1)) (L N) N
+    (schedTPhi q L N) (schedTMu q ε η L N)
+    (ne_of_gt hq0) (ne_of_gt hη0) (ne_of_gt (by linarith : 0 < 1 - η))
+    (ne_of_gt hε0) (ne_of_gt hN0)
+  rw [hEtEq]
+  calc schedTPhi q L N + schedTMu q ε η L N +
+        schedDeltaA q ε η (γs N (k + 1)) (γs N (k + 1)) (L N) N
+          (schedTPhi q L N) (schedTMu q ε η L N) +
+        edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))
+      = (schedTPhi q L N + schedTMu q ε η L N +
+          schedAbsA q ε η (γs N (k + 1)) (L N) N (schedTPhi q L N) (schedTMu q ε η L N)) +
+        (schedPropA q ε η (γs N (k + 1)) (L N) N +
+          edgeDensity N s0 * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by
+        rw [hsplit]; ring
+    _ ≤ C * (N : ℝ) ^ (3 / 8 : ℝ) +
+          (1 / 4) * (γs N k * edgeDensity N s0 * (N : ℝ) *
+            ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by
+        linarith [habs, hProp]
+    _ ≤ (3 / 4) * (γs N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) +
+        (1 / 4) * (γs N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by
+        linarith [hsmall]
+    _ = γs N k * edgeDensity N s0 * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by ring
+
 end EJP.P25_EJP1465
