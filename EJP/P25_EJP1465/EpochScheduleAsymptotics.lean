@@ -165,3 +165,61 @@ theorem eventually_three_eighths_le_sqrt {C c : ℝ} (hc : 0 < c) :
     _ = c * Real.sqrt (N : ℝ) := by rw [hsqrt]
 
 end EJP.P25_EJP1465
+
+/-- **Uniform budget lower bound.** Once the cap is inactive, the Gronwall budget
+`γs(k) p0 N α` is at least `γ0 ε √N/(2εg)`, uniformly in `k`. -/
+theorem eventually_budget_ge_sqrt {γ0 ε εg : ℝ} {γs : ℕ → ℕ → ℝ} {L : ℕ → ℕ}
+    {p0 : ℕ → ℝ}
+    (hγ0 : 0 < γ0) (hε0 : 0 < ε) (hεg0 : 0 < εg)
+    (hγ0_le : ∀ N k : ℕ, γ0 ≤ γs N k)
+    (hp0 : ∀ N : ℕ, ε ≤ p0 N)
+    (hL_ge : ∀ᶠ N : ℕ in Filter.atTop,
+      (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (L N : ℝ)) :
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ k : ℕ,
+      γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg) ≤
+        γs N k * p0 N * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+  filter_upwards [hL_ge, Filter.eventually_ge_atTop 2] with N hL hN
+  intro k
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hCpos : (0 : ℝ) < (Nat.choose N 2 : ℝ) := by
+    exact_mod_cast Nat.choose_pos hN
+  have hCeq : (Nat.choose N 2 : ℝ) = (N : ℝ) * ((N : ℝ) - 1) / 2 :=
+    Nat.cast_choose_two (K := ℝ) N
+  have hCle : (Nat.choose N 2 : ℝ) ≤ (N : ℝ) ^ 2 / 2 := by
+    rw [hCeq]; nlinarith
+  have hsqrtpos : 0 < Real.sqrt (N : ℝ) := Real.sqrt_pos.mpr hN0
+  have hCL : Real.sqrt (N : ℝ) * (Nat.choose N 2 : ℝ) ≤ (N : ℝ) * (L N : ℝ) := by
+    have h1 : Real.sqrt (N : ℝ) * (Nat.choose N 2 : ℝ) ≤
+        Real.sqrt (N : ℝ) * ((N : ℝ) ^ 2 / 2) := by
+      exact mul_le_mul_of_nonneg_left hCle hsqrtpos.le
+    have h2 : Real.sqrt (N : ℝ) * ((N : ℝ) ^ 2 / 2) =
+        (N : ℝ) * ((N : ℝ) * Real.sqrt (N : ℝ) / 2) := by ring
+    have h3 : (N : ℝ) * ((N : ℝ) * Real.sqrt (N : ℝ) / 2) ≤ (N : ℝ) * (L N : ℝ) := by
+      exact mul_le_mul_of_nonneg_left hL hN0.le
+    linarith
+  have hα : Real.sqrt (N : ℝ) / εg ≤
+      (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+    rw [show (N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) =
+        (N : ℝ) * (L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)) by ring]
+    rw [div_le_div_iff₀ hεg0 (by positivity)]
+    nlinarith [hCL, hεg0.le, hCpos.le]
+  have hγ : γ0 * ε ≤ γs N k * p0 N := by
+    have h1 := hγ0_le N k
+    have h2 := hp0 N
+    nlinarith [hγ0.le, hε0.le]
+  calc γ0 * ε * Real.sqrt (N : ℝ) / (2 * εg)
+      ≤ γ0 * ε * Real.sqrt (N : ℝ) / εg := by
+        rw [div_le_div_iff₀ (by positivity) hεg0]
+        have hnonneg : 0 ≤ γ0 * ε * Real.sqrt (N : ℝ) * εg :=
+          mul_nonneg (mul_nonneg (mul_nonneg hγ0.le hε0.le) (Real.sqrt_nonneg _)) hεg0.le
+        nlinarith [hnonneg]
+    _ = (γ0 * ε) * (Real.sqrt (N : ℝ) / εg) := by ring
+    _ ≤ (γs N k * p0 N) *
+          ((N : ℝ) * ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ)))) := by
+        refine mul_le_mul hγ hα ?_ ?_
+        · exact div_nonneg (Real.sqrt_nonneg _) hεg0.le
+        · exact le_trans (mul_nonneg hγ0.le hε0.le) hγ
+    _ = γs N k * p0 N * (N : ℝ) *
+          ((L N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by ring
