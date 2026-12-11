@@ -1,0 +1,22 @@
+wiki/formalization/schedule-estimate/_index.md
+  s_83456f47bfd0ee::t_5c5bd07e73957b 1-36
+wiki/formalization/_index.md
+  s_83456f47bfd0ee::t_5c5bd07e73957b 7,18
+  s_83456f47bfd0ee::t_8e3f3d2fa9d16f 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fc423d41e44d519e3af4db5609d6e2adc9efa4e3",
+  "prompts": {},
+  "sessions": {
+    "s_83456f47bfd0ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d844097ffeaQDmMoiwkBQPh6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
