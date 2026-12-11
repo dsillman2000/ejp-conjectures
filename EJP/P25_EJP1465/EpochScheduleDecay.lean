@@ -1484,4 +1484,165 @@ theorem eventually_binom_tail_le {q ε δ : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
     lt_of_le_of_lt (hsum_le.trans hexp_le) hexp_small
   simpa [hn, hm, hC] using hfin
 
+/-- Eventually `1/N < c`. -/
+theorem eventually_inv_nat_lt (c : ℝ) (hc : 0 < c) :
+    ∀ᶠ N : ℕ in Filter.atTop, 1 / (N : ℝ) < c := by
+  have h := (tendsto_one_div_atTop_nhds_zero_nat (𝕜 := ℝ)).eventually
+    (isOpen_Iio.mem_nhds hc)
+  simpa [one_div] using h
+
+/-- Eventually `1/√N < c`. -/
+theorem eventually_inv_sqrt_lt (c : ℝ) (hc : 0 < c) :
+    ∀ᶠ N : ℕ in Filter.atTop, (Real.sqrt (N : ℝ))⁻¹ < c := by
+  have hsqrt : Filter.Tendsto (fun N : ℕ => Real.sqrt (N : ℝ)) Filter.atTop Filter.atTop :=
+    Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop
+  have h := (tendsto_inv_atTop_zero (𝕜 := ℝ)).comp hsqrt
+  exact h.eventually (isOpen_Iio.mem_nhds hc)
+
+/-- The total `K·err` term is eventually below `δ/4`. -/
+theorem eventually_K_mul_err_lt {q ε η δ : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hε1 : ε ≤ 1) (hη0 : 0 < η) (hη1 : η < 1)
+    (hηsmall : η ≤ 3 / 4) (hδ : 0 < δ) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      (hMainK q scheduleL N : ℝ) *
+        (scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+          scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+          3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32))) < δ / 4 := by
+  have hinv := eventually_inv_sqrt_lt (δ * (1 - q) / 216) (by positivity)
+  filter_upwards [eventually_hMainK_le_sqrt hq1,
+    eventually_scheduleErrA_le hε0 hε1 hη0 hη1 hηsmall,
+    eventually_scheduleErrD_le hε0 hε1 hη0 hη1 hηsmall,
+    eventually_scheduleErrDriftAll_le hq0 hq1 hε0 hε1 hη0 hη1,
+    eventually_errC_le hε0, hinv, Filter.eventually_ge_atTop 1]
+    with N hK hA hD hDr hE hinvN hN1
+  have hN1' : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN1
+  have hN0 : (0 : ℝ) < (N : ℝ) := by linarith
+  have h1mq : 0 < 1 - q := by linarith
+  have hK0 : 0 ≤ (hMainK q scheduleL N : ℝ) := Nat.cast_nonneg _
+  have hsqrtpos : 0 < Real.sqrt (N : ℝ) := Real.sqrt_pos.mpr hN0
+  have hinv13 : (20 : ℝ) / (N : ℝ) ^ 13 ≤ 20 / (N : ℝ) := by
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    have h : (N : ℝ) ≤ (N : ℝ) ^ 13 := by
+      simpa using pow_le_pow_right₀ hN1' (by norm_num : 1 ≤ 13)
+    nlinarith [h]
+  have hA2 : scheduleErrA ε η scheduleL N ≤ 2 / (N : ℝ) := by
+    refine hA.trans ?_
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    have h : (N : ℝ) ≤ (N : ℝ) ^ 2 := by
+      simpa using pow_le_pow_right₀ hN1' (by norm_num : 1 ≤ 2)
+    nlinarith [h]
+  have hD2 : scheduleErrD ε η scheduleL N ≤ 2 / (N : ℝ) := hD
+  have hDr2 : scheduleErrDriftAll q ε η (1 / 4) scheduleL N ≤ 20 / (N : ℝ) :=
+    le_trans hDr hinv13
+  have hsqinv : 1 / (N : ℝ) ^ 2 ≤ 1 / (N : ℝ) := by
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    have h : (N : ℝ) ≤ (N : ℝ) ^ 2 := by
+      simpa using pow_le_pow_right₀ hN1' (by norm_num : 1 ≤ 2)
+    nlinarith [h]
+  have hE2 : 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 3 / (N : ℝ) := by
+    refine hE.trans ?_
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    have h : (N : ℝ) ≤ (N : ℝ) ^ 2 := by
+      simpa using pow_le_pow_right₀ hN1' (by norm_num : 1 ≤ 2)
+    nlinarith [h]
+  have hA3 : scheduleErrA ε η scheduleL N ≤ 2 * (1 / (N : ℝ)) := by
+    rw [show 2 * (1 / (N : ℝ)) = 2 / (N : ℝ) by ring]; exact hA2
+  have hD3 : scheduleErrD ε η scheduleL N ≤ 2 * (1 / (N : ℝ)) := by
+    rw [show 2 * (1 / (N : ℝ)) = 2 / (N : ℝ) by ring]; exact hD2
+  have hDr3 : scheduleErrDriftAll q ε η (1 / 4) scheduleL N ≤ 20 * (1 / (N : ℝ)) := by
+    rw [show 20 * (1 / (N : ℝ)) = 20 / (N : ℝ) by ring]; exact hDr2
+  have hE3 : 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 3 * (1 / (N : ℝ)) := by
+    rw [show 3 * (1 / (N : ℝ)) = 3 / (N : ℝ) by ring]; exact hE2
+  have hsum : scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+      scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+      3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 27 * (1 / (N : ℝ)) := by
+    nlinarith [hA3, hD3, hDr3, hE3]
+  have h2 : 0 ≤ scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+      scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+      3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) := by
+    have h11 : 0 ≤ scheduleErrA ε η scheduleL N := scheduleErrA_nonneg _ _ _ _
+    have h12 : 0 ≤ scheduleErrD ε η scheduleL N := scheduleErrD_nonneg _ _ _ _
+    have h13 : 0 ≤ scheduleErrDriftAll q ε η (1 / 4) scheduleL N :=
+      scheduleErrDriftAll_nonneg _ _ _ _ _ _
+    have h14 : 0 ≤ 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) := by positivity
+    linarith
+  have hKsum : (hMainK q scheduleL N : ℝ) *
+        (scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+          scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+          3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32))) ≤
+      54 * (Real.sqrt (N : ℝ))⁻¹ / (1 - q) := by
+    calc (hMainK q scheduleL N : ℝ) *
+          (scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+            scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+            3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)))
+        ≤ (2 * Real.sqrt (N : ℝ) / (1 - q)) * (27 * (1 / (N : ℝ))) :=
+          mul_le_mul hK hsum h2 (by positivity)
+      _ = 54 * (Real.sqrt (N : ℝ))⁻¹ / (1 - q) := by
+          have hsq : Real.sqrt (N : ℝ) * Real.sqrt (N : ℝ) = (N : ℝ) := by
+            rw [← sq]; exact Real.sq_sqrt hN0.le
+          field_simp
+          nlinarith [hsq]
+  have hsmall : 54 * (Real.sqrt (N : ℝ))⁻¹ / (1 - q) < δ / 4 := by
+    have hcoef : 0 < 54 / (1 - q) := by positivity
+    have h4 : 54 * (Real.sqrt (N : ℝ))⁻¹ / (1 - q) =
+        (54 / (1 - q)) * (Real.sqrt (N : ℝ))⁻¹ := by ring
+    rw [h4]
+    have h3 : (Real.sqrt (N : ℝ))⁻¹ < δ * (1 - q) / 216 := hinvN
+    have h5 := mul_lt_mul_of_pos_left h3 hcoef
+    have h6 : (54 / (1 - q)) * (δ * (1 - q) / 216) = δ / 4 := by
+      field_simp
+      ring
+    linarith [h5, h6.le, h6.ge]
+  linarith [hKsum, hsmall]
+
+/-- The total error is eventually below `δ/4`. -/
+theorem eventually_err_lt {q ε η δ : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hε1 : ε ≤ 1) (hη0 : 0 < η) (hη1 : η < 1)
+    (hηsmall : η ≤ 3 / 4) (hδ : 0 < δ) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+        scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+        3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) < δ / 4 := by
+  have hinv := eventually_inv_nat_lt (δ / 120) (by positivity)
+  filter_upwards [eventually_scheduleErrA_le hε0 hε1 hη0 hη1 hηsmall,
+    eventually_scheduleErrD_le hε0 hε1 hη0 hη1 hηsmall,
+    eventually_scheduleErrDriftAll_le hq0 hq1 hε0 hε1 hη0 hη1,
+    eventually_errC_le hε0, hinv, Filter.eventually_ge_atTop 1]
+    with N hA hD hDr hE hinvN hN1
+  have hN1' : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN1
+  have hinv2 : 1 / (N : ℝ) ^ 2 ≤ 1 / (N : ℝ) := by
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    have h : (N : ℝ) ≤ (N : ℝ) ^ 2 := by
+      simpa using pow_le_pow_right₀ hN1' (by norm_num : 1 ≤ 2)
+    nlinarith [h]
+  have hA3 : scheduleErrA ε η scheduleL N ≤ 2 * (1 / (N : ℝ)) := by
+    calc scheduleErrA ε η scheduleL N ≤ 2 / (N : ℝ) ^ 2 := hA
+      _ = 2 * (1 / (N : ℝ) ^ 2) := by ring
+      _ ≤ 2 * (1 / (N : ℝ)) :=
+          mul_le_mul_of_nonneg_left hinv2 (by norm_num)
+  have hD3 : scheduleErrD ε η scheduleL N ≤ 2 * (1 / (N : ℝ)) := by
+    rw [show 2 * (1 / (N : ℝ)) = 2 / (N : ℝ) by ring]; exact hD
+  have hDr3 : scheduleErrDriftAll q ε η (1 / 4) scheduleL N ≤ 20 * (1 / (N : ℝ)) := by
+    calc scheduleErrDriftAll q ε η (1 / 4) scheduleL N ≤ 20 / (N : ℝ) ^ 13 := hDr
+      _ ≤ 20 / (N : ℝ) ^ 2 := by
+          rw [div_le_div_iff₀ (by positivity) (by positivity)]
+          have h : (N : ℝ) ^ 2 ≤ (N : ℝ) ^ 13 := pow_le_pow_right₀ hN1' (by norm_num : 2 ≤ 13)
+          nlinarith [h]
+      _ = 20 * (1 / (N : ℝ) ^ 2) := by ring
+      _ ≤ 20 * (1 / (N : ℝ)) :=
+          mul_le_mul_of_nonneg_left hinv2 (by norm_num)
+  have hE3 : 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 3 * (1 / (N : ℝ)) := by
+    calc 3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 3 / (N : ℝ) ^ 2 := hE
+      _ = 3 * (1 / (N : ℝ) ^ 2) := by ring
+      _ ≤ 3 * (1 / (N : ℝ)) :=
+          mul_le_mul_of_nonneg_left hinv2 (by norm_num)
+  have hsum : scheduleErrA ε η scheduleL N + scheduleErrD ε η scheduleL N +
+      scheduleErrDriftAll q ε η (1 / 4) scheduleL N +
+      3 * (N : ℝ) * Real.exp (-(ε * (N : ℝ) / 32)) ≤ 27 * (1 / (N : ℝ)) := by
+    nlinarith [hA3, hD3, hDr3, hE3]
+  have h2 : 27 * (1 / (N : ℝ)) < δ / 4 := by
+    have h3 : 1 / (N : ℝ) < δ / 120 := hinvN
+    nlinarith [h3]
+  linarith [hsum, h2]
+
 end EJP.P25_EJP1465
