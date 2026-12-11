@@ -248,6 +248,45 @@ theorem hMainGamma_lt_K_of_le_quarter {q εg γmax : ℝ} {L : ℕ → ℕ} {N k
     nlinarith [hεg1]
   linarith
 
+/-- The schedule length is eventually at least `N√N/2`. -/
+theorem eventually_scheduleL_ge :
+    ∀ᶠ N : ℕ in Filter.atTop, (N : ℝ) * Real.sqrt (N : ℝ) / 2 ≤ (scheduleL N : ℝ) := by
+  filter_upwards [Filter.eventually_ge_atTop 8] with N hN8
+  unfold scheduleL
+  have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+    have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+    have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+      rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+      exact Real.sqrt_le_sqrt (by linarith)
+    nlinarith
+  have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+  have hf := Nat.floor_le (a := (N : ℝ) * Real.sqrt (N : ℝ))
+    (show (0 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
+  nlinarith
+
+/-- The initial envelope satisfies `1 ≤ γ0·N` eventually. -/
+theorem eventually_hMainGamma0_mul_ge_one {q εg γmax : ℝ} (hγ0 : 0 < hMainGamma0 q εg γmax) :
+    ∀ᶠ N : ℕ in Filter.atTop, 1 ≤ hMainGamma0 q εg γmax * (N : ℝ) := by
+  have hN : ∀ᶠ N : ℕ in Filter.atTop, 1 / hMainGamma0 q εg γmax ≤ (N : ℝ) :=
+    tendsto_natCast_atTop_atTop.eventually
+      (Filter.eventually_ge_atTop (1 / hMainGamma0 q εg γmax))
+  filter_upwards [hN] with N hN
+  rw [div_le_iff₀ hγ0] at hN
+  linarith [hN]
+
+/-- Eventually `η·N < (N−1)/2`. -/
+theorem eventually_eta_mul_lt_half {η : ℝ} (hη : η < 1 / 2) :
+    ∀ᶠ N : ℕ in Filter.atTop, η * (N : ℝ) < ((N : ℝ) - 1) / 2 := by
+  have hpos : 0 < 1 - 2 * η := by linarith
+  have hN : ∀ᶠ N : ℕ in Filter.atTop,
+      1 / (1 - 2 * η) < (N : ℝ) := by
+    have h := (tendsto_natCast_atTop_atTop (R := ℝ)).eventually
+      (Filter.eventually_gt_atTop (1 / (1 - 2 * η)))
+    simpa using h
+  filter_upwards [hN] with N hN
+  rw [div_lt_iff₀ hpos] at hN
+  linarith
+
 /-- The schedule increment is eventually at most `1/2`. -/
 theorem eventually_hMainAlpha_le_half {εg : ℝ} (hεg0 : 0 < εg) :
     ∀ᶠ N : ℕ in Filter.atTop, hMainAlpha εg scheduleL N ≤ 1 / 2 := by
