@@ -35,7 +35,9 @@ surviving graph is disconnected while keeping at least $\eps\binom N2$ edges ten
 zero. We give a short proof of that statement modulo one standard external input,
 Tropp's matrix Freedman inequality. The note is a delta: Parts~A and~C of the paper are
 used as they stand; the new content is the epoch bootstrap for a \emph{new auxiliary}
-good-graph event, the numerical schedule, and the final $\delta$-assembly.
+good-graph event, the numerical schedule, and the final $\delta$-assembly. Here an
+\emph{epoch} is one block of $L$ consecutive steps of the chain, with $L$ chosen below;
+the term is ours, not the paper's.
 \end{abstract}
 
 \section{Statement of the result}
@@ -98,8 +100,9 @@ density $p=p(s)$, the good-graph event is
 where $A(s)$ is the adjacency matrix and $J$ the all-ones matrix. This event is an
 auxiliary object of the proof; it is \emph{not} one of the paper's terminal events
 $A_N,B_N,C_N$ and should not be confused with them. The paper's Part~B shows that,
-started from a good graph and outside a stopping region, one epoch of length $L$ leaves
-the good graph with small probability. We sharpen the epoch input in
+started from a good graph and outside a stopping region, $L$ consecutive steps leave
+the good graph with small probability; following the formalization we call such a block
+of $L$ steps an \emph{epoch}. We sharpen the epoch input in
 Section~\ref{sec:epoch}.
 
 \paragraph{Part C (near boundary).} The paper proves the near-boundary exit estimate:
@@ -139,8 +142,8 @@ distribution and the elementary estimate $1+x\le e^x$.
 
 \section{The epoch bootstrap}\label{sec:epoch}
 
-Fix an epoch length $L$, a density floor $\eps_g\in(0,\eps)$, and a starting state $s_0$
-with $\eps\le p(s_0)$. Let $\tau$ be the stopping time of the paper's stopping region
+Fix the epoch length $L$, a density floor $\eps_g\in(0,\eps)$, and a starting state
+$s_0$ with $\eps\le p(s_0)$. Let $\tau$ be the stopping time of the paper's stopping region
 (absorption, sparsity, near boundary, or failure of $\mathrm{GoodGraph}$ at the outer
 envelope). One epoch is the stopped chain run for $L$ steps.
 
@@ -289,8 +292,8 @@ $\alpha K\le 2/((1-q)\eps_g)$.
 
 The numerical constant $1024$ in $\eps_g$ is immaterial: what the proof uses is that
 $\eps_g$ is a sufficiently small quantity depending only on $q,\eps,\eta$. We keep
-$1024$ for definiteness. Likewise $L=\lfloor N\sqrt N\rfloor$ is the paper's epoch
-length and $K$ is chosen so that $KL\approx 2\binom N2/(1-q)$; the rounding
+$1024$ for definiteness. The epoch length is $L=\lfloor N\sqrt N\rfloor$, and $K$ is
+chosen so that $KL\approx 2\binom N2/(1-q)$; the rounding
 (floor versus ceiling) is absorbed by the $3/2$ slack in
 $KL\ge \frac32\binom N2/(1-q)$ used below.
 
@@ -383,9 +386,11 @@ obtained from $\E[e^{-lX}]\le e^{-l\mu+l^2\mu/2}$) gives
   \le \exp\!\left(-\frac{\binom N2}{16}\right)\longrightarrow 0 ,
 \]
 since $m/2\le(1-\eps)\binom N2/2$ and $3\mu/8\ge 9\binom N2/16$, whose difference is
-$-\binom N2(\frac1{16}+\frac\eps2)$. (Equivalently, one may note that
-$KL\ge 2(1-\eps/4)\binom N2/(1-q)$ eventually and apply the standard multiplicative
-form $\PP(X\le\mu/2)\le e^{-\mu/8}$.)
+$-\binom N2(\frac1{16}+\frac\eps2)$. The three-halves bound is used only in this
+direct exponent route; the packaged multiplicative form $\PP(X\le\mu/2)\le e^{-\mu/8}$
+would instead need the stronger $KL\ge 2(1-\eps/4)\binom N2/(1-q)$, which also holds
+eventually because $KL\to 2\binom N2/(1-q)$. We keep the direct route since it covers
+all $\eps\in(0,1)$ with the weaker input.
 
 \paragraph{The boundary term and the choice of $\eta$.} Part~C gives
 $C_b\sqrt\eta+\mathrm{err}$. Given $\delta>0$, choose
