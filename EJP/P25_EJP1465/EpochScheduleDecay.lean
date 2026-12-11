@@ -519,6 +519,29 @@ theorem eventually_log_le_linear (c : ℝ) (hc : 0 < c) :
         rw [← Real.rpow_add hN0]
         norm_num
 
+/-- Eventually `log N ≤ c·√N` for any positive `c`. -/
+theorem eventually_log_le_mul_sqrt (c : ℝ) (hc : 0 < c) :
+    ∀ᶠ N : ℕ in Filter.atTop, Real.log (N : ℝ) ≤ c * Real.sqrt (N : ℝ) := by
+  have hlog : ∀ᶠ N : ℕ in Filter.atTop, Real.log (N : ℝ) ≤ (N : ℝ) ^ (1 / 4 : ℝ) :=
+    eventually_log_le_quarter
+  have hpow : ∀ᶠ N : ℕ in Filter.atTop, 1 / c ≤ (N : ℝ) ^ (1 / 4 : ℝ) := by
+    have ht := (tendsto_rpow_atTop (show (0 : ℝ) < 1 / 4 by norm_num)).comp
+      tendsto_natCast_atTop_atTop
+    exact ht.eventually (Filter.eventually_ge_atTop (1 / c))
+  filter_upwards [hlog, hpow, Filter.eventually_ge_atTop 1] with N hlogN hpowN hN
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hN0 : (0 : ℝ) < (N : ℝ) := by linarith
+  have hquarter_nonneg : 0 ≤ (N : ℝ) ^ (1 / 4 : ℝ) := Real.rpow_nonneg hN0.le _
+  have hquarter_sq : (N : ℝ) ^ (1 / 4 : ℝ) * (N : ℝ) ^ (1 / 4 : ℝ) = Real.sqrt (N : ℝ) := by
+    rw [← Real.rpow_add hN0, Real.sqrt_eq_rpow]; norm_num
+  have h1 : 1 ≤ c * (N : ℝ) ^ (1 / 4 : ℝ) := by
+    rw [div_le_iff₀ hc] at hpowN
+    linarith
+  calc Real.log (N : ℝ) ≤ (N : ℝ) ^ (1 / 4 : ℝ) := hlogN
+    _ ≤ c * ((N : ℝ) ^ (1 / 4 : ℝ) * (N : ℝ) ^ (1 / 4 : ℝ)) := by
+        nlinarith [h1, hquarter_nonneg]
+    _ = c * Real.sqrt (N : ℝ) := by rw [hquarter_sq]
+
 /-- Generic Freedman-tail decay: if `t² = 64 V log N` and the jump term `J t/3` is at
 most `V`, the tail is at most `A/N^16`. -/
 theorem freedman_tail_le_inv_pow {A V J t : ℝ} {N : ℕ}
@@ -955,5 +978,93 @@ theorem eventually_errDuhamel_le {q ε : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
           field_simp]
         rw [div_le_div_iff₀ (by positivity) (by positivity)]
         nlinarith [hxle, pow_pos hN0 13]
+
+/-- The coordinate `μφ` drift error (times `N`) decays faster than `N⁻¹⁵`. -/
+theorem eventually_errMuCoord_le {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      (N : ℝ) * errMuCoord N (scheduleL N) q ε η
+        (((1 - q) / (q * (N : ℝ))) * schedTMuC q ε η scheduleL N) ≤ 2 / (N : ℝ) ^ 15 := by
+  filter_upwards [eventually_log_le_mul_sqrt q hq0, Filter.eventually_ge_atTop 16]
+    with N hlogq hN16
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by
+    have : (16 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN16
+    linarith
+  have hN0 : (0 : ℝ) < (N : ℝ) := by linarith
+  have hlog0 : 0 ≤ Real.log (N : ℝ) := Real.log_nonneg hN1
+  have hη1' : 0 < 1 - η := by linarith
+  have hq1q : 0 < q * (1 - q) := mul_pos hq0 (by linarith)
+  have hLpos : 0 < (scheduleL N : ℝ) := by
+    unfold scheduleL
+    have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+    have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+      have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+      have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+        rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+        exact Real.sqrt_le_sqrt (by linarith)
+      nlinarith
+    linarith
+  have hLdiv : Real.sqrt (N : ℝ) / 2 ≤ (scheduleL N : ℝ) / (N : ℝ) := by
+    rw [le_div_iff₀ hN0]
+    calc Real.sqrt (N : ℝ) / 2 * (N : ℝ) = (N : ℝ) * Real.sqrt (N : ℝ) / 2 := by ring
+      _ ≤ (scheduleL N : ℝ) := by
+          unfold scheduleL
+          have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+          have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+            have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+            have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+              rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+              exact Real.sqrt_le_sqrt (by linarith)
+            nlinarith
+          have hf := Nat.floor_le (a := (N : ℝ) * Real.sqrt (N : ℝ))
+            (show (0 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
+          nlinarith
+  set J : ℝ := (1 - q) / (q * (N : ℝ)) * (14 * (ε * η * (1 - η))⁻¹) with hJdef
+  set V : ℝ := muPhiCoordConst ε η * (1 - q) ^ 2 * (scheduleL N : ℝ) / (q * (N : ℝ) ^ 3) with hVdef
+  set Lc : ℝ := 4096 * q * (scheduleL N : ℝ) / (196 * (N : ℝ)) with hLc
+  have hJpos : 0 < J := by rw [hJdef]; positivity
+  have hLpos' : 0 < Lc := by rw [hLc]; positivity
+  have hVJ : V = Lc * J ^ 2 := by
+    rw [hVdef, hJdef, hLc]
+    unfold muPhiCoordConst
+    field_simp
+    norm_num
+  have hVpos : 0 < V := by rw [hVJ]; positivity
+  set t : ℝ := ((1 - q) / (q * (N : ℝ))) * schedTMuC q ε η scheduleL N with htdef
+  have ht0 : 0 ≤ t := by rw [htdef]; unfold schedTMuC; positivity
+  have hcancel : t = 8 * Real.sqrt (V * Real.log (N : ℝ)) := by
+    rw [htdef]
+    unfold schedTMuC
+    have hVeq : V = muPhiCoordConst ε η * (1 - q) ^ 2 * (scheduleL N : ℝ) /
+        (q * (N : ℝ) ^ 3) := rfl
+    rw [hVeq]
+    field_simp
+  have ht2 : t ^ 2 = 64 * V * Real.log (N : ℝ) := by
+    rw [hcancel]
+    rw [show (8 * Real.sqrt (V * Real.log (N : ℝ))) ^ 2 =
+        64 * (Real.sqrt (V * Real.log (N : ℝ))) ^ 2 by ring]
+    rw [Real.sq_sqrt (by positivity)]
+    ring
+  have hlogL' : 64 * Real.log (N : ℝ) ≤ 9 * Lc := by
+    have h1 : Real.log (N : ℝ) ≤ q * Real.sqrt (N : ℝ) := hlogq
+    have h2 : Real.sqrt (N : ℝ) ≤ 2 * ((scheduleL N : ℝ) / (N : ℝ)) := by linarith [hLdiv]
+    have hLnn : 0 ≤ (scheduleL N : ℝ) / (N : ℝ) := by positivity
+    have h3 : 64 * Real.log (N : ℝ) ≤ 128 * q * ((scheduleL N : ℝ) / (N : ℝ)) := by
+      nlinarith [h1, h2, hq0.le]
+    have h4 : 128 * q * ((scheduleL N : ℝ) / (N : ℝ)) ≤ 9 * Lc := by
+      rw [hLc]
+      rw [show 9 * (4096 * q * (scheduleL N : ℝ) / (196 * (N : ℝ))) =
+          36864 * q * ((scheduleL N : ℝ) / (N : ℝ)) / 196 by field_simp; ring]
+      have h5 : 0 ≤ q * ((scheduleL N : ℝ) / (N : ℝ)) := by positivity
+      nlinarith [h5]
+    linarith
+  have hJt : J * t / 3 ≤ V := jump_term_le hJpos.le hLpos' hVJ ht0 ht2 hlogL'
+  have hmain := freedman_tail_le_inv_pow (A := (2 : ℝ)) (V := V) (J := J) (t := t)
+    (by omega : 0 < N) (by norm_num) hVpos hJpos.le ht0 ht2 hJt
+  unfold errMuCoord
+  calc (N : ℝ) * (2 * Real.exp (-(t ^ 2) / (2 * (V + J * t / 3))))
+      ≤ (N : ℝ) * (2 * (1 / (N : ℝ) ^ 16)) :=
+        mul_le_mul_of_nonneg_left hmain hN0.le
+    _ = 2 / (N : ℝ) ^ 15 := by field_simp
 
 end EJP.P25_EJP1465
