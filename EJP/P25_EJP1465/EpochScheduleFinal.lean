@@ -289,10 +289,10 @@ theorem eventually_eta_mul_lt_half {η : ℝ} (hη : η < 1 / 2) :
 
 /-- The schedule increment is eventually at most `1/2`. -/
 theorem eventually_hMainAlpha_le_half {εg : ℝ} (hεg0 : 0 < εg) :
-    ∀ᶠ N : ℕ in Filter.atTop, hMainAlpha εg scheduleL N ≤ 1 / 2 := by
-  have hsqrt : ∀ᶠ N : ℕ in Filter.atTop, 8 / εg ≤ Real.sqrt (N : ℝ) := by
+    ∀ᶠ N : ℕ in Filter.atTop, hMainAlpha εg scheduleL N ≤ 1 / 4 := by
+  have hsqrt : ∀ᶠ N : ℕ in Filter.atTop, 16 / εg ≤ Real.sqrt (N : ℝ) := by
     have h := Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop
-    exact h.eventually (Filter.eventually_ge_atTop (8 / εg))
+    exact h.eventually (Filter.eventually_ge_atTop (16 / εg))
   filter_upwards [hsqrt, Filter.eventually_ge_atTop 2] with N hN hN2
   have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 1 ≤ N)
@@ -310,19 +310,18 @@ theorem eventually_hMainAlpha_le_half {εg : ℝ} (hεg0 : 0 < εg) :
   unfold hMainAlpha
   rw [div_le_iff₀ (by positivity)]
   -- L ≤ N√N and C ≥ N²/4, so L/(εg C) ≤ 4/(εg√N) ≤ 1/2
-  have h1 : (scheduleL N : ℝ) ≤ 1 / 2 * (εg * (Nat.choose N 2 : ℝ)) := by
-    have h2 : (N : ℝ) * Real.sqrt (N : ℝ) ≤ 1 / 2 * (εg * ((N : ℝ) ^ 2 / 4)) := by
-      have h3 : 8 ≤ εg * Real.sqrt (N : ℝ) := by
+  have h1 : (scheduleL N : ℝ) ≤ 1 / 4 * (εg * (Nat.choose N 2 : ℝ)) := by
+    have h2 : (N : ℝ) * Real.sqrt (N : ℝ) ≤ 1 / 4 * (εg * ((N : ℝ) ^ 2 / 4)) := by
+      have h3 : 16 ≤ εg * Real.sqrt (N : ℝ) := by
         rw [div_le_iff₀ hεg0] at hN
         linarith
       have h5 := mul_le_mul_of_nonneg_right h3
         (show 0 ≤ (N : ℝ) * Real.sqrt (N : ℝ) by positivity)
-      have hsq := Real.sq_sqrt hN0.le
       have hsq2 : Real.sqrt (N : ℝ) * Real.sqrt (N : ℝ) = (N : ℝ) := by
-        rw [← sq]; exact hsq
+        rw [← sq]; exact Real.sq_sqrt hN0.le
       nlinarith [h5, hsq2, hN0, Real.sqrt_nonneg (N : ℝ)]
-    have h4 : 1 / 2 * (εg * ((N : ℝ) ^ 2 / 4)) ≤ 1 / 2 * (εg * (Nat.choose N 2 : ℝ)) := by
-      have : 0 ≤ 1 / 2 * εg := by positivity
+    have h4 : 1 / 4 * (εg * ((N : ℝ) ^ 2 / 4)) ≤ 1 / 4 * (εg * (Nat.choose N 2 : ℝ)) := by
+      have : 0 ≤ 1 / 4 * εg := by positivity
       nlinarith [hCge]
     linarith [hLle, h2, h4]
   exact h1

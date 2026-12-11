@@ -69,4 +69,93 @@ theorem hMainGamma_ge_gamma0_small {q εg γmax : ℝ} {L : ℕ → ℕ} {N k : 
   · rw [ite_eq_right hk]
     exact hγ0le
 
+/-- The `A` drift budget holds pointwise for the `hMain` schedule. -/
+theorem hdeltaAe_hMain {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hε1 : ε ≤ 1) (hη0 : 0 < η) (hη1 : η < 1)
+    (hεg0 : 0 < εg) (hεgle : εg ≤ ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
+    (hγmax : 0 ≤ γmax) (hγmaxpos : 0 < γmax) (hγmax1 : γmax ≤ 1) (hεg14 : εg ≤ 1 / 4) :
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
+      hMainGamma q εg γmax scheduleL N (k + 1) ≤ 1 / 4 →
+      ¬ bootstrapStop q ε η γmax γmax N s0 →
+      GoodGraph N (hMainGamma q εg γmax scheduleL N k)
+        (hMainGamma q εg γmax scheduleL N k) s0 →
+      scheduleT ε η N +
+          schedDeltaA q ε η (hMainGamma q εg γmax scheduleL N (k + 1))
+            (hMainGamma q εg γmax scheduleL N (k + 1)) (scheduleL N) N
+            (schedTPhi q scheduleL N) (schedTMu q ε η scheduleL N) +
+          edgeDensity N s0 * ((scheduleL N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) ≤
+        hMainGamma q εg γmax scheduleL N k * edgeDensity N s0 * (N : ℝ) *
+          ((scheduleL N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+  have h0pos : 0 < hMainGamma0 q εg γmax := by unfold hMainGamma0; positivity
+  have h0le : ∀ N k : ℕ,
+      hMainGamma0 q εg γmax ≤ hMainGamma q εg γmax scheduleL N k := by
+    intro N k
+    by_cases hN : 2 ≤ N
+    · exact hMainGamma_ge_gamma0 hq1 hεg0 hγmax hγmax1 (le_trans hεg14 (by norm_num)) hN
+    · exact hMainGamma_ge_gamma0_small hq1 hεg0 hγmax hγmax1 (le_trans hεg14 (by norm_num)) (by omega)
+  have hα2 : ∀ᶠ N : ℕ in Filter.atTop,
+      (1 + hMainAlpha εg scheduleL N) ^ 2 ≤ 2 := by
+    filter_upwards [eventually_hMainAlpha_le_half hεg0] with N hN
+    have hα0 := hMainAlpha_nonneg (L := scheduleL) hεg0 N
+    have hsq : (1 + hMainAlpha εg scheduleL N) ^ 2 =
+        1 + 2 * hMainAlpha εg scheduleL N + (hMainAlpha εg scheduleL N) ^ 2 := by ring
+    rw [hsq]
+    nlinarith [hN, hα0, sq_nonneg (hMainAlpha εg scheduleL N)]
+  have h := eventually_deltaA_le_budget (q := q) (ε := ε) (η := η) (εg := εg)
+    (γ0 := hMainGamma0 q εg γmax)
+    (γs := hMainGamma q εg γmax scheduleL)
+    (γts := hMainGamma q εg γmax scheduleL)
+    (L := scheduleL) (γmaxE := γmax) (γtmaxE := γmax)
+    hq0 hq1 hε0 hε1 hη0 hη1 hεg0 hεgle h0pos h0le
+    (fun N k => hMainGamma_nonneg hεg0 hγmax) (fun N k => rfl)
+    (Filter.Eventually.of_forall scheduleL_le) eventually_scheduleL_ge
+  filter_upwards [h, hα2] with N hN hα2N
+  intro k s0 hE14 hstop hgood
+  have hk := hMainGamma_lt_K_of_le_quarter hεg0 hεg14 hE14
+  exact hN k s0 hE14 hα2N (hMainGamma_step hk) hstop hgood
+
+/-- The `d` drift budget holds pointwise for the `hMain` schedule. -/
+theorem hdeltade_hMain {q ε η : ℝ} (hq0 : 0 < q) (hq1 : q < 1)
+    (hε0 : 0 < ε) (hε1 : ε ≤ 1) (hη0 : 0 < η) (hη1 : η < 1)
+    (hεg0 : 0 < εg) (hεgle : εg ≤ ε ^ (5 / 2 : ℝ) * η * (1 - η) / 1024)
+    (hγmax : 0 ≤ γmax) (hγmaxpos : 0 < γmax) (hγmax1 : γmax ≤ 1) (hεg14 : εg ≤ 1 / 4) :
+    ∀ᶠ N : ℕ in Filter.atTop, ∀ (k : ℕ) (s0 : State N),
+      hMainGamma q εg γmax scheduleL N (k + 1) ≤ 1 / 4 →
+      ¬ bootstrapStop q ε η γmax γmax N s0 →
+      GoodGraph N (hMainGamma q εg γmax scheduleL N k)
+        (hMainGamma q εg γmax scheduleL N k) s0 →
+      scheduleT ε η N +
+          schedDeltaD q ε η (hMainGamma q εg γmax scheduleL N (k + 1))
+            (hMainGamma q εg γmax scheduleL N (k + 1)) (scheduleL N) N
+            (schedTMuC q ε η scheduleL N) (schedTW q (1 / 4) N) ≤
+        hMainGamma q εg γmax scheduleL N k * edgeDensity N s0 * (N : ℝ) *
+          ((scheduleL N : ℝ) / (εg * (Nat.choose N 2 : ℝ))) := by
+  have h0pos : 0 < hMainGamma0 q εg γmax := by unfold hMainGamma0; positivity
+  have h0le : ∀ N k : ℕ,
+      hMainGamma0 q εg γmax ≤ hMainGamma q εg γmax scheduleL N k := by
+    intro N k
+    by_cases hN : 2 ≤ N
+    · exact hMainGamma_ge_gamma0 hq1 hεg0 hγmax hγmax1 (le_trans hεg14 (by norm_num)) hN
+    · exact hMainGamma_ge_gamma0_small hq1 hεg0 hγmax hγmax1 (le_trans hεg14 (by norm_num)) (by omega)
+  have hα2 : ∀ᶠ N : ℕ in Filter.atTop,
+      (1 + hMainAlpha εg scheduleL N) ^ 2 ≤ 2 := by
+    filter_upwards [eventually_hMainAlpha_le_half hεg0] with N hN
+    have hα0 := hMainAlpha_nonneg (L := scheduleL) hεg0 N
+    have hsq : (1 + hMainAlpha εg scheduleL N) ^ 2 =
+        1 + 2 * hMainAlpha εg scheduleL N + (hMainAlpha εg scheduleL N) ^ 2 := by ring
+    rw [hsq]
+    nlinarith [hN, hα0, sq_nonneg (hMainAlpha εg scheduleL N)]
+  have h := eventually_deltaD_le_budget (q := q) (ε := ε) (η := η) (εg := εg)
+    (γ0 := hMainGamma0 q εg γmax)
+    (γs := hMainGamma q εg γmax scheduleL)
+    (γts := hMainGamma q εg γmax scheduleL)
+    (L := scheduleL) (γmaxE := γmax) (γtmaxE := γmax)
+    hq0 hq1 hε0 hε1 hη0 hη1 hεg0 hεgle h0pos h0le
+    (fun N k => hMainGamma_nonneg hεg0 hγmax) (fun N k => rfl)
+    (Filter.Eventually.of_forall scheduleL_le) eventually_scheduleL_ge
+  filter_upwards [h, hα2] with N hN hα2N
+  intro k s0 hE14 hstop hgood
+  have hk := hMainGamma_lt_K_of_le_quarter hεg0 hεg14 hE14
+  exact hN k s0 hE14 hα2N (hMainGamma_step hk) hstop hgood
+
 end EJP.P25_EJP1465
