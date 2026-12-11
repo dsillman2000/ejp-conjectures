@@ -4,7 +4,7 @@ desc: 'How the Lean formalization is organized: reusable library, paper modules,
 tags: []
 sources: []
 created: 2026-12-11T01:04:18Z
-updated: 2026-12-11T01:08:02Z
+updated: 2026-12-11T01:12:56Z
 ---
 
 # formalization
@@ -14,6 +14,8 @@ updated: 2026-12-11T01:08:02Z
 [[formalization/proof-status/_index|proof-status/]]: Proof frontier: Parts B and C committed (epoch bootstrap and near-boundary exit); schedule instantiation and NoDenseDisconnection remain.
 
 [[formalization/repository-map/_index|repository-map/]]: Repository map: modules, blueprint chapters, and the make commands for building and checking.
+
+[[formalization/schedule-estimate/_index|schedule-estimate/]]: Paper-level derivation of the schedule smallness estimate K*err + binomial tail + C sqrt(eta) + err < delta for hMain.
 
 ***
 
