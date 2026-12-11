@@ -8,6 +8,7 @@ import EJP.P25_EJP1465.Series
 import EJP.P25_EJP1465.Spectral
 import EJP.P25_EJP1465.PartialResults
 import EJP.P25_EJP1465.NearBoundary
+import EJP.P25_EJP1465.EpochConjecturesFinal
 import EJP.P25_EJP1465.NearBoundaryExit
 import EJP.P25_EJP1465.SpinProduct
 import EJP.P25_EJP1465.MatrixL2
@@ -1989,4 +1990,14 @@ The good-start variant `oneEpochBootstrapProp_of_epochConcGood_good` carries the
 *Proved.* Drift concentration plus the schedule `γ(k+1) = γ(k)(1+α)²`, `α = L/(ε_g C(N,2))`, and the endpoint density floor give `OneEpochBootstrapProp`.
 :::
 
-Conjecture 4.1 and the corrected Conjecture 4.2 remain open and are not asserted in this formalization. What is proved here is the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
+The full numerical schedule is now formalized. `hMain_of_freedman` assembles the epoch schedule, the drift and Freedman concentration estimates, the near-boundary exit, and the $`\delta`-smallness bounds; it is then fed into the epoch induction. The external Matrix Freedman inequality is kept as an explicit `Prop` hypothesis, never as an axiom.
+
+:::theorem "ovmodel_noDenseDisconnection_of_freedman" (parent := "conjectures") (lean := "EJP.P25_EJP1465.noDenseDisconnection_of_freedman") (uses := "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection, ovmodel_NoDenseDisconnection")
+*Proved, conditional on `External.DiscreteMatrixFreedmanStatement`.* The `hMain` existential package is constructed explicitly ($`\eta`$ from the Part-C rate, $`\varepsilon_g = \varepsilon^{5/2}\eta(1-\eta)/1024`$, $`\gamma_{\max}=\gamma_{t,\max}=\eta/64`$, $`L=\lfloor N\sqrt N\rfloor`$, $`K=\lfloor 2\binom N2/((1-q)L)\rfloor`$), all numerical smallness conditions are discharged, and `NoDenseDisconnection q` follows.
+:::
+
+:::theorem "ovmodel_conj_4_1_and_4_2_of_freedman" (parent := "conjectures") (lean := "EJP.P25_EJP1465.conj_4_1_and_4_2_of_freedman") (uses := "ovmodel_noDenseDisconnection_of_freedman, ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection")
+*Proved, conditional on `External.DiscreteMatrixFreedmanStatement`.* Both Conjecture 4.1 and the corrected Conjecture 4.2 follow from no dense disconnection.
+:::
+
+Conjecture 4.1 and the corrected Conjecture 4.2 remain open *unconditionally* and are not asserted as axioms in this formalization. The two nodes above prove them from the explicit external Matrix Freedman hypothesis. Independently, the formalization contains the asymptotic lower bound of {bpref "ovmodel_theorem_3_1_all_N"}[Theorem 3.1] for all $`N`, the reduction {bpref "ovmodel_conj_4_1_and_4_2_iff_liminf_probC"}[of both conjectures to a liminf bound on $`P(C_N)`], the dense-disconnection reduction {bpref "ovmodel_conj_4_1_and_4_2_of_noDenseDisconnection"}[of both conjectures to `NoDenseDisconnection`], {bpref "ovmodel_mass_epochDrift_le_deltaP"}[the L7 epoch drift bound replacing Lemma B.2], and {bpref "ovmodel_literal_conj_4_2_false"}[the refutation of the printed Conjecture 4.2].
