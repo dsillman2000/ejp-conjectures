@@ -127,4 +127,95 @@ theorem schedTMuC_term_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
     _ = 8 * Real.sqrt (muPhiCoordConst ε η * (1 - q) ^ 2 / q) * (N : ℝ) ^ (3 / 8 : ℝ) := by
         rw [← hNmul]; ring
 
+/-- The `tW` term of `schedAbsD` is bounded by a constant. -/
+theorem schedTW_term_le_three_eighths {q ε η : ℝ} {L : ℕ → ℕ}
+    (hq0 : 0 < q) (hq1 : q < 1) (hε0 : 0 < ε) (hη0 : 0 < η) (hη1 : η < 1)
+    (hL_le : ∀ᶠ N : ℕ in Filter.atTop,
+      (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ)) :
+    ∀ᶠ N : ℕ in Filter.atTop,
+      8 * (1 - q) * (L N : ℝ) * schedTW q (1 / 4) N /
+          (ε * (N : ℝ) ^ 2 * η * (1 - η)) ≤
+        (8 * (1 - q) * 640 / Real.sqrt (q * (1 - q))) / (ε * η * (1 - η)) *
+          (N : ℝ) ^ (3 / 8 : ℝ) := by
+  filter_upwards [hL_le, eventually_log_le_quarter, Filter.eventually_ge_atTop 1]
+    with N hL hlog hN
+  have hN0 : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hq1q : 0 < q * (1 - q) := mul_pos hq0 (by linarith)
+  have hlog0 : 0 ≤ Real.log (N : ℝ) := Real.log_nonneg hN1
+  have hL0 : 0 ≤ (L N : ℝ) := Nat.cast_nonneg _
+  have htw : schedTW q (1 / 4) N =
+      640 * Real.sqrt ((N : ℝ) * Real.log (N : ℝ) / (q * (1 - q))) := by
+    unfold schedTW
+    have harg : (64 * (1 + 1 / 4)) ^ 2 * (N : ℝ) / (q * (1 - q)) * Real.log (N : ℝ) =
+        6400 * ((N : ℝ) * Real.log (N : ℝ) / (q * (1 - q))) := by ring
+    rw [harg, Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ 6400)]
+    rw [show Real.sqrt (6400 : ℝ) = 80 by
+      rw [show (6400 : ℝ) = 80 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]]
+    ring
+  rw [htw]
+  have hLL : (L N : ℝ) ≤ (N : ℝ) ^ (3 / 2 : ℝ) := by
+    calc (L N : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := hL
+      _ = (N : ℝ) ^ (1 : ℝ) * (N : ℝ) ^ (1 / 2 : ℝ) := by
+          rw [Real.rpow_one, Real.sqrt_eq_rpow]
+      _ = (N : ℝ) ^ (3 / 2 : ℝ) := by
+          rw [← Real.rpow_add hN0]; norm_num
+  have hsqrtlog : Real.sqrt (Real.log (N : ℝ)) ≤ (N : ℝ) ^ (1 / 8 : ℝ) := by
+    calc Real.sqrt (Real.log (N : ℝ)) ≤ Real.sqrt ((N : ℝ) ^ (1 / 4 : ℝ)) :=
+          Real.sqrt_le_sqrt hlog
+      _ = (N : ℝ) ^ (1 / 8 : ℝ) := by
+          rw [Real.sqrt_eq_rpow, ← Real.rpow_mul hN0.le]; norm_num
+  have hsplit : Real.sqrt ((N : ℝ) * Real.log (N : ℝ) / (q * (1 - q))) =
+      Real.sqrt (N : ℝ) * Real.sqrt (Real.log (N : ℝ)) / Real.sqrt (q * (1 - q)) := by
+    rw [Real.sqrt_div (mul_nonneg hN0.le hlog0), Real.sqrt_mul hN0.le]
+  rw [hsplit]
+  have hden : 0 < ε * (N : ℝ) ^ 2 * η * (1 - η) := by positivity
+  rw [div_le_iff₀ hden]
+  have hstep1 : (L N : ℝ) * Real.sqrt (N : ℝ) * Real.sqrt (Real.log (N : ℝ)) ≤
+      (N : ℝ) ^ (3 / 2 : ℝ) * Real.sqrt (N : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ) := by
+    have h1 : (L N : ℝ) * Real.sqrt (N : ℝ) ≤
+        (N : ℝ) ^ (3 / 2 : ℝ) * Real.sqrt (N : ℝ) :=
+      mul_le_mul_of_nonneg_right hLL (Real.sqrt_nonneg _)
+    exact mul_le_mul h1 hsqrtlog (Real.sqrt_nonneg _) (by positivity)
+  have hpow_le : (N : ℝ) ^ (3 / 2 : ℝ) * Real.sqrt (N : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ) ≤
+      (N : ℝ) ^ (3 / 8 : ℝ) * (N : ℝ) ^ 2 := by
+    rw [Real.sqrt_eq_rpow]
+    have hL : (N : ℝ) ^ (3 / 2 : ℝ) * (N : ℝ) ^ (1 / 2 : ℝ) = (N : ℝ) ^ (2 : ℝ) := by
+      rw [← Real.rpow_add hN0]; norm_num
+    have h1 : (N : ℝ) ^ (3 / 2 : ℝ) * (N : ℝ) ^ (1 / 2 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ) =
+        (N : ℝ) ^ (2 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ) := by rw [hL]
+    rw [h1]
+    calc (N : ℝ) ^ (2 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ)
+        ≤ (N : ℝ) ^ (2 : ℝ) * (N : ℝ) ^ (3 / 8 : ℝ) :=
+          mul_le_mul_of_nonneg_left
+            (Real.rpow_le_rpow_of_exponent_le hN1 (by norm_num))
+            (Real.rpow_nonneg hN0.le 2)
+      _ = (N : ℝ) ^ (3 / 8 : ℝ) * (N : ℝ) ^ 2 := by
+          rw [show (N : ℝ) ^ 2 = (N : ℝ) ^ (2 : ℝ) by
+            exact (Real.rpow_natCast (N : ℝ) 2).symm]
+          ring
+  have hs : (L N : ℝ) * Real.sqrt (Real.log (N : ℝ)) ≤
+      (N : ℝ) ^ (3 / 2 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ) :=
+    mul_le_mul hLL hsqrtlog (Real.sqrt_nonneg _) (by positivity)
+  calc 8 * (1 - q) * (L N : ℝ) * (640 * (Real.sqrt (N : ℝ) *
+        Real.sqrt (Real.log (N : ℝ)) / Real.sqrt (q * (1 - q))))
+      = (8 * (1 - q) * 640 / Real.sqrt (q * (1 - q))) *
+          (Real.sqrt (N : ℝ) * ((L N : ℝ) * Real.sqrt (Real.log (N : ℝ)))) := by ring
+    _ ≤ (8 * (1 - q) * 640 / Real.sqrt (q * (1 - q))) *
+          (Real.sqrt (N : ℝ) * ((N : ℝ) ^ (3 / 2 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ))) := by
+        have hcoef : 0 ≤ 8 * (1 - q) * 640 / Real.sqrt (q * (1 - q)) := by positivity
+        have hsqrtN : 0 ≤ Real.sqrt (N : ℝ) := Real.sqrt_nonneg _
+        gcongr
+    _ ≤ (8 * (1 - q) * 640 / Real.sqrt (q * (1 - q))) *
+          ((N : ℝ) ^ (3 / 8 : ℝ) * (N : ℝ) ^ 2) := by
+        have hcoef : 0 ≤ 8 * (1 - q) * 640 / Real.sqrt (q * (1 - q)) := by positivity
+        have h2 : Real.sqrt (N : ℝ) * ((N : ℝ) ^ (3 / 2 : ℝ) * (N : ℝ) ^ (1 / 8 : ℝ)) ≤
+            (N : ℝ) ^ (3 / 8 : ℝ) * (N : ℝ) ^ 2 := by
+          simpa only [mul_assoc, mul_comm, mul_left_comm, mul_right_comm] using hpow_le
+        exact mul_le_mul_of_nonneg_left h2 hcoef
+    _ = (8 * (1 - q) * 640 / Real.sqrt (q * (1 - q))) / (ε * η * (1 - η)) *
+          (N : ℝ) ^ (3 / 8 : ℝ) * (ε * (N : ℝ) ^ 2 * η * (1 - η)) := by
+        field_simp
+
+
 end EJP.P25_EJP1465
