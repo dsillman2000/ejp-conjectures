@@ -209,4 +209,21 @@ theorem hEpsP_hMain {ε εg : ℝ} (hεg : εg < ε) :
   rw [edgeDensity, le_div_iff₀ hCpos]
   nlinarith [hreach', hL, h0, hCpos]
 
+/-- The drift good-`N` predicate gives a positive epoch length. -/
+theorem scheduleL_pos_of_good {ε η : ℝ} {N : ℕ}
+    (hg : scheduleGoodDrift ε η scheduleL N) : 0 < scheduleL N := by
+  have hN8 : 8 ≤ N := hg.1
+  have hx : (2 : ℝ) ≤ (N : ℝ) * Real.sqrt (N : ℝ) := by
+    have h1 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 2 ≤ N)
+    have h2 : (1 : ℝ) ≤ Real.sqrt (N : ℝ) := by
+      rw [show (1 : ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
+      exact Real.sqrt_le_sqrt (by linarith)
+    nlinarith
+  unfold scheduleL
+  have hlt := Nat.sub_one_lt_floor (a := (N : ℝ) * Real.sqrt (N : ℝ))
+  have h1 : (0 : ℝ) < ((⌊(N : ℝ) * Real.sqrt (N : ℝ)⌋₊ : ℕ) : ℝ) := by
+    push_cast at hlt ⊢
+    linarith
+  exact_mod_cast h1
+
 end EJP.P25_EJP1465
