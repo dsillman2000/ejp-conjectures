@@ -1,0 +1,24 @@
+blueprints/offended-voter-model/EJPBlueprint/Chapters/ScalingLimit.lean
+  s_b96c274eff972a::t_7893bd2c3ff12e 68,1938-1950
+  s_b96c274eff972a::t_99cdd1f5d96dea 1951
+EJP.lean
+  s_b96c274eff972a::t_7893bd2c3ff12e 72
+EJP/P25_EJP1465/EpochMuStability.lean
+  s_b96c274eff972a::t_99bc762bc8c698 155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa5b6ed9c96bfc46161cd9ca65da9bad02a23160",
+  "prompts": {},
+  "sessions": {
+    "s_b96c274eff972a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_db9a57608ffescxZH0rvCIIUuN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
