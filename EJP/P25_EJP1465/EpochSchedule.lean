@@ -54,7 +54,7 @@ theorem exists_eta_schedule (q ε δ : ℝ) (hq : 0 < q) (hε : 0 < ε) (hδ : 0
       _ = δ / 4 := by field_simp
 
 /-- The epoch length `L N = ⌊N√N⌋`. -/
-noncomputable def scheduleL (N : ℕ) : ℕ := ⌊(N : ℝ) * Real.sqrt (N : ℝ)⌋₊
+@[expose] noncomputable def scheduleL (N : ℕ) : ℕ := ⌊(N : ℝ) * Real.sqrt (N : ℝ)⌋₊
 
 /-- **The endpoint density floor.** For every `ε > 0`, eventually
 `L N / C(N,2) ≤ ε/2`, with `L N = ⌊N√N⌋`. -/

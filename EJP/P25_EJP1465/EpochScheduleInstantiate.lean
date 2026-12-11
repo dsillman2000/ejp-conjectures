@@ -27,11 +27,11 @@ to avoid `rpow` bookkeeping. -/
   64 * Real.sqrt (Real.sqrt (N : ℝ) * Real.log (N : ℝ) / (ε * η))
 
 /-- The sharp A variation at density floor `p = ε`. -/
-noncomputable def scheduleVA (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def scheduleVA (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   80 * (L N : ℝ) / (ε * (N : ℝ) * (η * (1 - η)))
 
 /-- The sharp D variation at density floor `p = ε`. -/
-noncomputable def scheduleVD (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
+@[expose] noncomputable def scheduleVD (ε η : ℝ) (L : ℕ → ℕ) (N : ℕ) : ℝ :=
   128 * (L N : ℝ) / (ε * (N : ℝ) * (η * (1 - η)))
 
 /-- The A-event error: `2N exp(−t²/(2(V_A + 8t/3)))`, absorbed into `1` for small `N`. -/
