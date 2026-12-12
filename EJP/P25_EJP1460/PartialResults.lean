@@ -229,19 +229,12 @@ theorem stepPMF_ae_bounds (ρ : ℝ) (ν : PMF ℕ) (s : TBRWState) :
       walkerDepth_grow s k ▸ hD
     exact absurd ⟨hlo, hhi, hdw⟩ hs'
 
-theorem tbrwTrajectory_ae_step_bounds (ρ : ℝ) (ν : PMF ℕ) :
-    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ,
-      treeHeight (x n) ≤ treeHeight (x (n + 1)) ∧
-      treeHeight (x (n + 1)) ≤ max (treeHeight (x n)) (walkerDepth (x n) + 1) ∧
-      walkerDepth (x (n + 1)) ≤ walkerDepth (x n) + 1 := by
+private lemma tbrwTrajectory_ae_step_rel (ρ : ℝ) (ν : PMF ℕ)
+    (P : TBRWState × TBRWState → Prop)
+    (hstep : ∀ s : TBRWState, ∀ᵐ s' ∂(stepKernel ρ ν s), P (s, s')) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ, P (x n, x (n + 1)) := by
   rw [ae_all_iff]
   intro n
-  let P : TBRWState × TBRWState → Prop := fun p =>
-    treeHeight p.1 ≤ treeHeight p.2 ∧
-    treeHeight p.2 ≤ max (treeHeight p.1) (walkerDepth p.1 + 1) ∧
-    walkerDepth p.2 ≤ walkerDepth p.1 + 1
-  have hstep : ∀ s : TBRWState, ∀ᵐ s' ∂(stepKernel ρ ν s), P (s, s') :=
-    stepPMF_ae_bounds ρ ν
   have hmeas : MeasurableSet
       {p : (Π _ : Finset.Iic n, TBRWState) × TBRWState |
         P (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩, p.2)} := by
@@ -260,6 +253,18 @@ theorem tbrwTrajectory_ae_step_bounds (ρ : ℝ) (ν : PMF ℕ) :
   rw [hmap] at hcomp
   exact ae_of_ae_map
     ((Preorder.measurable_frestrictLe n).prodMk (measurable_pi_apply (n + 1))).aemeasurable hcomp
+
+theorem tbrwTrajectory_ae_step_bounds (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ,
+      treeHeight (x n) ≤ treeHeight (x (n + 1)) ∧
+      treeHeight (x (n + 1)) ≤ max (treeHeight (x n)) (walkerDepth (x n) + 1) ∧
+      walkerDepth (x (n + 1)) ≤ walkerDepth (x n) + 1 :=
+  tbrwTrajectory_ae_step_rel ρ ν
+    (fun p =>
+      treeHeight p.1 ≤ treeHeight p.2 ∧
+      treeHeight p.2 ≤ max (treeHeight p.1) (walkerDepth p.1 + 1) ∧
+      walkerDepth p.2 ≤ walkerDepth p.1 + 1)
+    (stepPMF_ae_bounds ρ ν)
 
 theorem tbrwTrajectory_ae_treeHeight_mono (ρ : ℝ) (ν : PMF ℕ) :
     ∀ᵐ x ∂(tbrwTrajectory ρ ν), Monotone fun n => treeHeight (x n) := by
@@ -1598,5 +1603,61 @@ theorem tbrwTrajectory_ae_treeHeight_log_lb {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF 
         ∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (x n) : ℝ)})ᶜ := rfl
   rw [← coupledTrajectory_map_fst ρ ν, ae_iff, hpre, Measure.map_apply hm_fst hset_meas.compl]
   exact ae_iff.mp hcp_final
+
+private lemma stepPMF_ae_size_mono (ρ : ℝ) (ν : PMF ℕ) (s : TBRWState) :
+    ∀ᵐ s' ∂(stepKernel ρ ν s), s.1 ≤ s'.1 := by
+  change ∀ᵐ s' ∂(stepPMF ρ ν s).toMeasure, s.1 ≤ s'.1
+  rw [ae_iff, PMF.toMeasure_apply_eq_zero_iff, Set.disjoint_left]
+  · intro s' hs' hnot
+    rw [PMF.mem_support_iff] at hs'
+    have hex : ∃ k : ℕ, s' ∈ (movePMF ρ (grow s k)).support := by
+      by_contra hcon
+      push Not at hcon
+      apply hs'
+      unfold stepPMF
+      rw [PMF.bind_apply]
+      refine tsum_eq_zero_iff.mpr fun k => ?_
+      have hk : (movePMF ρ (grow s k)) s' = 0 := by
+        simpa [PMF.mem_support_iff] using hcon k
+      simp [hk]
+    rcases hex with ⟨k, hk⟩
+    rcases movePMF_support_subset hk with ⟨hv, rfl, -⟩
+    exact hnot (Nat.le_add_right s.1 k)
+  · exact MeasurableSet.of_discrete
+
+/-- Along a `tbrwTrajectory`, the tree size `s.1` is monotone nondecreasing a.s. -/
+theorem tbrwTrajectory_ae_size_mono (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ, (x n).1 ≤ (x (n + 1)).1 :=
+  tbrwTrajectory_ae_step_rel ρ ν (fun p => p.1.1 ≤ p.2.1)
+    (stepPMF_ae_size_mono ρ ν)
+
+private lemma stepPMF_ae_step_trichotomy {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (s : TBRWState) :
+    ∀ᵐ s' ∂(stepKernel ρ ν s),
+      walkerDepth s + 1 = walkerDepth s' ∨
+      (walkerDepth s' = walkerDepth s ∧ s'.2.2.val = s.2.2.val ∧ s.2.2 = 0) ∨
+      (0 < walkerDepth s ∧ walkerDepth s' + 1 = walkerDepth s) := by
+  change ∀ᵐ s' ∂(stepPMF ρ ν s).toMeasure, _
+  rw [ae_iff, PMF.toMeasure_apply_eq_zero_iff, Set.disjoint_left]
+  · intro s' hs' hnot
+    apply hnot
+    rcases stepPMF_support_depth hρ hs' with hup | hstay | ⟨hpos, hdown⟩
+    · exact Or.inl hup.symm
+    · exact Or.inr (Or.inl hstay)
+    · exact Or.inr (Or.inr ⟨hpos, by omega⟩)
+  · exact MeasurableSet.of_discrete
+
+/-- Along a `tbrwTrajectory` with `0 < ρ`, every step satisfies the depth-step trichotomy a.s. -/
+theorem tbrwTrajectory_ae_step_trichotomy {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ,
+      walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) ∨
+      (walkerDepth (x (n + 1)) = walkerDepth (x n) ∧
+        (x (n + 1)).2.2.val = (x n).2.2.val ∧ (x n).2.2 = 0) ∨
+      (0 < walkerDepth (x n) ∧ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)) :=
+  tbrwTrajectory_ae_step_rel ρ ν
+    (fun p =>
+      walkerDepth p.1 + 1 = walkerDepth p.2 ∨
+      (walkerDepth p.2 = walkerDepth p.1 ∧ p.2.2.2.val = p.1.2.2.val ∧ p.1.2.2 = 0) ∨
+      (0 < walkerDepth p.1 ∧ walkerDepth p.2 + 1 = walkerDepth p.1))
+    (stepPMF_ae_step_trichotomy hρ ν)
 
 end EJP.P25_EJP1460
