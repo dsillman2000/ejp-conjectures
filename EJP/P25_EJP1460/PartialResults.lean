@@ -469,4 +469,276 @@ theorem stepPMF_upward_toReal_ge {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (s : T
     one_div, inv_mul_eq_div] at hle
   exact hle
 
+/-! ### Part 3: Reflected-random-walk coupling and logarithmic height lower bound -/
+
+private lemma movePMF_support_depth {ρ : ℝ} (hρ : 0 < ρ) {s s' : TBRWState}
+    (hs' : s' ∈ (movePMF ρ s).support) :
+    walkerDepth s' = walkerDepth s + 1 ∨
+    (walkerDepth s' = walkerDepth s ∧ s'.2.2.val = s.2.2.val ∧ s.2.2 = 0) ∨
+    (0 < walkerDepth s ∧ walkerDepth s' = walkerDepth s - 1) := by
+  unfold movePMF at hs'
+  simp only [hρ, ↓reduceDIte] at hs'
+  erw [PMF.support_map] at hs'
+  rcases hs' with ⟨u, hu, rfl⟩
+  rw [PMF.mem_support_iff, PMF.ofFinset_apply] at hu
+  by_cases hp : u = s.2.1.parent s.2.2
+  · by_cases hv : s.2.2 = 0
+    · right; left
+      have hu0 : u = 0 := by rw [hp, hv, s.2.1.parent_zero]
+      refine ⟨?_, ?_, hv⟩
+      · change depthAux s.2.1 u = depthAux s.2.1 s.2.2
+        rw [hu0, hv]
+      · dsimp only; rw [hu0, hv]
+    · right; right
+      refine ⟨?_, ?_⟩
+      · change 0 < depthAux s.2.1 s.2.2
+        rw [depthAux.eq_def]
+        simp only [hv, ↓reduceDIte]
+        exact Nat.succ_pos _
+      · change depthAux s.2.1 u = depthAux s.2.1 s.2.2 - 1
+        rw [hp]
+        conv_rhs => rw [depthAux.eq_def]
+        simp only [hv, ↓reduceDIte, Nat.add_sub_cancel]
+  · by_cases hc : u ∈ walkerChildren s
+    · left
+      simp only [walkerChildren, Finset.mem_filter, Finset.mem_univ, true_and] at hc
+      change depthAux s.2.1 u = depthAux s.2.1 s.2.2 + 1
+      exact depthAux_child_eq s.2.1 hc.1 hc.2
+    · simp [hp, hc] at hu
+
+theorem stepPMF_support_depth {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {s s' : TBRWState}
+    (hs' : s' ∈ (stepPMF ρ ν s).support) :
+    walkerDepth s' = walkerDepth s + 1 ∨
+    (walkerDepth s' = walkerDepth s ∧ s'.2.2.val = s.2.2.val ∧ s.2.2 = 0) ∨
+    (0 < walkerDepth s ∧ walkerDepth s' = walkerDepth s - 1) := by
+  rw [PMF.mem_support_iff] at hs'
+  unfold stepPMF at hs'
+  rw [PMF.bind_apply] at hs'
+  by_contra hcon
+  apply hs'
+  refine tsum_eq_zero_iff.mpr fun k => ?_
+  by_cases hmv : (movePMF ρ (grow s k)) s' = 0
+  · simp [hmv]
+  · exfalso
+    have hsup : s' ∈ (movePMF ρ (grow s k)).support := by
+      rw [PMF.mem_support_iff]; exact hmv
+    have hd := movePMF_support_depth hρ hsup
+    rw [walkerDepth_grow s k] at hd
+    have hval : (grow s k).2.2.val = s.2.2.val := rfl
+    have hzero : (grow s k).2.2 = 0 ↔ s.2.2 = 0 := by
+      rw [Fin.ext_iff, Fin.ext_iff]
+      rfl
+    rw [hval, hzero] at hd
+    exact hcon hd
+
+theorem stepPMF_support_depth_or {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {s s' : TBRWState}
+    (hs' : s' ∈ (stepPMF ρ ν s).support) :
+    walkerDepth s' = walkerDepth s + 1 ∨ walkerDepth s' = walkerDepth s - 1 := by
+  rcases stepPMF_support_depth hρ hs' with h | ⟨h, _, hv0⟩ | ⟨_, h⟩
+  · exact Or.inl h
+  · right
+    have h0 : walkerDepth s = 0 := by
+      change depthAux s.2.1 s.2.2 = 0
+      rw [hv0, depthAux_zero]
+    rw [h, h0]
+  · exact Or.inr h
+
+@[expose] noncomputable def bernoulliBool (r : ℝ) : PMF Bool :=
+  let p := ENNReal.ofReal (min 1 (max 0 r))
+  PMF.ofFinset (fun b => if b then p else 1 - p) Finset.univ
+    (by
+      rw [Fintype.sum_bool]
+      simp only [↓reduceIte, Bool.false_eq_true]
+      exact add_tsub_cancel_of_le (ENNReal.ofReal_le_one.mpr (min_le_left _ _)))
+    (fun b hb => absurd (Finset.mem_univ b) hb)
+
+@[expose] noncomputable def reflectedStepPMF (q : ℝ) (w : ℕ) : PMF ℕ :=
+  (bernoulliBool q).map fun b => if b then w + 1 else w - 1
+
+@[expose] noncomputable def reflectedKernel (q : ℝ) : Kernel ℕ ℕ :=
+  ⟨fun w => (reflectedStepPMF q w).toMeasure, Measurable.of_discrete⟩
+
+instance (q : ℝ) : IsMarkovKernel (reflectedKernel q) :=
+  ⟨fun _ => PMF.toMeasure.isProbabilityMeasure _⟩
+
+@[expose] noncomputable def reflectedFamily (q : ℝ) (n : ℕ) :
+    Kernel (Π _ : Finset.Iic n, ℕ) ℕ :=
+  (reflectedKernel q).comap
+    (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩)
+    (measurable_pi_apply _)
+
+instance (q : ℝ) (n : ℕ) : IsMarkovKernel (reflectedFamily q n) := by
+  unfold reflectedFamily; infer_instance
+
+@[expose] noncomputable def reflectedTrajectory (q : ℝ) : Measure (Π _ : ℕ, ℕ) :=
+  Kernel.trajMeasure (Measure.dirac 0) (reflectedFamily q)
+
+@[expose] noncomputable def upwardProb (ρ : ℝ) (ν : PMF ℕ) (s : TBRWState) : ℝ :=
+  ((stepPMF ρ ν s).toMeasure {s' | walkerDepth s < walkerDepth s'}).toReal
+
+@[expose] noncomputable def coupledStepPMF (ρ : ℝ) (ν : PMF ℕ) (p : TBRWState × ℕ) :
+    PMF (TBRWState × ℕ) :=
+  let q := (1 - (ν 0).toReal) / (1 + ρ)
+  let p_up := upwardProb ρ ν p.1
+  (stepPMF ρ ν p.1).bind fun s' =>
+    if walkerDepth p.1 < walkerDepth s' then
+      (bernoulliBool (q / p_up)).map fun b =>
+        (s', if b then p.2 + 1 else p.2 - 1)
+    else
+      PMF.pure (s', p.2 - 1)
+
+@[expose] noncomputable def coupledKernel (ρ : ℝ) (ν : PMF ℕ) :
+    Kernel (TBRWState × ℕ) (TBRWState × ℕ) :=
+  ⟨fun p => (coupledStepPMF ρ ν p).toMeasure, Measurable.of_discrete⟩
+
+instance (ρ : ℝ) (ν : PMF ℕ) : IsMarkovKernel (coupledKernel ρ ν) :=
+  ⟨fun _ => PMF.toMeasure.isProbabilityMeasure _⟩
+
+@[expose] noncomputable def coupledFamily (ρ : ℝ) (ν : PMF ℕ) (n : ℕ) :
+    Kernel (Π _ : Finset.Iic n, TBRWState × ℕ) (TBRWState × ℕ) :=
+  (coupledKernel ρ ν).comap
+    (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩)
+    (measurable_pi_apply _)
+
+instance (ρ : ℝ) (ν : PMF ℕ) (n : ℕ) : IsMarkovKernel (coupledFamily ρ ν n) := by
+  unfold coupledFamily; infer_instance
+
+@[expose] noncomputable def coupledTrajectory (ρ : ℝ) (ν : PMF ℕ) :
+    Measure (Π _ : ℕ, TBRWState × ℕ) :=
+  Kernel.trajMeasure (Measure.dirac (initialState, 0)) (coupledFamily ρ ν)
+
+theorem coupledStepPMF_map_fst (ρ : ℝ) (ν : PMF ℕ) (p : TBRWState × ℕ) :
+    (coupledStepPMF ρ ν p).map Prod.fst = stepPMF ρ ν p.1 := by
+  unfold coupledStepPMF
+  rw [PMF.map_bind]
+  have hfn : (fun s' : TBRWState =>
+      (if walkerDepth p.1 < walkerDepth s' then
+        (bernoulliBool (((1 - (ν 0).toReal) / (1 + ρ)) / upwardProb ρ ν p.1)).map
+          fun b => (s', if b then p.2 + 1 else p.2 - 1)
+      else PMF.pure (s', p.2 - 1)).map Prod.fst) = fun s' => PMF.pure s' := by
+    ext s' x
+    by_cases h : walkerDepth p.1 < walkerDepth s'
+    · simp only [h, ↓reduceIte, PMF.map_comp, Function.comp_def]
+      rw [PMF.map_apply, tsum_fintype, Fintype.sum_bool]
+      have hsum := PMF.tsum_coe
+        (bernoulliBool (((1 - (ν 0).toReal) / (1 + ρ)) / upwardProb ρ ν p.1))
+      rw [tsum_fintype, Fintype.sum_bool] at hsum
+      by_cases hx : x = s' <;> simp [hx, hsum]
+    · simp only [h, ↓reduceIte, PMF.pure_map]
+  rw [hfn, PMF.bind_pure]
+
+theorem coupledStepPMF_map_snd {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (p : TBRWState × ℕ) :
+    (coupledStepPMF ρ ν p).map Prod.snd =
+      reflectedStepPMF ((1 - (ν 0).toReal) / (1 + ρ)) p.2 := by
+  classical
+  let q := (1 - (ν 0).toReal) / (1 + ρ)
+  let p_up := upwardProb ρ ν p.1
+  have hν0 : (ν 0).toReal ≤ 1 := by
+    have h1 : ν 0 ≤ 1 := PMF.coe_le_one ν 0
+    simpa using ENNReal.toReal_mono ENNReal.one_ne_top h1
+  have hq0 : 0 ≤ q := by positivity
+  have hq_le : q ≤ p_up := stepPMF_upward_toReal_ge hρ ν p.1
+  have hp_up_ne : ((stepPMF ρ ν p.1).toMeasure {s' | walkerDepth p.1 < walkerDepth s'}) ≠ ⊤ :=
+    measure_ne_top _ _
+  have hup_eq : ((stepPMF ρ ν p.1).toMeasure {s' | walkerDepth p.1 < walkerDepth s'}) =
+      ENNReal.ofReal p_up := by
+    dsimp [p_up, upwardProb]
+    exact (ENNReal.ofReal_toReal hp_up_ne).symm
+  have hdown_eq : ((stepPMF ρ ν p.1).toMeasure {s' | walkerDepth p.1 < walkerDepth s'}ᶜ) =
+      1 - ENNReal.ofReal p_up := by
+    rw [← hup_eq, measure_compl MeasurableSet.of_discrete hp_up_ne]
+    simp [measure_univ]
+  have htsum_up : (∑' s' : TBRWState,
+      if walkerDepth p.1 < walkerDepth s' then (stepPMF ρ ν p.1) s' else 0) =
+      ENNReal.ofReal p_up := by
+    rw [← hup_eq, PMF.toMeasure_apply_eq_tsum]
+    refine tsum_congr fun s' => ?_
+    by_cases h : walkerDepth p.1 < walkerDepth s' <;> simp [h]
+  have htsum_down : (∑' s' : TBRWState,
+      if walkerDepth p.1 < walkerDepth s' then 0 else (stepPMF ρ ν p.1) s') =
+      1 - ENNReal.ofReal p_up := by
+    rw [← hdown_eq, PMF.toMeasure_apply_eq_tsum]
+    refine tsum_congr fun s' => ?_
+    by_cases h : walkerDepth p.1 < walkerDepth s' <;> simp [h]
+  have hber : ∀ (r : ℝ) (w : ℕ),
+      ((bernoulliBool r).map fun b => if b then p.2 + 1 else p.2 - 1) w =
+      (if w = p.2 + 1 then ENNReal.ofReal (min 1 (max 0 r)) else 0) +
+      (if w = p.2 - 1 then (1 - ENNReal.ofReal (min 1 (max 0 r))) else 0) := by
+    intro r w
+    rw [PMF.map_apply, tsum_fintype, Fintype.sum_bool]
+    simp [bernoulliBool, PMF.ofFinset_apply]
+  ext w
+  unfold coupledStepPMF reflectedStepPMF
+  rw [PMF.map_bind, PMF.bind_apply, hber q w]
+  have hstep : ∀ s' : TBRWState,
+      ((if walkerDepth p.1 < walkerDepth s' then
+          (bernoulliBool (q / p_up)).map fun b => (s', if b then p.2 + 1 else p.2 - 1)
+        else PMF.pure (s', p.2 - 1)).map Prod.snd) w =
+      if walkerDepth p.1 < walkerDepth s' then
+        (if w = p.2 + 1 then ENNReal.ofReal (min 1 (max 0 (q / p_up))) else 0) +
+        (if w = p.2 - 1 then (1 - ENNReal.ofReal (min 1 (max 0 (q / p_up)))) else 0)
+      else if w = p.2 - 1 then 1 else 0 := by
+    intro s'
+    by_cases h : walkerDepth p.1 < walkerDepth s'
+    · simp only [h, ↓reduceIte]
+      rw [PMF.map_comp, Function.comp_def]
+      simpa using hber (q / p_up) w
+    · simp only [h, ↓reduceIte, PMF.pure_map, PMF.pure_apply]
+      by_cases hw : w = p.2 - 1 <;> simp [hw]
+  trans ∑' s' : TBRWState, (stepPMF ρ ν p.1) s' *
+      if walkerDepth p.1 < walkerDepth s' then
+        (if w = p.2 + 1 then ENNReal.ofReal (min 1 (max 0 (q / p_up))) else 0) +
+        (if w = p.2 - 1 then (1 - ENNReal.ofReal (min 1 (max 0 (q / p_up)))) else 0)
+      else if w = p.2 - 1 then 1 else 0
+  · refine tsum_congr fun s' => congrArg ((stepPMF ρ ν p.1) s' * ·) (hstep s')
+  have hsplit : (∑' s' : TBRWState, (stepPMF ρ ν p.1) s' *
+      if walkerDepth p.1 < walkerDepth s' then
+        (if w = p.2 + 1 then ENNReal.ofReal (min 1 (max 0 (q / p_up))) else 0) +
+        (if w = p.2 - 1 then (1 - ENNReal.ofReal (min 1 (max 0 (q / p_up)))) else 0)
+      else if w = p.2 - 1 then 1 else 0) =
+      (∑' s' : TBRWState,
+        (if walkerDepth p.1 < walkerDepth s' then (stepPMF ρ ν p.1) s' else 0) *
+          ((if w = p.2 + 1 then ENNReal.ofReal (min 1 (max 0 (q / p_up))) else 0) +
+           (if w = p.2 - 1 then (1 - ENNReal.ofReal (min 1 (max 0 (q / p_up)))) else 0))) +
+      (∑' s' : TBRWState,
+        (if walkerDepth p.1 < walkerDepth s' then 0 else (stepPMF ρ ν p.1) s') *
+          (if w = p.2 - 1 then 1 else 0)) := by
+    rw [← tsum_add]
+    refine tsum_congr fun s' => ?_
+    split_ifs <;> simp
+  rw [hsplit, ENNReal.tsum_mul_right, ENNReal.tsum_mul_right, htsum_up, htsum_down]
+  have hq1 : q ≤ 1 := by
+    dsimp [q]
+    have hν0' : 0 ≤ (ν 0).toReal := ENNReal.toReal_nonneg
+    exact (div_le_one (by positivity)).mpr (by linarith)
+  rw [max_eq_right hq0, min_eq_right hq1]
+  by_cases hp0 : p_up = 0
+  · have hq_zero : q = 0 := le_antisymm (hq_le.trans hp0.le) hq0
+    simp [hp0, hq_zero]
+  · have hp_pos : 0 < p_up := lt_of_le_of_ne ENNReal.toReal_nonneg (Ne.symm hp0)
+    have hr1 : q / p_up ≤ 1 := (div_le_one hp_pos).mpr hq_le
+    have hr0 : 0 ≤ q / p_up := div_nonneg hq0 hp_pos.le
+    rw [max_eq_right hr0, min_eq_right hr1]
+    have hp_le1 : p_up ≤ 1 := by
+      dsimp [p_up, upwardProb]
+      calc ((stepPMF ρ ν p.1).toMeasure {s' | walkerDepth p.1 < walkerDepth s'}).toReal
+          ≤ ((stepPMF ρ ν p.1).toMeasure Set.univ).toReal :=
+            ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono (Set.subset_univ _))
+        _ = 1 := by simp [measure_univ]
+    have hmul_up : ENNReal.ofReal p_up * ENNReal.ofReal (q / p_up) = ENNReal.ofReal q := by
+      rw [← ENNReal.ofReal_mul hp_pos.le, mul_div_cancel₀ _ hp_pos.ne']
+    have hmul_down : ENNReal.ofReal p_up * (1 - ENNReal.ofReal (q / p_up)) +
+        (1 - ENNReal.ofReal p_up) = 1 - ENNReal.ofReal q := by
+      rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ hr0, ← ENNReal.ofReal_sub _ hp_pos.le,
+        ← ENNReal.ofReal_mul hp_pos.le, ← ENNReal.ofReal_add (by positivity) (by linarith),
+        ← ENNReal.ofReal_sub _ hq0]
+      congr 1
+      field_simp [hp_pos.ne']
+      ring
+    have hne : p.2 + 1 ≠ p.2 - 1 := by omega
+    by_cases h1 : w = p.2 + 1 <;> by_cases h2 : w = p.2 - 1 <;> simp [h1, h2, hne]
+    · subst h1; exact absurd h2 hne
+    · exact hmul_up
+    · exact hmul_down
+
 end EJP.P25_EJP1460
