@@ -1,0 +1,21 @@
+EJP.lean
+  s_e8d58639cf43f4::t_9488688e0bad14 94
+EJP/Lib/FinGraph/Cycle.lean
+  s_e8d58639cf43f4::t_017626b67cad62 107-108,113-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d4b109883b3da8a2187d9f653a30450ebbf49487",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
