@@ -1,0 +1,23 @@
+david/10.1214_25-EJP1456/repair-letter.md
+  s_e8d58639cf43f4::t_123d66e78cc950 23,29,33-34
+  s_e8d58639cf43f4::t_81d886fae4d01c 35-37
+  s_e8d58639cf43f4::t_1c2a384b63a4e2 38
+david/10.1214_25-EJP1456/email-cover-letter.txt
+  s_e8d58639cf43f4::t_e26014b076ce40 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "19429fbde4edf8d96bd044f3ff1eb81ff754b298",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
