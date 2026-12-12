@@ -234,3 +234,113 @@ N
 /
 4
 η=1/4, under the necessary factor-of-2 normalization repair.
+
+---
+
+## Addendum: re-audit after the index fix (`main` at `0c1d7fd`)
+
+`lawAt` now steps with `K_{t+1}` (`EJP/Lib/FinGraph/Cycle.lean`), and the drift and
+occupation lemmas were reindexed in `ec25a65`. The same chat was asked to confirm.
+
+Gemini said
+
+Item #1 is closed (now Faithful). With K t = lazyKernel c (t + 1), step t -> t + 1 applies K_{t+1}, lawAt c 0 is 
+𝛿
+𝑥
+δ
+x
+	​
+
+, and lawAt c t is the exact product 
+𝐾
+1
+⋯
+𝐾
+𝑡
+K
+1
+	​
+
+⋯K
+t
+	​
+
+. The unused c 0 is still constrained by Nondecreasing and EdgeLowerBound, which is harmless and consistent with the paper's c_t >= c_0 setup.
+
+No other verdict changes. Items #2, #4, and #6 remain Faithful (with #4 now properly aligned because the growth condition on 
+𝑡
+≥
+1
+t≥1 governs the exact conductances 
+𝑐
+1
+,
+…
+,
+𝑐
+𝑇
+c
+1
+	​
+
+,…,c
+T
+	​
+
+ consumed by lawAt). The only remaining caveats are the two substantive ones from before: #3 (the forced factor-of-2 floor/normalization repair on the cycle) and #5 (fixed 
+𝜂
+=
+1
+/
+4
+η=1/4 rather than the 
+log
+⁡
+(
+1
+/
+𝜂
+)
+log(1/η) factor).
+
+No change to the meaning of b. It remains an explicit, 
+𝑁
+N-independent constant 
+𝑏
+(
+𝛼
+)
+>
+0
+b(α)>0 lower-bounding the exact transition count 
+𝑇
+m
+e
+r
+(
+1
+/
+4
+)
+T
+mer
+	​
+
+(1/4) of Moumeni's chain—now without the 1-step lag in the conductance schedule. The claim "sharpness of the 
+𝑁
+2
+/
+(
+1
+−
+𝛼
+)
+N
+2/(1−α)
+ merging-time scaling in Question 2.4 at 
+𝜂
+=
+1
+/
+4
+η=1/4 (under the factor-of-2 normalization repair)" is now cleanly supported.
