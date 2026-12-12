@@ -3,6 +3,7 @@ module
 public import EJP.P25_EJP1460.Defs
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+public import EJP.P25_EJP1460.PartialResults
 
 public section
 
@@ -316,5 +317,30 @@ theorem downCount_eq_sum_edgeLocalTime
   rw [downCount_eq_sum_edgeLocalTime_range x k t ht hpersist]
   exact (Finset.sum_erase (s := Finset.range ((x t).1 + 1))
     (f := fun v => edgeLocalTime x k v) (edgeLocalTime_zero_vertex x k)).symm
+
+
+/-- Almost every TBRW trajectory satisfies the step trichotomy. -/
+theorem tbrwTrajectory_ae_StepTrichotomy {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), StepTrichotomy x := by
+  filter_upwards [tbrwTrajectory_ae_step_trichotomy hρ ν] with x hx
+  intro n
+  rcases hx n with h | ⟨_, h2, h3⟩ | ⟨_, h⟩
+  · exact Or.inl h
+  · refine Or.inr (Or.inl ?_)
+    constructor
+    · rw [h3]; rfl
+    · rw [h2, h3]; rfl
+  · exact Or.inr (Or.inr h)
+
+/-- Almost every TBRW trajectory has non-decreasing tree size, hence vertex labels
+persist: a label present at time `n` is a valid label at any later time. -/
+theorem tbrwTrajectory_ae_label_persist (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n t : ℕ, n ≤ t → (x n).2.2.val < (x t).1 + 1 := by
+  filter_upwards [tbrwTrajectory_ae_size_mono ρ ν] with x hx
+  have hmono : Monotone fun n => (x n).1 := monotone_nat_of_le_succ hx
+  intro n t hnt
+  have hsize : (x n).1 ≤ (x t).1 := hmono hnt
+  have := (x n).2.2.isLt
+  omega
 
 end EJP.P25_EJP1460
