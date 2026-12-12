@@ -1,0 +1,20 @@
+david/10.1214_25-EJP1456/figures/double-barbell.tex
+  s_e8d58639cf43f4::t_bdf7f166136b13 2,11
+  s_e8d58639cf43f4::t_0cccd637dbc7aa 7-8,10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d4335e60bc64dca0d8df34d2072ace5baa03f70b",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
