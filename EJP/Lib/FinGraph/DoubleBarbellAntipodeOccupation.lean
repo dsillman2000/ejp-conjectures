@@ -312,7 +312,7 @@ theorem lawAt_doubleBarbell_antipode_boundary_le_quad {N : ℕ} [NeZero N] (hN :
   have hm₂'pos : (0 : ℝ) < (m₂' : ℝ) := by exact_mod_cast (by omega : 0 < m₂')
   have hstep : ∑ v, lawAt (doubleBarbell N alpha) (t + 1) x v * arcQuadPot2 N v =
       ∑ u, lawAt (doubleBarbell N alpha) t x u *
-        ∑ v, lazyKernel (doubleBarbell N alpha) t u v * arcQuadPot2 N v := by
+        ∑ v, lazyKernel (doubleBarbell N alpha) (t + 1) u v * arcQuadPot2 N v := by
     simp only [lawAt, timeInhomogLaw]
     simp_rw [Finset.sum_mul]
     rw [Finset.sum_comm]
@@ -326,12 +326,12 @@ theorem lawAt_doubleBarbell_antipode_boundary_le_quad {N : ℕ} [NeZero N] (hN :
         lawAt (doubleBarbell N alpha) t x u * (-1 / (2 * (m₂' : ℝ) ^ 2))
       else 0) ≤
       ∑ u, (lawAt (doubleBarbell N alpha) t x u *
-          ∑ v, lazyKernel (doubleBarbell N alpha) t u v * arcQuadPot2 N v -
+          ∑ v, lazyKernel (doubleBarbell N alpha) (t + 1) u v * arcQuadPot2 N v -
         lawAt (doubleBarbell N alpha) t x u * arcQuadPot2 N u) := by
     refine Finset.sum_le_sum fun u _ => ?_
     rw [← mul_sub]
     have hmu := lawAt_nonneg (doubleBarbell N alpha) hnn hpm t x u
-    have hd := arcQuadPot2_drift_ge hN alpha t u
+    have hd := arcQuadPot2_drift_ge hN alpha (t + 1) u
     have hmul := mul_le_mul_of_nonneg_left hd hmu
     split_ifs at hmul ⊢
     · exact hmul
@@ -459,13 +459,23 @@ private theorem sum_inv_heavyWeight_le2 {alpha : ℝ} (halpha0 : 0 < alpha) (hal
     _ ≤ 1 + (T : ℝ) ^ (1 - alpha) / (1 - alpha) :=
         EJP.Lib.Analysis.sum_inv_rpow_add_one_le halpha0 halpha1 T
 
+private theorem sum_inv_heavyWeight_succ_le2 {alpha : ℝ} (halpha0 : 0 < alpha)
+    (halpha1 : alpha < 1) (T : ℕ) :
+    ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) ≤
+      1 + (T : ℝ) ^ (1 - alpha) / (1 - alpha) := by
+  calc ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1)
+      ≤ ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight t alpha + 1) :=
+        Finset.sum_le_sum fun t _ =>
+          inv_heavyWeight_add_one_antitone2 halpha0.le t (t + 1) (Nat.le_succ t)
+    _ ≤ 1 + (T : ℝ) ^ (1 - alpha) / (1 - alpha) := sum_inv_heavyWeight_le2 halpha0 halpha1 T
+
 /-- Weighted boundary occupation bound for the antipodal heavy arc `A'` (`N ≥ 24`, `0 < α < 1`). -/
 theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N)
     {alpha : ℝ} (halpha0 : 0 < alpha) (halpha1 : alpha < 1) (x : ZMod N) (T : ℕ) :
     ∑ t ∈ Finset.range T,
         (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
           lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-          (heavyWeight t alpha + 1) ≤
+          (heavyWeight (t + 1) alpha + 1) ≤
       (1 + ((3 * (N / 4) - N / 2 : ℕ) : ℝ) ^ (1 - alpha) / (1 - alpha)) +
         ((3 * (N / 4) - N / 2 : ℕ) : ℝ) ^ (1 - alpha) +
         (2 / ((3 * (N / 4) - 1 - N / 2 : ℕ) : ℝ)) * (1 + (T : ℝ) ^ (1 - alpha) / (1 - alpha)) := by
@@ -482,16 +492,16 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
   · have hsum1 : ∑ t ∈ Finset.range T,
         (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
           lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-          (heavyWeight t alpha + 1) ≤
-        ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight t alpha + 1) := by
+          (heavyWeight (t + 1) alpha + 1) ≤
+        ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) := by
       refine Finset.sum_le_sum fun t _ => ?_
-      have hwpos : 0 < heavyWeight t alpha + 1 := by linarith [heavyWeight_pos t alpha]
+      have hwpos : 0 < heavyWeight (t + 1) alpha + 1 := by linarith [heavyWeight_pos (t + 1) alpha]
       exact div_le_div_of_nonneg_right (antipode_boundary_prob_sum_le_one hN alpha t x) hwpos.le
     have hpow : (T : ℝ) ^ (1 - alpha) ≤ (m₂ : ℝ) ^ (1 - alpha) :=
       Real.rpow_le_rpow (by positivity) (by exact_mod_cast hTm) h1α.le
-    have hsum2 : ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight t alpha + 1) ≤
+    have hsum2 : ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) ≤
         1 + (m₂ : ℝ) ^ (1 - alpha) / (1 - alpha) :=
-      le_trans (sum_inv_heavyWeight_le2 halpha0 halpha1 T)
+      le_trans (sum_inv_heavyWeight_succ_le2 halpha0 halpha1 T)
         (add_le_add le_rfl (div_le_div_of_nonneg_right hpow h1α.le))
     linarith [le_trans hsum1 hsum2, hinit_nonneg]
   · have hm_lt : m₂ < T := Nat.lt_of_not_ge hTm
@@ -499,43 +509,44 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
     have hsplit : ∑ t ∈ Finset.range T,
           (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight t alpha + 1) =
+            (heavyWeight (t + 1) alpha + 1) =
         (∑ t ∈ Finset.range m₂,
           (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight t alpha + 1)) +
+            (heavyWeight (t + 1) alpha + 1)) +
         (∑ k ∈ Finset.range (T - m₂),
           (lawAt (doubleBarbell N alpha) (m₂ + k) x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight (m₂ + k) alpha + 1)) := by
+            (heavyWeight (m₂ + k + 1) alpha + 1)) := by
       conv_lhs => rw [hTsplit, Finset.sum_range_add]
     rw [hsplit]
     have hpart1 : ∑ t ∈ Finset.range m₂,
           (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight t alpha + 1) ≤
+            (heavyWeight (t + 1) alpha + 1) ≤
         1 + (m₂ : ℝ) ^ (1 - alpha) / (1 - alpha) := by
       calc ∑ t ∈ Finset.range m₂,
             (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
               lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-              (heavyWeight t alpha + 1)
-          ≤ ∑ t ∈ Finset.range m₂, (1 : ℝ) / (heavyWeight t alpha + 1) := by
+              (heavyWeight (t + 1) alpha + 1)
+          ≤ ∑ t ∈ Finset.range m₂, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) := by
             refine Finset.sum_le_sum fun t _ => ?_
-            have hwpos : 0 < heavyWeight t alpha + 1 := by linarith [heavyWeight_pos t alpha]
+            have hwpos : 0 < heavyWeight (t + 1) alpha + 1 := by
+              linarith [heavyWeight_pos (t + 1) alpha]
             exact div_le_div_of_nonneg_right
               (antipode_boundary_prob_sum_le_one hN alpha t x) hwpos.le
         _ ≤ 1 + (m₂ : ℝ) ^ (1 - alpha) / (1 - alpha) :=
-            sum_inv_heavyWeight_le2 halpha0 halpha1 m₂
-    let w : ℕ → ℝ := fun k => 1 / (heavyWeight (m₂ + k) alpha + 1)
+            sum_inv_heavyWeight_succ_le2 halpha0 halpha1 m₂
+    let w : ℕ → ℝ := fun k => 1 / (heavyWeight (m₂ + k + 1) alpha + 1)
     let u : ℕ → ℝ := fun k => ∑ v, lawAt (doubleBarbell N alpha) (m₂ + k) x v * arcQuadPot2 N v
     have hnn : Nonnegative (doubleBarbell N alpha) := doubleBarbell_nonnegative N alpha
     have hpm : PositiveMass (doubleBarbell N alpha) := fun s z =>
       mass_pos (doubleBarbell N alpha) (by norm_num) hnn
         (doubleBarbell_edgeLowerBound N alpha) s z
     have hw_nonneg : ∀ k, 0 ≤ w k := fun k => by
-      dsimp [w]; have := heavyWeight_pos (m₂ + k) alpha; positivity
+      dsimp [w]; have := heavyWeight_pos (m₂ + k + 1) alpha; positivity
     have hw_anti : ∀ a b, a ≤ b → w b ≤ w a := fun a b hab =>
-      inv_heavyWeight_add_one_antitone2 halpha0.le (m₂ + a) (m₂ + b) (Nat.add_le_add_left hab m₂)
+      inv_heavyWeight_add_one_antitone2 halpha0.le (m₂ + a + 1) (m₂ + b + 1) (by omega)
     have hu_nonneg : ∀ k, 0 ≤ u k := fun k => Finset.sum_nonneg fun v _ =>
       mul_nonneg (lawAt_nonneg (doubleBarbell N alpha) hnn hpm (m₂ + k) x v) (arcQuadPot2_nonneg N v)
     have hu_le : ∀ k, u k ≤ 1 / 4 := fun k => by
@@ -548,7 +559,7 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
     have hquad_step : ∀ k,
         (lawAt (doubleBarbell N alpha) (m₂ + k) x ((N / 2 : ℕ) : ZMod N) +
           lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-          (heavyWeight (m₂ + k) alpha + 1) ≤
+          (heavyWeight (m₂ + k + 1) alpha + 1) ≤
         4 * (m₂' : ℝ) * (w k * (u (k + 1) - u k)) + (2 / (m₂' : ℝ)) * w k := by
       intro k
       have hq := lawAt_doubleBarbell_antipode_boundary_le_quad hN alpha (m₂ + k) x
@@ -557,7 +568,7 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
           lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) =
           (lawAt (doubleBarbell N alpha) (m₂ + k) x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight (m₂ + k) alpha + 1) := by
+            (heavyWeight (m₂ + k + 1) alpha + 1) := by
         dsimp [w]; ring
       have heq2 : u (k + 1) = ∑ v, lawAt (doubleBarbell N alpha) (m₂ + k + 1) x v * arcQuadPot2 N v := by
         dsimp [u]; rw [Nat.add_assoc]
@@ -566,13 +577,13 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
     have hpart2_sum : ∑ k ∈ Finset.range (T - m₂),
           (lawAt (doubleBarbell N alpha) (m₂ + k) x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight (m₂ + k) alpha + 1) ≤
+            (heavyWeight (m₂ + k + 1) alpha + 1) ≤
         4 * (m₂' : ℝ) * (∑ k ∈ Finset.range (T - m₂), w k * (u (k + 1) - u k)) +
           (2 / (m₂' : ℝ)) * (∑ k ∈ Finset.range (T - m₂), w k) := by
       calc ∑ k ∈ Finset.range (T - m₂),
             (lawAt (doubleBarbell N alpha) (m₂ + k) x ((N / 2 : ℕ) : ZMod N) +
               lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-              (heavyWeight (m₂ + k) alpha + 1)
+              (heavyWeight (m₂ + k + 1) alpha + 1)
           ≤ ∑ k ∈ Finset.range (T - m₂),
               (4 * (m₂' : ℝ) * (w k * (u (k + 1) - u k)) + (2 / (m₂' : ℝ)) * w k) :=
             Finset.sum_le_sum fun k _ => hquad_step k
@@ -587,10 +598,14 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
       have hw0_le : w 0 ≤ (m₂ : ℝ) ^ (-alpha) := by
         dsimp [w]
         have hm1 : 1 ≤ m₂ := by omega
+        have hmono : (1 : ℝ) / (heavyWeight (m₂ + 0 + 1) alpha + 1) ≤
+            1 / (heavyWeight m₂ alpha + 1) :=
+          inv_heavyWeight_add_one_antitone2 halpha0.le m₂ (m₂ + 0 + 1) (by omega)
         have hhw : heavyWeight m₂ alpha = (m₂ : ℝ) ^ alpha := heavyWeight_eq_rpow hm1 halpha0.le
         have hmrpos : 0 < (m₂ : ℝ) ^ alpha := Real.rpow_pos_of_pos hm₂pos alpha
-        calc 1 / (heavyWeight m₂ alpha + 1)
-            = 1 / ((m₂ : ℝ) ^ alpha + 1) := by rw [hhw]
+        calc 1 / (heavyWeight (m₂ + 0 + 1) alpha + 1)
+            ≤ 1 / (heavyWeight m₂ alpha + 1) := hmono
+          _ = 1 / ((m₂ : ℝ) ^ alpha + 1) := by rw [hhw]
           _ ≤ 1 / (m₂ : ℝ) ^ alpha := one_div_le_one_div_of_le hmrpos (by linarith)
           _ = (m₂ : ℝ) ^ (-alpha) := by rw [Real.rpow_neg hm₂pos.le, one_div]
       calc 4 * (m₂' : ℝ) * ((1 / 4) * w 0)
@@ -603,20 +618,20 @@ theorem doubleBarbell_antipode_occupation_le {N : ℕ} [NeZero N] (hN : 24 ≤ N
       le_trans (mul_le_mul_of_nonneg_left habel (by positivity)) hw0_bound
     have hw_sum : ∑ k ∈ Finset.range (T - m₂), w k ≤ 1 + (T : ℝ) ^ (1 - alpha) / (1 - alpha) := by
       have hshift_eq : ∑ k ∈ Finset.range (T - m₂), w k ≤
-          ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight t alpha + 1) := by
-        have hsum_full : ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight t alpha + 1) =
-            (∑ t ∈ Finset.range m₂, (1 : ℝ) / (heavyWeight t alpha + 1)) +
+          ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) := by
+        have hsum_full : ∑ t ∈ Finset.range T, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) =
+            (∑ t ∈ Finset.range m₂, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1)) +
               ∑ k ∈ Finset.range (T - m₂), w k := by
           conv_lhs => rw [hTsplit, Finset.sum_range_add]
-        have hnonneg1 : 0 ≤ ∑ t ∈ Finset.range m₂, (1 : ℝ) / (heavyWeight t alpha + 1) :=
+        have hnonneg1 : 0 ≤ ∑ t ∈ Finset.range m₂, (1 : ℝ) / (heavyWeight (t + 1) alpha + 1) :=
           Finset.sum_nonneg fun t _ => by
-            have := heavyWeight_pos t alpha; positivity
+            have := heavyWeight_pos (t + 1) alpha; positivity
         linarith
-      exact le_trans hshift_eq (sum_inv_heavyWeight_le2 halpha0 halpha1 T)
+      exact le_trans hshift_eq (sum_inv_heavyWeight_succ_le2 halpha0 halpha1 T)
     have hpart2 : ∑ k ∈ Finset.range (T - m₂),
           (lawAt (doubleBarbell N alpha) (m₂ + k) x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) (m₂ + k) x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight (m₂ + k) alpha + 1) ≤
+            (heavyWeight (m₂ + k + 1) alpha + 1) ≤
         (m₂ : ℝ) ^ (1 - alpha) +
           (2 / (m₂' : ℝ)) * (1 + (T : ℝ) ^ (1 - alpha) / (1 - alpha)) :=
       le_trans hpart2_sum (add_le_add habel_term
@@ -646,12 +661,12 @@ theorem lawAt_doubleBarbell_antipode_pot_ge {N : ℕ} [NeZero N] (hN : 24 ≤ N)
   have hsum_eq : ∑ t ∈ Finset.range T,
         (lawAt (doubleBarbell N alpha) t ((N / 2 : ℕ) : ZMod N) ((N / 2 : ℕ) : ZMod N) +
           lawAt (doubleBarbell N alpha) t ((N / 2 : ℕ) : ZMod N) ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-          (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight t alpha + 1)) =
+          (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (t + 1) alpha + 1)) =
       (1 / (2 * (((N / 4) / 2 : ℕ) : ℝ))) *
         ∑ t ∈ Finset.range T,
           (lawAt (doubleBarbell N alpha) t ((N / 2 : ℕ) : ZMod N) ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) t ((N / 2 : ℕ) : ZMod N) ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (heavyWeight t alpha + 1) := by
+            (heavyWeight (t + 1) alpha + 1) := by
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun t _ => ?_
     field_simp

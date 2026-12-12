@@ -268,12 +268,12 @@ theorem question_2_4_sharp : Question_2_4_sharp := by
       have hsum_eq : ∑ t ∈ Finset.range T,
             (lawAt (doubleBarbell N alpha) t 0 0 +
               lawAt (doubleBarbell N alpha) t 0 ((N / 4 - 1 : ℕ) : ZMod N)) /
-              (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight t alpha + 1)) =
+              (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (t + 1) alpha + 1)) =
           (1 / (2 * (((N / 4) / 2 : ℕ) : ℝ))) *
             ∑ t ∈ Finset.range T,
               (lawAt (doubleBarbell N alpha) t 0 0 +
                 lawAt (doubleBarbell N alpha) t 0 ((N / 4 - 1 : ℕ) : ZMod N)) /
-                (heavyWeight t alpha + 1) := by
+                (heavyWeight (t + 1) alpha + 1) := by
         rw [Finset.mul_sum]
         refine Finset.sum_congr rfl fun t _ => ?_
         field_simp

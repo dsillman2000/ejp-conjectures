@@ -395,7 +395,7 @@ theorem lawAt_doubleBarbell_antipodePot_le {N : ℕ} [NeZero N] (hN : 24 ≤ N) 
         ∑ t ∈ Finset.range T,
           (lawAt (doubleBarbell N alpha) t x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) t x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight t alpha + 1)) := by
+            (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (t + 1) alpha + 1)) := by
   have hnn : Nonnegative (doubleBarbell N alpha) := doubleBarbell_nonnegative N alpha
   have hpm : PositiveMass (doubleBarbell N alpha) := fun s u =>
     mass_pos (doubleBarbell N alpha) (by norm_num) hnn
@@ -407,31 +407,31 @@ theorem lawAt_doubleBarbell_antipodePot_le {N : ℕ} [NeZero N] (hN : 24 ≤ N) 
     rw [Finset.sum_range_succ]
     have hstep : ∑ v, lawAt (doubleBarbell N alpha) (T + 1) x v * antipodePot N v =
         ∑ u, lawAt (doubleBarbell N alpha) T x u *
-          ∑ v, lazyKernel (doubleBarbell N alpha) T u v * antipodePot N v := by
+          ∑ v, lazyKernel (doubleBarbell N alpha) (T + 1) u v * antipodePot N v := by
       simp only [lawAt, timeInhomogLaw]
       simp_rw [Finset.sum_mul]
       rw [Finset.sum_comm]
       refine Finset.sum_congr rfl fun u _ => ?_
       simp_rw [mul_assoc, ← Finset.mul_sum]
     have hdiff : (∑ u, lawAt (doubleBarbell N alpha) T x u *
-          ∑ v, lazyKernel (doubleBarbell N alpha) T u v * antipodePot N v) -
+          ∑ v, lazyKernel (doubleBarbell N alpha) (T + 1) u v * antipodePot N v) -
         ∑ u, lawAt (doubleBarbell N alpha) T x u * antipodePot N u ≤
         (lawAt (doubleBarbell N alpha) T x ((N / 2 : ℕ) : ZMod N) +
           lawAt (doubleBarbell N alpha) T x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-          (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight T alpha + 1)) := by
+          (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (T + 1) alpha + 1)) := by
       rw [← Finset.sum_sub_distrib]
       have hterm : ∑ u, (lawAt (doubleBarbell N alpha) T x u *
-            ∑ v, lazyKernel (doubleBarbell N alpha) T u v * antipodePot N v -
+            ∑ v, lazyKernel (doubleBarbell N alpha) (T + 1) u v * antipodePot N v -
           lawAt (doubleBarbell N alpha) T x u * antipodePot N u) ≤
           ∑ u : ZMod N, if u.val = N / 2 ∨ u.val = 3 * (N / 4) - 1 then
             lawAt (doubleBarbell N alpha) T x u /
-              (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight T alpha + 1))
+              (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (T + 1) alpha + 1))
           else 0 := by
         refine Finset.sum_le_sum fun u _ => ?_
         rw [← mul_sub]
         have hmu : 0 ≤ lawAt (doubleBarbell N alpha) T x u :=
           lawAt_nonneg (doubleBarbell N alpha) hnn hpm T x u
-        have hd := antipodePot_drift_le hN alpha T u
+        have hd := antipodePot_drift_le hN alpha (T + 1) u
         have hmul := mul_le_mul_of_nonneg_left hd hmu
         split_ifs at hmul ⊢
         · simpa [div_eq_mul_inv] using hmul
@@ -453,11 +453,11 @@ theorem lawAt_doubleBarbell_antipodePot_le {N : ℕ} [NeZero N] (hN : 24 ≤ N) 
           · right; rw [h, ZMod.val_natCast_of_lt (by omega)]
       have hsum_bdry : (∑ u : ZMod N, if u.val = N / 2 ∨ u.val = 3 * (N / 4) - 1 then
             lawAt (doubleBarbell N alpha) T x u /
-              (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight T alpha + 1))
+              (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (T + 1) alpha + 1))
           else 0) =
           (lawAt (doubleBarbell N alpha) T x ((N / 2 : ℕ) : ZMod N) +
             lawAt (doubleBarbell N alpha) T x ((3 * (N / 4) - 1 : ℕ) : ZMod N)) /
-            (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight T alpha + 1)) := by
+            (2 * (((N / 4) / 2 : ℕ) : ℝ) * (heavyWeight (T + 1) alpha + 1)) := by
         simp_rw [hval_iff]
         rw [Finset.sum_ite, Finset.sum_const_zero, add_zero]
         have hfilt : Finset.univ.filter

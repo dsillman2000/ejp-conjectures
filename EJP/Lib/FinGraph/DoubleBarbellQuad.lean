@@ -311,7 +311,7 @@ theorem lawAt_doubleBarbell_boundary_le_quad {N : ℕ} [NeZero N] (hN : 12 ≤ N
   have hm'pos : (0 : ℝ) < ((N / 4 - 1 : ℕ) : ℝ) := by exact_mod_cast (by omega : 0 < N / 4 - 1)
   have hstep : ∑ v, lawAt (doubleBarbell N alpha) (t + 1) x v * arcQuadPot N v =
       ∑ u, lawAt (doubleBarbell N alpha) t x u *
-        ∑ v, lazyKernel (doubleBarbell N alpha) t u v * arcQuadPot N v := by
+        ∑ v, lazyKernel (doubleBarbell N alpha) (t + 1) u v * arcQuadPot N v := by
     simp only [lawAt, timeInhomogLaw]
     simp_rw [Finset.sum_mul]
     rw [Finset.sum_comm]
@@ -327,12 +327,12 @@ theorem lawAt_doubleBarbell_boundary_le_quad {N : ℕ} [NeZero N] (hN : 12 ≤ N
     have hterm : ∑ u : ZMod N, (if u = 0 ∨ u.val = N / 4 - 1 then
           lawAt (doubleBarbell N alpha) t x u / (4 * ((N / 4 - 1 : ℕ) : ℝ)) else 0) ≤
         ∑ u : ZMod N, (lawAt (doubleBarbell N alpha) t x u *
-            (∑ v, lazyKernel (doubleBarbell N alpha) t u v * arcQuadPot N v - arcQuadPot N u) +
+            (∑ v, lazyKernel (doubleBarbell N alpha) (t + 1) u v * arcQuadPot N v - arcQuadPot N u) +
           lawAt (doubleBarbell N alpha) t x u * (1 / (2 * ((N / 4 - 1 : ℕ) : ℝ) ^ 2))) := by
       refine Finset.sum_le_sum fun u _ => ?_
       have hmu : 0 ≤ lawAt (doubleBarbell N alpha) t x u :=
         lawAt_nonneg (doubleBarbell N alpha) hnn hpm t x u
-      have hd := arcQuadPot_drift_ge hN alpha t u
+      have hd := arcQuadPot_drift_ge hN alpha (t + 1) u
       have hmul := mul_le_mul_of_nonneg_left hd hmu
       rw [mul_add] at hmul
       split_ifs at hmul ⊢
@@ -361,10 +361,10 @@ theorem lawAt_doubleBarbell_boundary_le_quad {N : ℕ} [NeZero N] (hN : 12 ≤ N
         ext u; simp [Finset.mem_insert, Finset.mem_singleton]
       rw [hfilt, Finset.sum_pair hbnd_ne, add_div]
     have hrhs : (∑ u : ZMod N, (lawAt (doubleBarbell N alpha) t x u *
-            (∑ v, lazyKernel (doubleBarbell N alpha) t u v * arcQuadPot N v - arcQuadPot N u) +
+            (∑ v, lazyKernel (doubleBarbell N alpha) (t + 1) u v * arcQuadPot N v - arcQuadPot N u) +
           lawAt (doubleBarbell N alpha) t x u * (1 / (2 * ((N / 4 - 1 : ℕ) : ℝ) ^ 2)))) =
         (∑ u, lawAt (doubleBarbell N alpha) t x u *
-            ∑ v, lazyKernel (doubleBarbell N alpha) t u v * arcQuadPot N v -
+            ∑ v, lazyKernel (doubleBarbell N alpha) (t + 1) u v * arcQuadPot N v -
           ∑ u, lawAt (doubleBarbell N alpha) t x u * arcQuadPot N u) +
           1 / (2 * ((N / 4 - 1 : ℕ) : ℝ) ^ 2) := by
       rw [Finset.sum_add_distrib]
