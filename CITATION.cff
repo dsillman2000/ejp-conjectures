@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this development, please cite it as below."
+title: "ejp-conjectures: Lean 4 formalizations of papers from the Electronic Journal of Probability (2026)"
+type: software
+authors:
+  - family-names: Sillman
+    given-names: David
+    affiliation: Independent researcher
+    website: "https://www.dsillman.com"
+repository-code: "https://github.com/dsillman2000/ejp-conjectures"
+license: Apache-2.0
+abstract: >-
+  Lean 4 + mathlib formalizations built from papers in the Electronic Journal of
+  Probability, volume 31 (2026): the offended voter model (Eichhorn, Hermann and
+  Seiler, paper 4), including a conditional proof of Conjectures 4.1 and 4.2 with a
+  corrected series, and the cycle merging-time exponent question of Moumeni (paper 6).
+references:
+  - type: article
+    title: "The offended voter model"
+    authors:
+      - family-names: Eichhorn
+        given-names: R.
+      - family-names: Hermann
+        given-names: F.
+      - family-names: Seiler
+        given-names: M.
+    journal: Electronic Journal of Probability
+    volume: 31
+    year: 2026
+    doi: "10.1214/25-EJP1465"
+    arxiv: "2502.18619"
+  - type: article
+    title: "Quantitative merging for time inhomogeneous Markov chains in non-decreasing environments via functional inequalities"
+    authors:
+      - family-names: Moumeni
+        given-names: Nordine Anis
+    journal: Electronic Journal of Probability
+    volume: 31
+    year: 2026
+    doi: "10.1214/25-EJP1456"
+    notes: "Paper 6; Question 2.4 is on p. 12."

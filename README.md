@@ -24,3 +24,12 @@ The `<Paper>` argument selects a paper-specific project under `blueprints/`. Cur
 If the browser is on a different machine (e.g. a Windows client), do **not** use `localhost` — that points at the browser's machine. Use the LAN URL printed by `make blueprint-url "<Paper>"` and ensure the two machines are on the same network.
 
 Each blueprint is an independent Lake project under `blueprints/<Paper>/` (Verso Blueprint, pinned to the `v4.36.0` branch) that depends on this package by path. Its generated site is `blueprints/<Paper>/_out/site/html-multi/`; the root page is `/`.
+
+## License
+
+Apache License 2.0 (`LICENSE`), matching mathlib and the downstream repositories so that
+results and lemmas can move between them without licence friction.
+
+No third-party source is vendored here; dependencies are pinned in `lake-manifest.json`
+and keep their own licences. See `THIRD-PARTY.md`. `CITATION.cff` gives the
+machine-readable citation for the repository and the two papers it formalizes.
