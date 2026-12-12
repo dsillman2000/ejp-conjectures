@@ -101,6 +101,7 @@ import EJP.Lib.Probability.TimeInhomogeneous
 import EJP.Lib.Probability.GamblersRuin
 import EJP.Lib.Analysis.PowerSum
 import EJP.P25_EJP1456.Conjectures
+import EJP.P25_EJP1456.LowerBound
 
 import EJP.P25_EJP1465.EpochScheduleDecay
 
