@@ -1,0 +1,16 @@
+EJP.lean
+  h_4cc74772b10fd4 95
+EJP/Lib/Analysis/PowerSum.lean
+  h_4cc74772b10fd4 1-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "307ca70c6b6b12846882999cbec5ffefa7776494",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
