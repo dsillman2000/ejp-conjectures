@@ -1,0 +1,24 @@
+EJP/P25_EJP1460/Defs.lean
+  s_ef8d7b9849b136::t_bc4645d5519319 1-25,27-50,52-88,90-91,93-106,109-164,166,168-184,188-189,192-200
+  s_ef8d7b9849b136::t_cfa99d4dd82883 26,51,89,107-108,165,167,185,187,190
+  s_ef8d7b9849b136::t_3970a3edd7b946 92
+  s_ef8d7b9849b136::t_c0799ebaa5c740 186
+  s_ef8d7b9849b136::t_e3ef436d5f0b6b 191
+  s_ef8d7b9849b136::t_bd7f505f8ef27f 201-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "601d62c39c88bd4f09ed00d256f085049d145da6",
+  "prompts": {},
+  "sessions": {
+    "s_ef8d7b9849b136": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d943a27aeffeMpdCKMPVw1Iddo",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
