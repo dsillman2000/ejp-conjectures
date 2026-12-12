@@ -3,13 +3,14 @@ module
 public import EJP.P25_EJP1460.Defs
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+public import Mathlib.Algebra.BigOperators.Fin
 public import EJP.P25_EJP1460.PartialResults
 
 public section
 
 namespace EJP.P25_EJP1460
 
-open scoped BigOperators
+open scoped BigOperators ENNReal
 
 /-!
 # Root loops, local times, and the urn spectrum
@@ -441,5 +442,42 @@ theorem tbrwTrajectory_ae_localTime_identity {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF
   have h := hid k t hτ
   rw [hd0, hdt] at h
   omega
+
+
+/-! ### The TBRW urn: colors and weights -/
+
+/-- Number of colors in a TBRW urn, including color `0`. -/
+structure UrnState where
+  colors : ℕ
+  one_le : 1 ≤ colors
+
+/-- Weight of color index `i`: `ρ` for color `0` and `1` for every other color. -/
+@[expose] noncomputable def urnWeightNat (ρ : ℝ) (i : ℕ) : ℝ≥0∞ :=
+  if i = 0 then ENNReal.ofReal ρ else 1
+
+/-- Weight of a color: `ρ` for color `0` and `1` for every other color. -/
+@[expose] noncomputable def urnWeight (ρ : ℝ) (u : UrnState) (i : Fin u.colors) : ℝ≥0∞ :=
+  urnWeightNat ρ i.val
+
+/-- Total weight of the urn. -/
+@[expose] noncomputable def urnTotal (ρ : ℝ) (u : UrnState) : ℝ≥0∞ :=
+  ENNReal.ofReal ρ + (u.colors - 1 : ℕ)
+
+/-- The weights of the colors sum to the total weight. -/
+theorem sum_urnWeight (ρ : ℝ) (u : UrnState) :
+    ∑ i : Fin u.colors, urnWeight ρ u i = urnTotal ρ u := by
+  simp only [urnWeight]
+  rw [Fin.sum_univ_eq_sum_range (urnWeightNat ρ) u.colors]
+  obtain ⟨n, hn⟩ : ∃ n, u.colors = n + 1 := ⟨u.colors - 1, by have := u.one_le; omega⟩
+  rw [hn, Finset.sum_range_succ']
+  have h0 : urnWeightNat ρ 0 = ENNReal.ofReal ρ := by
+    simp [urnWeightNat]
+  have hstep : ∀ k : ℕ, urnWeightNat ρ (k + 1) = 1 := by
+    intro k
+    simp [urnWeightNat]
+  rw [h0, Finset.sum_congr rfl (fun k _ => hstep k)]
+  simp only [urnTotal]
+  rw [hn]
+  simp [add_comm]
 
 end EJP.P25_EJP1460
