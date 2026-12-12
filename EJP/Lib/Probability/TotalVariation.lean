@@ -56,4 +56,51 @@ theorem tvDist_le_one {α : Type*} [Fintype α] {μ ν : α → ℝ}
   have hdiv : (∑ a, |μ a - ν a|) / 2 ≤ 2 / 2 := div_le_div_of_nonneg_right hsum zero_le_two
   simpa using hdiv
 
+/-- Lower bound on total variation distance from the mass difference on an event `S`. -/
+theorem tvDist_ge_sub_mem {α : Type*} [Fintype α] [DecidableEq α] {μ ν : α → ℝ}
+    (hμ1 : ∑ a, μ a = 1) (hν1 : ∑ a, ν a = 1) (S : Finset α) :
+    (∑ a ∈ S, μ a) - (∑ a ∈ S, ν a) ≤ tvDist μ ν := by
+  unfold tvDist
+  have hS : ∑ a ∈ S, (μ a - ν a) ≤ ∑ a ∈ S, |μ a - ν a| :=
+    Finset.sum_le_sum fun a _ => le_abs_self _
+  have hSc : ∑ a ∈ Sᶜ, (ν a - μ a) ≤ ∑ a ∈ Sᶜ, |μ a - ν a| :=
+    Finset.sum_le_sum fun a _ => by rw [abs_sub_comm]; exact le_abs_self _
+  have hsplit_abs : ∑ a, |μ a - ν a| =
+      (∑ a ∈ S, |μ a - ν a|) + ∑ a ∈ Sᶜ, |μ a - ν a| :=
+    (Finset.sum_add_sum_compl S fun a => |μ a - ν a|).symm
+  have hsplit_μ : (∑ a ∈ S, μ a) + ∑ a ∈ Sᶜ, μ a = 1 := by
+    rw [Finset.sum_add_sum_compl, hμ1]
+  have hsplit_ν : (∑ a ∈ S, ν a) + ∑ a ∈ Sᶜ, ν a = 1 := by
+    rw [Finset.sum_add_sum_compl, hν1]
+  have h1 : ∑ a ∈ S, (μ a - ν a) = (∑ a ∈ S, μ a) - ∑ a ∈ S, ν a :=
+    Finset.sum_sub_distrib _ _
+  have h2 : ∑ a ∈ Sᶜ, (ν a - μ a) = (∑ a ∈ Sᶜ, ν a) - ∑ a ∈ Sᶜ, μ a :=
+    Finset.sum_sub_distrib _ _
+  have hSc_eq : (∑ a ∈ Sᶜ, ν a) - ∑ a ∈ Sᶜ, μ a = (∑ a ∈ S, μ a) - ∑ a ∈ S, ν a := by
+    rw [eq_sub_of_add_eq' hsplit_ν, eq_sub_of_add_eq' hsplit_μ, sub_sub_sub_cancel_left]
+  have hcomb : 2 * ((∑ a ∈ S, μ a) - (∑ a ∈ S, ν a)) ≤ ∑ a, |μ a - ν a| := by
+    rw [two_mul, hsplit_abs]
+    calc (∑ a ∈ S, μ a) - ∑ a ∈ S, ν a + ((∑ a ∈ S, μ a) - ∑ a ∈ S, ν a)
+        = (∑ a ∈ S, (μ a - ν a)) + ∑ a ∈ Sᶜ, (ν a - μ a) := by rw [h1, h2, hSc_eq]
+      _ ≤ (∑ a ∈ S, |μ a - ν a|) + ∑ a ∈ Sᶜ, |μ a - ν a| := add_le_add hS hSc
+  have hdiv : 2 * ((∑ a ∈ S, μ a) - (∑ a ∈ S, ν a)) / 2 ≤ (∑ a, |μ a - ν a|) / 2 :=
+    div_le_div_of_nonneg_right hcomb zero_le_two
+  simpa [mul_div_cancel_left₀ _ (two_ne_zero)] using hdiv
+
+/-- If `μ` puts at most `p` mass outside `S` and `ν` puts at most `q` mass inside `S`,
+then `tvDist μ ν ≥ 1 - (p + q)`. -/
+theorem tvDist_ge_one_sub_compl {α : Type*} [Fintype α] [DecidableEq α] {μ ν : α → ℝ}
+    (hμ1 : ∑ a, μ a = 1) (hν1 : ∑ a, ν a = 1) (S : Finset α) {p q : ℝ}
+    (hp : ∑ a ∈ Sᶜ, μ a ≤ p) (hq : ∑ a ∈ S, ν a ≤ q) :
+    1 - (p + q) ≤ tvDist μ ν := by
+  have hsplit_μ : (∑ a ∈ S, μ a) + ∑ a ∈ Sᶜ, μ a = 1 := by
+    rw [Finset.sum_add_sum_compl, hμ1]
+  have hS_μ : 1 - p ≤ ∑ a ∈ S, μ a := by
+    rw [eq_sub_of_add_eq hsplit_μ]
+    exact sub_le_sub_left hp 1
+  have hmain := tvDist_ge_sub_mem hμ1 hν1 S
+  calc 1 - (p + q) = (1 - p) - q := by rw [sub_add_eq_sub_sub]
+    _ ≤ (∑ a ∈ S, μ a) - ∑ a ∈ S, ν a := sub_le_sub hS_μ hq
+    _ ≤ tvDist μ ν := hmain
+
 end EJP.Lib.Probability
