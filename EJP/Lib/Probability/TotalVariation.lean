@@ -103,4 +103,33 @@ theorem tvDist_ge_one_sub_compl {α : Type*} [Fintype α] [DecidableEq α] {μ �
     _ ≤ (∑ a ∈ S, μ a) - ∑ a ∈ S, ν a := sub_le_sub hS_μ hq
     _ ≤ tvDist μ ν := hmain
 
+/-- **Expectations differ by at most twice the distance.** For an observable with values
+in `[0,1]`, two vectors that are close in total variation have close expectations:
+
+`|sum a, mu a * f a - sum a, nu a * f a| <= 2 * tvDist mu nu`.
+
+This is the bridge from a drift/telescoping bound on a `[0,1]`-valued cut potential to a
+lower bound on the total variation distance between two laws. -/
+theorem abs_sum_mul_sub_le_two_tvDist {α : Type*} [Fintype α] (μ ν : α → ℝ) (f : α → ℝ)
+    (hf0 : ∀ a, 0 ≤ f a) (hf1 : ∀ a, f a ≤ 1) :
+    |∑ a, μ a * f a - ∑ a, ν a * f a| ≤ 2 * tvDist μ ν := by
+  have hsub : ∑ a, μ a * f a - ∑ a, ν a * f a = ∑ a, (μ a - ν a) * f a := by
+    rw [← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun a _ => by rw [sub_mul]
+  have hexp : (2 : ℝ) * tvDist μ ν = ∑ a, |μ a - ν a| := by
+    unfold tvDist
+    rw [mul_comm]
+    exact div_mul_cancel₀ _ two_ne_zero
+  calc |∑ a, μ a * f a - ∑ a, ν a * f a|
+      = |∑ a, (μ a - ν a) * f a| := by rw [hsub]
+    _ ≤ ∑ a, |(μ a - ν a) * f a| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ a, |μ a - ν a| := by
+        refine Finset.sum_le_sum fun a _ => ?_
+        rw [abs_mul]
+        have hle : |f a| ≤ 1 := by
+          rw [abs_of_nonneg (hf0 a)]
+          exact hf1 a
+        exact mul_le_of_le_one_right (abs_nonneg _) hle
+    _ = 2 * tvDist μ ν := hexp.symm
+
 end EJP.Lib.Probability
