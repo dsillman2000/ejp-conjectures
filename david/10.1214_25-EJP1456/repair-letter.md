@@ -4,6 +4,10 @@
 
 **Date:** 12 December 2026
 
+**To:** Dr. Nordine Anis Moumeni\
+Aix-Marseille Université, CNRS, Centrale Marseille, I2M, UMR 7373, Marseille, France\
+`nordine.moumeni@univ-amu.fr`
+
 Dear Dr. Moumeni,
 
 I am writing regarding your recent paper, *"Quantitative merging for time inhomogeneous Markov chains in non-decreasing environments via functional inequalities"* (Electron. J. Probab. **31** (2026), paper 6, DOI `10.1214/25-EJP1456`). Working with AI assistance, I have been formalizing Question 2.4 (p. 12) in the Lean 4 proof assistant and proving the sharpness of the $N^{2/(1-\alpha)}$ merging-time exponent for the lazy walk on the cycle $\mathbb{Z}/N\mathbb{Z}$.
@@ -44,4 +48,6 @@ The Lean development is a self-contained project built on Mathlib; I am glad to 
 Thank you very much for your time and for an inspiring paper.
 
 Best regards,
-David Sillman
+
+David Sillman\
+Independent researcher
