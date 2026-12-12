@@ -1,0 +1,19 @@
+david/10.1214_25-EJP1456/gemini-faithfulness-review.md
+  s_e8d58639cf43f4::t_d757e85e24dd78 1-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7860f4f34c19fbfeb8ff55d959144a7daba7cb1f",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
