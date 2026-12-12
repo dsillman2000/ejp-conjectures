@@ -90,6 +90,7 @@ import EJP.P25_EJP1465.DenseConsensus
 import EJP.P25_EJP1465.Conjectures
 import EJP.Lib.FinGraph.Cycle
 import EJP.Lib.Analysis.WeightedOccupation
+import EJP.Lib.Analysis.AbelSummation
 import EJP.Lib.FinGraph.DoubleBarbell
 import EJP.Lib.FinGraph.DoubleBarbellPotential
 import EJP.Lib.Probability.TotalVariation
