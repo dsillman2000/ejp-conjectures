@@ -1,0 +1,21 @@
+david/2502.18619/meta-alignment-review-2.md
+  s_c26b00533108e0::t_60de7ca7f6f002 1-94
+david/2502.18619/delta-note/main.tex
+  s_c26b00533108e0::t_63a3389f8370f1 148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e8b329a3e0952b8ac16bb274026966e4eae7898",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
