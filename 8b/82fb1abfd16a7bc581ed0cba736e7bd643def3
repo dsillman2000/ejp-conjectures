@@ -1,0 +1,16 @@
+EJP.lean
+  h_4cc74772b10fd4 97
+EJP/Lib/FinGraph/DoubleBarbellOccupation.lean
+  h_4cc74772b10fd4 1-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8b82fb1abfd16a7bc581ed0cba736e7bd643def3",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
