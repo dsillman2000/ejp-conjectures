@@ -1,0 +1,19 @@
+david/10.1214_25-EJP1456/gemini-repo-review-task.md
+  s_e8d58639cf43f4::t_fcca259a129f2d 1-2300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "faddf5e779df2bd58c39c0ccbe18b3f152beffa0",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
