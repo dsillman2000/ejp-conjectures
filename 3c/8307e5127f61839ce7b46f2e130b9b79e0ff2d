@@ -1,0 +1,19 @@
+david/10.1214_25-EJP1456/repair-letter.md
+  s_e8d58639cf43f4::t_ff335f321407f0 7-10,51-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3c8307e5127f61839ce7b46f2e130b9b79e0ff2d",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
