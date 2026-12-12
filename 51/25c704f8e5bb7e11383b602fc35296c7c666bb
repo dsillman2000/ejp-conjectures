@@ -1,0 +1,30 @@
+david/2502.18619/delta-note/main.tex
+  s_c26b00533108e0::t_7eb0ffdb4a731a 150
+  s_e8d58639cf43f4::t_b2eeecc10494b5 146-149,151-154,255-272
+EJP/P25_EJP1465/Conjectures.lean
+  s_e8d58639cf43f4::t_18642d2232249b 363-480
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5125c704f8e5bb7e11383b602fc35296c7c666bb",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
