@@ -2,6 +2,7 @@ module
 
 public import EJP.P25_EJP1460.Defs
 public import Mathlib.Data.Finset.Card
+public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 public section
 
@@ -224,5 +225,96 @@ theorem step_count_eq_loops_add_two_mul_down
   have hloop := loopCount_eq_rootLoopCount x t
   rw [hcount] at hloop
   omega
+
+
+/-- The recursive down-count is the cardinality of the set of descending steps. -/
+theorem downCount_eq_card (x : ℕ → TBRWState) (t : ℕ) :
+    downCount x t =
+      ((Finset.range t).filter fun n =>
+        walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)).card := by
+  induction t with
+  | zero => simp [downCount]
+  | succ n ih =>
+    rw [downCount_succ, ih]
+    classical
+    rw [Finset.range_add_one, Finset.filter_insert]
+    by_cases hp : walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)
+    · simp [hp, Nat.add_comm]
+    · simp [hp]
+
+/-- A descending step never starts at the root. -/
+theorem downStep_label_ne_zero (x : ℕ → TBRWState) (n : ℕ)
+    (h : walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)) :
+    (x n).2.2.val ≠ 0 := by
+  intro h0
+  have hz : walkerDepth (x n) = 0 := by
+    change depthAux (x n).2.1 (x n).2.2 = 0
+    have hv : (x n).2.2 = 0 := Fin.ext (by simpa using h0)
+    rw [hv]
+    exact depthAux_zero _
+  omega
+
+/-- The down-count is the sum of the edge local times over all labels present at
+time `t`, provided labels persist from earlier times. -/
+theorem downCount_eq_sum_edgeLocalTime_range
+    (x : ℕ → TBRWState) (k t : ℕ)
+    (ht : t = (rootLoopTime x k).untopD 0)
+    (hpersist : ∀ n < t, (x n).2.2.val < (x t).1 + 1) :
+    downCount x t =
+      ∑ v ∈ Finset.range ((x t).1 + 1), edgeLocalTime x k v := by
+  classical
+  have hcard := downCount_eq_card x t
+  have hlhs : downCount x t =
+      ∑ n ∈ Finset.range t,
+        if walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) then 1 else 0 := by
+    rw [hcard, Finset.card_eq_sum_ones, Finset.sum_filter]
+  rw [hlhs]
+  have hedge : ∀ v : ℕ, edgeLocalTime x k v =
+      ∑ n ∈ Finset.range t,
+        if ((x n).2.2.val = v ∧ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n))
+        then 1 else 0 := by
+    intro v
+    rw [edgeLocalTime, ht, Finset.card_eq_sum_ones, Finset.sum_filter]
+  rw [Finset.sum_congr rfl (fun v _ => hedge v)]
+  rw [Finset.sum_comm (s := Finset.range ((x t).1 + 1)) (t := Finset.range t)]
+  refine Finset.sum_congr rfl fun n hn => ?_
+  rw [Finset.mem_range] at hn
+  by_cases hd : walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)
+  · have hlt : (x n).2.2.val < (x t).1 + 1 := hpersist n hn
+    have hne : (x n).2.2.val ≠ 0 := downStep_label_ne_zero x n hd
+    have hif : (if walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)
+        then (1 : ℕ) else 0) = 1 := by
+      simp only [hd, ↓reduceIte]
+    rw [hif]
+    have h0 : ∀ v ∈ Finset.range ((x t).1 + 1), v ≠ (x n).2.2.val →
+        (if (x n).2.2.val = v ∧
+          walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) then 1 else 0) = 0 := by
+      intro v _ hv
+      have hne' : ¬ (x n).2.2.val = v := fun h => hv h.symm
+      simp [hne']
+    rw [Finset.sum_eq_single_of_mem (x n).2.2.val (Finset.mem_range.mpr hlt) h0]
+    simp [hd]
+  · simp [hd]
+
+/-- The root vertex contributes no edge local time. -/
+theorem edgeLocalTime_zero_vertex (x : ℕ → TBRWState) (k : ℕ) :
+    edgeLocalTime x k 0 = 0 := by
+  classical
+  rw [edgeLocalTime, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+  intro n _ hn
+  exact downStep_label_ne_zero x n hn.2 hn.1
+
+/-- The down-count is the sum of the edge local times over non-root labels present
+at time `t`. -/
+theorem downCount_eq_sum_edgeLocalTime
+    (x : ℕ → TBRWState) (k t : ℕ)
+    (ht : t = (rootLoopTime x k).untopD 0)
+    (hpersist : ∀ n < t, (x n).2.2.val < (x t).1 + 1) :
+    downCount x t =
+      ∑ v ∈ (Finset.range ((x t).1 + 1)).erase 0, edgeLocalTime x k v := by
+  classical
+  rw [downCount_eq_sum_edgeLocalTime_range x k t ht hpersist]
+  exact (Finset.sum_erase (s := Finset.range ((x t).1 + 1))
+    (f := fun v => edgeLocalTime x k v) (edgeLocalTime_zero_vertex x k)).symm
 
 end EJP.P25_EJP1460
