@@ -48,26 +48,26 @@ time-inhomogeneous iteration applied to the lazy kernel. -/
   timeInhomogLaw (lazyKernel c)
 
 /-- Every conductance is nonnegative. -/
-def Nonnegative {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, 0 ≤ c t x y
+@[expose] def Nonnegative {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, 0 ≤ c t x y
 
 /-- The masses are strictly positive, so the kernels are probability kernels. -/
-def PositiveMass {N : ℕ} [NeZero N] (c : CondFamily N) : Prop := ∀ t x, 0 < mass c t x
+@[expose] def PositiveMass {N : ℕ} [NeZero N] (c : CondFamily N) : Prop := ∀ t x, 0 < mass c t x
 
 /-- A uniform lower bound `eps <= c_t(x,y)` on the nearest-neighbour edges. This is
 what rules out disconnection and arbitrarily thin bottlenecks: without it the cycle
 can be split into zero-conductance blocks. -/
-def EdgeLowerBound {N : ℕ} (c : CondFamily N) (eps : ℝ) : Prop :=
+@[expose] def EdgeLowerBound {N : ℕ} (c : CondFamily N) (eps : ℝ) : Prop :=
   ∀ t x y, y - x = 1 ∨ x - y = 1 → eps ≤ c t x y
 
 /-- The conductances are symmetric in their two space arguments. -/
-def Symmetric {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, c t x y = c t y x
+@[expose] def Symmetric {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, c t x y = c t y x
 
 /-- Conductance is carried by the nearest-neighbour edges of the cycle. -/
-def EdgeSupported {N : ℕ} (c : CondFamily N) : Prop :=
+@[expose] def EdgeSupported {N : ℕ} (c : CondFamily N) : Prop :=
   ∀ t x y, c t x y ≠ 0 → y - x = 1 ∨ x - y = 1
 
 /-- The conductances are non-decreasing in time, edge by edge. -/
-def Nondecreasing {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, c t x y ≤ c (t + 1) x y
+@[expose] def Nondecreasing {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, c t x y ≤ c (t + 1) x y
 
 /-- An edge lower bound together with nonnegativity forces every vertex mass to be
 positive, so the lazy kernel is a probability kernel at every time. -/
