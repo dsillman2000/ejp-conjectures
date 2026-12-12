@@ -112,3 +112,6 @@ import EJP.P25_EJP1465.EpochScheduleHMain
 import EJP.P25_EJP1465.EpochConjecturesFinal
 
 import EJP.P25_EJP1460.Conjectures
+
+import EJP.P25_EJP1460.PartialResults
+import EJP.P25_EJP1460.UrnSpectral
