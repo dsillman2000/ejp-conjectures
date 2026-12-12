@@ -343,4 +343,43 @@ theorem tbrwTrajectory_ae_label_persist (ρ : ℝ) (ν : PMF ℕ) :
   have := (x n).2.2.isLt
   omega
 
+
+/-- If the `k`-th root-loop time is the finite time `t`, the count at `t` is `k`. -/
+theorem rootLoopCount_rootLoopTime {x : ℕ → TBRWState} {k t : ℕ}
+    (h : rootLoopTime x k = (t : WithTop ℕ)) :
+    rootLoopCount x t = k := by
+  classical
+  unfold rootLoopTime at h
+  split_ifs at h with hex
+  · have hfind : Nat.find hex = t := WithTop.coe_inj.mp h
+    rw [← hfind]
+    exact Nat.find_spec hex
+  · simp at h
+
+/-- Almost-sure step-count identity with endpoint depths: at the `k`-th root-loop
+time, the time plus the initial depth equals the number of root loops plus twice the
+total edge local time plus the depth at that time. -/
+theorem tbrwTrajectory_ae_step_count_depth {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k t : ℕ,
+      rootLoopTime x k = (t : WithTop ℕ) →
+      (t : ℤ) + (walkerDepth (x 0) : ℤ) =
+        (k : ℤ) + 2 * ((∑ v ∈ (Finset.range ((x t).1 + 1)).erase 0,
+          edgeLocalTime x k v : ℕ) : ℤ) + (walkerDepth (x t) : ℤ) := by
+  filter_upwards [tbrwTrajectory_ae_StepTrichotomy hρ ν,
+    tbrwTrajectory_ae_label_persist ρ ν] with x htri hpers
+  intro k t hτ
+  have hcount := rootLoopCount_rootLoopTime hτ
+  have hsum := counts_sum x htri t
+  have hbal := depth_balance x htri t
+  have hloop : loopCount x t = k := by
+    rw [loopCount_eq_rootLoopCount, hcount]
+  have hht : t = (rootLoopTime x k).untopD 0 := by
+    rw [hτ]
+    exact (WithTop.untopD_coe 0 t).symm
+  have hpers' : ∀ n < t, (x n).2.2.val < (x t).1 + 1 :=
+    fun n hn => hpers n t (le_of_lt hn)
+  have hdown := downCount_eq_sum_edgeLocalTime x k t hht hpers'
+  rw [← hdown] at *
+  omega
+
 end EJP.P25_EJP1460
