@@ -20,15 +20,21 @@ In Question 2.4, the displayed bound includes a factor $(1 + \log(1/\eta))$ outs
 
 **Our scope choice:** To isolate the spatial exponent $N^{2/(1-\alpha)}$, our Lean theorem fixes $\eta = 1/4$ and proves that for every $\alpha \in (0, 1)$, there exists an $N$-independent constant $b(\alpha) > 0$ such that for every $N \ge 2$, there is a non-decreasing, symmetric, nearest-neighbor conductance family on $\mathbb{Z}/N\mathbb{Z}$ with edge floor $1/2$, $\sup_x \pi_t(x) = t^\alpha$ for all $t \ge 1$, and $T_{\mathrm{mer}}(1/4) \ge b(\alpha)\,N^{2/(1-\alpha)}$ (under the chain $K_1 \cdots K_t$). We did not formalize the $\eta \to 0$ dependence, and our explicit constant $b(\alpha)$ is small rather than sharp.
 
-In this repaired reading — floor rescaled, threshold fixed — the answer to Question 2.4 is affirmative: the exponent $N^{2/(1-\alpha)}$ is attained, so the spatial exponent in the upper bound of Theorem 1.8 is sharp.
+In this repaired reading — floor rescaled, threshold fixed — we have a machine-checked proof that the exponent $N^{2/(1-\alpha)}$ is attained, so the spatial exponent in the upper bound of Theorem 1.8 is sharp for this normalization.
 
 ---
 
 ### Brief summary of the construction
 
-For large $N$, the lower bound is realized by a "double-barbell" family on $\mathbb{Z}/N\mathbb{Z}$: two antipodal heavy arcs of length $\approx N/4$ with edge conductances $\frac{1}{2}\max(1, t^\alpha)$, joined by two light bridges of edge conductance $1/2$. Using a piecewise-linear cut potential across the bridges together with a quadratic arc potential and Abel summation to control the boundary occupation time, we obtain $d_{\mathrm{TV}}(P_0^t, P_{N/2}^t) > 1/4$ for all $t < b(\alpha)\,N^{2/(1-\alpha)}$. The entire argument is formalized in Lean 4 without `sorry` or non-standard axioms. Independently, a deterministic dynamic program on the same family gives a log-log slope of $3.97$ against the predicted $4.00$ at $\alpha = 1/2$, corroborating the exponent.
+For large $N$, the lower bound is realized by a "double-barbell" family on $\mathbb{Z}/N\mathbb{Z}$: two antipodal heavy arcs of length $\approx N/4$ with edge conductances $\frac{1}{2}\max(1, t^\alpha)$, joined by two light paths, each of length $\approx N/4$, with edge conductance $1/2$. Using a piecewise-linear cut potential across the bridges together with a quadratic arc potential and Abel summation to control the boundary occupation time, we obtain $d_{\mathrm{TV}}(P_0^t, P_{N/2}^t) > 1/4$ for all $t < b(\alpha)\,N^{2/(1-\alpha)}$. The entire argument is formalized in Lean 4 without `sorry` or non-standard axioms. Independently, a deterministic dynamic program on the same family gives a log-log slope of $3.97$ against the predicted $4.00$ at $\alpha = 1/2$, corroborating the exponent.
 
 <img src="figures/double-barbell.png" alt="Double-barbell construction on the cycle" width="420">
+
+### Where this is proved
+
+- The theorem is `question_2_4_sharp` in `EJP/P25_EJP1456/LowerBound.lean`; build with `lake build EJP`.
+- The load-bearing declarations are `doubleBarbell_boundary_occupation_le` (weighted occupation of the two arc endpoints, from the quadratic arc potential together with the Abel step), `sum_mul_sub_le` (that Abel step), and `hitRightProb_le_div` (the gambler's ruin barrier).
+- The conclusion compares the two laws directly, for the explicit starts `0` and `N/2`: `d_TV > 1/4` at every integer time below $b(\alpha)\,N^{2/(1-\alpha)}$.
 
 ---
 

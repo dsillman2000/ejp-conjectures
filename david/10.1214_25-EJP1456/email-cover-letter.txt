@@ -4,7 +4,7 @@ Dear Dr. Moumeni,
 
 I am an independent researcher and probability/formal-methods enthusiast. With AI assistance under my supervision, I have been formalizing Question 2.4 (p. 12) from your recent paper, "Quantitative merging for time inhomogeneous Markov chains in non-decreasing environments via functional inequalities" (EJP 31 (2026), paper 6), in the Lean 4 proof assistant.
 
-Using a double-barbell conductance construction on the cycle Z/NZ, I have a complete, machine-checked proof in Lean 4 that the N^(2/(1-alpha)) merging-time lower bound holds, so the exponent in Theorem 1.8 is sharp — under two formal adjustments to the literal printed statement (with the eta -> 0 behaviour left open):
+Using a double-barbell conductance construction on the cycle Z/NZ, I have a complete, machine-checked proof in Lean 4 of a fixed-threshold lower bound matching the N^(2/(1-alpha)) spatial exponent in Theorem 1.8, under two formal adjustments to the literal printed statement (with the eta -> 0 behaviour left open):
 1. Edge-conductance baseline at t = 1: rescaling the floor to c_t >= 1/2 with phi(t) = t^alpha (equivalently c_t >= 1 with phi(t) = 2 t^alpha), since c_t >= 1 on a degree-2 cycle forces pi_1(x) >= 2 > 1^alpha.
 2. Fixed merging threshold: fixing eta = 1/4 rather than formalizing the eta -> 0 dependence (noting also the placement of (1 + log(1/eta)) inside vs. outside the 1/(1-alpha) power).
 
