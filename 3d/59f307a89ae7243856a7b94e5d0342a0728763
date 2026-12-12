@@ -1,0 +1,24 @@
+EJP/Lib/RandomWalk/LazySSRW.lean
+  s_c26b00533108e0::t_ac45aa7112a861 400
+EJP/P25_EJP1465/EpochJumpBounds.lean
+  s_c26b00533108e0::t_d5e45954d4cf0f 908
+  s_c26b00533108e0::t_93af3a740f2024 854
+EJP/P25_EJP1465/EpochStopped.lean
+  s_c26b00533108e0::t_7ec4db317b718b 189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d59f307a89ae7243856a7b94e5d0342a0728763",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
