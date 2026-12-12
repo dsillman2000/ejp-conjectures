@@ -1,0 +1,14 @@
+.agents/skills/radio/SKILL.md
+  h_4cc74772b10fd4 125-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1c18643d1f73c5f0552cd4a10f3e097283f0d6b8",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
