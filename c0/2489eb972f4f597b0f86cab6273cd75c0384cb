@@ -1,0 +1,19 @@
+david/10.1214_25-EJP1456/email-cover-letter.txt
+  s_e8d58639cf43f4::t_0c7ee8e927b28c 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c02489eb972f4f597b0f86cab6273cd75c0384cb",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "unknown"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
