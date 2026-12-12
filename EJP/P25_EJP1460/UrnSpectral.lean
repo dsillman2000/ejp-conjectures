@@ -61,4 +61,16 @@ theorem rootLoopTime_zero (x : ℕ → TBRWState) : rootLoopTime x 0 = 0 := by
     simp [hzero]
   · exact absurd ⟨0, rootLoopCount_zero x⟩ h
 
+/-- Number of crossings of the edge `v → father v` before the `k`-th root-loop
+crossing: steps `n < τ_k` that start at the vertex labelled `v` and decrease the
+depth by one (equation (2.11), p. 11). -/
+@[expose] noncomputable def edgeLocalTime (x : ℕ → TBRWState) (k v : ℕ) : ℕ := by
+  classical
+  exact ((Finset.range ((rootLoopTime x k).untopD 0)).filter fun n =>
+    (x n).2.2.val = v ∧ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)).card
+
+@[simp]
+theorem edgeLocalTime_zero (x : ℕ → TBRWState) (v : ℕ) : edgeLocalTime x 0 v = 0 := by
+  simp [edgeLocalTime, rootLoopTime_zero]
+
 end EJP.P25_EJP1460
