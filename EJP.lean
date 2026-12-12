@@ -1,6 +1,7 @@
 -- Root of the `EJP` library: reusable components and the paper-specific layer.
 import EJP.Lib.FinGraph.Cut
 import EJP.Lib.RandomWalk.LazySSRW
+import EJP.Lib.RandomWalk.ReflectingSRW
 import EJP.Lib.RandomWalk.Spectral
 import EJP.Lib.RandomWalk.SpectralLimit
 import EJP.P25_EJP1465.State
