@@ -1,0 +1,22 @@
+EJP/Lib/Analysis/AbelSummation.lean
+  s_e8d58639cf43f4::t_e10249a93531db 1-57
+  s_e8d58639cf43f4::t_88783c984ec847 58-65
+EJP.lean
+  s_e8d58639cf43f4::t_8ff40579ff983f 93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bd28e6ddeb685bb4cb4fa3deda47c82bf7b4ebac",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
