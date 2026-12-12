@@ -1,0 +1,21 @@
+EJP/Lib/FinGraph/Cycle.lean
+  s_e8d58639cf43f4::t_612edfa11cd23e 45-47,50,110,116
+EJP/Lib/FinGraph/DoubleBarbellPotential.lean
+  s_e8d58639cf43f4::t_547387255070c5 525,537,544,548,551,555,561,580,584
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8b1d9ae267e32402f3a534cb72d2636797275cf7",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
