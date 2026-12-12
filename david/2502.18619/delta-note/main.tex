@@ -146,7 +146,7 @@ $\mathrm{NDD}(q)$.
 The tape argument is the conceptual route we recommend to the authors. The Lean
 development checks the same implication by a more quantitative route, splitting
 $A_N\cup B_N$ into terminal dense disconnection plus a binomial lower tail for the number
-of deletions before time $N^2x$ and combining that with the survival upper bound of
+of deletions before time $N^2x$ and combining that with the survival lower bound of
 Theorem~3.1; the final limit step of the tape argument is also formalized in Lean. Both
 routes use the same terminal events and the same asymptotic theorem of~\cite{EHS26}, so no
 statement in this note depends on which of the two is used; see the Note on
@@ -254,8 +254,9 @@ the epoch bound.
 
 \paragraph{Proof route.}
 Run the chain from $s$ together with its surviving edge set, so that the second component
-evolves by deletions alone; stop when $z_{\min}$ reaches $H=\lfloor\sqrt{\eta}N\rfloor$,
-at absorption, or when the good-graph invariant fails, and take $T=\lceil N^2/8\rceil$.
+evolves by deletions alone; stop when $z_{\min}=0$, when $z_{\min}$ reaches
+$H=\lfloor\sqrt{\eta}N\rfloor$, at absorption, or when the surviving edge set falls below
+the degree floor $(\eps/32)N$, and take $T=\lceil N^2/8\rceil$.
 Dense disconnection at time $T$ is then contained in four bad events. The minority count
 has nonincreasing expectation, so Markov at $H$ costs $2\sqrt{\eta}$. With
 $\kappa=\eps/32$ the entropy potential $\Phi(z)=z\log(H/z)$, clamped at $0$ and $H$,
