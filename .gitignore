@@ -4,3 +4,6 @@
 *.html
 *.HTML
 /.vscode/
+
+# Repair letter build output
+david/10.1214_25-EJP1456/build/
