@@ -21,8 +21,11 @@ typical height of the walker and of the tree at criticality.
 
 The walk is null recurrent at `ρ_c` (Theorem 1.1), so it returns to the root
 infinitely often almost surely; `walkerDepth` therefore has no almost-sure eventual
-lower bound, and its order-`√n` statement is formulated in probability. The tree
-height is monotone, so its statement can be almost sure.
+lower bound. The tree contains the walker's path, so `treeHeight` dominates the
+walker's running maximum; under the expected diffusive scaling that maximum has
+logarithmic fluctuations above every fixed multiple of `√n` almost surely, so an
+almost-sure two-sided `√n` bound is also unavailable. Both statements are therefore
+formulated in probability.
 
 Both statements are left open: the paper proves critical null recurrence but no
 critical exponent or limit law.
@@ -43,15 +46,17 @@ the walker's distance from the root is of order `√n` in probability: for every
                    (walkerDepth (x n) : ℝ) ≤ c₂ * Real.sqrt (n : ℝ)}).toReal
 
 /-- **Question 1.5, tree height.** At the critical bias `ρ = 1 + 2 * leafMean ν`,
-the height of the tree is of order `√n` almost surely: there are constants
-`0 < c₁ ≤ c₂` such that, almost surely, `c₁√n ≤ treeHeight(T n) ≤ c₂√n` for all
-sufficiently large `n`. -/
+the height of the tree is of order `√n` in probability: for every `ε > 0` there are
+constants `0 < c₁ ≤ c₂` such that, eventually,
+`ℙ(c₁√n ≤ treeHeight(T n) ≤ c₂√n) ≥ 1 - ε`. -/
 @[expose] def Question_1_5_tree_height : Prop :=
   ∀ (ν : PMF ℕ), ν 0 < 1 → leafMean ν ≠ ∞ →
     ∀ (ρ : ℝ), 0 < ρ → ρ = 1 + 2 * (leafMean ν).toReal →
-      ∃ c₁ c₂ : ℝ, 0 < c₁ ∧ c₁ ≤ c₂ ∧
-        ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ᶠ n : ℕ in atTop,
-          c₁ * Real.sqrt (n : ℝ) ≤ (treeHeight (x n) : ℝ) ∧
-          (treeHeight (x n) : ℝ) ≤ c₂ * Real.sqrt (n : ℝ)
+      ∀ ε : ℝ, 0 < ε →
+        ∃ c₁ c₂ : ℝ, 0 < c₁ ∧ c₁ ≤ c₂ ∧
+          ∀ᶠ n : ℕ in atTop,
+            1 - ε ≤ (tbrwTrajectory ρ ν
+              {x | c₁ * Real.sqrt (n : ℝ) ≤ (treeHeight (x n) : ℝ) ∧
+                   (treeHeight (x n) : ℝ) ≤ c₂ * Real.sqrt (n : ℝ)}).toReal
 
 end EJP.P25_EJP1460
