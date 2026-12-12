@@ -30,7 +30,7 @@ In this repaired reading — floor rescaled, threshold fixed — the answer to Q
 
 ### Brief summary of the construction
 
-For large $N$, the lower bound is realized by a "double-barbell" family on $\mathbb{Z}/N\mathbb{Z}$: two antipodal heavy arcs of length $\approx N/4$ with edge conductances $\frac{1}{2}\max(1, t^\alpha)$, joined by two light bridges of edge conductance $1/2$. Using a piecewise-linear cut potential across the bridges together with a quadratic arc potential and Abel summation to control the boundary occupation time, we obtain $d_{\mathrm{TV}}(P_0^t, P_{N/2}^t) > 1/4$ for all $t < b(\alpha)\,N^{2/(1-\alpha)}$. The entire argument is formalized in Lean 4 without `sorry` or non-standard axioms. Independently, a deterministic dynamic program on the same family gives a log-log slope of $3.97$ against the predicted $4.00$ at $\alpha = 1/2$, which independently corroborates the exponent.
+For large $N$, the lower bound is realized by a "double-barbell" family on $\mathbb{Z}/N\mathbb{Z}$: two antipodal heavy arcs of length $\approx N/4$ with edge conductances $\frac{1}{2}\max(1, t^\alpha)$, joined by two light bridges of edge conductance $1/2$. Using a piecewise-linear cut potential across the bridges together with a quadratic arc potential and Abel summation to control the boundary occupation time, we obtain $d_{\mathrm{TV}}(P_0^t, P_{N/2}^t) > 1/4$ for all $t < b(\alpha)\,N^{2/(1-\alpha)}$. The entire argument is formalized in Lean 4 without `sorry` or non-standard axioms. Independently, a deterministic dynamic program on the same family gives a log-log slope of $3.97$ against the predicted $4.00$ at $\alpha = 1/2$, corroborating the exponent.
 
 ---
 
