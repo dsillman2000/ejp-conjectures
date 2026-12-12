@@ -1,0 +1,25 @@
+LICENSE
+  s_e8d58639cf43f4::t_c8b1f80c38b2b0 1-202
+THIRD-PARTY.md
+  s_e8d58639cf43f4::t_c31a1617b0e6a6 1-17
+CITATION.cff
+  s_e8d58639cf43f4::t_ef2ff287d61201 1-41
+README.md
+  s_e8d58639cf43f4::t_cd4ad1268d3b1c 27-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d216496b34b491b0d92ba8f6129e9a7b59d4e80",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
