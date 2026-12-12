@@ -1,0 +1,19 @@
+EJP/P25_EJP1456/Conjectures.lean
+  s_c26b00533108e0::t_f5a0a3e7041805 52-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c1d7fd9f1ea59aa3dfbc65e94a5b9ba9425536b",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
