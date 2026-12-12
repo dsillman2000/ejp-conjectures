@@ -49,6 +49,13 @@ This file only *states* the proposition. It is proved in
 `EJP/P25_EJP1456/LowerBound.lean` as `question_2_4_sharp`, via the double-barbell
 construction and the excursion estimate; no axiom or `sorry` occurs in the proof.
 
+The precise claim established there, and the one a reader should cite: for the
+paper's chain, driven by `K_1, ..., K_t`, the exponent `N^{2/(1-alpha)}` in
+Question 2.4 is *attained* at the fixed level `eta = 1/4`, under the normalization
+repair `c_t >= 1/2` in place of the paper's inconsistent `c_t >= c_0 = 1`. It does
+not establish the `log(1/eta)` dependence of the printed display, and the constant
+`b(alpha)` is not sharp.
+
 The definitions are not merely stated: `EJP.Lib.FinGraph.Cycle` proves that the lazy
 kernel has unit row sums (`lazyKernel_sum`), that the time-`t` laws are probability
 vectors (`lawAt_sum`, `lawAt_nonneg`), and that the total variation distance between
