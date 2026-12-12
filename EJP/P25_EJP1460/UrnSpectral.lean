@@ -382,4 +382,64 @@ theorem tbrwTrajectory_ae_step_count_depth {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF �
   rw [← hdown] at *
   omega
 
+
+/-- One-step recurrence for the finite-set root-loop count. -/
+theorem rootLoopCount_succ (x : ℕ → TBRWState) (n : ℕ) :
+    rootLoopCount x (n + 1) =
+      rootLoopCount x n + if rootLoopAt x n then 1 else 0 := by
+  rw [← loopCount_eq_rootLoopCount x (n + 1), loopCount_succ,
+    loopCount_eq_rootLoopCount x n]
+
+/-- Minimality of the root-loop crossing time: no earlier time has count `k`. -/
+theorem rootLoopTime_min {x : ℕ → TBRWState} {k t : ℕ}
+    (h : rootLoopTime x k = (t : WithTop ℕ)) :
+    ∀ m < t, rootLoopCount x m ≠ k := by
+  classical
+  unfold rootLoopTime at h
+  split_ifs at h with hex
+  · have hfind : Nat.find hex = t := WithTop.coe_inj.mp h
+    have hiff := (Nat.find_eq_iff hex).mp hfind
+    intro m hm
+    exact hiff.2 m (by omega)
+  · simp at h
+
+/-- At a positive root-loop crossing time the walker sits at the root. -/
+theorem walkerDepth_rootLoopTime_of_pos {x : ℕ → TBRWState} {k t : ℕ}
+    (h : rootLoopTime x k = (t : WithTop ℕ)) (ht : 0 < t) :
+    walkerDepth (x t) = 0 := by
+  classical
+  have hcount := rootLoopCount_rootLoopTime h
+  have hm_lt : t - 1 < t := by omega
+  have hne : rootLoopCount x (t - 1) ≠ k := rootLoopTime_min h (t - 1) hm_lt
+  have hsucc : rootLoopCount x t =
+      rootLoopCount x (t - 1) + (if rootLoopAt x (t - 1) then 1 else 0) := by
+    conv_lhs => rw [show t = (t - 1) + 1 by omega]
+    exact rootLoopCount_succ x (t - 1)
+  by_cases hloop : rootLoopAt x (t - 1)
+  · have hzero := (rootLoopAt_depth x (t - 1) hloop).2
+    simpa [show t - 1 + 1 = t by omega] using hzero
+  · have hz : (if rootLoopAt x (t - 1) then 1 else 0) = 0 := by simp [hloop]
+    rw [hz, add_zero] at hsucc
+    omega
+
+/-- Proposition 2.7(c) at the trajectory level: at the `k`-th root-loop time,
+the time equals `k` plus twice the total edge local time. -/
+theorem tbrwTrajectory_ae_localTime_identity {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k t : ℕ,
+      rootLoopTime x k = (t : WithTop ℕ) →
+      t = k + 2 * (∑ v ∈ (Finset.range ((x t).1 + 1)).erase 0, edgeLocalTime x k v) := by
+  filter_upwards [tbrwTrajectory_ae_step_count_depth hρ ν, tbrwTrajectory_ae_zero ρ ν]
+    with x hid hz
+  intro k t hτ
+  have hd0 : walkerDepth (x 0) = 0 := by
+    rw [hz]
+    exact walkerDepth_initialState
+  have hdt : walkerDepth (x t) = 0 := by
+    rcases Nat.eq_zero_or_pos t with ht | ht
+    · subst ht; exact hd0
+    · exact walkerDepth_rootLoopTime_of_pos hτ ht
+  have h := hid k t hτ
+  rw [hd0, hdt] at h
+  omega
+
 end EJP.P25_EJP1460
