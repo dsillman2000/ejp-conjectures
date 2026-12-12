@@ -377,4 +377,77 @@ theorem stepPMF_upward_eq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (s : TBRWStat
     simp [walkerDepth_grow s k]
   rw [hset, movePMF_upward_eq hρ (grow s k)]
 
+theorem walkerChildren_grow_card_ge (s : TBRWState) (k : ℕ) :
+    k ≤ (walkerChildren (grow s k)).card := by
+  let u : Fin k → Fin ((grow s k).1 + 1) := fun j => ⟨s.1 + 1 + j.1, by dsimp [grow]; omega⟩
+  have hu_inj : Function.Injective u := by
+    intro a b hab
+    ext
+    have hval := congrArg Fin.val hab
+    dsimp [u] at hval
+    omega
+  have hsub : Finset.univ.image u ⊆ walkerChildren (grow s k) := by
+    intro x hx
+    rcases Finset.mem_image.mp hx with ⟨j, _, rfl⟩
+    simp only [walkerChildren, Finset.mem_filter, Finset.mem_univ, true_and]
+    refine ⟨?_, ?_⟩
+    · intro h0
+      have hval := congrArg Fin.val h0
+      dsimp [u] at hval
+      omega
+    · dsimp [grow]
+      split_ifs with h
+      · dsimp [u] at h; omega
+      · rfl
+  calc
+    k = (Finset.univ : Finset (Fin k)).card := (Finset.card_fin k).symm
+    _ = (Finset.univ.image u).card := (Finset.card_image_of_injective _ hu_inj).symm
+    _ ≤ (walkerChildren (grow s k)).card := Finset.card_le_card hsub
+
+theorem stepPMF_upward_ge {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (s : TBRWState) :
+    ENNReal.ofReal (1 / (1 + ρ)) * (1 - ν 0) ≤
+      (stepPMF ρ ν s).toMeasure {s' | walkerDepth s < walkerDepth s'} := by
+  have htsum_split (f : ℕ → ℝ≥0∞) :
+      f 0 + ∑' k : ℕ, f (k + 1) = ∑' k : ℕ, f k := by
+    rw [ENNReal.tsum_eq_iSup_nat, ENNReal.tsum_eq_iSup_nat, ENNReal.add_iSup]
+    refine le_antisymm ?_ ?_
+    · refine iSup_le fun n => ?_
+      rw [add_comm, ← Finset.sum_range_succ' f n]
+      exact le_iSup (fun m => ∑ i ∈ Finset.range m, f i) (n + 1)
+    · refine iSup_le fun n => ?_
+      cases n with
+      | zero => simp
+      | succ n =>
+        rw [Finset.sum_range_succ', add_comm]
+        exact le_iSup (fun m => f 0 + ∑ i ∈ Finset.range m, f (i + 1)) n
+  rw [stepPMF_upward_eq hρ ν s]
+  erw [← htsum_split (fun k : ℕ =>
+    ν k * ENNReal.ofReal ((walkerChildren (grow s k)).card / ((walkerChildren (grow s k)).card + ρ)))]
+  have hsum1 : ν 0 + ∑' k : ℕ, ν (k + 1) = 1 := by
+    rw [htsum_split (fun k => ν k)]
+    exact ν.tsum_coe
+  have hsub : ∑' k : ℕ, ν (k + 1) = 1 - ν 0 :=
+    ENNReal.eq_sub_of_add_eq' ENNReal.one_ne_top (by rwa [add_comm] at hsum1)
+  refine le_trans ?_ le_add_self
+  rw [← hsub, ← ENNReal.tsum_mul_left]
+  refine tsum_le_tsum fun k => ?_
+  rw [mul_comm (ν (k + 1))]
+  refine mul_le_mul_of_nonneg_right ?_ zero_le
+  apply ENNReal.ofReal_le_ofReal
+  have hdk : (1 : ℝ) ≤ ((walkerChildren (grow s (k + 1))).card : ℝ) := by
+    have hk1 : 1 ≤ k + 1 := Nat.succ_le_succ (Nat.zero_le k)
+    exact_mod_cast hk1.trans (walkerChildren_grow_card_ge s (k + 1))
+  exact (div_le_div_iff₀ (by positivity) (by positivity)).mpr (by nlinarith)
+
+theorem stepPMF_upward_toReal_ge {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (s : TBRWState) :
+    (1 - (ν 0).toReal) / (1 + ρ) ≤
+      ((stepPMF ρ ν s).toMeasure {s' | walkerDepth s < walkerDepth s'}).toReal := by
+  have hle := ENNReal.toReal_mono (measure_ne_top _ _) (stepPMF_upward_ge hρ ν s)
+  have hν0 : ν 0 ≤ 1 := PMF.coe_le_one ν 0
+  have hν0_ne : ν 0 ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hν0
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity),
+    ENNReal.toReal_sub_of_le hν0 ENNReal.one_ne_top, ENNReal.toReal_one,
+    one_div, inv_mul_eq_div] at hle
+  exact hle
+
 end EJP.P25_EJP1460
