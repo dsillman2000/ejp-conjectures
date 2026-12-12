@@ -1681,4 +1681,151 @@ theorem tbrwTrajectory_ae_zero (ρ : ℝ) (ν : PMF ℕ) :
     rw [hmap, ae_dirac_iff (MeasurableSet.of_discrete)]
   exact ae_of_ae_map (Preorder.measurable_frestrictLe 0).aemeasurable hae
 
+/-! ## Part 4: Negative-binomial law and expectation -/
+
+private lemma sum_range_choose_add (r m : ℕ) :
+    ∑ i ∈ Finset.range (m + 1), Nat.choose (i + r) i = Nat.choose (m + r + 1) m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, ih, show m + 1 + r = m + r + 1 by omega, ← Nat.choose_succ_succ]
+
+private lemma succ_mul_choose_add (r m : ℕ) :
+    (m + 1) * Nat.choose (m + 1 + r) (m + 1) = (r + 1) * Nat.choose (m + (r + 1)) m := by
+  have h2 := Nat.choose_succ_right_eq (m + 1 + r) r
+  rw [show m + 1 + r - r = m + 1 by omega] at h2
+  have hsym1 : Nat.choose (m + 1 + r) (m + 1) = Nat.choose (m + 1 + r) r := by
+    rw [← Nat.choose_symm (by omega : m + 1 ≤ m + 1 + r)]
+    congr 1; omega
+  have hsym2 : Nat.choose (m + (r + 1)) m = Nat.choose (m + (r + 1)) (r + 1) := by
+    rw [← Nat.choose_symm (by omega : m ≤ m + (r + 1))]
+    congr 1; omega
+  rw [hsym1, hsym2, show m + (r + 1) = m + 1 + r by omega]
+  linarith [h2]
+
+private lemma summable_and_tsum_choose_mul_pow {p : ℝ} (hp0 : 0 < p) (hp1 : p ≤ 1) (r : ℕ) :
+    Summable (fun m : ℕ => (Nat.choose (m + r) m : ℝ) * (1 - p) ^ m) ∧
+      ∑' m : ℕ, (Nat.choose (m + r) m : ℝ) * (1 - p) ^ m = p⁻¹ ^ (r + 1) := by
+  have hq0 : 0 ≤ 1 - p := sub_nonneg.mpr hp1
+  have hq1 : 1 - p < 1 := sub_lt_self 1 hp0
+  induction r with
+  | zero =>
+    refine ⟨?_, ?_⟩
+    · simpa using summable_geometric_of_lt_one hq0 hq1
+    · simpa [sub_sub_cancel] using tsum_geometric_of_lt_one hq0 hq1
+  | succ r ih =>
+    rcases ih with ⟨hf, hftsum⟩
+    let f : ℕ → ℝ := fun i => (Nat.choose (i + r) i : ℝ) * (1 - p) ^ i
+    let g : ℕ → ℝ := fun j => (1 - p) ^ j
+    have hg : Summable g := summable_geometric_of_lt_one hq0 hq1
+    have hgtsum : ∑' j : ℕ, g j = p⁻¹ := by
+      simpa [g, sub_sub_cancel] using tsum_geometric_of_lt_one hq0 hq1
+    have hfg : Summable fun x : ℕ × ℕ => f x.1 * g x.2 := by
+      refine summable_mul_of_summable_norm ?_ ?_
+      · simpa [f, Real.norm_of_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hq0 _))] using hf
+      · simpa [g, Real.norm_of_nonneg (pow_nonneg hq0 _)] using hg
+    have hsum_eq : ∀ m : ℕ,
+        (∑ k ∈ Finset.range (m + 1), f k * g (m - k)) =
+          (Nat.choose (m + (r + 1)) m : ℝ) * (1 - p) ^ m := by
+      intro m
+      calc ∑ k ∈ Finset.range (m + 1), f k * g (m - k)
+          = ∑ k ∈ Finset.range (m + 1), (Nat.choose (k + r) k : ℝ) * (1 - p) ^ m := by
+            refine Finset.sum_congr rfl fun k hk => ?_
+            have hkm : k ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
+            simp [f, g, mul_assoc, ← pow_add, Nat.add_sub_cancel' hkm]
+        _ = (∑ k ∈ Finset.range (m + 1), (Nat.choose (k + r) k : ℝ)) * (1 - p) ^ m := by
+            rw [Finset.sum_mul]
+        _ = (Nat.choose (m + (r + 1)) m : ℝ) * (1 - p) ^ m := by
+            rw [← Nat.cast_sum, sum_range_choose_add]
+            rfl
+    refine ⟨?_, ?_⟩
+    · exact (summable_sum_mul_range_of_summable_mul hfg).congr fun m => hsum_eq m
+    · have hprod := hf.tsum_mul_tsum_eq_tsum_sum_range hg hfg
+      have htsum_eq : (∑' m, ∑ k ∈ Finset.range (m + 1), f k * g (m - k)) =
+          ∑' m, (Nat.choose (m + (r + 1)) m : ℝ) * (1 - p) ^ m := tsum_congr hsum_eq
+      rw [htsum_eq] at hprod
+      rw [← hprod, hftsum, hgtsum]
+      ring
+
+private lemma hasSum_choose_mul_pow {p : ℝ} (hp0 : 0 < p) (hp1 : p ≤ 1) (r : ℕ) :
+    HasSum (fun m : ℕ => (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m) 1 := by
+  rcases summable_and_tsum_choose_mul_pow hp0 hp1 r with ⟨hs, htsum⟩
+  have h1 : HasSum (fun m : ℕ => p ^ (r + 1) * ((Nat.choose (m + r) m : ℝ) * (1 - p) ^ m))
+      (p ^ (r + 1) * p⁻¹ ^ (r + 1)) := by
+    rw [← htsum]
+    exact hs.hasSum.mul_left (p ^ (r + 1))
+  have h2 : p ^ (r + 1) * p⁻¹ ^ (r + 1) = 1 := by
+    rw [← mul_pow, mul_inv_cancel₀ hp0.ne', one_pow]
+  rw [h2] at h1
+  refine h1.congr_fun fun m => by ring
+
+/-- Negative-binomial distribution on `ℕ`: number of failures before `r + 1` successes
+when each trial succeeds with probability `p ∈ (0, 1]`. -/
+@[expose] noncomputable def negBinomPMF (p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) (r : ℕ) : PMF ℕ :=
+  ⟨fun m => ENNReal.ofReal ((Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m), by
+    rw [CompleteLattice.summable.hasSum_iff, ← ENNReal.ofReal_tsum_of_nonneg]
+    · rw [(hasSum_choose_mul_pow hp0 hp1 r).tsum_eq, ENNReal.ofReal_one]
+    · intro m
+      exact mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hp0.le _))
+        (pow_nonneg (sub_nonneg.mpr hp1) _)
+    · exact (hasSum_choose_mul_pow hp0 hp1 r).summable⟩
+
+@[simp] theorem negBinomPMF_apply (p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) (r m : ℕ) :
+    negBinomPMF p hp0 hp1 r m =
+      ENNReal.ofReal ((Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m) := rfl
+
+theorem negBinomPMF_tsum (p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) (r : ℕ) :
+    ∑' m : ℕ, negBinomPMF p hp0 hp1 r m = 1 :=
+  (negBinomPMF p hp0 hp1 r).tsum_coe
+
+theorem negBinomPMF_mean (p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) (r : ℕ) :
+    ∑' m : ℕ, (m : ℝ) * (negBinomPMF p hp0 hp1 r m).toReal =
+      ((r + 1 : ℕ) : ℝ) * (1 - p) / p := by
+  have hnonneg : ∀ m : ℕ, 0 ≤ (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m := fun m =>
+    mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hp0.le _))
+      (pow_nonneg (sub_nonneg.mpr hp1) _)
+  have htoReal : ∀ m : ℕ, (negBinomPMF p hp0 hp1 r m).toReal =
+      (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m := fun m =>
+    ENNReal.toReal_ofReal (hnonneg m)
+  simp_rw [htoReal]
+  have hshift : HasSum (fun m : ℕ => ((r + 1 : ℕ) : ℝ) * ((1 - p) / p) *
+      ((Nat.choose (m + (r + 1)) m : ℝ) * p ^ (r + 2) * (1 - p) ^ m))
+      (((r + 1 : ℕ) : ℝ) * ((1 - p) / p) * 1) :=
+    (hasSum_choose_mul_pow hp0 hp1 (r + 1)).mul_left _
+  rw [mul_one] at hshift
+  have hsucc : HasSum (fun m : ℕ => ((m + 1 : ℕ) : ℝ) *
+      ((Nat.choose (m + 1 + r) (m + 1) : ℝ) * p ^ (r + 1) * (1 - p) ^ (m + 1)))
+      (((r + 1 : ℕ) : ℝ) * (1 - p) / p) := by
+    rw [mul_div_assoc'] at hshift
+    refine hshift.congr_fun fun m => Eq.symm ?_
+    have hch : ((m + 1 : ℕ) : ℝ) * (Nat.choose (m + 1 + r) (m + 1) : ℝ) =
+        ((r + 1 : ℕ) : ℝ) * (Nat.choose (m + (r + 1)) m : ℝ) := by
+      exact_mod_cast succ_mul_choose_add r m
+    calc ((r + 1 : ℕ) : ℝ) * (1 - p) / p *
+          ((Nat.choose (m + (r + 1)) m : ℝ) * p ^ (r + 2) * (1 - p) ^ m)
+        = (((r + 1 : ℕ) : ℝ) * (Nat.choose (m + (r + 1)) m : ℝ)) *
+            ((1 - p) / p * p ^ (r + 2) * (1 - p) ^ m) := by ring
+      _ = (((m + 1 : ℕ) : ℝ) * (Nat.choose (m + 1 + r) (m + 1) : ℝ)) *
+            ((1 - p) / p * (p ^ (r + 1) * p) * (1 - p) ^ m) := by
+            rw [hch, pow_succ]
+      _ = ((m + 1 : ℕ) : ℝ) *
+            ((Nat.choose (m + 1 + r) (m + 1) : ℝ) * p ^ (r + 1) * (1 - p) ^ (m + 1)) := by
+            field_simp [hp0.ne']
+            ring
+  have hzero : HasSum (fun m : ℕ => (m : ℝ) *
+      ((Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m))
+      (((r + 1 : ℕ) : ℝ) * (1 - p) / p) := by
+    rw [← hasSum_nat_add_iff' 1]
+    simpa using hsucc
+  exact hzero.tsum_eq
+
+theorem negBinomPMF_mean_ratio {ρ : ℝ} (hρ : 0 < ρ) (r : ℕ) :
+    ∑' m : ℕ, (m : ℝ) *
+        (negBinomPMF (ρ / (1 + ρ)) (by positivity)
+          (div_le_one_of_le₀ (by linarith) (by positivity)) r m).toReal =
+      ((r + 1 : ℕ) : ℝ) / ρ := by
+  rw [negBinomPMF_mean]
+  field_simp [hρ.ne', show (1 + ρ) ≠ 0 by positivity]
+  ring
+
 end EJP.P25_EJP1460
