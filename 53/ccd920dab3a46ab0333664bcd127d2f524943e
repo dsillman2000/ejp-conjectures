@@ -1,0 +1,14 @@
+EJP/Lib/FinGraph/DoubleBarbell.lean
+  h_4cc74772b10fd4 142-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "53ccd920dab3a46ab0333664bcd127d2f524943e",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
