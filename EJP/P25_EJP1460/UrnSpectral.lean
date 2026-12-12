@@ -20,16 +20,21 @@ Blanc-Renaudie–Cazaux–Conchon-Kerjan–Lions–Singh (EJP 31 (2026), article
 * `rootLoopCount x n`: the number of root-loop crossings in the first `n` steps.
 * `rootLoopTime x k`: the first time the count reaches `k` (equation (2.10)), valued in
   `WithTop ℕ` so that a transient trajectory gets `⊤`.
+* `upCount`, `downCount`, `loopCount`: recursive step counts by depth change.
 
 The deterministic identity of Proposition 2.7(c),
 `τ_k = k + 2 * ∑_{v ≠ o} L(v, k)`, and the urn expectation matrix with left
 eigenvector `ρ^{-i}` (Lemma 3.2, Corollary 3.5) are the next targets in this file.
 -/
 
-/-- The walk crosses the root loop at step `i` if the walker is at the root both at
-time `i` and at time `i + 1`. -/
+/-- The walk crosses the root loop at step `i` if the walker sits at the vertex
+labelled `0` both at time `i` and at time `i + 1`. -/
 @[expose] def rootLoopAt (x : ℕ → TBRWState) (i : ℕ) : Prop :=
-  (x i).2.2 = 0 ∧ (x (i + 1)).2.2 = 0
+  (x i).2.2.val = 0 ∧ (x (i + 1)).2.2.val = 0
+
+instance (x : ℕ → TBRWState) (i : ℕ) : Decidable (rootLoopAt x i) := by
+  unfold rootLoopAt
+  infer_instance
 
 /-- Number of root-loop crossings among the first `n` steps. -/
 @[expose] noncomputable def rootLoopCount (x : ℕ → TBRWState) (n : ℕ) : ℕ := by
@@ -72,5 +77,152 @@ depth by one (equation (2.11), p. 11). -/
 @[simp]
 theorem edgeLocalTime_zero (x : ℕ → TBRWState) (v : ℕ) : edgeLocalTime x 0 v = 0 := by
   simp [edgeLocalTime, rootLoopTime_zero]
+
+/-! ### Counting steps by depth change -/
+
+/-- A path whose every step either increases the depth by one, is a root loop, or
+decreases the depth by one. -/
+@[expose] def StepTrichotomy (x : ℕ → TBRWState) : Prop :=
+  ∀ n : ℕ,
+    walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) ∨
+    rootLoopAt x n ∨
+    walkerDepth (x (n + 1)) + 1 = walkerDepth (x n)
+
+/-- Number of depth-increasing steps among the first `n` steps. -/
+@[expose] def upCount (x : ℕ → TBRWState) : ℕ → ℕ
+  | 0 => 0
+  | n + 1 =>
+      upCount x n +
+        if walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) then 1 else 0
+
+/-- Number of depth-decreasing steps among the first `n` steps. -/
+@[expose] def downCount (x : ℕ → TBRWState) : ℕ → ℕ
+  | 0 => 0
+  | n + 1 =>
+      downCount x n +
+        if walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) then 1 else 0
+
+/-- Number of root-loop crossings among the first `n` steps, counted recursively. -/
+@[expose] def loopCount (x : ℕ → TBRWState) : ℕ → ℕ
+  | 0 => 0
+  | n + 1 => loopCount x n + if rootLoopAt x n then 1 else 0
+
+@[simp] theorem upCount_succ (x : ℕ → TBRWState) (n : ℕ) :
+    upCount x (n + 1) =
+      upCount x n +
+        if walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) then 1 else 0 := rfl
+
+@[simp] theorem downCount_succ (x : ℕ → TBRWState) (n : ℕ) :
+    downCount x (n + 1) =
+      downCount x n +
+        if walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) then 1 else 0 := rfl
+
+@[simp] theorem loopCount_succ (x : ℕ → TBRWState) (n : ℕ) :
+    loopCount x (n + 1) = loopCount x n + if rootLoopAt x n then 1 else 0 := rfl
+
+/-- A root loop puts the walker at depth zero at both ends of the step. -/
+theorem rootLoopAt_depth (x : ℕ → TBRWState) (n : ℕ) (h : rootLoopAt x n) :
+    walkerDepth (x n) = 0 ∧ walkerDepth (x (n + 1)) = 0 := by
+  rcases h with ⟨h1, h2⟩
+  constructor
+  · change depthAux (x n).2.1 (x n).2.2 = 0
+    have hv : (x n).2.2 = 0 := Fin.ext (by simpa using h1)
+    rw [hv]
+    exact depthAux_zero _
+  · change depthAux (x (n + 1)).2.1 (x (n + 1)).2.2 = 0
+    have hv : (x (n + 1)).2.2 = 0 := Fin.ext (by simpa using h2)
+    rw [hv]
+    exact depthAux_zero _
+
+/-- Under the trichotomy, the three step counts add up to the number of steps. -/
+theorem counts_sum (x : ℕ → TBRWState) (h : StepTrichotomy x) (t : ℕ) :
+    upCount x t + downCount x t + loopCount x t = t := by
+  induction t with
+  | zero => simp [upCount, downCount, loopCount]
+  | succ n ih =>
+    rw [upCount_succ, downCount_succ, loopCount_succ]
+    rcases h n with hup | hloop | hdown
+    · have hdn : ¬ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) := by omega
+      have hlp : ¬ rootLoopAt x n := by
+        intro hl
+        have := (rootLoopAt_depth x n hl).2
+        omega
+      simp only [hup, hdn, hlp, ↓reduceIte]
+      omega
+    · have hup' : ¬ walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) := by
+        have := (rootLoopAt_depth x n hloop).2
+        omega
+      have hdn : ¬ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) := by
+        have := (rootLoopAt_depth x n hloop).1
+        omega
+      simp only [hup', hdn, hloop, ↓reduceIte]
+      omega
+    · have hup' : ¬ walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) := by omega
+      have hlp : ¬ rootLoopAt x n := by
+        intro hl
+        have := (rootLoopAt_depth x n hl).1
+        omega
+      simp only [hup', hdown, hlp, ↓reduceIte]
+      omega
+
+/-- Under the trichotomy, the depth at time `t` is the initial depth plus the
+difference of the up- and down-counts. -/
+theorem depth_balance (x : ℕ → TBRWState) (h : StepTrichotomy x) (t : ℕ) :
+    (upCount x t : ℤ) - downCount x t =
+      (walkerDepth (x t) : ℤ) - (walkerDepth (x 0) : ℤ) := by
+  induction t with
+  | zero => simp [upCount, downCount]
+  | succ n ih =>
+    rw [upCount_succ, downCount_succ]
+    rcases h n with hup | hloop | hdown
+    · have hdn : ¬ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) := by omega
+      simp only [hup, hdn, ↓reduceIte]
+      push_cast
+      omega
+    · have hup' : ¬ walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) := by
+        have := (rootLoopAt_depth x n hloop).2
+        omega
+      have hdn : ¬ walkerDepth (x (n + 1)) + 1 = walkerDepth (x n) := by
+        have := (rootLoopAt_depth x n hloop).1
+        omega
+      obtain ⟨hz1, hz2⟩ := rootLoopAt_depth x n hloop
+      simp only [hup', hdn, ↓reduceIte]
+      simp only [hz1, hz2] at ih ⊢
+      push_cast
+      omega
+    · have hup' : ¬ walkerDepth (x n) + 1 = walkerDepth (x (n + 1)) := by omega
+      simp only [hup', hdown, ↓reduceIte]
+      push_cast
+      omega
+
+/-- The recursive loop count agrees with the finite-set root-loop count. -/
+theorem loopCount_eq_rootLoopCount (x : ℕ → TBRWState) (t : ℕ) :
+    loopCount x t = rootLoopCount x t := by
+  induction t with
+  | zero => simp [loopCount]
+  | succ n ih =>
+    rw [loopCount_succ, ih]
+    classical
+    unfold rootLoopCount
+    rw [Finset.range_add_one, Finset.filter_insert]
+    by_cases hp : rootLoopAt x n
+    · simp [hp, Nat.add_comm]
+    · simp [hp]
+
+/-- If every step is up, a root loop, or down, and the depth returns to its initial
+value, then the number of steps is the number of root loops plus twice the number of
+descents. This is the deterministic core of Proposition 2.7(c). -/
+theorem step_count_eq_loops_add_two_mul_down
+    (x : ℕ → TBRWState) (h : StepTrichotomy x) (k t : ℕ)
+    (hcount : rootLoopCount x t = k)
+    (h0 : walkerDepth (x 0) = 0) (ht : walkerDepth (x t) = 0) :
+    t = k + 2 * downCount x t := by
+  have hsum := counts_sum x h t
+  have hbal := depth_balance x h t
+  simp only [h0, ht, Nat.cast_zero, sub_zero] at hbal
+  have hup_eq : upCount x t = downCount x t := by omega
+  have hloop := loopCount_eq_rootLoopCount x t
+  rw [hcount] at hloop
+  omega
 
 end EJP.P25_EJP1460
