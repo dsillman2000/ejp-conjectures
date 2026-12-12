@@ -741,4 +741,321 @@ theorem coupledStepPMF_map_snd {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (p : TBR
     · exact hmul_up
     · exact hmul_down
 
+private lemma coupledStepPMF_support_le_walkerDepth {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    {p p' : TBRWState × ℕ} (hp : p.2 ≤ walkerDepth p.1)
+    (hp' : p' ∈ (coupledStepPMF ρ ν p).support) :
+    p'.2 ≤ walkerDepth p'.1 := by
+  rw [PMF.mem_support_iff] at hp'
+  unfold coupledStepPMF at hp'
+  rw [PMF.bind_apply] at hp'
+  by_contra hcon
+  apply hp'
+  refine tsum_eq_zero_iff.mpr fun s' => ?_
+  by_cases hs' : (stepPMF ρ ν p.1) s' = 0
+  · simp [hs']
+  · have hsup : s' ∈ (stepPMF ρ ν p.1).support := by
+      rw [PMF.mem_support_iff]; exact hs'
+    suffices hzero : (if walkerDepth p.1 < walkerDepth s' then
+        (bernoulliBool (((1 - (ν 0).toReal) / (1 + ρ)) / upwardProb ρ ν p.1)).map
+          fun b => (s', if b then p.2 + 1 else p.2 - 1)
+      else PMF.pure (s', p.2 - 1)) p' = 0 by
+      simp [hzero]
+    by_contra hne
+    have hsup' : p' ∈ (if walkerDepth p.1 < walkerDepth s' then
+        (bernoulliBool (((1 - (ν 0).toReal) / (1 + ρ)) / upwardProb ρ ν p.1)).map
+          fun b => (s', if b then p.2 + 1 else p.2 - 1)
+      else PMF.pure (s', p.2 - 1)).support := by
+      rw [PMF.mem_support_iff]; exact hne
+    apply hcon
+    by_cases hup : walkerDepth p.1 < walkerDepth s'
+    · simp only [hup, ↓reduceIte] at hsup'
+      erw [PMF.support_map] at hsup'
+      rcases hsup' with ⟨b, _, rfl⟩
+      dsimp only
+      rcases b with _ | _
+      · exact le_trans (Nat.sub_le _ _) (hp.trans hup.le)
+      · exact Nat.succ_le_of_lt (lt_of_le_of_lt hp hup)
+    · simp only [hup, ↓reduceIte, PMF.support_pure, Set.mem_singleton_iff] at hsup'
+      subst hsup'
+      dsimp only
+      rcases stepPMF_support_depth hρ hsup with hd | ⟨hd, _, hv0⟩ | ⟨_, hd⟩
+      · exact absurd (by omega) hup
+      · have h0 : walkerDepth p.1 = 0 := by
+          change depthAux p.1.2.1 p.1.2.2 = 0
+          rw [hv0, depthAux_zero]
+        have hp0 : p.2 = 0 := Nat.le_zero.mp (hp.trans h0.le)
+        rw [hp0, hd, h0]
+      · rw [hd]
+        exact Nat.sub_le_sub_right hp 1
+
+private def iicJoin {γ : Type*} {b : ℕ} (f : Π _ : Finset.Iic b, γ) (y : γ) :
+    Π _ : Finset.Iic (b + 1), γ :=
+  fun i => if h : i.1 ≤ b then f ⟨i.1, Finset.mem_Iic.mpr h⟩ else y
+
+private lemma trajMeasure_map_frestrictLe {α β : Type*}
+    [MeasurableSpace α] [DiscreteMeasurableSpace α] [Nonempty α]
+    [MeasurableSpace β] [DiscreteMeasurableSpace β] [Nonempty β]
+    (κ₁ : Kernel α α) [IsMarkovKernel κ₁]
+    (κ₂ : Kernel β β) [IsMarkovKernel κ₂]
+    (π : α → β) (hπ : ∀ a, (κ₁ a).map π = κ₂ (π a)) (a₀ : α) (b : ℕ) :
+    ((Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀)
+        (fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+        (Preorder.frestrictLe b)).map (fun f i => π (f i)) =
+      (Kernel.trajMeasure (X := fun _ => β) (Measure.dirac (π a₀))
+        (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+        (Preorder.frestrictLe b) := by
+  let F₁ : ∀ n : ℕ, Kernel (Π _ : Finset.Iic n, α) α :=
+    fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _)
+  let F₂ : ∀ n : ℕ, Kernel (Π _ : Finset.Iic n, β) β :=
+    fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _)
+  let μ₁ := Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀) F₁
+  let μ₂ := Kernel.trajMeasure (X := fun _ => β) (Measure.dirac (π a₀)) F₂
+  have hmπ_iic : ∀ c : ℕ, Measurable (fun (f : Π _ : Finset.Iic c, α) i => π (f i)) :=
+    fun c => measurable_pi_iff.mpr fun i => (Measurable.of_discrete).comp (measurable_pi_apply i)
+  change (μ₁.map (Preorder.frestrictLe b)).map (fun f i => π (f i)) =
+    μ₂.map (Preorder.frestrictLe b)
+  induction b with
+  | zero =>
+    have h1 : μ₁.map (Preorder.frestrictLe 0) = Measure.dirac (fun _ => a₀) := by
+      dsimp [μ₁]
+      rw [Kernel.trajMeasure, Measure.map_dirac _,
+        Measure.dirac_bind (Kernel.measurable _), Kernel.traj_map_frestrictLe_apply,
+        Kernel.partialTraj_self]
+      rfl
+    have h2 : μ₂.map (Preorder.frestrictLe 0) = Measure.dirac (fun _ => π a₀) := by
+      dsimp [μ₂]
+      rw [Kernel.trajMeasure, Measure.map_dirac _,
+        Measure.dirac_bind (Kernel.measurable _), Kernel.traj_map_frestrictLe_apply,
+        Kernel.partialTraj_self]
+      rfl
+    rw [h1, h2, Measure.map_dirac _]
+  | succ b ih =>
+    have hm_join₁ : Measurable (fun p : (Π _ : Finset.Iic b, α) × α => iicJoin p.1 p.2) := by
+      refine measurable_pi_iff.mpr fun i => ?_
+      dsimp [iicJoin]
+      split_ifs
+      · exact (measurable_pi_apply _).comp measurable_fst
+      · exact measurable_snd
+    have hm_join₂ : Measurable (fun p : (Π _ : Finset.Iic b, β) × β => iicJoin p.1 p.2) := by
+      refine measurable_pi_iff.mpr fun i => ?_
+      dsimp [iicJoin]
+      split_ifs
+      · exact (measurable_pi_apply _).comp measurable_fst
+      · exact measurable_snd
+    have hjoin₁ : Preorder.frestrictLe (b + 1) (π := fun _ => α) =
+        (fun p : (Π _ : Finset.Iic b, α) × α => iicJoin p.1 p.2) ∘
+          (fun x : ℕ → α => (Preorder.frestrictLe b x, x (b + 1))) := by
+      ext x i
+      dsimp [iicJoin, Preorder.frestrictLe]
+      split_ifs with hi
+      · rfl
+      · have hi' : i.1 = b + 1 := by
+          have := Finset.mem_Iic.mp i.2
+          omega
+        simp [hi']
+    have hjoin₂ : Preorder.frestrictLe (b + 1) (π := fun _ => β) =
+        (fun p : (Π _ : Finset.Iic b, β) × β => iicJoin p.1 p.2) ∘
+          (fun x : ℕ → β => (Preorder.frestrictLe b x, x (b + 1))) := by
+      ext x i
+      dsimp [iicJoin, Preorder.frestrictLe]
+      split_ifs with hi
+      · rfl
+      · have hi' : i.1 = b + 1 := by
+          have := Finset.mem_Iic.mp i.2
+          omega
+        simp [hi']
+    have hmap_join : (fun f : Π _ : Finset.Iic (b + 1), α => fun i => π (f i)) ∘
+        (fun p : (Π _ : Finset.Iic b, α) × α => iicJoin p.1 p.2) =
+        (fun p : (Π _ : Finset.Iic b, β) × β => iicJoin p.1 p.2) ∘
+          (fun p : (Π _ : Finset.Iic b, α) × α => (fun i => π (p.1 i), π p.2)) := by
+      ext ⟨f, y⟩ i
+      dsimp [iicJoin]
+      split_ifs <;> rfl
+    have hm_pair : Measurable (fun x : ℕ → α => (Preorder.frestrictLe b x, x (b + 1))) :=
+      (Preorder.measurable_frestrictLe b).prodMk (measurable_pi_apply (b + 1))
+    have hm_pair₂ : Measurable (fun x : ℕ → β => (Preorder.frestrictLe b x, x (b + 1))) :=
+      (Preorder.measurable_frestrictLe b).prodMk (measurable_pi_apply (b + 1))
+    have hm_prod_map : Measurable (fun p : (Π _ : Finset.Iic b, α) × α =>
+        (fun i => π (p.1 i), π p.2)) :=
+      ((hmπ_iic b).comp measurable_fst).prodMk ((Measurable.of_discrete).comp measurable_snd)
+    rw [hjoin₁, hjoin₂,
+      ← Measure.map_map hm_join₁ hm_pair,
+      ← Measure.map_map hm_join₂ hm_pair₂,
+      ← Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure,
+      ← Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure,
+      Measure.map_map (hmπ_iic (b + 1)) hm_join₁,
+      hmap_join,
+      ← Measure.map_map hm_join₂ hm_prod_map]
+    congr 1
+    ext s hs
+    rw [Measure.map_apply hm_prod_map hs,
+      Measure.compProd_apply (hs.preimage hm_prod_map),
+      Measure.compProd_apply hs, ← ih,
+      MeasureTheory.lintegral_map (Kernel.measurable_kernel_prodMk_left hs) (hmπ_iic b)]
+    refine lintegral_congr fun f => ?_
+    have hk : (F₁ b f).map π = F₂ b (fun i => π (f i)) := by
+      dsimp [F₁, F₂]
+      exact hπ _
+    rw [← hk, Measure.map_apply (Measurable.of_discrete) MeasurableSet.of_discrete]
+    rfl
+
+private lemma trajMeasure_map_eq {α β : Type*}
+    [MeasurableSpace α] [DiscreteMeasurableSpace α] [Nonempty α]
+    [MeasurableSpace β] [DiscreteMeasurableSpace β] [Nonempty β]
+    (κ₁ : Kernel α α) [IsMarkovKernel κ₁]
+    (κ₂ : Kernel β β) [IsMarkovKernel κ₂]
+    (π : α → β) (hπ : ∀ a, (κ₁ a).map π = κ₂ (π a)) (a₀ : α) :
+    (Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀)
+        (fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+        (fun x n => π (x n)) =
+      Kernel.trajMeasure (X := fun _ => β) (Measure.dirac (π a₀))
+        (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _)) := by
+  have hmπ : Measurable (fun (x : ℕ → α) n => π (x n)) :=
+    measurable_pi_iff.mpr fun n => (Measurable.of_discrete).comp (measurable_pi_apply n)
+  have hmπ_iic : ∀ b : ℕ, Measurable (fun (f : Π _ : Finset.Iic b, α) i => π (f i)) :=
+    fun b => measurable_pi_iff.mpr fun i => (Measurable.of_discrete).comp (measurable_pi_apply i)
+  have hfrestrict : ∀ b : ℕ,
+      ((Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀)
+          (fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+          (fun x n => π (x n))).map (Preorder.frestrictLe b) =
+        Kernel.partialTraj (X := fun _ => β)
+          (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))
+          0 b (fun _ => π a₀) := by
+    intro b
+    have hcomp : ((Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀)
+          (fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+          (fun x n => π (x n))).map (Preorder.frestrictLe b) =
+        ((Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀)
+          (fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+          (Preorder.frestrictLe b)).map (fun f i => π (f i)) := by
+      rw [Measure.map_map (Preorder.measurable_frestrictLe b) hmπ,
+        Measure.map_map (hmπ_iic b) (Preorder.measurable_frestrictLe b)]
+      rfl
+    have hμ₂ : Kernel.partialTraj (X := fun _ => β)
+          (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))
+          0 b (fun _ => π a₀) =
+        (Kernel.trajMeasure (X := fun _ => β) (Measure.dirac (π a₀))
+          (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+          (Preorder.frestrictLe b) := by
+      rw [Kernel.trajMeasure, Measure.map_dirac _,
+        Measure.dirac_bind (Kernel.measurable _), Kernel.traj_map_frestrictLe_apply]
+      rfl
+    rw [hcomp, hμ₂]
+    exact trajMeasure_map_frestrictLe κ₁ κ₂ π hπ a₀ b
+  conv_rhs =>
+    rw [Kernel.trajMeasure, Measure.map_dirac _,
+      Measure.dirac_bind (Kernel.measurable _), Kernel.traj_apply]
+  have hlim₂ := Kernel.isProjectiveLimit_trajFun (X := fun _ => β)
+    (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))
+    0 (fun _ => π a₀)
+  have hlim₁ : MeasureTheory.IsProjectiveLimit
+      ((Kernel.trajMeasure (X := fun _ => α) (Measure.dirac a₀)
+          (fun n => κ₁.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+          (fun x n => π (x n)))
+      (MeasureTheory.inducedFamily (X := fun _ => β) (fun n => Kernel.partialTraj (X := fun _ => β)
+        (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))
+        0 n (fun _ => π a₀))) := by
+    refine (MeasureTheory.isProjectiveLimit_nat_iff
+      (Kernel.isProjectiveMeasureFamily_partialTraj (X := fun _ => β) _ (fun _ => π a₀)) _).mpr
+      fun b => ?_
+    rw [MeasureTheory.inducedFamily_Iic, hfrestrict b]
+  have : ∀ I : Finset ℕ, IsFiniteMeasure (MeasureTheory.inducedFamily (X := fun _ => β)
+      (fun n => Kernel.partialTraj (X := fun _ => β)
+        (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))
+        0 n (fun _ => π a₀)) I) := fun I => by
+    have heq : MeasureTheory.inducedFamily (X := fun _ => β)
+        (fun n => Kernel.partialTraj (X := fun _ => β)
+          (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))
+          0 n (fun _ => π a₀)) I =
+        ((Kernel.trajMeasure (X := fun _ => β) (Measure.dirac (π a₀))
+          (fun n => κ₂.comap (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) (measurable_pi_apply _))).map
+          I.restrict) := by
+      rw [Kernel.trajMeasure, Measure.map_dirac _,
+        Measure.dirac_bind (Kernel.measurable _), Kernel.traj_apply]
+      exact (hlim₂ I).symm
+    rw [heq]
+    infer_instance
+  exact (hlim₂.unique hlim₁).symm
+
+theorem coupledTrajectory_map_fst (ρ : ℝ) (ν : PMF ℕ) :
+    (coupledTrajectory ρ ν).map (fun x n => (x n).1) = tbrwTrajectory ρ ν := by
+  refine trajMeasure_map_eq (coupledKernel ρ ν) (stepKernel ρ ν) Prod.fst (fun p => ?_) (initialState, 0)
+  dsimp [coupledKernel, stepKernel]
+  rw [PMF.toMeasure_map _ _ (measurable_of_countable _), coupledStepPMF_map_fst]
+  rfl
+
+theorem coupledTrajectory_map_snd {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    (coupledTrajectory ρ ν).map (fun x n => (x n).2) =
+      reflectedTrajectory ((1 - (ν 0).toReal) / (1 + ρ)) := by
+  refine trajMeasure_map_eq (coupledKernel ρ ν)
+    (reflectedKernel ((1 - (ν 0).toReal) / (1 + ρ))) Prod.snd (fun p => ?_) (initialState, 0)
+  dsimp [coupledKernel, reflectedKernel]
+  rw [PMF.toMeasure_map _ _ (measurable_of_countable _), coupledStepPMF_map_snd hρ ν p]
+
+theorem coupledTrajectory_ae_le_walkerDepth {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(coupledTrajectory ρ ν), ∀ n : ℕ, (x n).2 ≤ walkerDepth (x n).1 := by
+  rw [ae_all_iff]
+  intro n
+  induction n with
+  | zero =>
+    have h0 : (coupledTrajectory ρ ν).map (fun x => x 0) = Measure.dirac (initialState, 0) := by
+      have hfr : (coupledTrajectory ρ ν).map (Preorder.frestrictLe 0) =
+          Measure.dirac (fun _ => (initialState, 0)) := by
+        unfold coupledTrajectory
+        rw [Kernel.trajMeasure, Measure.map_dirac _,
+          Measure.dirac_bind (Kernel.measurable _), Kernel.traj_map_frestrictLe_apply,
+          Kernel.partialTraj_self]
+        rfl
+      have hproj : (fun x : Π _ : ℕ, TBRWState × ℕ => x 0) =
+          (fun f : Π _ : Finset.Iic 0, TBRWState × ℕ => f ⟨0, Finset.mem_Iic.mpr le_rfl⟩) ∘
+            Preorder.frestrictLe 0 := rfl
+      have hmap0 : Measure.map ((fun f : Π _ : Finset.Iic 0, TBRWState × ℕ =>
+            f ⟨0, Finset.mem_Iic.mpr le_rfl⟩) ∘ Preorder.frestrictLe 0) (coupledTrajectory ρ ν) =
+          Measure.map (fun f : Π _ : Finset.Iic 0, TBRWState × ℕ =>
+            f ⟨0, Finset.mem_Iic.mpr le_rfl⟩) (Measure.map (Preorder.frestrictLe 0) (coupledTrajectory ρ ν)) :=
+        (Measure.map_map (measurable_pi_apply _) (Preorder.measurable_frestrictLe 0)).symm
+      rw [hproj, hmap0, hfr, Measure.map_dirac _]
+    have hae : ∀ᵐ x ∂(coupledTrajectory ρ ν), x 0 = (initialState, 0) := by
+      have hm : (coupledTrajectory ρ ν) {x | x 0 ≠ (initialState, 0)} = 0 := by
+        have hpre : {x : ℕ → TBRWState × ℕ | x 0 ≠ (initialState, 0)} =
+            (fun x => x 0) ⁻¹' {(initialState, 0)}ᶜ := rfl
+        rw [hpre, ← Measure.map_apply (measurable_pi_apply 0) MeasurableSet.of_discrete, h0]
+        simp
+      exact ae_iff.mpr hm
+    filter_upwards [hae] with x hx
+    rw [hx]
+    simp [walkerDepth_initialState]
+  | succ n ih =>
+    have hcp := Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure
+      (X := fun _ => TBRWState × ℕ)
+      (μ₀ := Measure.dirac (initialState, 0)) (κ := coupledFamily ρ ν) (a := n)
+    have hm_pair : Measurable (fun x : ℕ → TBRWState × ℕ => (Preorder.frestrictLe n x, x (n + 1))) :=
+      (Preorder.measurable_frestrictLe n).prodMk (measurable_pi_apply (n + 1))
+    have hset_meas : MeasurableSet {p : (Π _ : Finset.Iic n, TBRWState × ℕ) × (TBRWState × ℕ) |
+        p.2.2 ≤ walkerDepth p.2.1} :=
+      (MeasurableSet.of_discrete (s := {q : TBRWState × ℕ | q.2 ≤ walkerDepth q.1})).preimage
+        measurable_snd
+    have hinv : ∀ᵐ p ∂((coupledTrajectory ρ ν).map (fun x => (Preorder.frestrictLe n x, x (n + 1)))),
+        p.2.2 ≤ walkerDepth p.2.1 := by
+      unfold coupledTrajectory
+      rw [← hcp, Measure.ae_compProd_iff hset_meas]
+      have ih_fr : ∀ᵐ f ∂((Kernel.trajMeasure (X := fun _ => TBRWState × ℕ)
+            (Measure.dirac (initialState, 0)) (coupledFamily ρ ν)).map
+            (Preorder.frestrictLe n)),
+          (f ⟨n, Finset.mem_Iic.mpr le_rfl⟩).2 ≤ walkerDepth (f ⟨n, Finset.mem_Iic.mpr le_rfl⟩).1 := by
+        have hpre : {a : Π _ : Finset.Iic n, TBRWState × ℕ |
+              ¬(a ⟨n, Finset.mem_Iic.mpr le_rfl⟩).2 ≤ walkerDepth (a ⟨n, Finset.mem_Iic.mpr le_rfl⟩).1} =
+            (fun f => f ⟨n, Finset.mem_Iic.mpr le_rfl⟩) ⁻¹' {q : TBRWState × ℕ | ¬q.2 ≤ walkerDepth q.1} := rfl
+        rw [ae_iff, hpre, Measure.map_apply (Preorder.measurable_frestrictLe n)
+          (MeasurableSet.of_discrete.preimage (measurable_pi_apply _))]
+        exact ae_iff.mp ih
+      filter_upwards [ih_fr] with f hf
+      dsimp [coupledFamily, coupledKernel]
+      rw [ae_iff, PMF.toMeasure_apply_eq_zero_iff, Set.disjoint_left]
+      · intro p' hp' hcon
+        exact hcon (coupledStepPMF_support_le_walkerDepth hρ hf hp')
+      · exact MeasurableSet.of_discrete
+    rw [ae_map_iff hm_pair.aemeasurable hset_meas] at hinv
+    exact hinv
+
 end EJP.P25_EJP1460
