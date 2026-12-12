@@ -1,0 +1,21 @@
+EJP/P25_EJP1460/UrnSpectral.lean
+  s_ef8d7b9849b136::t_12d9e9652b85f5 1-34,38-40,44-49,51-55,57,63-64
+  s_ef8d7b9849b136::t_52c6fe77c53bd7 35-37,41-43,56,58-59,62
+  s_ef8d7b9849b136::t_9d5b73387f1810 50,60-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1e1f5f74503dd33425df3b2a9f0dcea371b24ccc",
+  "prompts": {},
+  "sessions": {
+    "s_ef8d7b9849b136": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d943a27aeffeMpdCKMPVw1Iddo",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
