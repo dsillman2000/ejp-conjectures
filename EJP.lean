@@ -95,6 +95,8 @@ import EJP.Lib.FinGraph.DoubleBarbell
 import EJP.Lib.FinGraph.DoubleBarbellPotential
 import EJP.Lib.FinGraph.DoubleBarbellQuad
 import EJP.Lib.FinGraph.DoubleBarbellOccupation
+import EJP.Lib.FinGraph.DoubleBarbellAntipode
+import EJP.Lib.FinGraph.DoubleBarbellAntipodeOccupation
 import EJP.Lib.FinGraph.DoubleBarbellSmallN
 import EJP.Lib.Probability.TotalVariation
 import EJP.Lib.Probability.TimeInhomogeneous
