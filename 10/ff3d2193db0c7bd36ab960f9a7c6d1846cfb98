@@ -1,0 +1,19 @@
+david/10.1214_25-EJP1456/double-barbell-timeline-notes.md
+  s_e8d58639cf43f4::t_99a0a283a969ea 3-5,8-11,13,15-16,18-20,22-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "10ff3d2193db0c7bd36ab960f9a7c6d1846cfb98",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
