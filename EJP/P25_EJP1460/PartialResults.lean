@@ -573,6 +573,10 @@ instance (q : ℝ) (n : ℕ) : IsMarkovKernel (reflectedFamily q n) := by
 @[expose] noncomputable def reflectedTrajectory (q : ℝ) : Measure (Π _ : ℕ, ℕ) :=
   Kernel.trajMeasure (Measure.dirac 0) (reflectedFamily q)
 
+instance (q : ℝ) : IsProbabilityMeasure (reflectedTrajectory q) := by
+  unfold reflectedTrajectory
+  infer_instance
+
 @[expose] noncomputable def upwardProb (ρ : ℝ) (ν : PMF ℕ) (s : TBRWState) : ℝ :=
   ((stepPMF ρ ν s).toMeasure {s' | walkerDepth s < walkerDepth s'}).toReal
 
@@ -1057,5 +1061,537 @@ theorem coupledTrajectory_ae_le_walkerDepth {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF 
       · exact MeasurableSet.of_discrete
     rw [ae_map_iff hm_pair.aemeasurable hset_meas] at hinv
     exact hinv
+
+private lemma reflectedStepPMF_succ_apply {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (w : ℕ) :
+    reflectedStepPMF q w (w + 1) = ENNReal.ofReal q := by
+  unfold reflectedStepPMF
+  rw [PMF.map_apply, tsum_fintype, Fintype.sum_bool]
+  have hne : w + 1 ≠ w - 1 := by omega
+  simp [bernoulliBool, PMF.ofFinset_apply, hne, max_eq_right hq0, min_eq_right hq1]
+
+private lemma reflectedTrajectory_block_succ {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (a L : ℕ) (A : Set (Π _ : Finset.Iic a, ℕ)) (hA : MeasurableSet A) :
+    (reflectedTrajectory q)
+        (Preorder.frestrictLe a ⁻¹' A ∩ {w | ∀ j < L, w (a + j + 1) = w (a + j) + 1}) =
+      (reflectedTrajectory q) (Preorder.frestrictLe a ⁻¹' A) * (ENNReal.ofReal q) ^ L := by
+  induction L with
+  | zero => simp
+  | succ L ih =>
+    have hset : Preorder.frestrictLe a ⁻¹' A ∩
+          {w : ℕ → ℕ | ∀ j < L + 1, w (a + j + 1) = w (a + j) + 1} =
+        (fun w : ℕ → ℕ => (Preorder.frestrictLe (a + L) w, w (a + L + 1))) ⁻¹'
+          {p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ |
+            Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L) p.1 ∈ A ∧
+            (∀ (j : ℕ) (hj : j < L), p.1 ⟨a + j + 1, Finset.mem_Iic.mpr (by omega)⟩ =
+              p.1 ⟨a + j, Finset.mem_Iic.mpr (by omega)⟩ + 1) ∧
+            p.2 = p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1} := by
+      ext w
+      simp only [Set.mem_inter_iff, Set.mem_preimage, Set.mem_ofPred_eq]
+      constructor
+      · rintro ⟨hwA, hw⟩
+        have hres : Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L)
+            (Preorder.frestrictLe (a + L) w) = Preorder.frestrictLe a w := rfl
+        refine ⟨by simpa [hres] using hwA, fun j hj => hw j (Nat.lt_succ_of_lt hj),
+          hw L (Nat.lt_succ_self L)⟩
+      · rintro ⟨hwA, hwL, hwlast⟩
+        have hres : Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L)
+            (Preorder.frestrictLe (a + L) w) = Preorder.frestrictLe a w := rfl
+        refine ⟨by simpa [hres] using hwA, fun j hj => ?_⟩
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hlt | rfl
+        · exact hwL j hlt
+        · exact hwlast
+    have hm_pair : Measurable (fun w : ℕ → ℕ => (Preorder.frestrictLe (a + L) w, w (a + L + 1))) :=
+      (Preorder.measurable_frestrictLe (a + L)).prodMk (measurable_pi_apply (a + L + 1))
+    let S : Set (Π _ : Finset.Iic (a + L), ℕ) :=
+      {f | Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L) f ∈ A ∧
+        ∀ (j : ℕ) (hj : j < L), f ⟨a + j + 1, Finset.mem_Iic.mpr (by omega)⟩ =
+          f ⟨a + j, Finset.mem_Iic.mpr (by omega)⟩ + 1}
+    have hS_meas : MeasurableSet S := by
+      change MeasurableSet (Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L) ⁻¹' A ∩
+        {f : Π _ : Finset.Iic (a + L), ℕ | ∀ (j : ℕ) (hj : j < L),
+          f ⟨a + j + 1, Finset.mem_Iic.mpr (by omega)⟩ =
+            f ⟨a + j, Finset.mem_Iic.mpr (by omega)⟩ + 1})
+      refine (hA.preimage (Preorder.measurable_frestrictLe₂ (X := fun _ => ℕ)
+        (Nat.le_add_right a L))).inter ?_
+      have hfin : {f : Π _ : Finset.Iic (a + L), ℕ | ∀ (j : ℕ) (hj : j < L),
+            f ⟨a + j + 1, Finset.mem_Iic.mpr (by omega)⟩ =
+              f ⟨a + j, Finset.mem_Iic.mpr (by omega)⟩ + 1} =
+          ⋂ j : Fin L, {f | f ⟨a + j.1 + 1, Finset.mem_Iic.mpr (by omega)⟩ =
+            f ⟨a + j.1, Finset.mem_Iic.mpr (by omega)⟩ + 1} := by
+        ext f
+        simp [Fin.forall_iff]
+      rw [hfin]
+      exact MeasurableSet.iInter fun j =>
+        measurableSet_eq_fun (measurable_pi_apply _) ((measurable_pi_apply _).add_const 1)
+    have hS_pre : Preorder.frestrictLe (π := fun _ => ℕ) (a + L) ⁻¹' S =
+        Preorder.frestrictLe (π := fun _ => ℕ) a ⁻¹' A ∩
+          {w | ∀ j < L, w (a + j + 1) = w (a + j) + 1} := by
+      ext w
+      have hres : Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L)
+          (Preorder.frestrictLe (a + L) w) = Preorder.frestrictLe a w := rfl
+      simp [S, hres]
+    have hS2_meas : MeasurableSet {p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ |
+        p.1 ∈ S ∧ p.2 = p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1} := by
+      change MeasurableSet (Prod.fst ⁻¹' S ∩
+        (fun p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ =>
+          (p.2, p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩)) ⁻¹' {q : ℕ × ℕ | q.1 = q.2 + 1})
+      exact (hS_meas.preimage measurable_fst).inter
+        (MeasurableSet.of_discrete.preimage
+          (measurable_snd.prodMk ((measurable_pi_apply _).comp measurable_fst)))
+    have hcp := Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure
+      (X := fun _ => ℕ) (μ₀ := Measure.dirac 0) (κ := reflectedFamily q) (a := a + L)
+    rw [hset]
+    have hpre_eq : {p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ |
+          Preorder.frestrictLe₂ (π := fun _ => ℕ) (Nat.le_add_right a L) p.1 ∈ A ∧
+            (∀ (j : ℕ) (hj : j < L), p.1 ⟨a + j + 1, Finset.mem_Iic.mpr (by omega)⟩ =
+              p.1 ⟨a + j, Finset.mem_Iic.mpr (by omega)⟩ + 1) ∧
+            p.2 = p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1} =
+        {p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ |
+          p.1 ∈ S ∧ p.2 = p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1} := by
+      ext p; simp [S, and_assoc]
+    rw [hpre_eq, ← Measure.map_apply hm_pair hS2_meas]
+    rw [show (reflectedTrajectory q).map (fun w => (Preorder.frestrictLe (a + L) w, w (a + L + 1))) =
+        (reflectedTrajectory q).map (Preorder.frestrictLe (a + L)) ⊗ₘ reflectedFamily q (a + L) from
+      hcp.symm]
+    rw [Measure.compProd_apply hS2_meas]
+    have hlin : (∫⁻ f, (reflectedFamily q (a + L) f)
+          (Prod.mk f ⁻¹' {p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ |
+            p.1 ∈ S ∧ p.2 = p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1})
+          ∂((reflectedTrajectory q).map (Preorder.frestrictLe (a + L)))) =
+        ∫⁻ f, S.indicator (fun _ => ENNReal.ofReal q) f
+          ∂((reflectedTrajectory q).map (Preorder.frestrictLe (a + L))) := by
+      refine lintegral_congr fun f => ?_
+      by_cases hf : f ∈ S
+      · simp only [Set.indicator_of_mem hf]
+        have hsing : Prod.mk f ⁻¹' {p : (Π _ : Finset.Iic (a + L), ℕ) × ℕ |
+              p.1 ∈ S ∧ p.2 = p.1 ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1} =
+            {f ⟨a + L, Finset.mem_Iic.mpr le_rfl⟩ + 1} := by
+          ext y; simp [hf]
+        rw [hsing]
+        dsimp [reflectedFamily, reflectedKernel]
+        rw [PMF.toMeasure_apply_singleton _ _ MeasurableSet.of_discrete,
+          reflectedStepPMF_succ_apply hq0 hq1]
+      · simp [hf]
+    rw [hlin, lintegral_indicator hS_meas, lintegral_const, Measure.restrict_apply_univ,
+      Measure.map_apply (Preorder.measurable_frestrictLe (a + L)) hS_meas, hS_pre, ih, pow_succ]
+    ring
+
+private lemma reflectedTrajectory_block_fail {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (a L : ℕ) (A : Set (Π _ : Finset.Iic a, ℕ)) (hA : MeasurableSet A) :
+    (reflectedTrajectory q)
+        (Preorder.frestrictLe a ⁻¹' A ∩ {w | ∃ j < L, w (a + j + 1) ≠ w (a + j) + 1}) =
+      (reflectedTrajectory q) (Preorder.frestrictLe a ⁻¹' A) * (1 - (ENNReal.ofReal q) ^ L) := by
+  let U : Set (ℕ → ℕ) := Preorder.frestrictLe a ⁻¹' A
+  let V : Set (ℕ → ℕ) := {w | ∀ j < L, w (a + j + 1) = w (a + j) + 1}
+  have hV_meas : MeasurableSet V := by
+    have hfin : V = ⋂ j : Fin L, {w : ℕ → ℕ | w (a + j.1 + 1) = w (a + j.1) + 1} := by
+      ext w; simp [V, Fin.forall_iff]
+    rw [hfin]
+    exact MeasurableSet.iInter fun j =>
+      measurableSet_eq_fun (measurable_pi_apply _) ((measurable_pi_apply _).add_const 1)
+  have hU_meas : MeasurableSet U := hA.preimage (Preorder.measurable_frestrictLe a)
+  have hUV_eq : U ∩ {w | ∃ j < L, w (a + j + 1) ≠ w (a + j) + 1} = U \ (U ∩ V) := by
+    ext w
+    simp [U, V]
+  rw [hUV_eq, measure_sdiff Set.inter_subset_left (hU_meas.inter hV_meas).nullMeasurableSet
+    (measure_ne_top _ _), reflectedTrajectory_block_succ hq0 hq1 a L A hA]
+  have hle : (ENNReal.ofReal q) ^ L ≤ 1 := pow_le_one₀ (by positivity) (ENNReal.ofReal_le_one.mpr hq1)
+  rw [ENNReal.mul_sub (fun _ _ => measure_ne_top _ _), mul_one]
+
+private lemma reflectedTrajectory_blocks_fail {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (a L N : ℕ) :
+    (reflectedTrajectory q)
+        {w | ∀ m < N, ∃ j < L, w (a + m * L + j + 1) ≠ w (a + m * L + j) + 1} =
+      (1 - (ENNReal.ofReal q) ^ L) ^ N := by
+  induction N with
+  | zero =>
+    simp [measure_univ]
+  | succ N ih =>
+    let A : Set (Π _ : Finset.Iic (a + N * L), ℕ) :=
+      {f | ∀ (m : ℕ) (hm : m < N), ∃ (j : ℕ) (hj : j < L),
+        f ⟨a + m * L + j + 1, Finset.mem_Iic.mpr (by
+          have : m * L + L ≤ N * L := by
+            have := Nat.mul_le_mul_right L (Nat.succ_le_of_lt hm)
+            simpa [Nat.succ_mul] using this
+          omega)⟩ ≠
+        f ⟨a + m * L + j, Finset.mem_Iic.mpr (by
+          have : m * L + L ≤ N * L := by
+            have := Nat.mul_le_mul_right L (Nat.succ_le_of_lt hm)
+            simpa [Nat.succ_mul] using this
+          omega)⟩ + 1}
+    have hA_meas : MeasurableSet A := by
+      have hfin : A = ⋂ m : Fin N, ⋃ j : Fin L,
+          {f : Π _ : Finset.Iic (a + N * L), ℕ |
+            f ⟨a + m.1 * L + j.1 + 1, Finset.mem_Iic.mpr (by
+              have : m.1 * L + L ≤ N * L := by
+                have := Nat.mul_le_mul_right L (Nat.succ_le_of_lt m.2)
+                simpa [Nat.succ_mul] using this
+              omega)⟩ ≠
+            f ⟨a + m.1 * L + j.1, Finset.mem_Iic.mpr (by
+              have : m.1 * L + L ≤ N * L := by
+                have := Nat.mul_le_mul_right L (Nat.succ_le_of_lt m.2)
+                simpa [Nat.succ_mul] using this
+              omega)⟩ + 1} := by
+        ext f
+        simp [A, Fin.forall_iff, Fin.exists_iff]
+      rw [hfin]
+      refine MeasurableSet.iInter fun m => MeasurableSet.iUnion fun j => ?_
+      have hm1 : a + m.1 * L + j.1 + 1 ≤ a + N * L := by
+        have := Nat.mul_le_mul_right L (Nat.succ_le_of_lt m.2)
+        simp only [Nat.succ_mul] at this
+        omega
+      have hm0 : a + m.1 * L + j.1 ≤ a + N * L := by omega
+      exact (measurableSet_eq_fun
+        (measurable_pi_apply (X := fun _ : Finset.Iic (a + N * L) => ℕ)
+          (⟨a + m.1 * L + j.1 + 1, Finset.mem_Iic.mpr hm1⟩ : Finset.Iic (a + N * L)))
+        ((measurable_pi_apply (X := fun _ : Finset.Iic (a + N * L) => ℕ)
+          (⟨a + m.1 * L + j.1, Finset.mem_Iic.mpr hm0⟩ : Finset.Iic (a + N * L))).add_const 1)).compl
+    have hset : {w : ℕ → ℕ | ∀ m < N + 1, ∃ j < L, w (a + m * L + j + 1) ≠ w (a + m * L + j) + 1} =
+        Preorder.frestrictLe (a + N * L) ⁻¹' A ∩
+          {w | ∃ j < L, w ((a + N * L) + j + 1) ≠ w ((a + N * L) + j) + 1} := by
+      ext w
+      simp only [Set.mem_inter_iff, Set.mem_preimage, Set.mem_ofPred_eq, A]
+      constructor
+      · intro hw
+        exact ⟨fun m hm => by simpa [Preorder.frestrictLe_apply] using hw m (Nat.lt_succ_of_lt hm),
+          hw N (Nat.lt_succ_self N)⟩
+      · rintro ⟨hwN, hwlast⟩ m hm
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hm with hlt | rfl
+        · simpa [Preorder.frestrictLe_apply] using hwN m hlt
+        · exact hwlast
+    have hpre_eq : Preorder.frestrictLe (a + N * L) ⁻¹' A =
+        {w : ℕ → ℕ | ∀ m < N, ∃ j < L, w (a + m * L + j + 1) ≠ w (a + m * L + j) + 1} := by
+      ext w
+      simp [A, Preorder.frestrictLe]
+    rw [hset, reflectedTrajectory_block_fail hq0 hq1 (a + N * L) L A hA_meas, hpre_eq, ih, pow_succ]
+
+theorem reflectedTrajectory_ae_max_log_lb {q : ℝ} (hq0 : 0 < q) (hq1 : q ≤ 1) :
+    ∃ c > 0, ∀ᵐ (w : ℕ → ℕ) ∂(reflectedTrajectory q),
+      ∀ᶠ (n : ℕ) in Filter.atTop,
+        c * Real.log (n : ℝ) ≤ (((Finset.range (n + 1)).sup' (by simp) w : ℕ) : ℝ) := by
+  let δ : ℝ := Real.log 2 / (4 * (|Real.log q| + 1))
+  have hδ : 0 < δ := by positivity
+  have hδ_log : δ * |Real.log q| ≤ Real.log 2 / 4 := by
+    dsimp [δ]
+    rw [div_mul_eq_mul_div, div_le_div_iff₀ (by positivity) (by norm_num)]
+    nlinarith [Real.log_pos (by norm_num : (1 : ℝ) < 2), abs_nonneg (Real.log q)]
+  let L : ℕ → ℕ := fun k => max 1 ⌊(k : ℝ) * δ⌋₊
+  let N : ℕ → ℕ := fun k => 2 ^ k / L k
+  let fail : ℕ → Set (ℕ → ℕ) := fun k =>
+    {w | ∀ m < N k, ∃ j < L k, w (2 ^ k + m * L k + j + 1) ≠ w (2 ^ k + m * L k + j) + 1}
+  have hfail_meas : ∀ k, (reflectedTrajectory q) (fail k) =
+      ENNReal.ofReal ((1 - q ^ L k) ^ N k) := by
+    intro k
+    rw [reflectedTrajectory_blocks_fail hq0.le hq1 (2 ^ k) (L k) (N k),
+      ← ENNReal.ofReal_pow hq0.le, ← ENNReal.ofReal_one,
+      ← ENNReal.ofReal_sub _ (pow_nonneg hq0.le _),
+      ← ENNReal.ofReal_pow (sub_nonneg.mpr (pow_le_one₀ hq0.le hq1))]
+  have hbound : ∃ K₀ : ℕ, ∀ k ≥ K₀,
+      (1 - q ^ L k) ^ N k ≤ (Real.exp (-1)) ^ k := by
+    have hexp_growth : ∃ K₁ : ℕ, ∀ k ≥ K₁,
+        (k : ℝ) ≤ Real.exp ((k : ℝ) * (3 * Real.log 2 / 4)) / (2 * ((k : ℝ) * δ)) := by
+      let r : ℝ := 3 * Real.log 2 / 4
+      have hr : 0 < r := by positivity
+      have hK₁ : ∃ K₁ : ℕ, ∀ k ≥ K₁, 1 ≤ (k : ℝ) ∧ 12 * (k : ℝ) ^ 2 * δ ≤ (k : ℝ) ^ 3 * r ^ 3 := by
+        obtain ⟨K₁, hK₁⟩ := exists_nat_gt (max 1 (12 * δ / r ^ 3))
+        refine ⟨K₁, fun k hk => ⟨?_, ?_⟩⟩
+        · have : (1 : ℝ) < K₁ := lt_of_le_of_lt (le_max_left _ _) hK₁
+          have : (K₁ : ℝ) ≤ k := by exact_mod_cast hk
+          linarith
+        · have hk_gt : 12 * δ / r ^ 3 < k :=
+            lt_of_le_of_lt (le_max_right _ _) (lt_of_lt_of_le hK₁ (by exact_mod_cast hk))
+          have hk_pos : (0 : ℝ) < k := lt_of_le_of_lt (by positivity) hk_gt
+          have h1 : 12 * δ < k * r ^ 3 := (div_lt_iff₀ (by positivity)).mp hk_gt
+          nlinarith [sq_nonneg (k : ℝ)]
+      obtain ⟨K₁, hK₁⟩ := hK₁
+      refine ⟨K₁, fun k hk => ?_⟩
+      obtain ⟨hk1, hk3⟩ := hK₁ k hk
+      have hk0 : (0 : ℝ) < k := by linarith
+      have hpow : ((k : ℝ) * r) ^ 3 / 6 ≤ Real.exp ((k : ℝ) * r) := by
+        have hsum := Real.sum_le_exp_of_nonneg (mul_nonneg hk0.le hr.le) 4
+        have h3 : ((k : ℝ) * r) ^ 3 / (Nat.factorial 3 : ℝ) ≤
+            ∑ i ∈ Finset.range 4, ((k : ℝ) * r) ^ i / (Nat.factorial i : ℝ) :=
+          Finset.single_le_sum
+            (fun (i : ℕ) _ => div_nonneg (pow_nonneg (mul_nonneg hk0.le hr.le) i) (Nat.cast_nonneg _))
+            (by decide : 3 ∈ Finset.range 4)
+        norm_num [Nat.factorial] at h3
+        linarith
+      rw [le_div_iff₀ (by positivity)]
+      calc (k : ℝ) * (2 * ((k : ℝ) * δ)) = (12 * (k : ℝ) ^ 2 * δ) / 6 := by ring
+        _ ≤ ((k : ℝ) ^ 3 * r ^ 3) / 6 := by gcongr
+        _ = ((k : ℝ) * r) ^ 3 / 6 := by ring
+        _ ≤ Real.exp ((k : ℝ) * r) := hpow
+    obtain ⟨K₁, hK₁⟩ := hexp_growth
+    obtain ⟨K₂, hK₂⟩ := exists_nat_gt (1 / δ)
+    refine ⟨max K₁ K₂, fun k hk => ?_⟩
+    have hk₁ : K₁ ≤ k := le_trans (le_max_left _ _) hk
+    have hk₂ : K₂ ≤ k := le_trans (le_max_right _ _) hk
+    have hkδ : 1 ≤ (k : ℝ) * δ := by
+      have hlt : 1 / δ < k := lt_of_lt_of_le hK₂ (by exact_mod_cast hk₂)
+      exact ((div_lt_iff₀ hδ).mp hlt).le
+    have hLk_eq : L k = ⌊(k : ℝ) * δ⌋₊ := max_eq_right (Nat.le_floor (by exact_mod_cast hkδ))
+    have hLk_le : (L k : ℝ) ≤ (k : ℝ) * δ := by
+      rw [hLk_eq]
+      exact Nat.floor_le (by positivity)
+    have hLk_pos : 0 < L k := by positivity
+    have hNk_ge : (2 : ℝ) ^ k / (2 * ((k : ℝ) * δ)) ≤ (N k : ℝ) := by
+      have hdiv : 2 ^ k < (N k + 1) * L k := by
+        simpa [N, Nat.succ_mul] using Nat.lt_div_mul_add hLk_pos
+      have hdivR : (2 : ℝ) ^ k < ((N k : ℝ) + 1) * (L k : ℝ) := by exact_mod_cast hdiv
+      have hNk_pos : 1 ≤ N k := by
+        have h2k : L k ≤ 2 ^ k := by
+          have : (L k : ℝ) ≤ (k : ℝ) * δ := hLk_le
+          have h1 : (2 : ℝ) ^ k / (2 * ((k : ℝ) * δ)) ≥ 1 := by
+            have hlt_k : 1 / δ < k := lt_of_lt_of_le hK₂ (by exact_mod_cast hk₂)
+            have hk_pos : (0 : ℝ) < k := lt_of_le_of_lt (by positivity) hlt_k
+            have := hK₁ k hk₁
+            have h2k_exp : (2 : ℝ) ^ k = Real.exp ((k : ℝ) * Real.log 2) := by
+              rw [← Real.rpow_natCast, Real.rpow_def_of_pos (by norm_num), mul_comm]
+            have hexp_ge : Real.exp ((k : ℝ) * (3 * Real.log 2 / 4)) ≤ Real.exp ((k : ℝ) * Real.log 2) := by
+              apply Real.exp_le_exp.mpr
+              nlinarith [Real.log_pos (by norm_num : (1 : ℝ) < 2)]
+            have hdiv1 : 1 ≤ (k : ℝ) := by
+              have : (1 : ℝ) ≤ (k : ℝ) * δ := hkδ
+              by_contra hlt
+              have hk0' : k = 0 := by
+                have : (k : ℝ) < 1 := not_le.mp hlt
+                exact_mod_cast Nat.lt_one_iff.mp (by exact_mod_cast this)
+              rw [hk0'] at hkδ
+              norm_num at hkδ
+            have hle' : 2 * ((k : ℝ) * δ) ≤ Real.exp ((k : ℝ) * (3 * Real.log 2 / 4)) := by
+              have hmul : (k : ℝ) * (2 * ((k : ℝ) * δ)) ≤ Real.exp ((k : ℝ) * (3 * Real.log 2 / 4)) :=
+                (le_div_iff₀ (by positivity)).mp (hK₁ k hk₁)
+              nlinarith
+            rw [ge_iff_le, le_div_iff₀ (by positivity), one_mul]
+            exact hle'.trans (hexp_ge.trans h2k_exp.ge)
+          have h2k' : (L k : ℝ) ≤ (2 : ℝ) ^ k := by
+            have : (k : ℝ) * δ ≤ 2 * ((k : ℝ) * δ) := by linarith
+            linarith [(le_div_iff₀ (by positivity)).mp (by linarith : 1 ≤ (2 : ℝ) ^ k / (2 * ((k : ℝ) * δ)))]
+          exact_mod_cast h2k'
+        exact Nat.div_pos h2k hLk_pos
+      have hNk2 : (N k : ℝ) + 1 ≤ 2 * (N k : ℝ) := by
+        have : (1 : ℝ) ≤ (N k : ℝ) := by exact_mod_cast hNk_pos
+        linarith
+      have h2k_le : (2 : ℝ) ^ k ≤ 2 * (N k : ℝ) * ((k : ℝ) * δ) := by
+        calc (2 : ℝ) ^ k ≤ ((N k : ℝ) + 1) * (L k : ℝ) := hdivR.le
+          _ ≤ (2 * (N k : ℝ)) * ((k : ℝ) * δ) := by gcongr
+      rw [div_le_iff₀ (by positivity)]
+      linarith
+    have hqLk : Real.exp (-(k : ℝ) * Real.log 2 / 4) ≤ q ^ L k := by
+      rw [← Real.rpow_natCast, Real.rpow_def_of_pos hq0]
+      apply Real.exp_le_exp.mpr
+      have h1 : -((L k : ℝ) * |Real.log q|) ≤ (L k : ℝ) * Real.log q := by
+        have := neg_abs_le (Real.log q)
+        nlinarith [show (0 : ℝ) ≤ (L k : ℝ) by positivity]
+      have h2 : -((k : ℝ) * Real.log 2 / 4) ≤ -((L k : ℝ) * |Real.log q|) := by
+        have : (L k : ℝ) * |Real.log q| ≤ ((k : ℝ) * δ) * |Real.log q| := by gcongr
+        have : ((k : ℝ) * δ) * |Real.log q| ≤ (k : ℝ) * (Real.log 2 / 4) := by
+          rw [mul_assoc]
+          exact mul_le_mul_of_nonneg_left hδ_log (by positivity)
+        linarith
+      linarith
+    have hNq : (k : ℝ) ≤ (N k : ℝ) * q ^ L k := by
+      have h2k_exp : (2 : ℝ) ^ k = Real.exp ((k : ℝ) * Real.log 2) := by
+        rw [← Real.rpow_natCast, Real.rpow_def_of_pos (by norm_num), mul_comm]
+      calc (k : ℝ) ≤ Real.exp ((k : ℝ) * (3 * Real.log 2 / 4)) / (2 * ((k : ℝ) * δ)) := hK₁ k hk₁
+        _ = (Real.exp ((k : ℝ) * Real.log 2) / (2 * ((k : ℝ) * δ))) *
+              Real.exp (-(k : ℝ) * Real.log 2 / 4) := by
+            rw [← mul_div_right_comm, ← Real.exp_add]
+            congr 2
+            ring
+        _ = ((2 : ℝ) ^ k / (2 * ((k : ℝ) * δ))) * Real.exp (-(k : ℝ) * Real.log 2 / 4) := by
+            rw [h2k_exp]
+        _ ≤ (N k : ℝ) * q ^ L k := by gcongr
+    calc (1 - q ^ L k) ^ N k
+        ≤ (Real.exp (-q ^ L k)) ^ N k := by
+          gcongr
+          · exact sub_nonneg.mpr (pow_le_one₀ hq0.le hq1)
+          · exact Real.one_sub_le_exp_neg (q ^ L k)
+      _ = Real.exp (-(N k : ℝ) * q ^ L k) := by
+          rw [← Real.exp_nat_mul]
+          ring_nf
+      _ ≤ Real.exp (-(k : ℝ)) := by
+          apply Real.exp_le_exp.mpr
+          linarith
+      _ = (Real.exp (-1)) ^ k := by
+          rw [← Real.exp_nat_mul]
+          ring_nf
+  obtain ⟨K₀, hK₀⟩ := hbound
+  have hsum_top : (∑' k : ℕ, (reflectedTrajectory q) (fail k)) ≠ ⊤ := by
+    have hsum_real : Summable (fun k : ℕ => (Real.exp (-1)) ^ k) :=
+      summable_geometric_of_lt_one (Real.exp_pos _).le (Real.exp_lt_one_iff.mpr (by norm_num))
+    have htail : (∑' k : ℕ, (reflectedTrajectory q) (fail (k + K₀))) ≠ ⊤ := by
+      have hle : (∑' k : ℕ, (reflectedTrajectory q) (fail (k + K₀))) ≤
+          ∑' k : ℕ, ENNReal.ofReal ((Real.exp (-1)) ^ k) := by
+        refine tsum_le_tsum fun k => ?_
+        rw [hfail_meas (k + K₀)]
+        apply ENNReal.ofReal_le_ofReal
+        refine (hK₀ (k + K₀) (Nat.le_add_left _ _)).trans ?_
+        exact pow_le_pow_of_le_one (Real.exp_pos _).le (Real.exp_lt_one_iff.mpr (by norm_num)).le
+          (Nat.le_add_right k K₀)
+      have hfin : (∑' k : ℕ, ENNReal.ofReal ((Real.exp (-1)) ^ k)) < ⊤ := by
+        rw [← ENNReal.ofReal_tsum_of_nonneg (fun k => pow_nonneg (Real.exp_pos _).le k) hsum_real]
+        exact ENNReal.ofReal_lt_top
+      exact (lt_of_le_of_lt hle hfin).ne
+    have hsplit : (∑' k : ℕ, (reflectedTrajectory q) (fail k)) =
+        (∑ k ∈ Finset.range K₀, (reflectedTrajectory q) (fail k)) +
+          ∑' k : ℕ, (reflectedTrajectory q) (fail (k + K₀)) := by
+      rw [ENNReal.tsum_eq_iSup_nat, ENNReal.tsum_eq_iSup_nat, ENNReal.add_iSup]
+      refine le_antisymm ?_ ?_
+      · refine iSup_le fun n => ?_
+        by_cases hn : n ≤ K₀
+        · calc ∑ i ∈ Finset.range n, (reflectedTrajectory q) (fail i)
+              ≤ ∑ i ∈ Finset.range K₀, (reflectedTrajectory q) (fail i) :=
+                Finset.sum_le_sum_of_subset (Finset.range_mono hn)
+            _ ≤ _ := by
+                simpa using le_iSup (fun m => (∑ i ∈ Finset.range K₀, (reflectedTrajectory q) (fail i)) +
+                  ∑ i ∈ Finset.range m, (reflectedTrajectory q) (fail (i + K₀))) 0
+        · have hle : K₀ ≤ n := le_of_not_ge hn
+          obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hle
+          rw [Finset.sum_range_add]
+          simpa [add_comm K₀] using le_iSup (fun m' =>
+            (∑ i ∈ Finset.range K₀, (reflectedTrajectory q) (fail i)) +
+              ∑ i ∈ Finset.range m', (reflectedTrajectory q) (fail (i + K₀))) m
+      · refine iSup_le fun m => ?_
+        have hsum_add : ∑ i ∈ Finset.range K₀, (reflectedTrajectory q) (fail i) +
+            ∑ i ∈ Finset.range m, (reflectedTrajectory q) (fail (i + K₀)) =
+            ∑ i ∈ Finset.range (K₀ + m), (reflectedTrajectory q) (fail i) := by
+          rw [Finset.sum_range_add]
+          congr 1
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [add_comm i K₀]
+        rw [hsum_add]
+        exact le_iSup (fun n => ∑ i ∈ Finset.range n, (reflectedTrajectory q) (fail i)) (K₀ + m)
+    rw [hsplit]
+    exact ENNReal.add_ne_top.mpr
+      ⟨(ENNReal.sum_lt_top.mpr (fun k _ => (measure_ne_top _ _).lt_top)).ne, htail⟩
+  have hae : ∀ᵐ w ∂(reflectedTrajectory q), ∀ᶠ k in Filter.atTop, w ∉ fail k :=
+    MeasureTheory.ae_eventually_notMem hsum_top
+  refine ⟨δ / (4 * Real.log 2), by positivity, ?_⟩
+  filter_upwards [hae] with w hw
+  rw [Filter.eventually_atTop] at hw ⊢
+  obtain ⟨K₁, hw⟩ := hw
+  obtain ⟨K₂, hK₂⟩ := exists_nat_gt (2 / δ)
+  let K := max K₁ (max K₂ 2)
+  refine ⟨2 ^ (K + 1), fun n hn => ?_⟩
+  let k := Nat.log 2 n - 1
+  have hn_pos : 0 < n := lt_of_lt_of_le (by positivity) hn
+  have hlog_ge : K + 1 ≤ Nat.log 2 n := (Nat.le_log_iff_pow_le (by norm_num) hn_pos.ne').mpr hn
+  have hk_ge : K ≤ k := by omega
+  have hk1 : K₁ ≤ k := le_trans (le_max_left _ _) hk_ge
+  have hk2 : K₂ ≤ k := le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hk_ge
+  have hk_two : 2 ≤ k := le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hk_ge
+  have hk_succ_le : 2 ^ (k + 1) ≤ n := by
+    have : k + 1 = Nat.log 2 n := by omega
+    rw [this]
+    exact Nat.pow_log_le_self 2 hn_pos.ne'
+  have hn_lt : n < 2 ^ (k + 2) := by
+    have : k + 2 = Nat.log 2 n + 1 := by omega
+    rw [this]
+    exact Nat.lt_pow_succ_log_self (by norm_num) n
+  have hnot : w ∉ fail k := hw k hk1
+  simp only [fail, Set.mem_ofPred_eq, not_forall, not_exists, not_and, not_ne_iff] at hnot
+  obtain ⟨m, hm, hm_steps⟩ := hnot
+  have hw_block : ∀ j ≤ L k, j ≤ w (2 ^ k + m * L k + j) := by
+    intro j hj
+    induction j with
+    | zero => exact Nat.zero_le _
+    | succ j ih =>
+      have hj' : j < L k := hj
+      rw [← add_assoc, hm_steps j hj']
+      exact Nat.succ_le_succ (ih hj'.le)
+  have hidx_le : 2 ^ k + m * L k + L k ≤ n := by
+    have hmul : m * L k + L k ≤ N k * L k := by
+      simpa [Nat.succ_mul] using Nat.mul_le_mul_right (L k) (Nat.succ_le_of_lt hm)
+    have hNmul : N k * L k ≤ 2 ^ k := Nat.div_mul_le_self (2 ^ k) (L k)
+    have h2k : 2 ^ k + 2 ^ k = 2 ^ (k + 1) := by ring
+    omega
+  have hsup_ge : L k ≤ (Finset.range (n + 1)).sup' (by simp) w := by
+    refine le_trans (hw_block (L k) le_rfl) ?_
+    exact Finset.le_sup' w (Finset.mem_range.mpr (Nat.lt_succ_of_le hidx_le))
+  have hLk_ge : (k : ℝ) * δ / 2 ≤ (L k : ℝ) := by
+    have h1 : (k : ℝ) * δ - 1 < (L k : ℝ) :=
+      lt_of_lt_of_le (Nat.sub_one_lt_floor _) (by exact_mod_cast le_max_right 1 ⌊(k : ℝ) * δ⌋₊)
+    have h2 : 1 ≤ (k : ℝ) * δ / 2 := by
+      have hlt : 2 / δ < k := lt_of_lt_of_le hK₂ (by exact_mod_cast hk2)
+      have := (div_lt_iff₀ hδ).mp hlt
+      linarith
+    linarith
+  have hlogn : Real.log (n : ℝ) ≤ ((k : ℝ) + 2) * Real.log 2 := by
+    have h1 : (n : ℝ) < (2 : ℝ) ^ (k + 2) := by exact_mod_cast hn_lt
+    have h2 : Real.log (n : ℝ) ≤ Real.log ((2 : ℝ) ^ (k + 2)) :=
+      Real.log_le_log (by positivity) h1.le
+    simpa [Real.log_pow] using h2
+  have hk_add : ((k : ℝ) + 2) ≤ 2 * (k : ℝ) := by
+    have : (2 : ℝ) ≤ k := by exact_mod_cast hk_two
+    linarith
+  calc (δ / (4 * Real.log 2)) * Real.log (n : ℝ)
+      ≤ (δ / (4 * Real.log 2)) * (((k : ℝ) + 2) * Real.log 2) := by gcongr
+    _ ≤ (δ / (4 * Real.log 2)) * ((2 * (k : ℝ)) * Real.log 2) := by gcongr
+    _ = (k : ℝ) * δ / 2 := by
+        have hlog2_ne : Real.log 2 ≠ 0 := (Real.log_pos (by norm_num : (1 : ℝ) < 2)).ne'
+        field_simp [hlog2_ne]
+        ring
+    _ ≤ (L k : ℝ) := hLk_ge
+    _ ≤ (((Finset.range (n + 1)).sup' (by simp) w : ℕ) : ℝ) := by exact_mod_cast hsup_ge
+
+/-- Logarithmic lower bound on tree height for `(ρ, ν)`-biased TBRW (p. 23).
+Note: the paper states this bound for `ρ > ρ_c`, whereas the proof only uses `0 < ρ` and `ν 0 < 1`
+(so `q := (1 - (ν 0).toReal) / (1 + ρ) > 0`), which is why the transfer to `ρ_c` holds. -/
+theorem tbrwTrajectory_ae_treeHeight_log_lb {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} (hν : ν 0 < 1) :
+    ∃ c > 0, ∀ᵐ x ∂(tbrwTrajectory ρ ν),
+      ∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (x n) : ℝ) := by
+  let q : ℝ := (1 - (ν 0).toReal) / (1 + ρ)
+  have hν0_lt : (ν 0).toReal < 1 := by
+    have h1 : ν 0 < 1 := hν
+    exact (ENNReal.toReal_lt_toReal (ne_top_of_le_ne_top ENNReal.one_ne_top h1.le)
+      ENNReal.one_ne_top).mpr h1
+  have hq0 : 0 < q := by dsimp [q]; positivity
+  have hq1 : q ≤ 1 := by
+    dsimp [q]
+    have hν0_nonneg : 0 ≤ (ν 0).toReal := ENNReal.toReal_nonneg
+    exact (div_le_one (by positivity)).mpr (by linarith)
+  obtain ⟨c, hc, hw⟩ := reflectedTrajectory_ae_max_log_lb hq0 hq1
+  refine ⟨c, hc, ?_⟩
+  have hm_fst : Measurable (fun (x : ℕ → TBRWState × ℕ) n => (x n).1) :=
+    measurable_pi_iff.mpr fun n => (Measurable.of_discrete).comp (measurable_pi_apply n)
+  have hm_snd : Measurable (fun (x : ℕ → TBRWState × ℕ) n => (x n).2) :=
+    measurable_pi_iff.mpr fun n => (Measurable.of_discrete).comp (measurable_pi_apply n)
+  have hcp_snd : ∀ᵐ x ∂(coupledTrajectory ρ ν),
+      ∀ᶠ (n : ℕ) in Filter.atTop,
+        c * Real.log (n : ℝ) ≤
+          (((Finset.range (n + 1)).sup' (by simp) (fun k => (x k).2) : ℕ) : ℝ) := by
+    rw [← coupledTrajectory_map_snd hρ ν] at hw
+    exact ae_of_ae_map hm_snd.aemeasurable hw
+  have hcp_mono : ∀ᵐ x ∂(coupledTrajectory ρ ν),
+      ∀ m n, m ≤ n → treeHeight (x m).1 ≤ treeHeight (x n).1 := by
+    have hmono := tbrwTrajectory_ae_treeHeight_mono ρ ν
+    rw [← coupledTrajectory_map_fst ρ ν] at hmono
+    exact ae_of_ae_map hm_fst.aemeasurable hmono
+  have hcp_final : ∀ᵐ x ∂(coupledTrajectory ρ ν),
+      ∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (x n).1 : ℝ) := by
+    filter_upwards [hcp_snd, hcp_mono, coupledTrajectory_ae_le_walkerDepth hρ ν] with x hsnd hmono hle
+    refine hsnd.mono fun n hn => hn.trans (Nat.cast_le.mpr ?_)
+    exact Finset.sup'_le (by simp) _ fun k hk =>
+      (hle k).trans ((walkerDepth_le_treeHeight (x k).1).trans
+        (hmono k n (Nat.lt_succ_iff.mp (Finset.mem_range.mp hk))))
+  have hset_meas : MeasurableSet
+      {x : ℕ → TBRWState | ∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (x n) : ℝ)} := by
+    have hfin : {x : ℕ → TBRWState |
+          ∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (x n) : ℝ)} =
+        ⋃ N : ℕ, ⋂ n : ℕ, ⋂ (_ : N ≤ n),
+          {x : ℕ → TBRWState | c * Real.log (n : ℝ) ≤ (treeHeight (x n) : ℝ)} := by
+      ext x; simp [Filter.eventually_atTop]
+    rw [hfin]
+    refine MeasurableSet.iUnion fun N => MeasurableSet.iInter fun n =>
+      MeasurableSet.iInter fun _ => ?_
+    exact MeasurableSet.of_discrete.preimage
+      (t := {s : TBRWState | c * Real.log (n : ℝ) ≤ (treeHeight s : ℝ)}) (measurable_pi_apply n)
+  have hpre : {a : ℕ → TBRWState |
+        ¬∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (a n) : ℝ)} =
+      ({x : ℕ → TBRWState |
+        ∀ᶠ (n : ℕ) in Filter.atTop, c * Real.log (n : ℝ) ≤ (treeHeight (x n) : ℝ)})ᶜ := rfl
+  rw [← coupledTrajectory_map_fst ρ ν, ae_iff, hpre, Measure.map_apply hm_fst hset_meas.compl]
+  exact ae_iff.mp hcp_final
 
 end EJP.P25_EJP1460
