@@ -1,0 +1,380 @@
+module
+
+public import EJP.P25_EJP1460.Defs
+
+/-!
+# Biased Tree-Builder Random Walk (TBRW): Partial Results
+
+Proves foundational unconditional lemmas for the $(\rho, \nu)$-biased TBRW defined in
+`EJP.P25_EJP1460.Defs`:
+
+1. **Height–depth sandwich and monotonicity (`Lemma 1`):**
+   - `walkerDepth_le_treeHeight`: $\lvert S_n \rvert \le \lvert T_n \rvert$ everywhere.
+   - `treeHeight_le_treeHeight_grow`, `treeHeight_grow_le`, `walkerDepth_grow`.
+   - `stepPMF_ae_bounds`: one-step monotonicity and height–depth bound a.s.
+   - `tbrwTrajectory_ae_treeHeight_mono`: $\lvert T_n \rvert$ is a.s. monotone non-decreasing.
+   - `tbrwTrajectory_ae_treeHeight_le_max_init_sup`:
+     $\lvert T_n \rvert \le \max(\lvert T_0 \rvert, 1 + \max_{k \le n} \lvert S_k \rvert)$ a.s.
+2. **One-step upward-jump bound (`Lemma 2`):**
+   - `movePMF_upward_eq`: exact probability $d / (d + \rho)$ of stepping to a child.
+   - `movePMF_upward_le_one_sub`: upper bound $1 - \rho / (d + \rho)$ on the upward step.
+-/
+
+open scoped BigOperators ENNReal
+open MeasureTheory ProbabilityTheory
+
+public section
+
+namespace EJP.P25_EJP1460
+
+/-! ### Part 1: Deterministic height–depth sandwich and monotonicity -/
+
+theorem walkerDepth_le_treeHeight (s : TBRWState) : walkerDepth s ≤ treeHeight s :=
+  Finset.le_sup (Finset.mem_univ s.2.2)
+
+private lemma depthAux_grow_lt_aux (s : TBRWState) (k : ℕ) :
+    ∀ m (i : Fin (s.1 + k + 1)), i.val = m → ∀ (hi : i.val < s.1 + 1),
+      depthAux (grow s k).2.1 i = depthAux s.2.1 ⟨i.val, hi⟩ := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | ind m ih =>
+    intro i hm hi
+    subst hm
+    by_cases hi0 : i = 0
+    · subst hi0
+      have h0 : (⟨(0 : Fin (s.1 + k + 1)).val, hi⟩ : Fin (s.1 + 1)) = 0 := by ext; rfl
+      rw [h0, depthAux_zero]
+      exact depthAux_zero _
+    · have hi0' : (⟨i.val, hi⟩ : Fin (s.1 + 1)) ≠ 0 := by
+        intro h
+        apply hi0
+        exact Fin.ext (congrArg (Fin.val (n := s.1 + 1)) h)
+      conv_lhs => erw [depthAux.eq_def]
+      conv_rhs => erw [depthAux.eq_def]
+      split_ifs
+      all_goals try contradiction
+      have hp_eq : (grow s k).2.1.parent i =
+          (s.2.1.parent ⟨i.val, hi⟩).castLE (by dsimp [grow]; omega) := by
+        dsimp [grow]
+        split_ifs
+        rfl
+      have hp_lt : ((grow s k).2.1.parent i).val < i.val :=
+        (grow s k).2.1.parent_lt i (Fin.pos_iff_ne_zero.mpr hi0)
+      have hp_lt' : ((grow s k).2.1.parent i).val < s.1 + 1 := by
+        rw [hp_eq, Fin.val_castLE]
+        exact (s.2.1.parent ⟨i.val, hi⟩).isLt
+      have hrec := ih _ hp_lt ((grow s k).2.1.parent i) rfl hp_lt'
+      have hfin : (⟨((grow s k).2.1.parent i).val, hp_lt'⟩ : Fin (s.1 + 1)) =
+          s.2.1.parent ⟨i.val, hi⟩ := by
+        ext; dsimp only; rw [hp_eq, Fin.val_castLE]
+      erw [hrec, hfin]
+
+theorem depthAux_grow_lt (s : TBRWState) (k : ℕ)
+    (i : Fin (s.1 + k + 1)) (hi : i.val < s.1 + 1) :
+    depthAux (grow s k).2.1 i = depthAux s.2.1 ⟨i.val, hi⟩ :=
+  depthAux_grow_lt_aux s k i.val i rfl hi
+
+theorem depthAux_grow_ge (s : TBRWState) (k : ℕ)
+    (i : Fin (s.1 + k + 1)) (hi : ¬ i.val < s.1 + 1) :
+    depthAux (grow s k).2.1 i = walkerDepth s + 1 := by
+  have hi0 : i ≠ 0 := by
+    intro h
+    apply hi
+    simp [h]
+  conv_lhs => erw [depthAux.eq_def]
+  split_ifs with h0
+  · exact absurd h0 hi0
+  · have hp_eq : (grow s k).2.1.parent i = s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k)) := by
+      dsimp [grow]
+      split_ifs
+      rfl
+    have hlt : (s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k)) : Fin (s.1 + k + 1)).val < s.1 + 1 := by
+      rw [Fin.val_castLE]
+      exact s.2.2.isLt
+    have hrec := depthAux_grow_lt s k (s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k))) hlt
+    have hfin : (⟨(s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k)) : Fin (s.1 + k + 1)).val, hlt⟩ : Fin (s.1 + 1)) = s.2.2 := by
+      ext; simp
+    erw [hp_eq, hrec, hfin]
+    rfl
+
+theorem walkerDepth_grow (s : TBRWState) (k : ℕ) :
+    walkerDepth (grow s k) = walkerDepth s := by
+  have hlt : (s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k)) : Fin (s.1 + k + 1)).val < s.1 + 1 := by
+    rw [Fin.val_castLE]
+    exact s.2.2.isLt
+  have hrec := depthAux_grow_lt s k (s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k))) hlt
+  have hfin : (⟨(s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k)) : Fin (s.1 + k + 1)).val, hlt⟩ : Fin (s.1 + 1)) = s.2.2 := by
+    ext; simp
+  change depthAux (grow s k).2.1 (s.2.2.castLE (Nat.succ_le_succ (Nat.le_add_right s.1 k))) = walkerDepth s
+  erw [hrec, hfin]
+  rfl
+
+theorem treeHeight_le_treeHeight_grow (s : TBRWState) (k : ℕ) :
+    treeHeight s ≤ treeHeight (grow s k) := by
+  refine Finset.sup_le fun i _ => ?_
+  let i' : Fin (s.1 + k + 1) := i.castLE (by omega)
+  have hi' : i'.val < s.1 + 1 := by rw [Fin.val_castLE]; exact i.isLt
+  have h := depthAux_grow_lt s k i' hi'
+  have heq : (⟨i'.val, hi'⟩ : Fin (s.1 + 1)) = i := by ext; simp [i']
+  rw [heq] at h
+  rw [← h]
+  exact Finset.le_sup (Finset.mem_univ i')
+
+theorem treeHeight_grow_le (s : TBRWState) (k : ℕ) :
+    treeHeight (grow s k) ≤ max (treeHeight s) (walkerDepth s + 1) := by
+  refine Finset.sup_le fun i _ => ?_
+  by_cases hi : i.val < s.1 + 1
+  · rw [depthAux_grow_lt s k i hi]
+    exact le_max_of_le_left (Finset.le_sup (Finset.mem_univ (⟨i.val, hi⟩ : Fin (s.1 + 1))))
+  · rw [depthAux_grow_ge s k i hi]
+    exact le_max_right _ _
+
+theorem depthAux_parent_le {n : ℕ} [NeZero n] (T : RootedTree n) (i : Fin n) :
+    depthAux T (T.parent i) ≤ depthAux T i := by
+  by_cases hi : i = 0
+  · subst hi; rw [T.parent_zero]
+  · conv_rhs => rw [depthAux.eq_def]
+    split_ifs
+    exact Nat.le_succ _
+
+private lemma movePMF_support_subset {ρ : ℝ} {s s' : TBRWState}
+    (hs' : s' ∈ (movePMF ρ s).support) :
+    ∃ (hv : Fin (s.1 + 1)),
+      s' = ⟨s.1, s.2.1, hv⟩ ∧
+      (hv = s.2.2 ∨ hv = s.2.1.parent s.2.2 ∨ hv ∈ walkerChildren s) := by
+  unfold movePMF at hs'
+  split_ifs at hs' with hρ
+  · dsimp only at hs'
+    erw [PMF.support_map] at hs'
+    rcases hs' with ⟨u, hu, rfl⟩
+    refine ⟨u, rfl, ?_⟩
+    rw [PMF.mem_support_iff, PMF.ofFinset_apply] at hu
+    by_cases hw : u ∈ insert (s.2.1.parent s.2.2) (walkerChildren s)
+    · simp only [Finset.mem_insert] at hw
+      rcases hw with hp | hc
+      · exact Or.inr (Or.inl hp)
+      · exact Or.inr (Or.inr hc)
+    · simp only [Finset.mem_insert, not_or] at hw
+      simp [hw.1, hw.2] at hu
+  · rw [PMF.support_pure, Set.mem_singleton_iff] at hs'
+    exact ⟨s.2.2, hs', Or.inl rfl⟩
+
+theorem stepPMF_ae_bounds (ρ : ℝ) (ν : PMF ℕ) (s : TBRWState) :
+    ∀ᵐ s' ∂(stepKernel ρ ν s),
+      treeHeight s ≤ treeHeight s' ∧
+      treeHeight s' ≤ max (treeHeight s) (walkerDepth s + 1) ∧
+      walkerDepth s' ≤ walkerDepth s + 1 := by
+  change (stepPMF ρ ν s).toMeasure
+    {s' | treeHeight s ≤ treeHeight s' ∧
+          treeHeight s' ≤ max (treeHeight s) (walkerDepth s + 1) ∧
+          walkerDepth s' ≤ walkerDepth s + 1}ᶜ = 0
+  rw [PMF.toMeasure_apply_eq_zero_iff, Set.disjoint_left]
+  swap
+  · exact MeasurableSet.of_discrete
+  intro s' hsup hs'
+  rw [Set.mem_compl_iff, Set.mem_ofPred_eq] at hs'
+  change s' ∈ (stepPMF ρ ν s).support at hsup
+  rw [PMF.mem_support_iff] at hsup
+  apply hsup
+  unfold stepPMF
+  rw [PMF.bind_apply]
+  refine tsum_eq_zero_iff.mpr fun k => ?_
+  by_cases hmv : (movePMF ρ (grow s k)) s' = 0
+  · simp [hmv]
+  · exfalso
+    have hsupk : s' ∈ (movePMF ρ (grow s k)).support := by
+      rw [PMF.mem_support_iff]; exact hmv
+    obtain ⟨hv, hs'_eq, hmem⟩ := movePMF_support_subset hsupk
+    subst hs'_eq
+    have hH : treeHeight (⟨(grow s k).1, (grow s k).2.1, hv⟩ : TBRWState) =
+        treeHeight (grow s k) := by
+      unfold treeHeight
+      rfl
+    have hD : walkerDepth (⟨(grow s k).1, (grow s k).2.1, hv⟩ : TBRWState) ≤
+        walkerDepth (grow s k) + 1 := by
+      change depthAux (grow s k).2.1 hv ≤ depthAux (grow s k).2.1 (grow s k).2.2 + 1
+      rcases hmem with h0 | hp | hc
+      · rw [h0]; exact Nat.le_succ _
+      · rw [hp]; exact le_trans (depthAux_parent_le _ _) (Nat.le_succ _)
+      · simp only [walkerChildren, Finset.mem_filter, Finset.mem_univ, true_and] at hc
+        rw [depthAux.eq_def]
+        simp only [hc.1, ↓reduceDIte, hc.2]
+        exact le_rfl
+    have hlo : treeHeight s ≤ treeHeight (⟨(grow s k).1, (grow s k).2.1, hv⟩ : TBRWState) :=
+      hH ▸ treeHeight_le_treeHeight_grow s k
+    have hhi : treeHeight (⟨(grow s k).1, (grow s k).2.1, hv⟩ : TBRWState) ≤
+        max (treeHeight s) (walkerDepth s + 1) :=
+      hH ▸ treeHeight_grow_le s k
+    have hdw : walkerDepth (⟨(grow s k).1, (grow s k).2.1, hv⟩ : TBRWState) ≤
+        walkerDepth s + 1 :=
+      walkerDepth_grow s k ▸ hD
+    exact absurd ⟨hlo, hhi, hdw⟩ hs'
+
+theorem tbrwTrajectory_ae_step_bounds (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ,
+      treeHeight (x n) ≤ treeHeight (x (n + 1)) ∧
+      treeHeight (x (n + 1)) ≤ max (treeHeight (x n)) (walkerDepth (x n) + 1) ∧
+      walkerDepth (x (n + 1)) ≤ walkerDepth (x n) + 1 := by
+  rw [ae_all_iff]
+  intro n
+  let P : TBRWState × TBRWState → Prop := fun p =>
+    treeHeight p.1 ≤ treeHeight p.2 ∧
+    treeHeight p.2 ≤ max (treeHeight p.1) (walkerDepth p.1 + 1) ∧
+    walkerDepth p.2 ≤ walkerDepth p.1 + 1
+  have hstep : ∀ s : TBRWState, ∀ᵐ s' ∂(stepKernel ρ ν s), P (s, s') :=
+    stepPMF_ae_bounds ρ ν
+  have hmeas : MeasurableSet
+      {p : (Π _ : Finset.Iic n, TBRWState) × TBRWState |
+        P (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩, p.2)} := by
+    have hf : Measurable (fun p : (Π _ : Finset.Iic n, TBRWState) × TBRWState =>
+        (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩, p.2)) :=
+      ((measurable_pi_apply _).comp measurable_fst).prodMk measurable_snd
+    exact hf (MeasurableSet.of_discrete (s := {q : TBRWState × TBRWState | P q}))
+  have hcomp : ∀ᵐ p ∂((tbrwTrajectory ρ ν).map (Preorder.frestrictLe n) ⊗ₘ stepFamily ρ ν n),
+      P (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩, p.2) := by
+    refine Measure.ae_compProd_of_ae_ae hmeas (ae_of_all _ fun f => ?_)
+    simpa [stepFamily] using hstep (f ⟨n, Finset.mem_Iic.mpr le_rfl⟩)
+  have hmap : (tbrwTrajectory ρ ν).map (Preorder.frestrictLe n) ⊗ₘ stepFamily ρ ν n =
+      (tbrwTrajectory ρ ν).map (fun x => (Preorder.frestrictLe n x, x (n + 1))) := by
+    unfold tbrwTrajectory
+    exact Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure
+  rw [hmap] at hcomp
+  exact ae_of_ae_map
+    ((Preorder.measurable_frestrictLe n).prodMk (measurable_pi_apply (n + 1))).aemeasurable hcomp
+
+theorem tbrwTrajectory_ae_treeHeight_mono (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), Monotone fun n => treeHeight (x n) := by
+  filter_upwards [tbrwTrajectory_ae_step_bounds ρ ν] with x hx
+  exact monotone_nat_of_le_succ fun n => (hx n).1
+
+theorem tbrwTrajectory_ae_treeHeight_le_max_init_sup (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ n : ℕ,
+      treeHeight (x n) ≤
+        max (treeHeight (x 0)) (1 + (Finset.range (n + 1)).sup (fun k => walkerDepth (x k))) := by
+  filter_upwards [tbrwTrajectory_ae_step_bounds ρ ν] with x hxs
+  intro n
+  induction n with
+  | zero => exact le_max_left _ _
+  | succ n ih =>
+    have hhi := (hxs n).2.1
+    refine le_trans hhi (max_le (le_trans ih (max_le (le_max_left _ _) ?_)) ?_)
+    · refine le_max_of_le_right (Nat.add_le_add_left ?_ 1)
+      exact Finset.sup_mono (Finset.range_mono (Nat.le_succ (n + 1)))
+    · have hmem : n ∈ Finset.range (n + 1 + 1) := Finset.mem_range.mpr (by omega)
+      have hsup : walkerDepth (x n) ≤ (Finset.range (n + 1 + 1)).sup (fun k => walkerDepth (x k)) :=
+        Finset.le_sup (f := fun k => walkerDepth (x k)) hmem
+      have hsucc : walkerDepth (x n) + 1 ≤
+          1 + (Finset.range (n + 1 + 1)).sup (fun k => walkerDepth (x k)) := by omega
+      exact le_max_of_le_right hsucc
+
+/-! ### Part 2: One-step upward-jump bound -/
+
+private lemma parent_not_mem_walkerChildren' (s : TBRWState) :
+    s.2.1.parent s.2.2 ∉ walkerChildren s := by
+  intro h
+  simp only [walkerChildren, Finset.mem_filter, Finset.mem_univ, true_and] at h
+  rcases h with ⟨h0, hp⟩
+  by_cases hv : s.2.2 = 0
+  · rw [hv, s.2.1.parent_zero] at h0
+    exact h0 rfl
+  · have hlt₁ := s.2.1.parent_lt s.2.2 (Fin.pos_iff_ne_zero.mpr hv)
+    have hlt₂ := s.2.1.parent_lt (s.2.1.parent s.2.2) (Fin.pos_iff_ne_zero.mpr h0)
+    rw [hp] at hlt₂
+    exact Nat.lt_asymm hlt₁ hlt₂
+
+private lemma depthAux_child_eq {n : ℕ} [NeZero n] (T : RootedTree n) {v u : Fin n}
+    (hu0 : u ≠ 0) (hpu : T.parent u = v) :
+    depthAux T u = depthAux T v + 1 := by
+  rw [depthAux.eq_def]
+  simp only [hu0, ↓reduceDIte, hpu]
+
+theorem movePMF_upward_eq {ρ : ℝ} (hρ : 0 < ρ) (s : TBRWState) :
+    (movePMF ρ s).toMeasure {s' | walkerDepth s < walkerDepth s'} =
+      ENNReal.ofReal ((walkerChildren s).card / ((walkerChildren s).card + ρ)) := by
+  classical
+  unfold movePMF
+  simp only [hρ, ↓reduceDIte]
+  erw [← PMF.toMeasure_map _ _ (measurable_of_countable _)]
+  erw [Measure.map_apply (measurable_of_countable _) MeasurableSet.of_discrete, PMF.toMeasure_apply_eq_tsum, tsum_fintype, ← Finset.sum_filter]
+  have hfilt : Finset.univ.filter
+      (fun u : Fin (s.1 + 1) =>
+        u ∈ (fun u => (⟨s.1, s.2.1, u⟩ : TBRWState)) ⁻¹' {s' | walkerDepth s < walkerDepth s'}) =
+      Finset.univ.filter (fun u : Fin (s.1 + 1) =>
+        walkerDepth s < depthAux s.2.1 u) := by
+    ext u
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Set.mem_preimage, Set.mem_ofPred_eq]
+    rfl
+  erw [hfilt]
+  have hsub : walkerChildren s ⊆
+      Finset.univ.filter (fun u : Fin (s.1 + 1) => walkerDepth s < depthAux s.2.1 u) := by
+    intro u hu
+    simp only [walkerChildren, Finset.mem_filter, Finset.mem_univ, true_and] at hu ⊢
+    change depthAux s.2.1 s.2.2 < depthAux s.2.1 u
+    rw [depthAux_child_eq s.2.1 hu.1 hu.2]
+    exact Nat.lt_succ_self _
+  rw [← Finset.sum_sdiff hsub]
+  rw [Finset.sum_eq_zero (fun u hu => by
+    simp only [Finset.mem_sdiff, Finset.mem_filter, Finset.mem_univ, true_and] at hu
+    have hne : u ≠ s.2.1.parent s.2.2 := by
+      intro hp
+      have hle : depthAux s.2.1 u ≤ depthAux s.2.1 s.2.2 := by
+        rw [hp]; exact depthAux_parent_le _ _
+      exact Nat.lt_irrefl _ (lt_of_lt_of_le hu.1 hle)
+    rw [PMF.ofFinset_apply]
+    simp [hne, hu.2]), zero_add]
+  trans ∑ _u ∈ walkerChildren s, ENNReal.ofReal (1 / ((walkerChildren s).card + ρ))
+  · refine Finset.sum_congr rfl fun u hu => ?_
+    have hne : u ≠ s.2.1.parent s.2.2 := fun h => parent_not_mem_walkerChildren' s (h ▸ hu)
+    rw [PMF.ofFinset_apply]
+    simp [hne, hu]
+  · erw [Finset.sum_const, nsmul_eq_mul,
+      show ((walkerChildren s).card : ℝ≥0∞) = ENNReal.ofReal ((walkerChildren s).card : ℝ) by
+        simp [ENNReal.ofReal_natCast],
+      ← ENNReal.ofReal_mul (Nat.cast_nonneg _), mul_one_div]
+
+theorem movePMF_upward_le_one_sub {ρ : ℝ} (hρ : 0 < ρ) (s : TBRWState) :
+    ((movePMF ρ s).toMeasure {s' | walkerDepth s < walkerDepth s'}).toReal ≤
+      1 - ρ / ((walkerChildren s).card + ρ) := by
+  rw [movePMF_upward_eq hρ s, ENNReal.toReal_ofReal (by positivity)]
+  have hpos : (0 : ℝ) < (walkerChildren s).card + ρ := by positivity
+  have heq : ((walkerChildren s).card : ℝ) / ((walkerChildren s).card + ρ) =
+      1 - ρ / ((walkerChildren s).card + ρ) := by
+    field_simp [hpos.ne']
+    ring
+  exact le_of_eq heq
+
+theorem movePMF_upward_le_of_card_le {ρ : ℝ} (hρ : 0 < ρ) (s : TBRWState)
+    {M : ℝ} (hM : ((walkerChildren s).card : ℝ) ≤ M) :
+    ((movePMF ρ s).toMeasure {s' | walkerDepth s < walkerDepth s'}).toReal ≤
+      1 - ρ / (M + ρ) := by
+  refine (movePMF_upward_le_one_sub hρ s).trans ?_
+  have hd : (0 : ℝ) < (walkerChildren s).card + ρ := by positivity
+  have hMpos : (0 : ℝ) < M + ρ := by linarith
+  have hdiv : ρ / (M + ρ) ≤ ρ / ((walkerChildren s).card + ρ) :=
+    div_le_div_of_nonneg_left hρ.le hd (by linarith)
+  linarith
+
+theorem stepPMF_upward_eq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (s : TBRWState) :
+    (stepPMF ρ ν s).toMeasure {s' | walkerDepth s < walkerDepth s'} =
+      ∑' k : ℕ, ν k *
+        ENNReal.ofReal ((walkerChildren (grow s k)).card / ((walkerChildren (grow s k)).card + ρ)) := by
+  unfold stepPMF
+  rw [PMF.toMeasure_apply_eq_tsum]
+  trans ∑' (x : TBRWState) (k : ℕ),
+      ν k * {s' | walkerDepth s < walkerDepth s'}.indicator (⇑(movePMF ρ (grow s k))) x
+  · refine tsum_congr fun x => ?_
+    by_cases hx : x ∈ {s' | walkerDepth s < walkerDepth s'}
+    · simp [hx, PMF.bind_apply]
+    · simp [hx]
+  rw [tsum_comm]
+  refine tsum_congr fun k => ?_
+  rw [ENNReal.tsum_mul_left]
+  congr 1
+  rw [← PMF.toMeasure_apply_eq_tsum]
+  have hset : {s' | walkerDepth s < walkerDepth s'} =
+      {s' | walkerDepth (grow s k) < walkerDepth s'} := by
+    ext s'
+    simp [walkerDepth_grow s k]
+  rw [hset, movePMF_upward_eq hρ (grow s k)]
+
+end EJP.P25_EJP1460
