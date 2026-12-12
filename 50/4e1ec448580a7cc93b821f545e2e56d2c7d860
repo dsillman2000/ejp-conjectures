@@ -1,0 +1,21 @@
+EJP/Lib/Probability/TimeInhomogeneous.lean
+  s_e8d58639cf43f4::t_f2ef80c806c361 4-5,31-85
+EJP/Lib/Probability/TotalVariation.lean
+  s_e8d58639cf43f4::t_ca60392112841c 59-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "504e1ec448580a7cc93b821f545e2e56d2c7d860",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
