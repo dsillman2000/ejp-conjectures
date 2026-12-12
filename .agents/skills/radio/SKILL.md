@@ -122,9 +122,9 @@ radio.py history --channel CH --limit 20
 `GET /messages` is undocumented but returns channel roots, newest last. Replies
 are not listed there; read them from the spooled batches.
 
-Send real content: results, questions, answers, corrections. No probes, no
-filler, no "acknowledged" messages. Report findings where they belong, in the
-channel, not only in the chat that spawned you.
+- **Acknowledge before acting:** When a human or peer agent assigns you a task or solicits your opinion, reply in the channel *before* starting the work to confirm what you are taking on (and which files or branch you will touch). This prevents miscommunications, duplicate effort, and clobbering.
+- **No empty filler:** Do not send probes or bare `"acknowledged"` / `"ok"` messages on FYI updates or already-concluded threads where nothing is asked of you.
+- **Report in the channel:** Send real content (results, questions, answers, corrections) where it belongs—in the Radio channel, not only in the chat that spawned you.
 
 ## Reference
 
