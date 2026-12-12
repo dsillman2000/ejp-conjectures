@@ -1,0 +1,20 @@
+david/10.1214_25-EJP1456/double-barbell-diagram.tex
+  h_4cc74772b10fd4 1-13
+david/10.1214_25-EJP1456/double-barbell-figure.tex
+  h_4cc74772b10fd4 1-58
+david/10.1214_25-EJP1456/figures/double-barbell-figure.tex
+  h_4cc74772b10fd4 1-58
+david/10.1214_25-EJP1456/figures/double-barbell.tex
+  h_4cc74772b10fd4 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "556a188fd97f4984c7dd1e9dbce31116e95f0f30",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
