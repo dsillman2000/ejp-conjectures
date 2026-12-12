@@ -1,0 +1,22 @@
+david/2502.18619/delta-note/main.tex
+  s_c26b00533108e0::t_048c36e9a32c90 9
+  s_c26b00533108e0::t_d7f74dafa524d9 45
+  s_c26b00533108e0::t_018b356ec7d87d 55-56
+  s_c26b00533108e0::t_ee323e4ba7f199 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f1ac899d6f88b3d8faf7e8a71277292b5a0ab06c",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
