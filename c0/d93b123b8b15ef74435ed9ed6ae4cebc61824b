@@ -1,0 +1,20 @@
+EJP.lean
+  h_4cc74772b10fd4 98-99
+EJP/Lib/FinGraph/DoubleBarbellAntipode.lean
+  h_4cc74772b10fd4 1-472
+EJP/Lib/FinGraph/DoubleBarbellAntipodeOccupation.lean
+  h_4cc74772b10fd4 1-675
+EJP/P25_EJP1456/LowerBound.lean
+  h_4cc74772b10fd4 6-7,9-11,78-304
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c0d93b123b8b15ef74435ed9ed6ae4cebc61824b",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
