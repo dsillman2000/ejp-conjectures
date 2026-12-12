@@ -1,0 +1,23 @@
+EJP/Lib/FinGraph/DoubleBarbellAntipodeOccupation.lean
+  s_c26b00533108e0::t_179398ba0f76a1 315,329,334,462-471,478,495-496,498,502,504,512,516,520,526,531-532,534-535,539-540,547,549,562,571,580,586,601-603,606-608,621-623,626,628,630,634,664,669
+EJP/Lib/FinGraph/DoubleBarbellOccupation.lean
+  s_c26b00533108e0::t_547dd9aed2e59c 72-81,88,106-107,109,113,115,124,128,132,138,143-144,146-147,150-151,158-160,162,175,184,193,199,214-216,219-221,234-236,239,241,243,247
+EJP/P25_EJP1456/LowerBound.lean
+  s_c26b00533108e0::t_2108337f1e8edf 271,276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ec25a6508730ac328893c7c6353c21328fdd0f26",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
