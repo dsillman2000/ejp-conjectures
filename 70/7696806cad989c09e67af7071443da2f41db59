@@ -1,0 +1,22 @@
+EJP/Lib/Analysis/WeightedOccupation.lean
+  s_e8d58639cf43f4::t_8b87d25a9b6cf1 1-41,44,47,50,54-56
+  s_e8d58639cf43f4::t_d67d57da5292ef 42-43,45-46,48-49,51-53
+EJP.lean
+  s_e8d58639cf43f4::t_279323ed00b375 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "707696806cad989c09e67af7071443da2f41db59",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
