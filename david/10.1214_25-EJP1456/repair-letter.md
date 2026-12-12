@@ -28,7 +28,7 @@ In this repaired reading — floor rescaled, threshold fixed — the answer to Q
 
 For large $N$, the lower bound is realized by a "double-barbell" family on $\mathbb{Z}/N\mathbb{Z}$: two antipodal heavy arcs of length $\approx N/4$ with edge conductances $\frac{1}{2}\max(1, t^\alpha)$, joined by two light bridges of edge conductance $1/2$. Using a piecewise-linear cut potential across the bridges together with a quadratic arc potential and Abel summation to control the boundary occupation time, we obtain $d_{\mathrm{TV}}(P_0^t, P_{N/2}^t) > 1/4$ for all $t < b(\alpha)\,N^{2/(1-\alpha)}$. The entire argument is formalized in Lean 4 without `sorry` or non-standard axioms. Independently, a deterministic dynamic program on the same family gives a log-log slope of $3.97$ against the predicted $4.00$ at $\alpha = 1/2$, corroborating the exponent.
 
-![Double-barbell construction on the cycle](figures/double-barbell.png)
+<img src="figures/double-barbell.png" alt="Double-barbell construction on the cycle" width="420">
 
 *The two antipodal heavy arcs $A$ and $A'$ at conductance $\frac{1}{2}\max(1,t^\alpha)$, joined by two light bridges $B_1$ and $B_2$ at conductance $1/2$; filled junctions are the starting vertices $0$ and $N/2$. Schematic at $N = 16$, where the heavy arcs have $\approx N/4$ vertices. Source: `figures/double-barbell.tex`.*
 
