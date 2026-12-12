@@ -30,8 +30,6 @@ For large $N$, the lower bound is realized by a "double-barbell" family on $\mat
 
 <img src="figures/double-barbell.png" alt="Double-barbell construction on the cycle" width="420">
 
-*The two antipodal heavy arcs $A$ and $A'$ at conductance $\frac{1}{2}\max(1,t^\alpha)$, joined by two light bridges $B_1$ and $B_2$ at conductance $1/2$; filled junctions are the starting vertices $0$ and $N/2$. Schematic at $N = 16$, where the heavy arcs have $\approx N/4$ vertices. Source: `figures/double-barbell.tex`.*
-
 ---
 
 ### Questions for your feedback
