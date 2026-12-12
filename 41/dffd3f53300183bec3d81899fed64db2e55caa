@@ -1,0 +1,27 @@
+EJP/P25_EJP1460/UrnSpectral.lean
+  s_ef8d7b9849b136::t_3c66e6e1962be7 454-457,460,472-478
+  s_ef8d7b9849b136::t_ec858f4e44651e 470
+  s_ef8d7b9849b136::t_2747836d6adb91 480
+  s_ef8d7b9849b136::t_f2fa48acd87e1d 6,446-449,451-453,458-459,461-468
+  s_ef8d7b9849b136::t_466d1b0efa656e 479
+  s_ef8d7b9849b136::t_7de80577c59bbb 481
+  s_ef8d7b9849b136::t_9d63ce86227b99 469
+  s_ef8d7b9849b136::t_bdff0293873d15 13,450,471
+  s_ef8d7b9849b136::t_0eac93f3abe5c0 482
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "41dffd3f53300183bec3d81899fed64db2e55caa",
+  "prompts": {},
+  "sessions": {
+    "s_ef8d7b9849b136": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d943a27aeffeMpdCKMPVw1Iddo",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
