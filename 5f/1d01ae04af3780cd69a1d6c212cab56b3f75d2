@@ -1,0 +1,14 @@
+david/10.1214_25-EJP1456/typst-fonts.typ
+  h_4cc74772b10fd4 6,10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5f1d01ae04af3780cd69a1d6c212cab56b3f75d2",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
