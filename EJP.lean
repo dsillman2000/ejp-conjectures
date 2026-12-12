@@ -87,6 +87,10 @@ import EJP.Lib.FinGraph.MinDegree
 import EJP.P25_EJP1465.Delayed
 import EJP.P25_EJP1465.DenseConsensus
 import EJP.P25_EJP1465.Conjectures
+import EJP.Lib.FinGraph.Cycle
+import EJP.Lib.Probability.TotalVariation
+import EJP.Lib.Probability.TimeInhomogeneous
+import EJP.P25_EJP1456.Conjectures
 
 import EJP.P25_EJP1465.EpochScheduleDecay
 

@@ -1,0 +1,23 @@
+Candidate #1 — sharp merging time on a cycle
+
+As of 12 December 2026 · STATUS: open (for the intended sharpness question). I found no construction or lower bound matching the proposed exponent under the specified increasing conductances. This is a literature-status judgment, not a proof of nonexistence. EVIDENCE: Moumeni explicitly poses Question 2.4 after Example 2.3; the identified later citations below do not answer it. The question appears on p. 14 of arXiv v3 (20 June 2026); the supplied p. 12 locator may refer to the 37-page journal edition.
+
+Closest partial result: Moumeni, Electronic Journal of Probability 31 (2026), paper 6, Theorem 1.8 and Example 2.3: for φ(t)=t^α, an upper bound
+
+[ T_{\rm mer}(\eta)\le A(\alpha)\left[N^2\bigl((\alpha+1)\log N+\log(1/\eta)\bigr)\right]^{1/(1-\alpha)}. ]
+
+The missing result is a matching lower bound for a monotone-conductance family, not another upper bound. Theorem 1.17 (Nash) and Theorem 1.21 (log-Sobolev) are alternative upper-bound mechanisms, not sharpness constructions. Example 2.1 covers bounded conductances; Example 2.5 shows non-merging for faster unbounded growth on a two-state graph with loops, not the requested cycle.
+
+Search and citation chains
+Exact phrases: Searches for the two specified phrase combinations across arXiv/web-indexed scholarly results and Semantic Scholar found the source question but no answer. The MathSciNet web index did not expose a usable matching record; Google Scholar's indexed results yielded no independent resolution. These are coverage limits, not negative proofs.
+Three-or-more-term combinations: Searches combining merging time, inhomogeneous chains, monotone/unbounded conductances, Poincaré, cycle and the proposed exponent found no polynomial-growth cycle lower bound. Dembo–Huang–Zheng (2019) obtain two-sided Gaussian heat-kernel estimates under additional geometric/ellipticity assumptions, but not the requested finite-cycle merging lower bound.
+Forward citations: OpenAlex lists one citation to the journal record; Semantic Scholar lists two. Searching the arXiv-preprint title also located two other citing works. I checked their stated subjects/results:
+Work citing journal article or preprint	Relevance to Question 2.4
+Li–Park (2026), arXiv:2609.28848	Cites journal paper; proves recurrence/transience for monotone environments, not merging sharpness.
+Moumeni (2026), arXiv:2611.15999	Cites journal paper for merging estimates; proves hitting/recurrence and plateau results, not a cycle lower bound.
+Adah–Peter (2026)	Cites 2024 preprint; adaptive-chain ergodicity, no cycle construction.
+Erb (2024), ALEA 21	Cites 2024 preprint; evolving-set upper bounds and dynamic random graphs, no relevant lower bound.
+Backward attribution: The source attributes the question to no earlier author. Its cycle spectral-gap estimate cites Levin–Peres; the merging framework builds on Saloff-Coste–Zúñiga I and II. For increasing environments it cites Dembo–Huang–Zheng and Huang (2019). None of the later works identified in these lines supplies the requested exponent lower bound.
+Adjacent results: Li–Park (2026) and Moumeni (2026) extend qualitative recurrence/transience questions to countable graphs; Li–Park also gives decreasing-conductance counterexamples. These concern different observables and do not partially resolve finite-cycle merging sharpness.
+
+Statement caveat: The source itself writes φ(t)=t^α alongside unit baseline conductances. The literal equality at every integer t, and the question's displayed linear dependence on (1+\log(1/\eta)), should be clarified before treating the formula as a precise uniform-in-(N,\eta) theorem: the proved upper bound instead raises the full logarithmic factor to (1/(1-\alpha)). This wording issue does not establish the intended question invalid. Because journal publication is recent and citation indexes disagree, recheck in March–June 2027.
