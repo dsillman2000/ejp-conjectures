@@ -1,0 +1,21 @@
+david/10.1214_25-EJP1456/issues/sharp-merging-time-exponent-cycle.md
+  s_e8d58639cf43f4::t_4a4f1219fedde5 3-9
+EJP/P25_EJP1456/Conjectures.lean
+  s_e8d58639cf43f4::t_52fa355bd3dfcf 48-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "092d4d51d9951c61f7db5864460698389cef554d",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
