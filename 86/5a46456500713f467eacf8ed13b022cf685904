@@ -1,0 +1,41 @@
+david/2502.18619/delta-note/main.tex
+  s_c26b00533108e0::t_2ff75a587517ba 294-299
+  s_c26b00533108e0::t_dd53d85bdd94ff 627-629
+  s_c26b00533108e0::t_535c16ca6c5255 309-311
+  s_c26b00533108e0::t_7d7b092fcdbb2b 312-317
+  s_c26b00533108e0::t_7212a79d0d9919 652
+  s_c26b00533108e0::t_d6f802e1dd3122 340
+  s_c26b00533108e0::t_3d11dd7772a052 347-349
+  s_c26b00533108e0::t_3fec5272f97c58 635-636
+  s_c26b00533108e0::t_f5ce9b957412fd 521-525
+  s_c26b00533108e0::t_b98936768f6aa2 367-370
+  s_c26b00533108e0::t_e56e88d4174b17 115-118
+  s_c26b00533108e0::t_52b31eb47399bb 739-746
+  s_c26b00533108e0::t_5429d1044e94d6 103-113
+  s_c26b00533108e0::t_70e9ab20ca02a9 183-184,187
+  s_c26b00533108e0::t_1f37b97c03c109 536-539
+  s_c26b00533108e0::t_01ef12e3b17ef7 185-186
+  s_c26b00533108e0::t_ae34df881c3d48 157-161
+  s_c26b00533108e0::t_87aa5450477650 571,573
+  s_c26b00533108e0::t_ea5a165a674636 54-58
+  s_c26b00533108e0::t_914167c6c3ad1d 306-308
+  s_c26b00533108e0::t_7a4fb471852744 639-641
+  s_c26b00533108e0::t_d3dd3f821a6944 758-762
+  s_c26b00533108e0::t_ef4fe1e93de088 114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "865a46456500713f467eacf8ed13b022cf685904",
+  "prompts": {},
+  "sessions": {
+    "s_c26b00533108e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d95cb4f0effexaAQRVWBjAYovf",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
