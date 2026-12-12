@@ -1,0 +1,19 @@
+david/10.1214_25-EJP1456/cosci-critical-review-2.md
+  s_e8d58639cf43f4::t_130f1c36e88f92 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e5aa76e7f0c3c9b08fe5ae5e300437f511e182bd",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
