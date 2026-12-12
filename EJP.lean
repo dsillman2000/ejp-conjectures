@@ -91,6 +91,7 @@ import EJP.Lib.FinGraph.Cycle
 import EJP.Lib.FinGraph.DoubleBarbell
 import EJP.Lib.Probability.TotalVariation
 import EJP.Lib.Probability.TimeInhomogeneous
+import EJP.Lib.Probability.GamblersRuin
 import EJP.P25_EJP1456.Conjectures
 
 import EJP.P25_EJP1465.EpochScheduleDecay

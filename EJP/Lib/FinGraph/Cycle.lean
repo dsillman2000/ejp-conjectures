@@ -104,28 +104,14 @@ theorem lazyKernel_nonneg {N : ℕ} [NeZero N] (c : CondFamily N)
 /-- The time-`t` law sums to `1` under `PositiveMass c`. -/
 theorem lawAt_sum {N : ℕ} [NeZero N] (c : CondFamily N)
     (hpm : PositiveMass c) (t : ℕ) (x : ZMod N) :
-    ∑ z, lawAt c t x z = 1 := by
-  induction t with
-  | zero =>
-    simp [lawAt, timeInhomogLaw]
-  | succ t ih =>
-    simp only [lawAt, timeInhomogLaw]
-    rw [Finset.sum_comm]
-    simp_rw [← Finset.mul_sum, lazyKernel_sum c t _ (hpm t _), mul_one]
-    exact ih
+    ∑ z, lawAt c t x z = 1 :=
+  timeInhomogLaw_sum (lazyKernel c) (fun s u => lazyKernel_sum c s u (hpm s u)) t x
 
 /-- The time-`t` law is entrywise nonnegative under `Nonnegative c` and `PositiveMass c`. -/
 theorem lawAt_nonneg {N : ℕ} [NeZero N] (c : CondFamily N)
     (hnn : Nonnegative c) (hpm : PositiveMass c) (t : ℕ) (x z : ZMod N) :
-    0 ≤ lawAt c t x z := by
-  induction t generalizing z with
-  | zero =>
-    simp only [lawAt, timeInhomogLaw]
-    split_ifs <;> norm_num
-  | succ t ih =>
-    simp only [lawAt, timeInhomogLaw]
-    exact Finset.sum_nonneg fun y _ =>
-      mul_nonneg (ih y) (lazyKernel_nonneg c hnn t y z (hpm t y))
+    0 ≤ lawAt c t x z :=
+  timeInhomogLaw_nonneg (lazyKernel c) (fun s u v => lazyKernel_nonneg c hnn s u v (hpm s u)) t x z
 
 /-- The total variation distance between two time-`t` laws is at most `1`. -/
 theorem tvDist_lawAt_le_one {N : ℕ} [NeZero N] (c : CondFamily N)
