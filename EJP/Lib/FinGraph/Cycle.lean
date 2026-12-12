@@ -42,10 +42,12 @@ abbrev CondFamily (N : ℕ) := ℕ → ZMod N → ZMod N → ℝ
   (if x = y then 1 / 2 else 0) + c t x y / (2 * mass c t x)
 
 /-- The law at time $t$ of the chain started at `x`, obtained from the generic
-time-inhomogeneous iteration applied to the lazy kernel. -/
+time-inhomogeneous iteration applied to the lazy kernels `K_1, K_2, ...`. This is the
+paper's indexing: step `t -> t + 1` uses `K_(t+1)`, so after `t` steps the chain has
+been driven by `K_1 ... K_t` (Moumeni, p. 2). -/
 @[expose] noncomputable def lawAt {N : ℕ} [NeZero N] (c : CondFamily N) :
     ℕ → ZMod N → ZMod N → ℝ :=
-  timeInhomogLaw (lazyKernel c)
+  timeInhomogLaw (fun t => lazyKernel c (t + 1))
 
 /-- Every conductance is nonnegative. -/
 @[expose] def Nonnegative {N : ℕ} (c : CondFamily N) : Prop := ∀ t x y, 0 ≤ c t x y
@@ -105,13 +107,13 @@ theorem lazyKernel_nonneg {N : ℕ} [NeZero N] (c : CondFamily N)
 theorem lawAt_sum {N : ℕ} [NeZero N] (c : CondFamily N)
     (hpm : PositiveMass c) (t : ℕ) (x : ZMod N) :
     ∑ z, lawAt c t x z = 1 :=
-  timeInhomogLaw_sum (lazyKernel c) (fun s u => lazyKernel_sum c s u (hpm s u)) t x
+  timeInhomogLaw_sum (fun s => lazyKernel c (s + 1)) (fun s u => lazyKernel_sum c (s + 1) u (hpm (s + 1) u)) t x
 
 /-- The time-`t` law is entrywise nonnegative under `Nonnegative c` and `PositiveMass c`. -/
 theorem lawAt_nonneg {N : ℕ} [NeZero N] (c : CondFamily N)
     (hnn : Nonnegative c) (hpm : PositiveMass c) (t : ℕ) (x z : ZMod N) :
     0 ≤ lawAt c t x z :=
-  timeInhomogLaw_nonneg (lazyKernel c) (fun s u v => lazyKernel_nonneg c hnn s u v (hpm s u)) t x z
+  timeInhomogLaw_nonneg (fun s => lazyKernel c (s + 1)) (fun s u v => lazyKernel_nonneg c hnn (s + 1) u v (hpm (s + 1) u)) t x z
 
 /-- The total variation distance between two time-`t` laws is at most `1`. -/
 theorem tvDist_lawAt_le_one {N : ℕ} [NeZero N] (c : CondFamily N)
