@@ -139,4 +139,78 @@ theorem mass_eq_two {N : ℕ} [NeZero N] (c : CondFamily N) (t : ℕ) (x : ZMod 
   rw [h2]
   ring
 
+private theorem zmod_sub_one_ne_add_one {N : ℕ} (hN : 3 ≤ N) (x : ZMod N) :
+    x - 1 ≠ x + 1 := by
+  intro h
+  have h2 : (2 : ZMod N) = 0 := by
+    have : (x + 1) - (x - 1) = 0 := sub_eq_zero.mpr h.symm
+    have h2' : (x + 1) - (x - 1) = (2 : ZMod N) := by ring
+    rw [h2'] at this
+    exact this
+  have hval : ((2 : ℕ) : ZMod N).val = 2 := ZMod.val_natCast_of_lt (by omega)
+  have hzero : ((2 : ℕ) : ZMod N).val = 0 := by
+    rw [show ((2 : ℕ) : ZMod N) = 0 by simpa using h2, ZMod.val_zero]
+  omega
+
+private theorem doubleBarbell_eq_zero_of_ne {N : ℕ} (t : ℕ) (alpha : ℝ) (x y : ZMod N)
+    (h1 : y ≠ x + 1) (h2 : y ≠ x - 1) :
+    doubleBarbell N alpha t x y = 0 := by
+  unfold doubleBarbell
+  have hnot : ¬ (y - x = 1 ∨ x - y = 1) := by
+    rintro (h | h)
+    · exact h1 (by linear_combination h)
+    · exact h2 (by linear_combination -h)
+  simp [hnot]
+
+private theorem doubleBarbell_le_half_rpow {N : ℕ} {t : ℕ} (ht : 1 ≤ t)
+    {alpha : ℝ} (halpha : 0 ≤ alpha) (x y : ZMod N) :
+    doubleBarbell N alpha t x y ≤ (1 / 2) * (t : ℝ) ^ alpha := by
+  have hw : heavyWeight t alpha = (t : ℝ) ^ alpha := heavyWeight_eq_rpow ht halpha
+  have hw1 : 1 ≤ (t : ℝ) ^ alpha := hw ▸ one_le_heavyWeight t alpha
+  unfold doubleBarbell
+  split_ifs
+  · rw [hw]
+  · linarith
+  · linarith
+
+private theorem heavyVertex_val_lt {N : ℕ} (hN : 12 ≤ N) {k : ℕ} (hk : k < 3) :
+    heavyVertex N (k : ZMod N) := by
+  right; left
+  have hkN : k < N := by omega
+  rw [ZMod.val_natCast_of_lt hkN]
+  omega
+
+/-- Growth condition for `doubleBarbell`: for `N ≥ 12`, `1 ≤ t`, `0 ≤ alpha`, every vertex
+has mass at most `t^alpha`, and the interior arc vertex `1` attains `t^alpha`. -/
+theorem doubleBarbell_growth {N : ℕ} [NeZero N] (hN : 12 ≤ N) {t : ℕ} (ht : 1 ≤ t)
+    {alpha : ℝ} (halpha : 0 ≤ alpha) :
+    (∀ x, mass (doubleBarbell N alpha) t x ≤ (t : ℝ) ^ alpha) ∧
+      ∃ x, mass (doubleBarbell N alpha) t x = (t : ℝ) ^ alpha := by
+  have hne : ∀ x : ZMod N, x - 1 ≠ x + 1 := zmod_sub_one_ne_add_one (by omega)
+  refine ⟨fun x => ?_, ⟨(1 : ZMod N), ?_⟩⟩
+  · rw [mass_eq_two (doubleBarbell N alpha) t x
+      (fun y h1 h2 => doubleBarbell_eq_zero_of_ne t alpha x y h1 h2) (hne x)]
+    have ha := doubleBarbell_le_half_rpow ht halpha x (x + 1)
+    have hb := doubleBarbell_le_half_rpow ht halpha x (x - 1)
+    linarith
+  · rw [mass_eq_two (doubleBarbell N alpha) t 1
+      (fun y h1 h2 => doubleBarbell_eq_zero_of_ne t alpha 1 y h1 h2) (hne 1)]
+    have h0 : heavyVertex N (0 : ZMod N) := by simpa using heavyVertex_val_lt hN (k := 0) (by omega)
+    have h1 : heavyVertex N (1 : ZMod N) := by simpa using heavyVertex_val_lt hN (k := 1) (by omega)
+    have h2 : heavyVertex N (2 : ZMod N) := by simpa using heavyVertex_val_lt hN (k := 2) (by omega)
+    have hadj1 : ((1 : ZMod N) + 1) - 1 = 1 ∨ (1 : ZMod N) - (1 + 1) = 1 := Or.inl (by ring)
+    have hadj2 : ((1 : ZMod N) - 1) - 1 = 1 ∨ (1 : ZMod N) - (1 - 1) = 1 := Or.inr (by ring)
+    have hleft : doubleBarbell N alpha t 1 (1 + 1) = (1 / 2) * (t : ℝ) ^ alpha := by
+      unfold doubleBarbell
+      have h12 : (1 : ZMod N) + 1 = (2 : ZMod N) := by ring
+      simp only [hadj1, ite_true]
+      simp only [h1, h12, h2, and_self, ite_true, heavyWeight_eq_rpow ht halpha]
+    have hright : doubleBarbell N alpha t 1 (1 - 1) = (1 / 2) * (t : ℝ) ^ alpha := by
+      unfold doubleBarbell
+      have h10 : (1 : ZMod N) - 1 = (0 : ZMod N) := by ring
+      simp only [hadj2, ite_true]
+      simp only [h1, h10, h0, and_self, ite_true, heavyWeight_eq_rpow ht halpha]
+    rw [hleft, hright]
+    ring
+
 end EJP.Lib.FinGraph.Cycle
