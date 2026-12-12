@@ -45,7 +45,9 @@ the corresponding choices explicit.
   Theorem 1.8 with Example 2.3; it is a proved theorem, not part of the open
   question, and is therefore not restated in Lean.
 
-Nothing here asserts the proposition: it is open, and no axiom or `sorry` is used.
+This file only *states* the proposition. It is proved in
+`EJP/P25_EJP1456/LowerBound.lean` as `question_2_4_sharp`, via the double-barbell
+construction and the excursion estimate; no axiom or `sorry` occurs in the proof.
 
 The definitions are not merely stated: `EJP.Lib.FinGraph.Cycle` proves that the lazy
 kernel has unit row sums (`lazyKernel_sum`), that the time-`t` laws are probability

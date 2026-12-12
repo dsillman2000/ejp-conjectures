@@ -1,5 +1,12 @@
 > **Suggested title:** Sharpness of the merging-time exponent for non-decreasing conductances on the cycle
 
+> **Status update — resolved in this repository.** The formal reading below is now a
+> theorem: `EJP/P25_EJP1456/LowerBound.lean`, `question_2_4_sharp`. The double-barbell
+> construction attains the exponent `N^{2/(1-alpha)}`, so this is no longer an open
+> conjecture and **must not be submitted to `formal-conjectures` as an open problem**.
+> The issue text is kept for the record of how the statement was read; see the
+> repository commit `c0d93b1`.
+
 ### What is the question
 
 Let $N \ge 2$, $V_N = \mathbb{Z}/N\mathbb{Z}$, and let $E_N$ be the edge set of the cycle, i.e. the unordered pairs at distance one. Fix conductances $c_t(x,y) \ge 0$ on $E_N$ for $t \ge 1$, extended symmetrically to all pairs, and assume the sequence $(c_t(x,y))_{t \ge 1}$ is non-decreasing in $t$ for every edge. Let
