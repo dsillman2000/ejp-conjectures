@@ -1,0 +1,21 @@
+.gitignore
+  s_e8d58639cf43f4::t_24b1900ceaba1d 7-9
+david/10.1214_25-EJP1456/typst-fonts.typ
+  s_e8d58639cf43f4::t_c758ceaef87128 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bd35eda8b3c34c7dabd1cb65d1507c3379aebc07",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
