@@ -1,0 +1,21 @@
+.agents/skills/radio/scripts/radio.py
+  s_e8d58639cf43f4::t_7dae08881cf399 1-250
+.agents/skills/radio/references/protocol.md
+  s_e8d58639cf43f4::t_a50cd900bcc2da 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8db72689dd829ebab210393159d9dc93d958d724",
+  "prompts": {},
+  "sessions": {
+    "s_e8d58639cf43f4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d985af775ffef8D3Gkeke3Tf13",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
