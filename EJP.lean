@@ -92,6 +92,7 @@ import EJP.Lib.FinGraph.Cycle
 import EJP.Lib.Analysis.WeightedOccupation
 import EJP.Lib.FinGraph.DoubleBarbell
 import EJP.Lib.FinGraph.DoubleBarbellPotential
+import EJP.Lib.FinGraph.DoubleBarbellQuad
 import EJP.Lib.Probability.TotalVariation
 import EJP.Lib.Probability.TimeInhomogeneous
 import EJP.Lib.Probability.GamblersRuin
