@@ -1660,4 +1660,25 @@ theorem tbrwTrajectory_ae_step_trichotomy {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF �
       (0 < walkerDepth p.1 ∧ walkerDepth p.2 + 1 = walkerDepth p.1))
     (stepPMF_ae_step_trichotomy hρ ν)
 
+/-- Along a `tbrwTrajectory`, the initial state at time `0` is `initialState` a.s. -/
+theorem tbrwTrajectory_ae_zero (ρ : ℝ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), x 0 = initialState := by
+  have hpi : ((Measure.dirac initialState).map
+      (MeasurableEquiv.piUnique (fun _ : Finset.Iic 0 => TBRWState)).symm) =
+      Measure.dirac (fun _ : Finset.Iic 0 => initialState) := by
+    rw [Measure.map_dirac]
+    rfl
+  have htraj : tbrwTrajectory ρ ν =
+      Kernel.traj (stepFamily ρ ν) 0 (fun _ : Finset.Iic 0 => initialState) := by
+    unfold tbrwTrajectory Kernel.trajMeasure
+    rw [hpi, Measure.dirac_bind (Kernel.measurable _)]
+  have hmap : (tbrwTrajectory ρ ν).map (Preorder.frestrictLe 0) =
+      Measure.dirac (fun _ : Finset.Iic 0 => initialState) := by
+    rw [htraj, ← Kernel.map_apply _ (Preorder.measurable_frestrictLe 0),
+      Kernel.traj_map_frestrictLe, Kernel.partialTraj_self, Kernel.id_apply]
+  have hae : ∀ᵐ y ∂((tbrwTrajectory ρ ν).map (Preorder.frestrictLe 0)),
+      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = initialState := by
+    rw [hmap, ae_dirac_iff (MeasurableSet.of_discrete)]
+  exact ae_of_ae_map (Preorder.measurable_frestrictLe 0).aemeasurable hae
+
 end EJP.P25_EJP1460
