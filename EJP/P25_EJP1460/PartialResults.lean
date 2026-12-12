@@ -1465,6 +1465,11 @@ theorem reflectedTrajectory_ae_max_log_lb {q : ℝ} (hq0 : 0 < q) (hq1 : q ≤ 1
     rw [hsplit]
     exact ENNReal.add_ne_top.mpr
       ⟨(ENNReal.sum_lt_top.mpr (fun k _ => (measure_ne_top _ _).lt_top)).ne, htail⟩
+  /- By Borel–Cantelli, a.s. for all large `k`, `w ∉ fail k`, so at least one block of length
+     `L k` inside `[2 ^ k, 2 ^ (k + 1)]` consists entirely of `+1` steps. Since `w ≥ 0`, that
+     run alone forces `sup_{t ≤ 2 ^ (k + 1)} w t ≥ L k`. For `n ∈ [2 ^ (k + 1), 2 ^ (k + 2))`,
+     setting `k := Nat.log 2 n - 1` (shifted back by one dyadic block) uses the already-completed
+     run in `[2 ^ k, 2 ^ (k + 1)]` to lower-bound `sup_{t ≤ n} w t` for all large `n`. -/
   have hae : ∀ᵐ w ∂(reflectedTrajectory q), ∀ᶠ k in Filter.atTop, w ∉ fail k :=
     MeasureTheory.ae_eventually_notMem hsum_top
   refine ⟨δ / (4 * Real.log 2), by positivity, ?_⟩
