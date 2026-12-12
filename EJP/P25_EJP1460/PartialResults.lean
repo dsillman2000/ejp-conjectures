@@ -17,7 +17,26 @@ Proves foundational unconditional lemmas for the $(\rho, \nu)$-biased TBRW defin
      $\lvert T_n \rvert \le \max(\lvert T_0 \rvert, 1 + \max_{k \le n} \lvert S_k \rvert)$ a.s.
 2. **One-step upward-jump bound (`Lemma 2`):**
    - `movePMF_upward_eq`: exact probability $d / (d + \rho)$ of stepping to a child.
-   - `movePMF_upward_le_one_sub`: upper bound $1 - \rho / (d + \rho)$ on the upward step.
+   - `movePMF_upward_le_one_sub`, `movePMF_upward_le_of_card_le`.
+   - `stepPMF_upward_eq`, `walkerChildren_grow_card_ge`, `stepPMF_upward_ge`,
+     `stepPMF_upward_toReal_ge`:
+     $q := (1 - \nu(0)) / (1 + \rho) \le \mathbb{P}(\lvert S_{n+1} \rvert > \lvert S_n \rvert \mid \mathcal{F}_n)$.
+3. **Reflected-random-walk coupling (planned, p. 23):**
+   - Probability space: `coupledTrajectory ρ ν : Measure (ℕ → TBRWState × ℕ)` via
+     `Kernel.trajMeasure` from `(initialState, 0)` with one-step kernel
+     `coupledStepPMF ρ ν : TBRWState × ℕ → PMF (TBRWState × ℕ)`. Given `s' ~ stepPMF ρ ν s`,
+     if `walkerDepth s < walkerDepth s'` (prob. $p_{\mathrm{up}}(s) \ge q$), $w$ steps to $w+1$ with
+     prob. $q / p_{\mathrm{up}}(s)$ and $w - 1$ (in $\mathbb{N}$) otherwise; if not upward, $w$ steps
+     to $w - 1$.
+   - Target theorems:
+     - `coupledTrajectory_map_fst`:
+       `(coupledTrajectory ρ ν).map (fun x n => (x n).1) = tbrwTrajectory ρ ν`
+     - `coupledTrajectory_map_snd`:
+       `(coupledTrajectory ρ ν).map (fun x n => (x n).2) = reflectedTrajectory ((1 - (ν 0).toReal) / (1 + ρ))`
+     - `coupledTrajectory_ae_le_walkerDepth`:
+       `∀ᵐ x ∂(coupledTrajectory ρ ν), ∀ n : ℕ, (x n).2 ≤ walkerDepth (x n).1`
+     - `tbrwTrajectory_ae_treeHeight_log_lb`:
+       for `0 < ρ` and `ν 0 < 1`, `∃ c > 0, ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ᶠ n in Filter.atTop, c * Real.log n ≤ treeHeight (x n)`.
 -/
 
 open scoped BigOperators ENNReal
