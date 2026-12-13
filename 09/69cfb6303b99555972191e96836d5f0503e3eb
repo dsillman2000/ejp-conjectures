@@ -1,0 +1,45 @@
+EJP/P25_EJP1460/TBRWCoupling.lean
+  s_904bc91ddd3967::t_51f42f7b191dae 4049,4070,4083,4085,4094,4096,4098-4100,4102-4127
+  s_e0eb3c38085aa4::t_d1bbdc469cde67 11,16,20
+  s_e0eb3c38085aa4::t_bd0933b6709dfc 17-19
+  s_e0eb3c38085aa4::t_c6f5f4384802bb 21-22
+  s_904bc91ddd3967::t_f507247156b6c9 4046-4048
+  s_904bc91ddd3967::t_e7bc49ab08433f 4050-4052,4067-4069
+  s_904bc91ddd3967::t_1d32d05c74c40b 4071-4073,4080-4082
+  s_904bc91ddd3967::t_73829c3510e48a 4084
+  s_904bc91ddd3967::t_2e60ae9b732b8d 4086-4088,4091-4093
+  s_904bc91ddd3967::t_2e4c65c4b33240 4095
+  s_904bc91ddd3967::t_87cb3951e5c86c 4097
+  s_904bc91ddd3967::t_e85aa7bd55df37 4101
+  s_904bc91ddd3967::t_5e6341d032982d 4043-4045,4053-4066,4074-4079,4089-4090
+AGENTS.md
+  s_904bc91ddd3967::t_5e8d3979bac4e3 21
+README.md
+  s_904bc91ddd3967::t_ee870c828c4283 18
+wiki/_index.md
+  s_904bc91ddd3967::t_f8e872d4c1cc73 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0969cfb6303b99555972191e96836d5f0503e3eb",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_e0eb3c38085aa4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8fa47860ffeKJcVUnpqlJugy0",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
