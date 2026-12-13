@@ -1,0 +1,58 @@
+EJP/P25_EJP1460/TBRWCoupling.lean
+  s_e0eb3c38085aa4::t_1dbd6963850988 3539-3544,3546-3556
+  s_e0eb3c38085aa4::t_35294427509ee5 2454,2458-2459,2463,2468
+  s_e0eb3c38085aa4::t_a102dbc74c6b5f 2380-2388,2394-2417,2419-2441,2443-2446,2448-2450,2452-2453,2455-2457,2462,2464-2467,2473-2478,2482,3914
+  s_e0eb3c38085aa4::t_f6a87ecaba57bd 58-63
+  s_e0eb3c38085aa4::t_5ba1f3619b1bc9 2451
+  s_e0eb3c38085aa4::t_a5e4f6efc1888b 14-18
+  s_e0eb3c38085aa4::t_fadb3851310d9f 2447
+  s_e0eb3c38085aa4::t_36786796b90684 2418
+  s_e0eb3c38085aa4::t_5884e0d7fc5f93 3487-3488,3496
+  s_e0eb3c38085aa4::t_8e39b411ea74ba 3489-3490
+  s_e0eb3c38085aa4::t_8e04963ac502bf 2389-2393
+  s_e0eb3c38085aa4::t_bdebab8b3bceff 3573-3574
+  s_e0eb3c38085aa4::t_fee18e5a5c3449 3411,3425-3426
+  s_e0eb3c38085aa4::t_de85a97150bbca 3571
+  s_e0eb3c38085aa4::t_70c9546720255c 2481
+  s_e0eb3c38085aa4::t_7ef6cffb247bc4 2460-2461,2469-2472,2479-2480
+  s_e0eb3c38085aa4::t_9ff98440eaab70 3403,3405
+  s_e0eb3c38085aa4::t_5f1767adccac22 3498-3500
+  s_e0eb3c38085aa4::t_aab02172b3c9d9 2442
+  s_e0eb3c38085aa4::t_6e88d08d3c1d42 3576-3615,3617-3625,3627-3638,3642-3645,3651-3662,3665,3670-3688,3690-3691,3704,3709-3711,3837,3902
+  s_e0eb3c38085aa4::t_a104e1f26fc28f 3538
+  s_e0eb3c38085aa4::t_ee245f4dda587e 2991-3002
+  s_e0eb3c38085aa4::t_f98693c8564d89 3388-3393,3395
+  s_e0eb3c38085aa4::t_1b2996113c07e8 3575,3616,3626,3639-3641,3646-3650,3663-3664,3666-3669,3689,3692-3703,3705-3708,3712-3836,3838-3901,3903-3913,3915-3933,4000-4003,4009,4014-4017,4020,4024,4026-4029,4032,4034-4035
+AGENTS.md
+  s_904bc91ddd3967::t_6b1f05b725f3b6 21
+README.md
+  s_904bc91ddd3967::t_0a195c473174a2 18
+wiki/_index.md
+  s_904bc91ddd3967::t_1d7e55e1668247 18
+wiki/formalization/repository-map/_index.md
+  s_904bc91ddd3967::t_657bcad1b5f8cd 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "07c245686a791981b406af61adaa664b937dfcd3",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_e0eb3c38085aa4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8fa47860ffeKJcVUnpqlJugy0",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
