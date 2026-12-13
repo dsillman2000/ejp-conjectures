@@ -79,4 +79,34 @@ theorem statB_update {w : ℕ → ℝ} {t : ℝ} {u : UrnState} {d : ℕ → ℕ
   rw [hupd, pow_succ]
   ring
 
+/-- Stopped root clock at horizon `T`: `min ((urnZeroTime x r).untopD T) T`. -/
+@[expose] noncomputable def urnTau (T : ℕ) (x : ℕ → UrnState × ℕ) (r : ℕ) : ℕ :=
+  min ((urnZeroTime x r).untopD T) T
+
+@[simp] theorem urnTau_zero (x : ℕ → UrnState × ℕ) (r : ℕ) : urnTau 0 x r = 0 := by
+  simp [urnTau]
+
+/-- Remaining root draws at the stopped time. -/
+@[expose] noncomputable def urnRRem (T : ℕ) (x : ℕ → UrnState × ℕ) (r : ℕ) : ℕ :=
+  r - urnZeroCount x (urnTau T x r)
+
+/-- Number of non-root colors at the stopped time. -/
+@[expose] noncomputable def urnStopColors (T : ℕ) (x : ℕ → UrnState × ℕ) (r : ℕ) : ℕ :=
+  (x (urnTau T x r)).1.colors - 1
+
+/-- First-moment statistic at the stopped time. -/
+@[expose] noncomputable def urnStopA (w : ℕ → ℝ) (t : ℝ) (T : ℕ)
+    (x : ℕ → UrnState × ℕ) (r : ℕ) : ℝ :=
+  statA w t (x (urnTau T x r)).1 (urnColorCount x (urnTau T x r))
+
+/-- Second-moment statistic at the stopped time. -/
+@[expose] noncomputable def urnStopB (w : ℕ → ℝ) (t : ℝ) (T : ℕ)
+    (x : ℕ → UrnState × ℕ) (r : ℕ) : ℝ :=
+  statB w t (x (urnTau T x r)).1 (urnColorCount x (urnTau T x r))
+
+/-- The 4A-2 Lyapunov function
+`Φ(r,c,A,B) = ρ^r ((A - κ c)^2 + k₁ B + (c + a)^2)`. -/
+@[expose] noncomputable def lyapunovPhi (ρ κ k1 a : ℝ) (r c A B : ℝ) : ℝ :=
+  ρ ^ r * ((A - κ * c) ^ 2 + k1 * B + (c + a) ^ 2)
+
 end EJP.P25_EJP1460
