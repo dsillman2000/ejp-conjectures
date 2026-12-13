@@ -24,3 +24,5 @@ This repository is a Lean 4 (Mathlib) formalization of results from that paper: 
 Status of the conjectures: Conjectures 4.1 and the corrected Conjecture 4.2 remain open, and no proof is claimed. Only the literal printed (j+1)^2 version of Conjecture 4.2 is refuted (at q = 1/2); the corrected exponent is a different, still-open statement. Keep the printed b and corrected S distinct, per the project conventions in AGENTS.md.
 
 See the conjectures sub-page for the NoDenseDisconnection reduction that is the current route toward both conjectures.
+
+The narrative that used to live in the Verso blueprint chapters (States, KilledWalk, SurvivalSeries, ScalingLimit, DenseConsensus) now lives in the Lean module docstrings; the blueprint tooling was retired on 2026-12-13.
