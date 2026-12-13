@@ -2779,7 +2779,7 @@ private lemma urnColorsAtZeroTime_zero_of_eq {x : ℕ → UrnState × ℕ} {s₀
     (hx0 : x 0 = s₀) : urnColorsAtZeroTime x 0 = s₀.1.colors - 1 := by
   simp [urnColorsAtZeroTime, urnZeroTime_zero, hx0]
 
-private lemma urnDrawCountAtZeroTime_urnCons_of_zero {s₀ : UrnState × ℕ}
+lemma urnDrawCountAtZeroTime_urnCons_of_zero {s₀ : UrnState × ℕ}
     {y : ℕ → UrnState × ℕ} (hy : (y 0).2 = 0) {n ℓ : ℕ} (hn : 1 ≤ n) (hℓ : 1 ≤ ℓ)
     (hfin : urnZeroTime y (n - 1) ≠ ⊤) :
     urnDrawCountAtZeroTime (urnCons s₀ y) n ℓ = urnDrawCountAtZeroTime y (n - 1) ℓ := by
@@ -2802,7 +2802,7 @@ private lemma urnDrawCountAtZeroTime_urnCons_of_zero {s₀ : UrnState × ℕ}
     rw [urnColorCount_urnCons, hy]
     simp [show (0 : ℕ) ≠ ℓ by omega]
 
-private lemma urnDrawCountAtZeroTime_urnCons_of_ne_zero {s₀ : UrnState × ℕ}
+lemma urnDrawCountAtZeroTime_urnCons_of_ne_zero {s₀ : UrnState × ℕ}
     {y : ℕ → UrnState × ℕ} (hy : (y 0).2 ≠ 0) {n ℓ : ℕ} (hn : 1 ≤ n)
     (hfin : urnZeroTime y n ≠ ⊤) :
     urnDrawCountAtZeroTime (urnCons s₀ y) n ℓ =
