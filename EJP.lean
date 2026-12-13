@@ -115,3 +115,6 @@ import EJP.P25_EJP1460.Conjectures
 
 import EJP.P25_EJP1460.PartialResults
 import EJP.P25_EJP1460.UrnSpectral
+
+import EJP.P25_EJP1460.UrnProcess
+import EJP.P25_EJP1460.UrnMatrix
