@@ -399,6 +399,98 @@ private lemma tsum_choose_add_pow_of_lt_one {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q <
   · simp_rw [hfactor]
     rw [tsum_mul_left, hsum1, mul_one]
 
+private lemma urn_genFun_series_sigma_summable {ρ : ℝ} (hρ : 0 < ρ) {νMean : ℝ}
+    (hν0 : 0 ≤ νMean) (hρν : νMean < ρ)
+    {s : ℝ} (hs0 : 0 < s) (hs1 : s < (ρ - νMean) / ρ) (k : ℕ) :
+    Summable fun q : Σ n : ℕ, {ℓ : ℕ // ℓ ∈ Finset.Icc 1 n} =>
+      s ^ q.1 * ((urnYLaw ρ hρ q.1 q.2.1 k).toReal * urnDeltaNMean ρ νMean q.2.1) := by
+  have hq0 : 0 ≤ s * ρ / (1 + ρ) := by positivity
+  have hsρ_lt : s * ρ < ρ - νMean := by
+    have := (lt_div_iff₀ hρ).mp hs1
+    linarith
+  have hq1 : s * ρ / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    linarith
+  have hr0 : 0 ≤ s * ρ / (ρ - νMean) := div_nonneg (by positivity) (sub_nonneg.mpr hρν.le)
+  have hr1 : s * ρ / (ρ - νMean) < 1 := by
+    rw [div_lt_one (sub_pos.mpr hρν)]
+    exact hsρ_lt
+  let a : ℕ → ℝ := fun r =>
+    s ^ r * (Nat.choose (k + r) k : ℝ) * (ρ / (1 + ρ)) ^ (r + 1) * (1 - ρ / (1 + ρ)) ^ k
+  let b : ℕ → ℝ := fun m => s ^ (m + 1) * urnDeltaNMean ρ νMean (m + 1)
+  have ha_nonneg : ∀ r, 0 ≤ a r := fun r => by
+    dsimp [a]
+    refine mul_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hs0.le _) (Nat.cast_nonneg _))
+      (pow_nonneg (by positivity) _))
+      (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+  have hb_nonneg : ∀ m, 0 ≤ b m := fun m => by
+    dsimp [b, urnDeltaNMean]
+    exact mul_nonneg (pow_nonneg hs0.le _)
+      (mul_nonneg hν0 (pow_nonneg (div_nonneg hρ.le (sub_nonneg.mpr hρν.le)) _))
+  obtain ⟨hcho_summ, -⟩ := tsum_choose_add_pow_of_lt_one hq0 hq1 k
+  have ha_eq : ∀ r : ℕ, a r = (ρ / (1 + ρ)) * (1 - ρ / (1 + ρ)) ^ k *
+      ((Nat.choose (r + k) r : ℝ) * (s * ρ / (1 + ρ)) ^ r) := fun r => by
+    dsimp [a]
+    rw [← Nat.choose_symm (by omega : r ≤ r + k), show r + k - r = k by omega, add_comm r k]
+    rw [pow_succ, mul_div_assoc', div_pow, div_pow, mul_pow]
+    ring
+  have ha_summ : Summable a := by
+    simpa only [← ha_eq] using hcho_summ.mul_left ((ρ / (1 + ρ)) * (1 - ρ / (1 + ρ)) ^ k)
+  have hb_eq : ∀ m : ℕ, b m = νMean * (s * ρ / (ρ - νMean)) * (s * ρ / (ρ - νMean)) ^ m := fun m => by
+    dsimp [b, urnDeltaNMean]
+    rw [pow_succ, pow_succ, mul_div_assoc', div_pow, div_pow, mul_pow]
+    ring
+  have hb_summ : Summable b := by
+    simpa only [← hb_eq] using (summable_geometric_of_lt_one hr0 hr1).mul_left
+      (νMean * (s * ρ / (ρ - νMean)))
+  have hab_summ : Summable fun p : ℕ × ℕ => a p.1 * b p.2 :=
+    summable_mul_of_summable_norm
+      (by simpa [Real.norm_of_nonneg (ha_nonneg _)] using ha_summ)
+      (by simpa [Real.norm_of_nonneg (hb_nonneg _)] using hb_summ)
+  let e : ℕ × ℕ ≃ Σ n : ℕ, {ℓ : ℕ // ℓ ∈ Finset.Icc 1 n} :=
+    { toFun := fun ⟨r, m⟩ => ⟨r + m + 1, ⟨m + 1, Finset.mem_Icc.mpr ⟨by omega, by omega⟩⟩⟩
+      invFun := fun ⟨n, ⟨ℓ, hℓ⟩⟩ =>
+        have h1 : 1 ≤ ℓ := (Finset.mem_Icc.mp hℓ).1
+        have h2 : ℓ ≤ n := (Finset.mem_Icc.mp hℓ).2
+        (n - ℓ, ℓ - 1)
+      left_inv := fun ⟨r, m⟩ => by simp
+      right_inv := fun ⟨n, ⟨ℓ, hℓ⟩⟩ => by
+        have h1 : 1 ≤ ℓ := (Finset.mem_Icc.mp hℓ).1
+        have h2 : ℓ ≤ n := (Finset.mem_Icc.mp hℓ).2
+        ext <;> simp <;> omega }
+  have he_term : ∀ p : ℕ × ℕ,
+      a p.1 * b p.2 =
+        s ^ (e p).1 * ((urnYLaw ρ hρ (e p).1 (e p).2.1 k).toReal *
+          urnDeltaNMean ρ νMean (e p).2.1) := by
+    rintro ⟨r, m⟩
+    have hnonneg_y : 0 ≤ (Nat.choose (k + (r + m + 1 - (m + 1))) k : ℝ) *
+        (ρ / (1 + ρ)) ^ (r + m + 1 - (m + 1) + 1) * (1 - ρ / (1 + ρ)) ^ k :=
+      mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (by positivity) _))
+        (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+    have hy : (urnYLaw ρ hρ (r + m + 1) (m + 1) k).toReal =
+        (Nat.choose (k + r) k : ℝ) * (ρ / (1 + ρ)) ^ (r + 1) * (1 - ρ / (1 + ρ)) ^ k := by
+      rw [urnYLaw_apply, ENNReal.toReal_ofReal hnonneg_y,
+        show r + m + 1 - (m + 1) = r by omega]
+    dsimp [e, a, b]
+    rw [hy, show r + m + 1 = r + (m + 1) by omega, pow_add]
+    ring
+  rw [← e.summable_iff]
+  exact hab_summ.congr fun p => he_term p
+
+/-- Summability of the generating-function series in `urn_genFun_series_eq`. -/
+theorem urn_genFun_series_summable {ρ : ℝ} (hρ : 0 < ρ) {νMean : ℝ}
+    (hν0 : 0 ≤ νMean) (hρν : νMean < ρ)
+    {s : ℝ} (hs0 : 0 < s) (hs1 : s < (ρ - νMean) / ρ) (k : ℕ) :
+    Summable fun n : ℕ => s ^ n *
+      ∑ ℓ ∈ Finset.Icc 1 n, (urnYLaw ρ hρ n ℓ k).toReal * urnDeltaNMean ρ νMean ℓ := by
+  have hsig := (urn_genFun_series_sigma_summable hρ hν0 hρν hs0 hs1 k).sigma
+  refine hsig.congr fun n => ?_
+  rw [tsum_fintype]
+  dsimp only
+  rw [Finset.mul_sum]
+  exact Finset.sum_coe_sort (Finset.Icc 1 n)
+    (fun ℓ => s ^ n * ((urnYLaw ρ hρ n ℓ k).toReal * urnDeltaNMean ρ νMean ℓ))
+
 /-- Analytic/series core of Proposition 3.4: closed form for the `s^n`-weighted sum
 over `urnYLaw` and `urnDeltaNMean`. -/
 theorem urn_genFun_series_eq {ρ : ℝ} (hρ : 0 < ρ) {νMean : ℝ}
@@ -525,5 +617,152 @@ theorem urn_genFun_series_eq {ρ : ℝ} (hρ : 0 < ρ) {νMean : ℝ}
   have hden1 : ρ - νMean - ρ * s ≠ 0 := by linarith
   have hden2 : ρ + 1 - ρ * s ≠ 0 := by linarith
   field_simp [hden1, hden2]
+
+/-! ### Trajectory support, path counts, and Proposition 3.4 reduction -/
+
+/-- Along `urnTrajectory`, the initial state at time `0` is `(initialUrn, 0)` a.s. -/
+theorem urnTrajectory_ae_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(urnTrajectory ρ hρ ν), x 0 = (initialUrn, 0) := by
+  have hpi : ((Measure.dirac (initialUrn, 0)).map
+      (MeasurableEquiv.piUnique (fun _ : Finset.Iic 0 => UrnState × ℕ)).symm) =
+      Measure.dirac (fun _ : Finset.Iic 0 => (initialUrn, 0)) := by
+    rw [Measure.map_dirac]
+    rfl
+  have htraj : urnTrajectory ρ hρ ν =
+      Kernel.traj (urnFamily ρ hρ ν) 0 (fun _ : Finset.Iic 0 => (initialUrn, 0)) := by
+    unfold urnTrajectory Kernel.trajMeasure
+    rw [hpi, Measure.dirac_bind (Kernel.measurable _)]
+  have hmap : (urnTrajectory ρ hρ ν).map (Preorder.frestrictLe 0) =
+      Measure.dirac (fun _ : Finset.Iic 0 => (initialUrn, 0)) := by
+    rw [htraj, ← Kernel.map_apply _ (Preorder.measurable_frestrictLe 0),
+      Kernel.traj_map_frestrictLe, Kernel.partialTraj_self, Kernel.id_apply]
+  have hmeas_pt : MeasurableSet {y : Π _ : Finset.Iic 0, UrnState × ℕ |
+      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = (initialUrn, 0)} := by
+    change MeasurableSet ((fun y : Π _ : Finset.Iic 0, UrnState × ℕ =>
+        y ⟨0, Finset.mem_Iic.mpr le_rfl⟩) ⁻¹' {(initialUrn, (0 : ℕ))})
+    exact measurable_pi_apply (⟨0, Finset.mem_Iic.mpr le_rfl⟩ : Finset.Iic 0)
+      (measurableSet_singleton (initialUrn, (0 : ℕ)))
+  have hae : ∀ᵐ y ∂((urnTrajectory ρ hρ ν).map (Preorder.frestrictLe 0)),
+      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = (initialUrn, 0) := by
+    rw [hmap, ae_dirac_iff hmeas_pt]
+  exact ae_of_ae_map (Preorder.measurable_frestrictLe 0).aemeasurable hae
+
+theorem urnZeroCount_succ (x : ℕ → UrnState × ℕ) (m : ℕ) :
+    urnZeroCount x (m + 1) =
+      urnZeroCount x m + if (x (m + 1)).2 = 0 then 1 else 0 := by
+  classical
+  unfold urnZeroCount
+  have hIcc : Finset.Icc 1 (m + 1) = insert (m + 1) (Finset.Icc 1 m) := by
+    ext j
+    simp only [Finset.mem_Icc, Finset.mem_insert]
+    omega
+  have hnot : m + 1 ∉ Finset.Icc 1 m := by
+    simp only [Finset.mem_Icc]
+    omega
+  rw [hIcc, Finset.filter_insert]
+  split_ifs with h
+  · rw [Finset.card_insert_of_notMem (by simp [hnot]), add_comm]
+  · simp
+
+theorem urnColorCount_succ (x : ℕ → UrnState × ℕ) (m i : ℕ) :
+    urnColorCount x (m + 1) i =
+      urnColorCount x m i + if (x (m + 1)).2 = i then 1 else 0 := by
+  classical
+  unfold urnColorCount
+  have hIcc : Finset.Icc 1 (m + 1) = insert (m + 1) (Finset.Icc 1 m) := by
+    ext j
+    simp only [Finset.mem_Icc, Finset.mem_insert]
+    omega
+  have hnot : m + 1 ∉ Finset.Icc 1 m := by
+    simp only [Finset.mem_Icc]
+    omega
+  rw [hIcc, Finset.filter_insert]
+  split_ifs with h
+  · rw [Finset.card_insert_of_notMem (by simp [hnot]), add_comm]
+  · simp
+
+/-- Partition of `Finset.Icc 1 (N n)` by the first hitting epoch `ℓ ∈ Finset.Icc 1 n`
+with `N (ℓ - 1) < i ≤ N ℓ`, for any monotone `N : ℕ → ℕ` with `N 0 = 0`. -/
+theorem sum_Icc_colors_eq_tsum_Icc_split
+    (N : ℕ → ℕ) (hN0 : N 0 = 0) (hNmono : Monotone N)
+    (g : ℕ → ℝ≥0∞) (n : ℕ) :
+    ∑ i ∈ Finset.Icc 1 (N n), g i =
+      ∑' i : ℕ, ∑ ℓ ∈ Finset.Icc 1 n,
+        if N (ℓ - 1) < i ∧ i ≤ N ℓ then g i else 0 := by
+  have hinner : ∀ i : ℕ,
+      (∑ ℓ ∈ Finset.Icc 1 n, if N (ℓ - 1) < i ∧ i ≤ N ℓ then g i else 0) =
+        if i ∈ Finset.Icc 1 (N n) then g i else 0 := by
+    intro i
+    by_cases hi : i ∈ Finset.Icc 1 (N n)
+    · rw [ite_eq_left_iff.mpr (fun h => absurd hi h)]
+      rcases Finset.mem_Icc.mp hi with ⟨hi1, hin⟩
+      have hex : ∃ ℓ ∈ Finset.Icc 1 n, N (ℓ - 1) < i ∧ i ≤ N ℓ := by
+        clear hi
+        induction n with
+        | zero => simp [hN0] at hin; omega
+        | succ m ih =>
+          by_cases hm : i ≤ N m
+          · obtain ⟨ℓ, hℓ, hlt, hle⟩ := ih hm
+            exact ⟨ℓ, Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hℓ).1,
+              (Finset.mem_Icc.mp hℓ).2.trans (Nat.le_succ m)⟩, hlt, hle⟩
+          · exact ⟨m + 1, Finset.mem_Icc.mpr ⟨Nat.succ_pos m, le_rfl⟩,
+              Nat.lt_of_not_ge hm, hin⟩
+      obtain ⟨ℓ₀, hℓ₀_mem, hℓ₀_lt, hℓ₀_le⟩ := hex
+      refine Finset.sum_eq_single_of_mem ℓ₀ hℓ₀_mem ?_ |>.trans (by simp [hℓ₀_lt, hℓ₀_le])
+      intro ℓ hℓ_mem hne
+      rw [ite_eq_right_iff]
+      intro ⟨h1, h2⟩
+      exfalso
+      rcases lt_or_gt_of_ne hne with hlt | hgt
+      · have hle : ℓ ≤ ℓ₀ - 1 := by omega
+        have := (hNmono hle).trans_lt hℓ₀_lt
+        omega
+      · have hle : ℓ₀ ≤ ℓ - 1 := by omega
+        have := hℓ₀_le.trans (hNmono hle)
+        omega
+    · rw [ite_eq_right_iff.mpr (fun h => absurd h hi)]
+      refine Finset.sum_eq_zero fun ℓ hℓ => ?_
+      rw [ite_eq_right_iff]
+      intro ⟨h1, h2⟩
+      exfalso
+      apply hi
+      have hℓ_le : ℓ ≤ n := (Finset.mem_Icc.mp hℓ).2
+      exact Finset.mem_Icc.mpr ⟨by omega, h2.trans (hNmono hℓ_le)⟩
+  simp_rw [hinner]
+  rw [tsum_eq_sum (s := Finset.Icc 1 (N n))]
+  · refine Finset.sum_congr rfl fun i hi => by simp [hi]
+  · intro i hi
+    simp [hi]
+
+/-- Reduction of Proposition 3.4 (`urn_genFun_eq`) and its summability (`urn_genFun_summable`)
+to Lemma 3.3 (`urn_expected_localTime_eq`). -/
+theorem urn_genFun_summable_and_eq_of_expected_localTime {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (_hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {s : ℝ} (hs0 : 0 < s)
+    (hs1 : s < (ρ - ∑' j : ℕ, (j : ℝ) * (ν j).toReal) / ρ)
+    (k : ℕ)
+    (hlemma33 : ∀ n : ℕ,
+      (∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x n),
+        if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+        ∂(urnTrajectory ρ hρ ν)).toReal =
+      ∑ ℓ ∈ Finset.Icc 1 n, (urnYLaw ρ hρ n ℓ k).toReal *
+        urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ℓ) :
+    Summable (fun n : ℕ => s ^ n *
+      (∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x n),
+        if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+        ∂(urnTrajectory ρ hρ ν)).toReal) ∧
+    (∑' n : ℕ, s ^ n *
+      (∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x n),
+        if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+        ∂(urnTrajectory ρ hρ ν)).toReal =
+      (∑' j : ℕ, (j : ℝ) * (ν j).toReal) * ρ ^ 2 * s /
+        ((ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - ρ * s) * (ρ + 1 - ρ * s)) *
+        (1 / (ρ + 1 - ρ * s)) ^ k) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  simp_rw [hlemma33]
+  exact ⟨urn_genFun_series_summable hρ hν0 hρν hs0 hs1 k,
+    urn_genFun_series_eq hρ hν0 hρν hs0 hs1 k⟩
 
 end EJP.P25_EJP1460
