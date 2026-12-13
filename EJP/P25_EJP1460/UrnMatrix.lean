@@ -66,6 +66,82 @@ lemma critical_geom_base {ρ m : ℝ} (hm : 0 < m) (hcrit : ρ = 1 + 2 * m) :
     have hsq : (Real.sqrt ρ) ^ 2 = ρ := Real.sq_sqrt (by linarith : (0 : ℝ) ≤ ρ)
     nlinarith [Real.sqrt_nonneg ρ, hαpos]
 
+/-- One-step geometric bound at criticality: for `t` between `ρ/(1+m)` and `√ρ`, the
+negative-binomial row generating function is eventually at most `t^i`. -/
+lemma critical_one_step_bound {ρ m t : ℝ} (hm : 0 < m) (hcrit : ρ = 1 + 2 * m)
+    (ht1 : 1 < t) (ht2 : t ^ 2 < ρ) (hαt : ρ / (1 + m) < t) :
+    ∃ K0 : ℕ, ∀ i : ℕ, K0 < i →
+      m * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1)) ≤ t ^ i := by
+  have hρ : 0 < ρ := by rw [hcrit]; linarith
+  have htρ : t < ρ := by nlinarith
+  let α : ℝ := ρ / (1 + m)
+  let β : ℝ := ρ / (1 + ρ - t)
+  let M : ℝ := max α β
+  have hα0 : 0 < α := div_pos hρ (by linarith)
+  have hβden : 0 < 1 + ρ - t := by linarith
+  have hβ0 : 0 < β := div_pos hρ hβden
+  have hM0 : 0 < M := lt_of_lt_of_le hα0 (le_max_left _ _)
+  have hβt : β < t := by
+    rw [div_lt_iff₀ hβden]
+    nlinarith [ht1, htρ, ht2]
+  have hαt' : α < t := hαt
+  have hMt : M < t := max_lt hαt' hβt
+  have hq0 : 0 ≤ M / t := div_nonneg hM0.le (by linarith : (0 : ℝ) ≤ t)
+  have hq1 : M / t < 1 := (div_lt_one (by linarith)).mpr hMt
+  have hlim : Filter.Tendsto (fun i : ℕ => (i : ℝ) * (M / t) ^ i) Filter.atTop (nhds 0) := by
+    simpa using tendsto_pow_const_mul_const_pow_of_lt_one 1 hq0 hq1
+  have hε : 0 < 1 / (m * M) := by positivity
+  rcases Metric.tendsto_atTop.1 hlim (1 / (m * M)) hε with ⟨K0, hK0⟩
+  refine ⟨K0, fun i hi => ?_⟩
+  have hsmall := hK0 i (le_of_lt hi)
+  have hsmall' : (i : ℝ) * (M / t) ^ i ≤ 1 / (m * M) := by
+    have hnonneg : 0 ≤ (i : ℝ) * (M / t) ^ i :=
+      mul_nonneg (Nat.cast_nonneg i) (pow_nonneg hq0 i)
+    rw [Real.dist_eq, sub_zero, abs_of_nonneg hnonneg] at hsmall
+    linarith
+  have hterm : ∀ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1) ≤ M ^ (i + 1) := by
+    intro ℓ hℓ
+    have hℓi : ℓ ≤ i := (Finset.mem_Icc.mp hℓ).2
+    have h1 : α ^ ℓ ≤ M ^ ℓ := pow_le_pow_left₀ hα0.le (le_max_left _ _) _
+    have h2 : β ^ (i - ℓ + 1) ≤ M ^ (i - ℓ + 1) :=
+      pow_le_pow_left₀ hβ0.le (le_max_right _ _) _
+    calc α ^ ℓ * β ^ (i - ℓ + 1) ≤ M ^ ℓ * M ^ (i - ℓ + 1) :=
+          mul_le_mul h1 h2 (pow_nonneg hβ0.le _) (pow_nonneg hM0.le _)
+      _ = M ^ (ℓ + (i - ℓ + 1)) := (pow_add _ _ _).symm
+      _ = M ^ (i + 1) := by congr 1; omega
+  have hS : (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1)) ≤
+      (i : ℝ) * M ^ (i + 1) := by
+    calc (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1))
+        ≤ ∑ _ℓ ∈ Finset.Icc 1 i, M ^ (i + 1) := Finset.sum_le_sum hterm
+      _ = ((Finset.Icc 1 i).card : ℝ) * M ^ (i + 1) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ = (i : ℝ) * M ^ (i + 1) := by
+          rw [Nat.card_Icc]
+          norm_num
+  have hmain : m * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1)) ≤ t ^ i := by
+    calc m * (∑ ℓ ∈ Finset.Icc 1 i,
+          (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1))
+        = m * (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1)) := by rfl
+      _ ≤ m * ((i : ℝ) * M ^ (i + 1)) := by gcongr
+      _ = (m * M) * ((i : ℝ) * (M / t) ^ i) * t ^ i := by
+          field_simp [ht1.ne', hM0.ne']
+          rw [div_pow]
+          field_simp [ht1.ne']
+          ring
+      _ ≤ 1 * t ^ i := by
+          have hmM : 0 ≤ m * M := mul_nonneg hm.le hM0.le
+          have hmul : (m * M) * ((i : ℝ) * (M / t) ^ i) ≤ (m * M) * (1 / (m * M)) :=
+            mul_le_mul_of_nonneg_left hsmall' hmM
+          have hone : (m * M) * (1 / (m * M)) = 1 := by field_simp [hm.ne', hM0.ne']
+          have hle : (m * M) * ((i : ℝ) * (M / t) ^ i) ≤ 1 := by
+            rw [hone] at hmul
+            exact hmul
+          exact mul_le_mul_of_nonneg_right hle (pow_nonneg (by linarith : (0 : ℝ) ≤ t) i)
+      _ = t ^ i := one_mul _
+  simpa only [α, β] using hmain
+
 /-- Generating function of a row of the expectation matrix. For `0 ≤ t` with
 `t / (1 + ρ) < 1`,
 `∑_k M_{i,k} t^k = ∑_{ℓ=1}^i E[N_ℓ - N_{ℓ-1}] * (ρ / (1 + ρ - t))^(i - ℓ + 1)`. -/
