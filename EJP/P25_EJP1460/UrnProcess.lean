@@ -221,6 +221,31 @@ theorem urnYLaw_mean {ρ : ℝ} (hρ : 0 < ρ) (k ℓ : ℕ) :
   unfold urnYLaw
   exact negBinomPMF_mean_ratio hρ (k - ℓ)
 
+/-- Probability-generating function of `urnYLaw`:
+for `0 ≤ t` with `t / (1 + ρ) < 1`,
+`∑ m, t^m * P(Y_k^ℓ = m) = (ρ / (1 + ρ - t)) ^ (k - ℓ + 1)`. -/
+theorem urnYLaw_pgf {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ} (ht0 : 0 ≤ t)
+    (ht1 : t / (1 + ρ) < 1) (k ℓ : ℕ) :
+    ∑' m : ℕ, t ^ m * (urnYLaw ρ hρ k ℓ m).toReal =
+      (ρ / (1 + ρ - t)) ^ (k - ℓ + 1) := by
+  have hp0 : 0 < ρ / (1 + ρ) := by positivity
+  have hp1 : ρ / (1 + ρ) ≤ 1 := div_le_one_of_le₀ (by linarith) (by positivity)
+  have h1p : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by
+    field_simp
+    ring
+  have ht_lt : t < 1 + ρ := by
+    have hpos : 0 < 1 + ρ := by positivity
+    rwa [div_lt_one hpos] at ht1
+  have hbase : ρ / (1 + ρ) / (1 - (1 - ρ / (1 + ρ)) * t) = ρ / (1 + ρ - t) := by
+    rw [h1p]
+    field_simp [show (1 + ρ : ℝ) ≠ 0 by positivity, show 1 + ρ - t ≠ 0 by linarith]
+  have ht' : (1 - ρ / (1 + ρ)) * t < 1 := by
+    rw [h1p]
+    simpa [div_eq_mul_inv, mul_comm] using ht1
+  have h := negBinomPMF_pgf hp0 hp1 ht0 ht' (k - ℓ)
+  rw [hbase] at h
+  simpa [urnYLaw] using h
+
 /-- Expected number of new colors added in a single `urnStepPMF` transition equals the mean of `ν`. -/
 theorem urnStepPMF_expected_newColors {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal) (u : UrnState) :

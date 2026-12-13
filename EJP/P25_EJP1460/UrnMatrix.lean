@@ -29,6 +29,17 @@ The left eigenvector `f(k) = ρ^{-k}` and the identity
       if urnDrawCountAtZeroTime x i ℓ = k then 1 else 0) ∂(urnTrajectory ρ hρ ν)
 
 
+/-- Pointwise real form of the expectation matrix: `M_{i,k}` is the finite negative-binomial
+mixture `∑_{ℓ=1}^i P(Y_i^ℓ = k) * E[N_ℓ - N_{ℓ-1}]`. -/
+theorem urnMatrixEntry_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i k : ℕ) :
+    urnMatrixEntry ρ hρ ν i k =
+      ENNReal.ofReal (∑ ℓ ∈ Finset.Icc 1 i, (urnYLaw ρ hρ i ℓ k).toReal *
+        urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ℓ) := by
+  unfold urnMatrixEntry
+  exact urn_localTime_lintegral_eq hρ hν_summ hρν i k
+
 /-- The Proposition 3.4 closed form at `s = 1/ρ` reduces to the Corollary 3.5 factor. -/
 theorem closedForm_at_inv_rho {ρ νMean : ℝ} (hρ : 0 < ρ) (hρν : νMean + 1 < ρ) (k : ℕ) :
     νMean * ρ ^ 2 * (1 / ρ) /
