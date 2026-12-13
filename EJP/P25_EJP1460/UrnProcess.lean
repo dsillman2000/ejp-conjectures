@@ -1104,4 +1104,676 @@ theorem lintegral_urnTrajectoryFrom (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s�
   refine tsum_congr fun s₁ => ?_
   rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton s₁), mul_comm]
 
+/-! ### Step 2: Finite-horizon `urnYLaw` upper bound -/
+
+lemma urnZeroCount_urnCons (s₀ : UrnState × ℕ) (y : ℕ → UrnState × ℕ) (n : ℕ) :
+    urnZeroCount (urnCons s₀ y) (n + 1) =
+      (if (y 0).2 = 0 then 1 else 0) + urnZeroCount y n := by
+  induction n with
+  | zero =>
+    unfold urnZeroCount urnCons
+    by_cases h : (y 0).2 = 0
+    · simp [Finset.Icc_self, Finset.filter_singleton, h]
+    · simp [Finset.Icc_self, Finset.filter_singleton, h]
+  | succ n ih =>
+    rw [urnZeroCount_succ, urnZeroCount_succ y, ih]
+    change (if (y 0).2 = 0 then 1 else 0) + urnZeroCount y n +
+        (if (y (n + 1)).2 = 0 then 1 else 0) =
+      (if (y 0).2 = 0 then 1 else 0) +
+        (urnZeroCount y n + if (y (n + 1)).2 = 0 then 1 else 0)
+    omega
+
+lemma urnColorCount_urnCons (s₀ : UrnState × ℕ) (y : ℕ → UrnState × ℕ) (n i : ℕ) :
+    urnColorCount (urnCons s₀ y) (n + 1) i =
+      (if (y 0).2 = i then 1 else 0) + urnColorCount y n i := by
+  induction n with
+  | zero =>
+    unfold urnColorCount urnCons
+    by_cases h : (y 0).2 = i
+    · simp [Finset.Icc_self, Finset.filter_singleton, h]
+    · simp [Finset.Icc_self, Finset.filter_singleton, h]
+  | succ n ih =>
+    rw [urnColorCount_succ, urnColorCount_succ y, ih]
+    change (if (y 0).2 = i then 1 else 0) + urnColorCount y n i +
+        (if (y (n + 1)).2 = i then 1 else 0) =
+      (if (y 0).2 = i then 1 else 0) +
+        (urnColorCount y n i + if (y (n + 1)).2 = i then 1 else 0)
+    omega
+
+/-- Negative-binomial sequence `C(r, m)` for `r` remaining `0`-draws (`C(0, m) = 1_{m = 0}`,
+`C(r + 1, m) = urnYLaw ρ hρ r 0 m`). -/
+@[expose] noncomputable def urnNBSeq (ρ : ℝ) (hρ : 0 < ρ) : ℕ → ℕ → ℝ≥0∞
+  | 0, m => if m = 0 then 1 else 0
+  | r + 1, m => urnYLaw ρ hρ r 0 m
+
+private lemma urnNBSeq_pascal {ρ : ℝ} (hρ : 0 < ρ) (r m : ℕ) :
+    ENNReal.ofReal (1 + ρ) * urnNBSeq ρ hρ (r + 1) m =
+      ENNReal.ofReal ρ * urnNBSeq ρ hρ r m +
+        if m = 0 then 0 else urnNBSeq ρ hρ (r + 1) (m - 1) := by
+  have h1ρ : 0 < 1 + ρ := by positivity
+  cases r with
+  | zero =>
+    cases m with
+    | zero =>
+      simp only [urnNBSeq, urnYLaw_apply, Nat.sub_zero, Nat.choose_zero_right, Nat.cast_one,
+        one_mul, zero_add, pow_one, pow_zero, mul_one, ↓reduceIte, add_zero]
+      rw [← ENNReal.ofReal_mul h1ρ.le]
+      congr 1
+      field_simp [h1ρ.ne']
+    | succ m =>
+      simp only [urnNBSeq, urnYLaw_apply, Nat.sub_zero, Nat.succ_ne_zero, ↓reduceIte,
+        Nat.add_sub_cancel, zero_add, mul_zero, add_zero, Nat.choose_self, Nat.cast_one,
+        one_mul, pow_one]
+      rw [← ENNReal.ofReal_mul h1ρ.le]
+      congr 1
+      have h1p : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by field_simp [h1ρ.ne']; ring
+      rw [h1p, pow_succ]
+      field_simp [h1ρ.ne']
+  | succ r =>
+    cases m with
+    | zero =>
+      simp only [urnNBSeq, urnYLaw_apply, Nat.sub_zero, zero_add, Nat.choose_zero_right,
+        Nat.cast_one, one_mul, pow_zero, mul_one, ↓reduceIte, add_zero]
+      rw [← ENNReal.ofReal_mul h1ρ.le, ← ENNReal.ofReal_mul hρ.le]
+      congr 1
+      rw [pow_succ]
+      field_simp [h1ρ.ne']
+    | succ m =>
+      simp only [urnNBSeq, urnYLaw_apply, Nat.sub_zero, Nat.succ_ne_zero, ↓reduceIte,
+        Nat.add_sub_cancel]
+      have hnn1 : 0 ≤ (Nat.choose (m + 1 + (r + 1)) (m + 1) : ℝ) *
+          (ρ / (1 + ρ)) ^ (r + 1 + 1) * (1 - ρ / (1 + ρ)) ^ (m + 1) :=
+        mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (by positivity) _))
+          (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+      have hnn2 : 0 ≤ (Nat.choose (m + 1 + r) (m + 1) : ℝ) *
+          (ρ / (1 + ρ)) ^ (r + 1) * (1 - ρ / (1 + ρ)) ^ (m + 1) :=
+        mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (by positivity) _))
+          (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+      have hnn3 : 0 ≤ (Nat.choose (m + (r + 1)) m : ℝ) *
+          (ρ / (1 + ρ)) ^ (r + 1 + 1) * (1 - ρ / (1 + ρ)) ^ m :=
+        mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (by positivity) _))
+          (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+      rw [← ENNReal.ofReal_mul h1ρ.le, ← ENNReal.ofReal_mul hρ.le,
+        ← ENNReal.ofReal_add (mul_nonneg hρ.le hnn2) hnn3]
+      congr 1
+      have hch : (Nat.choose (m + 1 + (r + 1)) (m + 1) : ℝ) =
+          (Nat.choose (m + 1 + r) (m + 1) : ℝ) + (Nat.choose (m + (r + 1)) m : ℝ) := by
+        exact_mod_cast (by
+          rw [show m + 1 + (r + 1) = (m + 1 + r) + 1 by omega,
+            show m + (r + 1) = m + 1 + r by omega, Nat.choose_succ_succ, add_comm] :
+            Nat.choose (m + 1 + (r + 1)) (m + 1) =
+              Nat.choose (m + 1 + r) (m + 1) + Nat.choose (m + (r + 1)) m)
+      have h1p : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by field_simp [h1ρ.ne']; ring
+      rw [hch, h1p, pow_succ (ρ / (1 + ρ)) (r + 1), pow_succ (1 / (1 + ρ)) m]
+      field_simp [h1ρ.ne']
+
+private lemma urnDraw_collapse_urnNBSeq {ρ : ℝ} (hρ : 0 < ρ) (u : UrnState)
+    (i : Fin u.colors) (hi : i.val ≠ 0) (r m : ℕ) :
+    (∑ c : Fin u.colors, urnDraw ρ hρ u c *
+      (if c.val = 0 then urnNBSeq ρ hρ r m
+       else if c.val = i.val then (if m = 0 then 0 else urnNBSeq ρ hρ (r + 1) (m - 1))
+       else urnNBSeq ρ hρ (r + 1) m)) =
+      urnNBSeq ρ hρ (r + 1) m := by
+  have hsum1 : ∑ c : Fin u.colors, urnDraw ρ hρ u c = 1 := by
+    have h := (urnDraw ρ hρ u).tsum_coe
+    rwa [tsum_fintype] at h
+  let c₀ : Fin u.colors := ⟨0, by have := u.one_le; omega⟩
+  have hne : i ≠ c₀ := fun h => hi (congrArg Fin.val h)
+  have hsplit : ∀ f : Fin u.colors → ℝ≥0∞,
+      (∑ c : Fin u.colors, f c) =
+        f c₀ + f i + ∑ c ∈ (Finset.univ.erase c₀).erase i, f c := by
+    intro f
+    rw [← Finset.add_sum_erase Finset.univ f (Finset.mem_univ c₀),
+      ← Finset.add_sum_erase (Finset.univ.erase c₀) f (Finset.mem_erase.mpr ⟨hne, Finset.mem_univ i⟩)]
+    ring
+  have hsum_rest : (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) +
+      urnDraw ρ hρ u c₀ + urnDraw ρ hρ u i = 1 := by
+    rw [← hsum1, hsplit (fun c => urnDraw ρ hρ u c)]
+    ring
+  rw [hsplit]
+  have hc₀_val : c₀.val = 0 := rfl
+  have hrest : (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c *
+      (if c.val = 0 then urnNBSeq ρ hρ r m
+       else if c.val = i.val then (if m = 0 then 0 else urnNBSeq ρ hρ (r + 1) (m - 1))
+       else urnNBSeq ρ hρ (r + 1) m)) =
+      (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) * urnNBSeq ρ hρ (r + 1) m := by
+    rw [Finset.sum_mul]
+    refine Finset.sum_congr rfl fun c hc => ?_
+    have hc1 : c ≠ i := (Finset.mem_erase.mp hc).1
+    have hc2 : c ≠ c₀ := (Finset.mem_erase.mp (Finset.mem_erase.mp hc).2).1
+    have hcv1 : c.val ≠ 0 := fun h => hc2 (Fin.ext h)
+    have hcv2 : c.val ≠ i.val := fun h => hc1 (Fin.ext h)
+    simp [hcv1, hcv2]
+  simp only [hc₀_val, ↓reduceIte, hi, hrest]
+  have hratio : urnDraw ρ hρ u c₀ = ENNReal.ofReal ρ * urnDraw ρ hρ u i :=
+    urnDraw_zero_eq_mul_nonroot ρ hρ u i hi
+  have hq0_qi : urnDraw ρ hρ u c₀ + urnDraw ρ hρ u i =
+      ENNReal.ofReal (1 + ρ) * urnDraw ρ hρ u i := by
+    rw [hratio]
+    conv_lhs => rhs; rw [← one_mul (urnDraw ρ hρ u i)]
+    rw [← add_mul, ← ENNReal.ofReal_one, ← ENNReal.ofReal_add hρ.le zero_le_one, add_comm ρ 1]
+  -- Use `ENNReal.add_sub_cancel_of_le` via `hsum_rest`
+  have hmain : urnDraw ρ hρ u c₀ * urnNBSeq ρ hρ r m +
+      urnDraw ρ hρ u i * (if m = 0 then 0 else urnNBSeq ρ hρ (r + 1) (m - 1)) +
+      (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) * urnNBSeq ρ hρ (r + 1) m =
+      (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c +
+        urnDraw ρ hρ u c₀ + urnDraw ρ hρ u i) * urnNBSeq ρ hρ (r + 1) m := by
+    calc urnDraw ρ hρ u c₀ * urnNBSeq ρ hρ r m +
+          urnDraw ρ hρ u i * (if m = 0 then 0 else urnNBSeq ρ hρ (r + 1) (m - 1)) +
+          (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) * urnNBSeq ρ hρ (r + 1) m
+        = (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) * urnNBSeq ρ hρ (r + 1) m +
+            urnDraw ρ hρ u i * (ENNReal.ofReal ρ * urnNBSeq ρ hρ r m +
+              (if m = 0 then 0 else urnNBSeq ρ hρ (r + 1) (m - 1))) := by
+          rw [hratio]; ring
+      _ = (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) * urnNBSeq ρ hρ (r + 1) m +
+            urnDraw ρ hρ u i * (ENNReal.ofReal (1 + ρ) * urnNBSeq ρ hρ (r + 1) m) := by
+          rw [urnNBSeq_pascal hρ r m]
+      _ = ((∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c) +
+            ENNReal.ofReal (1 + ρ) * urnDraw ρ hρ u i) * urnNBSeq ρ hρ (r + 1) m := by ring
+      _ = (∑ c ∈ (Finset.univ.erase c₀).erase i, urnDraw ρ hρ u c +
+            urnDraw ρ hρ u c₀ + urnDraw ρ hρ u i) * urnNBSeq ρ hρ (r + 1) m := by
+          rw [← hq0_qi, add_assoc]
+  rw [hmain, hsum_rest, one_mul]
+
+lemma urnZeroTime_le_coe_iff (x : ℕ → UrnState × ℕ) {r T : ℕ} (_hr : 1 ≤ r) :
+    urnZeroTime x r ≤ (T : WithTop ℕ) ↔ ∃ n ≤ T, urnZeroCount x n = r := by
+  classical
+  constructor
+  · intro h
+    unfold urnZeroTime at h
+    split_ifs at h with hex
+    · exact ⟨Nat.find hex, WithTop.coe_le_coe.mp h, Nat.find_spec hex⟩
+    · simp at h
+  · rintro ⟨n, hn, hcnt⟩
+    have hex : ∃ m, urnZeroCount x m = r := ⟨n, hcnt⟩
+    unfold urnZeroTime
+    split_ifs
+    exact WithTop.coe_le_coe.mpr ((Nat.find_min' hex hcnt).trans hn)
+
+lemma urnZeroTime_eq_coe_iff (x : ℕ → UrnState × ℕ) {r n : ℕ} :
+    urnZeroTime x r = (n : WithTop ℕ) ↔
+      urnZeroCount x n = r ∧ ∀ k < n, urnZeroCount x k ≠ r := by
+  classical
+  constructor
+  · intro h
+    unfold urnZeroTime at h
+    split_ifs at h with hex
+    · have hfind : Nat.find hex = n := WithTop.coe_inj.mp h
+      refine ⟨hfind ▸ Nat.find_spec hex, fun k hk => ?_⟩
+      exact Nat.find_min hex (hfind.symm ▸ hk)
+    · simp at h
+  · rintro ⟨hcnt, hmin⟩
+    have hex : ∃ m, urnZeroCount x m = r := ⟨n, hcnt⟩
+    unfold urnZeroTime
+    split_ifs
+    exact WithTop.coe_inj.mpr
+      (le_antisymm (Nat.find_min' ‹_› hcnt)
+        (not_lt.mp fun hlt => hmin _ hlt (Nat.find_spec ‹_›)))
+
+lemma measurable_urnZeroCount (n : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => urnZeroCount x n) := by
+  classical
+  have hfun : (fun x : ℕ → UrnState × ℕ => urnZeroCount x n) =
+      fun x => ∑ m ∈ Finset.Icc 1 n, if (x m).2 = 0 then (1 : ℕ) else 0 := by
+    ext x
+    unfold urnZeroCount
+    rw [Finset.card_filter]
+  rw [hfun]
+  refine Finset.measurable_sum _ fun m _ => ?_
+  refine Measurable.ite ?_ measurable_const measurable_const
+  exact (measurable_snd.comp (measurable_pi_apply m)) (measurableSet_singleton 0)
+
+lemma measurable_urnColorCount (n i : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => urnColorCount x n i) := by
+  classical
+  have hfun : (fun x : ℕ → UrnState × ℕ => urnColorCount x n i) =
+      fun x => ∑ m ∈ Finset.Icc 1 n, if (x m).2 = i then (1 : ℕ) else 0 := by
+    ext x
+    unfold urnColorCount
+    rw [Finset.card_filter]
+  rw [hfun]
+  refine Finset.measurable_sum _ fun m _ => ?_
+  refine Measurable.ite ?_ measurable_const measurable_const
+  exact (measurable_snd.comp (measurable_pi_apply m)) (measurableSet_singleton i)
+
+lemma measurableSet_urnZeroTime_eq (r n : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroTime x r = (n : WithTop ℕ)} := by
+  have hset : {x : ℕ → UrnState × ℕ | urnZeroTime x r = (n : WithTop ℕ)} =
+      {x | urnZeroCount x n = r} ∩ ⋂ k ∈ Finset.range n, {x | urnZeroCount x k ≠ r} := by
+    ext x
+    simp [urnZeroTime_eq_coe_iff, Finset.mem_range]
+  rw [hset]
+  refine MeasurableSet.inter ((measurable_urnZeroCount n) (measurableSet_singleton r)) ?_
+  refine Finset.measurableSet_biInter _ fun k _ => ?_
+  exact ((measurable_urnZeroCount k) (measurableSet_singleton r)).compl
+
+lemma measurableSet_urnZeroTime_le_and_drawCount (T r i m : ℕ) (_hr : 1 ≤ r) :
+    MeasurableSet {x : ℕ → UrnState × ℕ |
+      urnZeroTime x r ≤ (T : WithTop ℕ) ∧ urnDrawCountAtZeroTime x r i = m} := by
+  have hset : {x : ℕ → UrnState × ℕ |
+      urnZeroTime x r ≤ (T : WithTop ℕ) ∧ urnDrawCountAtZeroTime x r i = m} =
+      ⋃ n ∈ Finset.range (T + 1),
+        ({x | urnZeroTime x r = (n : WithTop ℕ)} ∩ {x | urnColorCount x n i = m}) := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_range, Set.mem_inter_iff]
+    constructor
+    · rintro ⟨hle, hdraw⟩
+      have hne : urnZeroTime x r ≠ ⊤ := ne_top_of_le_ne_top (WithTop.coe_ne_top) hle
+      obtain ⟨n₀, hn₀⟩ := WithTop.ne_top_iff_exists.mp hne
+      have hn₀_le : n₀ ≤ T := WithTop.coe_le_coe.mp (hn₀ ▸ hle)
+      refine ⟨n₀, Nat.lt_succ_of_le hn₀_le, hn₀.symm, ?_⟩
+      change urnColorCount x ((urnZeroTime x r).untopD 0) i = m at hdraw
+      rw [← hn₀] at hdraw
+      exact hdraw
+    · rintro ⟨n, hn, heq, hcnt⟩
+      refine ⟨heq ▸ WithTop.coe_le_coe.mpr (Nat.lt_succ_iff.mp hn), ?_⟩
+      change urnColorCount x ((urnZeroTime x r).untopD 0) i = m
+      rw [heq]
+      exact hcnt
+  rw [hset]
+  refine Finset.measurableSet_biUnion (Finset.range (T + 1)) fun n _ => ?_
+  exact (measurableSet_urnZeroTime_eq r n).inter
+    ((measurable_urnColorCount n i) (measurableSet_singleton m))
+
+lemma urnZeroTime_urnCons_one_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) : urnZeroTime (urnCons s₀ y) 1 = 1 := by
+  rw [show (1 : WithTop ℕ) = ((1 : ℕ) : WithTop ℕ) from rfl, urnZeroTime_eq_coe_iff]
+  refine ⟨?_, fun k hk => ?_⟩
+  · rw [urnZeroCount_urnCons, hy, urnZeroCount_zero]; simp
+  · obtain rfl : k = 0 := by omega
+    rw [urnZeroCount_zero]
+    omega
+
+lemma urnZeroTime_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) {r : ℕ} (hr : 1 ≤ r) (T : ℕ) :
+    urnZeroTime (urnCons s₀ y) (r + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) ↔
+      urnZeroTime y r ≤ (T : WithTop ℕ) := by
+  rw [urnZeroTime_le_coe_iff _ (by omega), urnZeroTime_le_coe_iff _ hr]
+  constructor
+  · rintro ⟨n, hn, hcnt⟩
+    rcases n with _ | n'
+    · rw [urnZeroCount_zero] at hcnt; omega
+    · refine ⟨n', by omega, ?_⟩
+      rw [urnZeroCount_urnCons, hy] at hcnt
+      simp only [↓reduceIte] at hcnt
+      omega
+  · rintro ⟨n', hn', hcnt'⟩
+    refine ⟨n' + 1, by omega, ?_⟩
+    rw [urnZeroCount_urnCons, hy, hcnt']
+    simp only [↓reduceIte]
+    omega
+
+lemma urnZeroTime_untopD_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) {r : ℕ} (hr : 1 ≤ r) (hfin : urnZeroTime y r ≠ ⊤) :
+    (urnZeroTime (urnCons s₀ y) (r + 1)).untopD 0 = (urnZeroTime y r).untopD 0 + 1 := by
+  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hspec := (urnZeroTime_eq_coe_iff y).mp hn.symm
+  have hcons : urnZeroTime (urnCons s₀ y) (r + 1) = ((n + 1 : ℕ) : WithTop ℕ) := by
+    rw [urnZeroTime_eq_coe_iff]
+    refine ⟨?_, fun k hk => ?_⟩
+    · rw [urnZeroCount_urnCons, hy, hspec.1]; simp only [↓reduceIte]; omega
+    · rcases k with _ | k'
+      · rw [urnZeroCount_zero]; omega
+      · rw [urnZeroCount_urnCons, hy]
+        have hk' := hspec.2 k' (by omega)
+        simp only [↓reduceIte]
+        omega
+  simp [hcons, ← hn]
+  rfl
+
+lemma urnZeroTime_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) {r : ℕ} (hr : 1 ≤ r) (T : ℕ) :
+    urnZeroTime (urnCons s₀ y) r ≤ ((T + 1 : ℕ) : WithTop ℕ) ↔
+      urnZeroTime y r ≤ (T : WithTop ℕ) := by
+  rw [urnZeroTime_le_coe_iff _ hr, urnZeroTime_le_coe_iff _ hr]
+  constructor
+  · rintro ⟨n, hn, hcnt⟩
+    rcases n with _ | n'
+    · rw [urnZeroCount_zero] at hcnt; omega
+    · refine ⟨n', by omega, ?_⟩
+      rw [urnZeroCount_urnCons] at hcnt
+      simp only [hy, ↓reduceIte, zero_add] at hcnt
+      exact hcnt
+  · rintro ⟨n', hn', hcnt'⟩
+    refine ⟨n' + 1, by omega, ?_⟩
+    rw [urnZeroCount_urnCons]
+    simp only [hy, ↓reduceIte, zero_add, hcnt']
+
+lemma urnZeroTime_untopD_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) {r : ℕ} (hr : 1 ≤ r) (hfin : urnZeroTime y r ≠ ⊤) :
+    (urnZeroTime (urnCons s₀ y) r).untopD 0 = (urnZeroTime y r).untopD 0 + 1 := by
+  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hspec := (urnZeroTime_eq_coe_iff y).mp hn.symm
+  have hcons : urnZeroTime (urnCons s₀ y) r = ((n + 1 : ℕ) : WithTop ℕ) := by
+    rw [urnZeroTime_eq_coe_iff]
+    refine ⟨?_, fun k hk => ?_⟩
+    · rw [urnZeroCount_urnCons]; simp [hy, hspec.1]
+    · rcases k with _ | k'
+      · rw [urnZeroCount_zero]; omega
+      · rw [urnZeroCount_urnCons]
+        have hk' := hspec.2 k' (by omega)
+        simp [hy, hk']
+  simp [hcons, ← hn]
+  rfl
+
+private lemma tsum_urnStepPMF_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState)
+    (F : UrnState × ℕ → ℝ≥0∞) :
+    ∑' s₁ : UrnState × ℕ, urnStepPMF ρ hρ ν u s₁ * F s₁ =
+      ∑' j : ℕ, ν j *
+        ∑ c : Fin (addColors j u).colors,
+          urnDraw ρ hρ (addColors j u) c * F (addColors j u, c.val) := by
+  classical
+  have hexpand : ∀ s₁ : UrnState × ℕ, urnStepPMF ρ hρ ν u s₁ * F s₁ =
+      ∑' j : ℕ, ν j *
+        (((urnDraw ρ hρ (addColors j u)).map fun c => (addColors j u, c.val)) s₁ * F s₁) := by
+    intro s₁
+    simp only [urnStepPMF, PMF.bind_apply]
+    rw [← ENNReal.tsum_mul_right]
+    refine tsum_congr fun j => ?_
+    rw [mul_assoc]
+  simp_rw [hexpand]
+  rw [tsum_comm]
+  refine tsum_congr fun j => ?_
+  rw [ENNReal.tsum_mul_left]
+  congr 1
+  have hmap : ∀ s₁ : UrnState × ℕ,
+      ((urnDraw ρ hρ (addColors j u)).map fun c => (addColors j u, c.val)) s₁ * F s₁ =
+        ∑' c : Fin (addColors j u).colors,
+          (if s₁ = (addColors j u, c.val) then
+            urnDraw ρ hρ (addColors j u) c * F (addColors j u, c.val)
+          else 0) := by
+    intro s₁
+    rw [PMF.map_apply]
+    rw [← ENNReal.tsum_mul_right]
+    refine tsum_congr fun c => ?_
+    split_ifs with h
+    · subst h; rfl
+    · simp
+  simp_rw [hmap]
+  rw [tsum_comm, tsum_fintype]
+  refine Finset.sum_congr rfl fun c _ => ?_
+  rw [tsum_eq_single (addColors j u, c.val)]
+  · simp
+  · intro s₁ hs₁
+    simp [hs₁]
+
+/-- Finite-horizon upper bound on the joint event `{τ_r ≤ T, Y_r^i = m}` starting from any state
+`(u, d)` with color `i` already present (`1 ≤ i < u.colors`). -/
+theorem urnTrajectoryFrom_zeroTime_le_urnNBSeq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (T : ℕ) : ∀ (u : UrnState) (d r i m : ℕ), 1 ≤ r → 1 ≤ i → i < u.colors →
+      urnTrajectoryFrom ρ hρ ν (u, d)
+        {x | urnZeroTime x r ≤ (T : WithTop ℕ) ∧ urnDrawCountAtZeroTime x r i = m} ≤
+        urnNBSeq ρ hρ r m := by
+  induction T with
+  | zero =>
+    intro u d r i m hr _ _
+    have hempty : {x : ℕ → UrnState × ℕ |
+        urnZeroTime x r ≤ ((0 : ℕ) : WithTop ℕ) ∧ urnDrawCountAtZeroTime x r i = m} = ∅ := by
+      ext x
+      simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_and]
+      intro hle
+      obtain ⟨n, hn, hcnt⟩ := (urnZeroTime_le_coe_iff x hr).mp hle
+      obtain rfl : n = 0 := by omega
+      rw [urnZeroCount_zero] at hcnt
+      omega
+    rw [hempty, measure_empty]
+    exact bot_le
+  | succ T ih =>
+    intro u d r i m hr hi hiu
+    let S : Set (ℕ → UrnState × ℕ) :=
+      {x | urnZeroTime x r ≤ ((T + 1 : ℕ) : WithTop ℕ) ∧ urnDrawCountAtZeroTime x r i = m}
+    have hS : MeasurableSet S := measurableSet_urnZeroTime_le_and_drawCount (T + 1) r i m hr
+    rw [← MeasureTheory.lintegral_indicator_one hS,
+      show (∫⁻ x, S.indicator 1 x ∂urnTrajectoryFrom ρ hρ ν (u, d)) =
+        ∫⁻ x, S.indicator (fun _ => (1 : ℝ≥0∞)) x ∂urnTrajectoryFrom ρ hρ ν (u, d) from rfl,
+      lintegral_urnTrajectoryFrom ρ hρ ν (u, d) (Measurable.indicator measurable_const hS),
+      tsum_urnStepPMF_mul]
+    have hinner : ∀ (j : ℕ) (c : Fin (addColors j u).colors),
+        ∫⁻ y, S.indicator 1 (urnCons (u, d) y)
+          ∂urnTrajectoryFrom ρ hρ ν (addColors j u, c.val) ≤
+          if c.val = 0 then urnNBSeq ρ hρ (r - 1) m
+          else if c.val = i then (if m = 0 then 0 else urnNBSeq ρ hρ r (m - 1))
+          else urnNBSeq ρ hρ r m := by
+      intro j c
+      have hae := urnTrajectoryFrom_ae_zero ρ hρ ν (addColors j u, c.val)
+      have hcongr : ∫⁻ y, S.indicator 1 (urnCons (u, d) y)
+          ∂urnTrajectoryFrom ρ hρ ν (addColors j u, c.val) =
+          ∫⁻ y, (if c.val = 0 then
+              if r = 1 then (if m = 0 then (1 : ℝ≥0∞) else 0)
+              else {y | urnZeroTime y (r - 1) ≤ (T : WithTop ℕ) ∧
+                urnDrawCountAtZeroTime y (r - 1) i = m}.indicator 1 y
+            else if c.val = i then
+              if m = 0 then (0 : ℝ≥0∞)
+              else {y | urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                urnDrawCountAtZeroTime y r i = m - 1}.indicator 1 y
+            else
+              {y | urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                urnDrawCountAtZeroTime y r i = m}.indicator 1 y)
+            ∂urnTrajectoryFrom ρ hρ ν (addColors j u, c.val) := by
+        refine MeasureTheory.lintegral_congr_ae ?_
+        filter_upwards [hae] with y hy
+        have hy2 : (y 0).2 = c.val := congrArg Prod.snd hy
+        by_cases hc0 : c.val = 0
+        · have hy0 : (y 0).2 = 0 := hy2.trans hc0
+          simp only [hc0, ↓reduceIte]
+          by_cases hr1 : r = 1
+          · subst hr1
+            simp only [↓reduceIte]
+            have hzt : urnZeroTime (urnCons (u, d) y) 1 = 1 :=
+              urnZeroTime_urnCons_one_of_zero hy0
+            have hdraw : urnDrawCountAtZeroTime (urnCons (u, d) y) 1 i = 0 := by
+              rw [urnDrawCountAtZeroTime, hzt]
+              change urnColorCount (urnCons (u, d) y) 1 i = 0
+              rw [urnColorCount_urnCons, hy0]
+              simp only [show (0 : ℕ) ≠ i by omega, ↓reduceIte, zero_add]
+              simp [urnColorCount]
+            by_cases hm0 : m = 0
+            · have hmem : urnCons (u, d) y ∈ S := by
+                simp [S, hzt, hdraw, hm0]
+              simp [hm0, Set.indicator_of_mem hmem]
+            · have hnotmem : urnCons (u, d) y ∉ S := by
+                simp only [S, Set.mem_ofPred_eq, hzt, hdraw]
+                rintro ⟨_, h⟩
+                exact hm0 h.symm
+              simp [hm0, Set.indicator_of_notMem hnotmem]
+          · simp only [hr1, ↓reduceIte]
+            obtain ⟨r', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : r ≠ 0)
+            have hr' : 1 ≤ r' := by omega
+            have heqv : urnCons (u, d) y ∈ S ↔
+                urnZeroTime y r' ≤ (T : WithTop ℕ) ∧
+                  urnDrawCountAtZeroTime y r' i = m := by
+              simp only [S, Set.mem_ofPred_eq,
+                urnZeroTime_urnCons_of_zero hy0 hr' T]
+              constructor
+              · rintro ⟨hle, hdraw⟩
+                refine ⟨hle, ?_⟩
+                have hfin : urnZeroTime y r' ≠ ⊤ :=
+                  ne_top_of_le_ne_top WithTop.coe_ne_top hle
+                have huntop := urnZeroTime_untopD_urnCons_of_zero (s₀ := (u, d)) hy0 hr' hfin
+                have hdraw' : urnColorCount (urnCons (u, d) y)
+                    ((urnZeroTime y r').untopD 0 + 1) i = m := by
+                  simpa [urnDrawCountAtZeroTime, huntop] using hdraw
+                rw [urnColorCount_urnCons, hy0] at hdraw'
+                simp only [show (0 : ℕ) ≠ i by omega, ↓reduceIte, zero_add] at hdraw'
+                exact hdraw'
+              · rintro ⟨hle, hdraw⟩
+                refine ⟨hle, ?_⟩
+                have hfin : urnZeroTime y r' ≠ ⊤ :=
+                  ne_top_of_le_ne_top WithTop.coe_ne_top hle
+                have huntop := urnZeroTime_untopD_urnCons_of_zero (s₀ := (u, d)) hy0 hr' hfin
+                simpa [urnDrawCountAtZeroTime, huntop, urnColorCount_urnCons, hy0,
+                  show (0 : ℕ) ≠ i by omega] using hdraw
+            by_cases hmem : urnCons (u, d) y ∈ S
+            · have hmem' : y ∈ {y | urnZeroTime y r' ≤ (T : WithTop ℕ) ∧
+                  urnDrawCountAtZeroTime y r' i = m} := by simpa [Nat.succ_sub_one] using heqv.mp hmem
+              simp [Set.indicator_of_mem hmem, Set.indicator_of_mem hmem']
+            · have hmem' : y ∉ {y | urnZeroTime y r' ≤ (T : WithTop ℕ) ∧
+                  urnDrawCountAtZeroTime y r' i = m} := by simpa [Nat.succ_sub_one] using mt heqv.mpr hmem
+              simp [Set.indicator_of_notMem hmem, Set.indicator_of_notMem hmem']
+        · have hy0 : (y 0).2 ≠ 0 := fun h => hc0 (hy2.symm.trans h)
+          simp only [hc0, ↓reduceIte]
+          by_cases hci : c.val = i
+          · have hyi : (y 0).2 = i := hy2.trans hci
+            simp only [hci, ↓reduceIte]
+            by_cases hm0 : m = 0
+            · subst hm0
+              simp only [↓reduceIte]
+              have hnotmem : urnCons (u, d) y ∉ S := by
+                rintro ⟨hle, hdraw⟩
+                have hle' := (urnZeroTime_urnCons_of_ne_zero hy0 hr T).mp hle
+                have hfin : urnZeroTime y r ≠ ⊤ :=
+                  ne_top_of_le_ne_top WithTop.coe_ne_top hle'
+                have huntop := urnZeroTime_untopD_urnCons_of_ne_zero (s₀ := (u, d)) hy0 hr hfin
+                simp only [urnDrawCountAtZeroTime, huntop, urnColorCount_urnCons,
+                  hyi, ↓reduceIte] at hdraw
+                omega
+              simp [Set.indicator_of_notMem hnotmem]
+            · simp only [hm0, ↓reduceIte]
+              have heqv : urnCons (u, d) y ∈ S ↔
+                  urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                    urnDrawCountAtZeroTime y r i = m - 1 := by
+                simp only [S, Set.mem_ofPred_eq, urnZeroTime_urnCons_of_ne_zero hy0 hr T]
+                constructor
+                · rintro ⟨hle, hdraw⟩
+                  refine ⟨hle, ?_⟩
+                  have hfin : urnZeroTime y r ≠ ⊤ :=
+                    ne_top_of_le_ne_top WithTop.coe_ne_top hle
+                  have huntop := urnZeroTime_untopD_urnCons_of_ne_zero (s₀ := (u, d)) hy0 hr hfin
+                  simp only [urnDrawCountAtZeroTime, huntop, urnColorCount_urnCons,
+                    hyi, ↓reduceIte] at hdraw
+                  unfold urnDrawCountAtZeroTime
+                  omega
+                · rintro ⟨hle, hdraw⟩
+                  refine ⟨hle, ?_⟩
+                  have hfin : urnZeroTime y r ≠ ⊤ :=
+                    ne_top_of_le_ne_top WithTop.coe_ne_top hle
+                  have huntop := urnZeroTime_untopD_urnCons_of_ne_zero (s₀ := (u, d)) hy0 hr hfin
+                  simp only [urnDrawCountAtZeroTime, huntop, urnColorCount_urnCons,
+                    hyi, ↓reduceIte]
+                  change 1 + urnDrawCountAtZeroTime y r i = m
+                  rw [hdraw]
+                  omega
+              by_cases hmem : urnCons (u, d) y ∈ S
+              · have hmem' : y ∈ {y | urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                    urnDrawCountAtZeroTime y r i = m - 1} := heqv.mp hmem
+                simp [Set.indicator_of_mem hmem, Set.indicator_of_mem hmem']
+              · have hmem' : y ∉ {y | urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                    urnDrawCountAtZeroTime y r i = m - 1} := mt heqv.mpr hmem
+                simp [Set.indicator_of_notMem hmem, Set.indicator_of_notMem hmem']
+          · have hyi : (y 0).2 ≠ i := fun h => hci (hy2.symm.trans h)
+            simp only [hci, ↓reduceIte]
+            have heqv : urnCons (u, d) y ∈ S ↔
+                urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                  urnDrawCountAtZeroTime y r i = m := by
+              simp only [S, Set.mem_ofPred_eq, urnZeroTime_urnCons_of_ne_zero hy0 hr T]
+              constructor
+              · rintro ⟨hle, hdraw⟩
+                refine ⟨hle, ?_⟩
+                have hfin : urnZeroTime y r ≠ ⊤ :=
+                  ne_top_of_le_ne_top WithTop.coe_ne_top hle
+                have huntop := urnZeroTime_untopD_urnCons_of_ne_zero (s₀ := (u, d)) hy0 hr hfin
+                simpa [urnDrawCountAtZeroTime, huntop, urnColorCount_urnCons, hyi] using hdraw
+              · rintro ⟨hle, hdraw⟩
+                refine ⟨hle, ?_⟩
+                have hfin : urnZeroTime y r ≠ ⊤ :=
+                  ne_top_of_le_ne_top WithTop.coe_ne_top hle
+                have huntop := urnZeroTime_untopD_urnCons_of_ne_zero (s₀ := (u, d)) hy0 hr hfin
+                simpa [urnDrawCountAtZeroTime, huntop, urnColorCount_urnCons, hyi] using hdraw
+            by_cases hmem : urnCons (u, d) y ∈ S
+            · have hmem' : y ∈ {y | urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                  urnDrawCountAtZeroTime y r i = m} := heqv.mp hmem
+              simp [Set.indicator_of_mem hmem, Set.indicator_of_mem hmem']
+            · have hmem' : y ∉ {y | urnZeroTime y r ≤ (T : WithTop ℕ) ∧
+                  urnDrawCountAtZeroTime y r i = m} := mt heqv.mpr hmem
+              simp [Set.indicator_of_notMem hmem, Set.indicator_of_notMem hmem']
+      rw [hcongr]
+      have hiu' : i < (addColors j u).colors := by
+        rw [addColors_colors]; omega
+      by_cases hc0 : c.val = 0
+      · simp only [hc0, ↓reduceIte]
+        by_cases hr1 : r = 1
+        · subst hr1
+          simp only [↓reduceIte, Nat.sub_self, urnNBSeq]
+          by_cases hm0 : m = 0
+          · simp only [hm0, ↓reduceIte, MeasureTheory.lintegral_const]
+            exact le_of_eq (by unfold urnTrajectoryFrom; simp)
+          · simp [hm0]
+        · simp only [hr1, ↓reduceIte]
+          rw [MeasureTheory.lintegral_indicator_one
+            (measurableSet_urnZeroTime_le_and_drawCount T (r - 1) i m (by omega))]
+          have hs1 : (addColors j u, c.val) = (addColors j u, 0) := by simp [hc0]
+          rw [← hs1]
+          exact ih (addColors j u) c.val (r - 1) i m (by omega) hi hiu'
+      · simp only [hc0, ↓reduceIte]
+        by_cases hci : c.val = i
+        · simp only [hci, ↓reduceIte]
+          by_cases hm0 : m = 0
+          · simp [hm0]
+          · simp only [hm0, ↓reduceIte]
+            rw [MeasureTheory.lintegral_indicator_one
+              (measurableSet_urnZeroTime_le_and_drawCount T r i (m - 1) hr)]
+            have hs1 : (addColors j u, c.val) = (addColors j u, i) := by simp [hci]
+            rw [← hs1]
+            exact ih (addColors j u) c.val r i (m - 1) hr hi hiu'
+        · simp only [hci, ↓reduceIte]
+          rw [MeasureTheory.lintegral_indicator_one
+            (measurableSet_urnZeroTime_le_and_drawCount T r i m hr)]
+          exact ih (addColors j u) c.val r i m hr hi hiu'
+    have hsum_j : ∀ j : ℕ,
+        ∑ c : Fin (addColors j u).colors,
+          urnDraw ρ hρ (addColors j u) c *
+            ∫⁻ y, S.indicator 1 (urnCons (u, d) y)
+              ∂urnTrajectoryFrom ρ hρ ν (addColors j u, c.val) ≤
+          urnNBSeq ρ hρ r m := by
+      intro j
+      have hle1 : ∑ c : Fin (addColors j u).colors,
+          urnDraw ρ hρ (addColors j u) c *
+            ∫⁻ y, S.indicator 1 (urnCons (u, d) y)
+              ∂urnTrajectoryFrom ρ hρ ν (addColors j u, c.val) ≤
+          ∑ c : Fin (addColors j u).colors,
+            urnDraw ρ hρ (addColors j u) c *
+              (if c.val = 0 then urnNBSeq ρ hρ (r - 1) m
+              else if c.val = i then (if m = 0 then 0 else urnNBSeq ρ hρ r (m - 1))
+              else urnNBSeq ρ hρ r m) :=
+        Finset.sum_le_sum fun c _ => by gcongr; exact hinner j c
+      refine hle1.trans_eq ?_
+      obtain ⟨r', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : r ≠ 0)
+      have hiu' : i < (addColors j u).colors := by
+        have := addColors_colors j u; omega
+      simpa [Nat.succ_sub_one] using
+        urnDraw_collapse_urnNBSeq hρ (addColors j u) ⟨i, hiu'⟩ (Nat.ne_of_gt hi) r' m
+    calc ∑' j : ℕ, ν j *
+          ∑ c : Fin (addColors j u).colors,
+            urnDraw ρ hρ (addColors j u) c *
+              ∫⁻ y, S.indicator 1 (urnCons (u, d) y)
+                ∂urnTrajectoryFrom ρ hρ ν (addColors j u, c.val)
+        ≤ ∑' j : ℕ, ν j * urnNBSeq ρ hρ r m :=
+          tsum_le_tsum fun j => by gcongr; exact hsum_j j
+      _ = (∑' j : ℕ, ν j) * urnNBSeq ρ hρ r m := ENNReal.tsum_mul_right
+      _ = urnNBSeq ρ hρ r m := by rw [ν.tsum_coe, one_mul]
+
+/-- Infinite-horizon upper bound on `{τ_r < ⊤, Y_r^i = m}` obtained by taking `T → ∞`. -/
+theorem urnTrajectoryFrom_zeroTime_ne_top_le_urnNBSeq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (u : UrnState) (d r i m : ℕ) (hr : 1 ≤ r) (hi : 1 ≤ i) (hiu : i < u.colors) :
+    urnTrajectoryFrom ρ hρ ν (u, d)
+        {x | urnZeroTime x r ≠ ⊤ ∧ urnDrawCountAtZeroTime x r i = m} ≤
+      urnNBSeq ρ hρ r m := by
+  let S : ℕ → Set (ℕ → UrnState × ℕ) := fun T =>
+    {x | urnZeroTime x r ≤ (T : WithTop ℕ) ∧ urnDrawCountAtZeroTime x r i = m}
+  have hmono : Monotone S := by
+    intro T₁ T₂ hT x hx
+    exact ⟨hx.1.trans (WithTop.coe_le_coe.mpr hT), hx.2⟩
+  have hunion : {x : ℕ → UrnState × ℕ |
+      urnZeroTime x r ≠ ⊤ ∧ urnDrawCountAtZeroTime x r i = m} = ⋃ T : ℕ, S T := by
+    ext x
+    simp only [S, Set.mem_ofPred_eq, Set.mem_iUnion]
+    constructor
+    · rintro ⟨hne, hdraw⟩
+      obtain ⟨T, hT⟩ := WithTop.ne_top_iff_exists.mp hne
+      exact ⟨T, hT ▸ le_rfl, hdraw⟩
+    · rintro ⟨T, hle, hdraw⟩
+      exact ⟨ne_top_of_le_ne_top WithTop.coe_ne_top hle, hdraw⟩
+  rw [hunion, hmono.measure_iUnion]
+  exact iSup_le fun T => urnTrajectoryFrom_zeroTime_le_urnNBSeq hρ ν T u d r i m hr hi hiu
+
 end EJP.P25_EJP1460
