@@ -1,0 +1,19 @@
+AGENTS.md
+  s_904bc91ddd3967::t_3562aedc3fde9d 3-6,8-9,11-13,15,17-21,23-25,27,29-36,38-89,93-104,112-117,121-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4e6ad5aaf3414c51b84101a1f4a3883c86bbf994",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
