@@ -250,4 +250,73 @@ theorem statB_update_weight {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (c : ℕ 
     ring
   · simp [Function.update_of_ne h]
 
+theorem urnColorCount_urnCons_succ_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (m : ℕ) {i : ℕ} (hi : 1 ≤ i) :
+    urnColorCount (urnCons s₀ y) (m + 1) i = urnColorCount y m i := by
+  rw [urnColorCount_urnCons, hy]
+  simp [show ¬ (0 : ℕ) = i by omega]
+
+theorem urnColorCount_urnCons_succ_of_ne_zero {s₀ : UrnState × ℕ}
+    {y : ℕ → UrnState × ℕ} (m i : ℕ) :
+    urnColorCount (urnCons s₀ y) (m + 1) i =
+      Function.update (urnColorCount y m) (y 0).2
+        (urnColorCount y m (y 0).2 + 1) i := by
+  rw [urnColorCount_urnCons]
+  by_cases h : i = (y 0).2
+  · subst h
+    rw [Function.update_self]
+    simp [Nat.add_comm]
+  · have h' : ¬(y 0).2 = i := fun hd => h hd.symm
+    simp [Function.update_of_ne h, h']
+
+theorem urnStopA_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (w : ℕ → ℝ) (t : ℝ) (r T : ℕ) (hr : 1 ≤ r) :
+    urnStopA w t (T + 1) (urnCons s₀ y) (r + 1) = urnStopA w t T y r := by
+  unfold urnStopA
+  rw [urnTau_urnCons_of_zero hy r T hr]
+  have hcolors : (urnCons s₀ y (urnTau T y r + 1)).1 = (y (urnTau T y r)).1 := by
+    simp [urnCons]
+  rw [hcolors]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [urnColorCount_urnCons_succ_of_zero hy (urnTau T y r) (Finset.mem_Icc.mp hi).1]
+
+theorem urnStopA_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (w : ℕ → ℝ) (t : ℝ) (r T : ℕ) :
+    urnStopA w t (T + 1) (urnCons s₀ y) (r + 1) =
+      urnStopA (Function.update w (y 0).2 (t * w (y 0).2)) t T y (r + 1) := by
+  unfold urnStopA
+  rw [urnTau_urnCons_of_ne_zero hy r T]
+  have hcolors : (urnCons s₀ y (urnTau T y (r + 1) + 1)).1 =
+      (y (urnTau T y (r + 1))).1 := by simp [urnCons]
+  rw [hcolors]
+  rw [statA_update_weight (u := (y (urnTau T y (r + 1))).1)
+    (c := urnColorCount y (urnTau T y (r + 1))) (d := (y 0).2)]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [urnColorCount_urnCons_succ_of_ne_zero (urnTau T y (r + 1)) i]
+
+theorem urnStopB_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (w : ℕ → ℝ) (t : ℝ) (r T : ℕ) (hr : 1 ≤ r) :
+    urnStopB w t (T + 1) (urnCons s₀ y) (r + 1) = urnStopB w t T y r := by
+  unfold urnStopB
+  rw [urnTau_urnCons_of_zero hy r T hr]
+  have hcolors : (urnCons s₀ y (urnTau T y r + 1)).1 = (y (urnTau T y r)).1 := by
+    simp [urnCons]
+  rw [hcolors]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [urnColorCount_urnCons_succ_of_zero hy (urnTau T y r) (Finset.mem_Icc.mp hi).1]
+
+theorem urnStopB_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (w : ℕ → ℝ) (t : ℝ) (r T : ℕ) :
+    urnStopB w t (T + 1) (urnCons s₀ y) (r + 1) =
+      urnStopB (Function.update w (y 0).2 (t * w (y 0).2)) t T y (r + 1) := by
+  unfold urnStopB
+  rw [urnTau_urnCons_of_ne_zero hy r T]
+  have hcolors : (urnCons s₀ y (urnTau T y (r + 1) + 1)).1 =
+      (y (urnTau T y (r + 1))).1 := by simp [urnCons]
+  rw [hcolors]
+  rw [statB_update_weight (u := (y (urnTau T y (r + 1))).1)
+    (c := urnColorCount y (urnTau T y (r + 1))) (d := (y 0).2)]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [urnColorCount_urnCons_succ_of_ne_zero (urnTau T y (r + 1)) i]
+
 end EJP.P25_EJP1460
