@@ -228,4 +228,26 @@ theorem urnStopColors_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → U
   rw [urnTau_urnCons_of_ne_zero hy r T]
   simp [urnCons]
 
+theorem statA_update_weight {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (c : ℕ → ℕ) (d : ℕ) :
+    statA (Function.update w d (t * w d)) t u c =
+      statA w t u (Function.update c d (c d + 1)) := by
+  rw [statA, statA]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  by_cases h : i = d
+  · subst h
+    simp only [Function.update_self, pow_succ]
+    ring
+  · simp [Function.update_of_ne h]
+
+theorem statB_update_weight {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (c : ℕ → ℕ) (d : ℕ) :
+    statB (Function.update w d (t * w d)) t u c =
+      statB w t u (Function.update c d (c d + 1)) := by
+  rw [statB, statB]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  by_cases h : i = d
+  · subst h
+    simp only [Function.update_self, pow_succ]
+    ring
+  · simp [Function.update_of_ne h]
+
 end EJP.P25_EJP1460
