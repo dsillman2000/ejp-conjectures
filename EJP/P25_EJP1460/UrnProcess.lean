@@ -246,6 +246,20 @@ theorem urnYLaw_pgf {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ} (ht0 : 0 ≤ t)
   rw [hbase] at h
   simpa [urnYLaw] using h
 
+theorem summable_urnYLaw_pgf {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ} (ht0 : 0 ≤ t)
+    (ht1 : t / (1 + ρ) < 1) (k ℓ : ℕ) :
+    Summable fun m : ℕ => t ^ m * (urnYLaw ρ hρ k ℓ m).toReal := by
+  have hp0 : 0 < ρ / (1 + ρ) := by positivity
+  have hp1 : ρ / (1 + ρ) ≤ 1 := div_le_one_of_le₀ (by linarith) (by positivity)
+  have h1p : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by
+    field_simp
+    ring
+  have ht' : (1 - ρ / (1 + ρ)) * t < 1 := by
+    rw [h1p]
+    simpa [div_eq_mul_inv, mul_comm] using ht1
+  unfold urnYLaw
+  exact summable_negBinomPMF_pgf hp0 hp1 ht0 ht' (k - ℓ)
+
 /-- Expected number of new colors added in a single `urnStepPMF` transition equals the mean of `ν`. -/
 theorem urnStepPMF_expected_newColors {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal) (u : UrnState) :

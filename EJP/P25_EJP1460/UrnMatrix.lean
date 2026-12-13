@@ -40,6 +40,88 @@ theorem urnMatrixEntry_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   unfold urnMatrixEntry
   exact urn_localTime_lintegral_eq hρ hν_summ hρν i k
 
+/-- Generating function of a row of the expectation matrix. For `0 ≤ t` with
+`t / (1 + ρ) < 1`,
+`∑_k M_{i,k} t^k = ∑_{ℓ=1}^i E[N_ℓ - N_{ℓ-1}] * (ρ / (1 + ρ - t))^(i - ℓ + 1)`. -/
+theorem tsum_urnMatrixEntry_mul_pow {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t / (1 + ρ) < 1) (i : ℕ) :
+    ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k) =
+      ENNReal.ofReal (∑ ℓ ∈ Finset.Icc 1 i,
+        urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ℓ *
+          (ρ / (1 + ρ - t)) ^ (i - ℓ + 1)) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let A : ℕ → ℝ := fun k => ∑ ℓ ∈ Finset.Icc 1 i,
+    (urnYLaw ρ hρ i ℓ k).toReal * urnDeltaNMean ρ νMean ℓ
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j =>
+    mul_nonneg (Nat.cast_nonneg j) ENNReal.toReal_nonneg
+  have hΔ_nonneg : ∀ ℓ, 0 ≤ urnDeltaNMean ρ νMean ℓ := fun ℓ => by
+    dsimp [urnDeltaNMean]
+    exact mul_nonneg hν0 (pow_nonneg (div_nonneg hρ.le (by linarith)) _)
+  have hA_nonneg : ∀ k, 0 ≤ A k := fun k =>
+    Finset.sum_nonneg fun ℓ _ => mul_nonneg ENNReal.toReal_nonneg (hΔ_nonneg ℓ)
+  have hterm : ∀ k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k) =
+      ENNReal.ofReal (t ^ k * A k) := by
+    intro k
+    rw [urnMatrixEntry_eq_tsum hρ hν_summ hρν i k]
+    dsimp only [A, νMean]
+    rw [(ENNReal.ofReal_mul (hA_nonneg k)).symm]
+    congr 1
+    ring
+  have hsum_ell : ∀ ℓ : ℕ, Summable fun k : ℕ =>
+      t ^ k * ((urnYLaw ρ hρ i ℓ k).toReal * urnDeltaNMean ρ νMean ℓ) := by
+    intro ℓ
+    simpa only [mul_assoc, mul_comm, mul_left_comm] using
+      (summable_urnYLaw_pgf hρ ht0 ht1 i ℓ).mul_right (urnDeltaNMean ρ νMean ℓ)
+  have hsum : Summable fun k : ℕ => t ^ k * A k := by
+    have h : (fun k : ℕ => t ^ k * A k) = fun k =>
+        ∑ ℓ ∈ Finset.Icc 1 i,
+          t ^ k * ((urnYLaw ρ hρ i ℓ k).toReal * urnDeltaNMean ρ νMean ℓ) := by
+      funext k
+      dsimp only [A]
+      rw [Finset.mul_sum]
+    rw [h]
+    exact summable_sum (s := Finset.Icc 1 i)
+      (f := fun ℓ k => t ^ k * ((urnYLaw ρ hρ i ℓ k).toReal * urnDeltaNMean ρ νMean ℓ))
+      (fun ℓ _ => hsum_ell ℓ)
+  have hswap : ∀ s : Finset ℕ, (∀ ℓ ∈ s, Summable fun k : ℕ =>
+        (urnDeltaNMean ρ νMean ℓ) * (t ^ k * (urnYLaw ρ hρ i ℓ k).toReal)) →
+      ∑' k : ℕ, ∑ ℓ ∈ s,
+          (urnDeltaNMean ρ νMean ℓ) * (t ^ k * (urnYLaw ρ hρ i ℓ k).toReal) =
+        ∑ ℓ ∈ s, ∑' k : ℕ,
+          (urnDeltaNMean ρ νMean ℓ) * (t ^ k * (urnYLaw ρ hρ i ℓ k).toReal) := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty => intro _; simp
+    | insert a s ha ih =>
+      intro hs
+      simp only [Finset.sum_insert ha]
+      rw [Summable.tsum_add (hs a (Finset.mem_insert_self a s))
+        (summable_sum (s := s)
+          (f := fun ℓ k => urnDeltaNMean ρ νMean ℓ * (t ^ k * (urnYLaw ρ hρ i ℓ k).toReal))
+          (fun ℓ hℓ => hs ℓ (Finset.mem_insert_of_mem hℓ)))]
+      congr 1
+      exact ih (fun ℓ hℓ => hs ℓ (Finset.mem_insert_of_mem hℓ))
+  have htsum : ∑' k : ℕ, t ^ k * A k =
+      ∑ ℓ ∈ Finset.Icc 1 i, urnDeltaNMean ρ νMean ℓ *
+        (ρ / (1 + ρ - t)) ^ (i - ℓ + 1) := by
+    have h : (fun k : ℕ => t ^ k * A k) = fun k =>
+        ∑ ℓ ∈ Finset.Icc 1 i,
+          (urnDeltaNMean ρ νMean ℓ) * (t ^ k * (urnYLaw ρ hρ i ℓ k).toReal) := by
+      funext k
+      dsimp only [A]
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun ℓ _ => ?_
+      ring
+    rw [h, hswap (Finset.Icc 1 i) (fun ℓ _ =>
+      (summable_urnYLaw_pgf hρ ht0 ht1 i ℓ).mul_left _)]
+    refine Finset.sum_congr rfl fun ℓ _ => ?_
+    rw [tsum_mul_left, urnYLaw_pgf hρ ht0 ht1 i ℓ]
+  simp_rw [hterm]
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun k => mul_nonneg (pow_nonneg ht0 k) (hA_nonneg k)) hsum]
+  rw [htsum]
+
 /-- The Proposition 3.4 closed form at `s = 1/ρ` reduces to the Corollary 3.5 factor. -/
 theorem closedForm_at_inv_rho {ρ νMean : ℝ} (hρ : 0 < ρ) (hρν : νMean + 1 < ρ) (k : ℕ) :
     νMean * ρ ^ 2 * (1 / ρ) /

@@ -1849,6 +1849,26 @@ theorem negBinomPMF_pgf {p t : ℝ} (hp0 : 0 < p) (hp1 : p ≤ 1)
   simp_rw [htoReal, hterm, tsum_mul_left, hseries]
   rw [← mul_pow, div_eq_mul_inv]
 
+theorem summable_negBinomPMF_pgf {p t : ℝ} (hp0 : 0 < p) (hp1 : p ≤ 1)
+    (ht0 : 0 ≤ t) (ht1 : (1 - p) * t < 1) (r : ℕ) :
+    Summable fun m : ℕ => t ^ m * (negBinomPMF p hp0 hp1 r m).toReal := by
+  have hnonneg : ∀ m : ℕ, 0 ≤ (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m :=
+    fun m => mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hp0.le _))
+      (pow_nonneg (sub_nonneg.mpr hp1) _)
+  have htoReal : ∀ m : ℕ, (negBinomPMF p hp0 hp1 r m).toReal =
+      (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m := fun m =>
+    ENNReal.toReal_ofReal (hnonneg m)
+  have hq0 : 0 ≤ (1 - p) * t := mul_nonneg (sub_nonneg.mpr hp1) ht0
+  have hq1 : (1 - p) * t < 1 := ht1
+  have hp'0 : 0 < 1 - (1 - p) * t := by linarith
+  have hp'1 : 1 - (1 - p) * t ≤ 1 := by linarith
+  have hsum := (summable_and_tsum_choose_mul_pow hp'0 hp'1 r).1
+  refine (hsum.mul_left (p ^ (r + 1))).congr fun m => ?_
+  rw [htoReal]
+  have hq : 1 - (1 - (1 - p) * t) = (1 - p) * t := by ring
+  rw [hq, mul_pow]
+  ring
+
 theorem negBinomPMF_mean_ratio {ρ : ℝ} (hρ : 0 < ρ) (r : ℕ) :
     ∑' m : ℕ, (m : ℝ) *
         (negBinomPMF (ρ / (1 + ρ)) (by positivity)
