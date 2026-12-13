@@ -67,4 +67,388 @@ theorem urnMatrix_left_eigenvector {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   have hgf := urn_genFun_eq hρ hν_summ (by linarith) hs0 hs1 k
   simpa only [one_div, urnMatrixEntry] using hgf.trans (closedForm_at_inv_rho hρ hρν k)
 
+/-! ### Iterated expectation matrix `M^n` and spectral bounds -/
+
+/-- `n`-th power `M^n_{i,k}` of the urn expectation matrix in `ℝ≥0∞`. -/
+@[expose] noncomputable def urnMatrixPow (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ℕ → ℕ → ℕ → ℝ≥0∞
+  | 0, i, k => if i = k then 1 else 0
+  | n + 1, i, k => ∑' j : ℕ, urnMatrixPow ρ hρ ν n i j * urnMatrixEntry ρ hρ ν j k
+
+@[simp] theorem urnMatrixPow_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i k : ℕ) :
+    urnMatrixPow ρ hρ ν 0 i k = if i = k then 1 else 0 := rfl
+
+@[simp] theorem urnMatrixPow_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n i k : ℕ) :
+    urnMatrixPow ρ hρ ν (n + 1) i k =
+      ∑' j : ℕ, urnMatrixPow ρ hρ ν n i j * urnMatrixEntry ρ hρ ν j k := rfl
+
+theorem urnMatrixEntry_ne_top {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i k : ℕ) :
+    urnMatrixEntry ρ hρ ν i k ≠ ⊤ := by
+  unfold urnMatrixEntry
+  rw [urn_localTime_lintegral_eq hρ hν_summ hρν i k]
+  exact ENNReal.ofReal_ne_top
+
+/-- Corollary 3.5 lifted to `ℝ≥0∞`:
+`∑' i, ENNReal.ofReal (ρ⁻¹ ^ i) * M_{i,k} = ENNReal.ofReal (λ(ρ) * ρ⁻¹ ^ k)`. -/
+theorem urnMatrix_left_eigenvector_ennreal {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (k : ℕ) :
+    ∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k =
+      ENNReal.ofReal ((∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+        (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1) * ρ⁻¹ ^ k) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hnonneg : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal := fun i =>
+    mul_nonneg (pow_nonneg (inv_nonneg.mpr hρ.le) _) ENNReal.toReal_nonneg
+  have hterm : ∀ i : ℕ,
+      ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k =
+        ENNReal.ofReal (ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal) := by
+    intro i
+    have hfin := urnMatrixEntry_ne_top hρ hν_summ (by linarith) i k
+    rw [← ENNReal.ofReal_toReal hfin, ← ENNReal.ofReal_mul (pow_nonneg (inv_nonneg.mpr hρ.le) _),
+      ENNReal.ofReal_toReal hfin]
+  simp_rw [hterm]
+  rw [← ENNReal.ofReal_tsum_of_nonneg hnonneg (urnMatrixEntry_toReal_summable hρ hν_summ hρν k),
+    urnMatrix_left_eigenvector hρ hν_summ hρν k]
+
+/-- Spectral left-eigenvector identity for `M^n` in `ℝ≥0∞`:
+`∑' i, ENNReal.ofReal (ρ⁻¹ ^ i) * M^n_{i,k} = ENNReal.ofReal (λ(ρ)^n * ρ⁻¹ ^ k)`. -/
+theorem urnMatrixPow_left_eigenvector {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (n k : ℕ) :
+    ∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i k =
+      ENNReal.ofReal (((∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+        (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1)) ^ n * ρ⁻¹ ^ k) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let lam : ℝ := νMean / (ρ - νMean - 1)
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hlam0 : 0 ≤ lam := div_nonneg hν0 (by linarith)
+  induction n generalizing k with
+  | zero =>
+    simp only [urnMatrixPow_zero, pow_zero, one_mul]
+    rw [tsum_eq_single k]
+    · simp
+    · intro i hi
+      simp [hi]
+  | succ n ih =>
+    simp only [urnMatrixPow_succ]
+    have h1 : ∀ i : ℕ,
+        ENNReal.ofReal (ρ⁻¹ ^ i) *
+          (∑' j : ℕ, urnMatrixPow ρ hρ ν n i j * urnMatrixEntry ρ hρ ν j k) =
+        ∑' j : ℕ, (ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i j) *
+          urnMatrixEntry ρ hρ ν j k := by
+      intro i
+      rw [← ENNReal.tsum_mul_left]
+      congr 1
+      ext j
+      ring
+    simp_rw [h1]
+    rw [tsum_comm]
+    have h2 : ∀ j : ℕ,
+        (∑' i : ℕ, (ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i j) *
+          urnMatrixEntry ρ hρ ν j k) =
+        ENNReal.ofReal (lam ^ n) * (ENNReal.ofReal (ρ⁻¹ ^ j) * urnMatrixEntry ρ hρ ν j k) := by
+      intro j
+      rw [ENNReal.tsum_mul_right, ih j,
+        ENNReal.ofReal_mul (pow_nonneg hlam0 n), mul_assoc]
+    simp_rw [h2, ENNReal.tsum_mul_left,
+      urnMatrix_left_eigenvector_ennreal hρ hν_summ hρν k,
+      ← ENNReal.ofReal_mul (pow_nonneg hlam0 n)]
+    congr 1
+    rw [pow_succ']
+    ring
+
+/-- Pointwise bound on `M^n_{i,k}`:
+`M^n_{i,k} ≤ ENNReal.ofReal (λ(ρ)^n * ρ ^ i * ρ⁻¹ ^ k)`. -/
+theorem urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (n i k : ℕ) :
+    urnMatrixPow ρ hρ ν n i k ≤
+      ENNReal.ofReal (((∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+        (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1)) ^ n * ρ ^ i * ρ⁻¹ ^ k) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let lam : ℝ := νMean / (ρ - νMean - 1)
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hlam0 : 0 ≤ lam := div_nonneg hν0 (by linarith)
+  have hle : ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i k ≤
+      ENNReal.ofReal (lam ^ n * ρ⁻¹ ^ k) := by
+    calc ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i k
+        ≤ ∑' i' : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i') * urnMatrixPow ρ hρ ν n i' k :=
+          le_tsum (fun i' => ENNReal.ofReal (ρ⁻¹ ^ i') * urnMatrixPow ρ hρ ν n i' k) i
+      _ = ENNReal.ofReal (lam ^ n * ρ⁻¹ ^ k) :=
+          urnMatrixPow_left_eigenvector hρ hν_summ hρν n k
+  have hmul : ENNReal.ofReal (ρ ^ i) * (ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i k) ≤
+      ENNReal.ofReal (ρ ^ i) * ENNReal.ofReal (lam ^ n * ρ⁻¹ ^ k) := by
+    gcongr
+  have hcancel : ENNReal.ofReal (ρ ^ i) * ENNReal.ofReal (ρ⁻¹ ^ i) = 1 := by
+    rw [← ENNReal.ofReal_mul (pow_nonneg hρ.le i), ← mul_pow, mul_inv_cancel₀ hρ.ne', one_pow,
+      ENNReal.ofReal_one]
+  calc urnMatrixPow ρ hρ ν n i k
+      = (ENNReal.ofReal (ρ ^ i) * ENNReal.ofReal (ρ⁻¹ ^ i)) * urnMatrixPow ρ hρ ν n i k := by
+        rw [hcancel, one_mul]
+    _ = ENNReal.ofReal (ρ ^ i) * (ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν n i k) := by
+        ring
+    _ ≤ ENNReal.ofReal (ρ ^ i) * ENNReal.ofReal (lam ^ n * ρ⁻¹ ^ k) := hmul
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ i * ρ⁻¹ ^ k) := by
+        rw [← ENNReal.ofReal_mul (pow_nonneg hρ.le i)]
+        congr 1
+        ring
+
+private lemma tsum_ofReal_inv_pow {ρ : ℝ} (hρ1 : 1 < ρ) :
+    (∑' k : ℕ, ENNReal.ofReal (ρ⁻¹ ^ k)) = ENNReal.ofReal (ρ / (ρ - 1)) := by
+  have hρ0 : 0 < ρ := by linarith
+  have hinv0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ0.le
+  have hinv1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hnonneg : ∀ k : ℕ, 0 ≤ ρ⁻¹ ^ k := fun k => pow_nonneg hinv0 k
+  have hsumm : Summable fun k : ℕ => ρ⁻¹ ^ k := summable_geometric_of_lt_one hinv0 hinv1
+  rw [← ENNReal.ofReal_tsum_of_nonneg hnonneg hsumm, tsum_geometric_of_lt_one hinv0 hinv1]
+  congr 1
+  field_simp [hρ0.ne', (show ρ - 1 ≠ 0 by linarith)]
+
+private lemma tsum_ite_lt_eq (f : ℕ → ℝ≥0∞) (m : ℕ) :
+    (∑' k : ℕ, if m < k then f k else 0) = ∑' j : ℕ, f (m + 1 + j) := by
+  refine tsum_eq_tsum_of_ne_zero_bij (fun j => m + 1 + j.1) ?_ ?_ ?_
+  · intro a b hab
+    dsimp only at hab
+    exact Subtype.ext (by omega)
+  · intro k hk
+    rw [Function.mem_support] at hk
+    have hmk : m < k := by
+      by_contra h
+      exact hk (ite_eq_right_iff.mpr fun h' => absurd h' h)
+    refine ⟨⟨k - (m + 1), ?_⟩, ?_⟩
+    · rw [Function.mem_support]
+      intro h0
+      apply hk
+      rw [ite_eq_left_iff.mpr fun h => absurd hmk h]
+      convert h0 using 2
+      omega
+    · dsimp only
+      omega
+  · intro j
+    have hlt : m < m + 1 + j.1 := by omega
+    exact ite_eq_left_iff.mpr fun h => absurd hlt h
+
+private lemma tsum_coe_mul_ofReal_inv_pow {ρ : ℝ} (hρ1 : 1 < ρ) :
+    (∑' k : ℕ, (k : ℝ≥0∞) * ENNReal.ofReal (ρ⁻¹ ^ k)) =
+      ENNReal.ofReal (ρ / (ρ - 1) ^ 2) := by
+  have hρ0 : 0 < ρ := by linarith
+  have hcoe : ∀ k : ℕ, (k : ℝ≥0∞) = ∑' m : ℕ, if m < k then (1 : ℝ≥0∞) else 0 := by
+    intro k
+    have hfin : (∑' m : ℕ, if m < k then (1 : ℝ≥0∞) else 0) =
+        ∑ m ∈ Finset.range k, (1 : ℝ≥0∞) := by
+      rw [tsum_eq_sum]
+      · refine Finset.sum_congr rfl fun m hm => ?_
+        rw [Finset.mem_range] at hm
+        simp [hm]
+      · intro m hm
+        rw [Finset.mem_range] at hm
+        exact ite_eq_right_iff.mpr fun h => absurd h hm
+    rw [hfin, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
+  have h1 : ∀ k : ℕ,
+      (k : ℝ≥0∞) * ENNReal.ofReal (ρ⁻¹ ^ k) =
+        ∑' m : ℕ, if m < k then ENNReal.ofReal (ρ⁻¹ ^ k) else 0 := by
+    intro k
+    rw [hcoe k, ← ENNReal.tsum_mul_right]
+    congr 1
+    ext m
+    split_ifs <;> simp
+  simp_rw [h1]
+  rw [tsum_comm]
+  have hinner : ∀ m : ℕ,
+      (∑' k : ℕ, if m < k then ENNReal.ofReal (ρ⁻¹ ^ k) else 0) =
+        ENNReal.ofReal (ρ⁻¹ ^ (m + 1)) * ENNReal.ofReal (ρ / (ρ - 1)) := by
+    intro m
+    rw [tsum_ite_lt_eq (fun k => ENNReal.ofReal (ρ⁻¹ ^ k)) m]
+    have hpow : ∀ j : ℕ,
+        ENNReal.ofReal (ρ⁻¹ ^ (m + 1 + j)) =
+          ENNReal.ofReal (ρ⁻¹ ^ (m + 1)) * ENNReal.ofReal (ρ⁻¹ ^ j) := by
+      intro j
+      rw [pow_add, ENNReal.ofReal_mul (pow_nonneg (inv_nonneg.mpr hρ0.le) _)]
+    simp_rw [hpow, ENNReal.tsum_mul_left, tsum_ofReal_inv_pow hρ1]
+  simp_rw [hinner, ENNReal.tsum_mul_right]
+  have hpow_m : ∀ m : ℕ,
+      ENNReal.ofReal (ρ⁻¹ ^ (m + 1)) =
+        ENNReal.ofReal ρ⁻¹ * ENNReal.ofReal (ρ⁻¹ ^ m) := by
+    intro m
+    rw [pow_succ', ENNReal.ofReal_mul (inv_nonneg.mpr hρ0.le)]
+  simp_rw [hpow_m, ENNReal.tsum_mul_left, tsum_ofReal_inv_pow hρ1]
+  rw [← ENNReal.ofReal_mul (inv_nonneg.mpr hρ0.le),
+    ← ENNReal.ofReal_mul (mul_nonneg (inv_nonneg.mpr hρ0.le)
+      (div_nonneg hρ0.le (by linarith)))]
+  congr 1
+  field_simp [hρ0.ne', (show ρ - 1 ≠ 0 by linarith)]
+
+/-- Generation-`n` total progeny bound:
+`∑' k, M^n_{i,k} ≤ ENNReal.ofReal (λ(ρ)^n * ρ ^ (i + 1) / (ρ - 1))`. -/
+theorem tsum_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (n i : ℕ) :
+    (∑' k : ℕ, urnMatrixPow ρ hρ ν n i k) ≤
+      ENNReal.ofReal (((∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+        (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1)) ^ n * ρ ^ (i + 1) / (ρ - 1)) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let lam : ℝ := νMean / (ρ - νMean - 1)
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hρ1 : 1 < ρ := by linarith
+  have hlam0 : 0 ≤ lam := div_nonneg hν0 (by linarith)
+  have hterm : ∀ k : ℕ,
+      urnMatrixPow ρ hρ ν n i k ≤
+        ENNReal.ofReal (lam ^ n * ρ ^ i) * ENNReal.ofReal (ρ⁻¹ ^ k) := by
+    intro k
+    refine (urnMatrixPow_le hρ hν_summ hρν n i k).trans ?_
+    rw [ENNReal.ofReal_mul (mul_nonneg (pow_nonneg hlam0 n) (pow_nonneg hρ.le i))]
+  calc ∑' k : ℕ, urnMatrixPow ρ hρ ν n i k
+      ≤ ∑' k : ℕ, ENNReal.ofReal (lam ^ n * ρ ^ i) * ENNReal.ofReal (ρ⁻¹ ^ k) :=
+        tsum_le_tsum hterm
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ i) * ∑' k : ℕ, ENNReal.ofReal (ρ⁻¹ ^ k) :=
+        ENNReal.tsum_mul_left
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ i) * ENNReal.ofReal (ρ / (ρ - 1)) := by
+        rw [tsum_ofReal_inv_pow hρ1]
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ (i + 1) / (ρ - 1)) := by
+        rw [← ENNReal.ofReal_mul (mul_nonneg (pow_nonneg hlam0 n) (pow_nonneg hρ.le i))]
+        congr 1
+        rw [pow_succ]
+        ring
+
+/-- Generation-`n` local-time bound:
+`∑' k, k * M^n_{i,k} ≤ ENNReal.ofReal (λ(ρ)^n * ρ ^ (i + 1) / (ρ - 1)^2)`. -/
+theorem tsum_mul_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (n i : ℕ) :
+    (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k) ≤
+      ENNReal.ofReal (((∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+        (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1)) ^ n * ρ ^ (i + 1) / (ρ - 1) ^ 2) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let lam : ℝ := νMean / (ρ - νMean - 1)
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hρ1 : 1 < ρ := by linarith
+  have hlam0 : 0 ≤ lam := div_nonneg hν0 (by linarith)
+  have hterm : ∀ k : ℕ,
+      (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k ≤
+        ENNReal.ofReal (lam ^ n * ρ ^ i) * ((k : ℝ≥0∞) * ENNReal.ofReal (ρ⁻¹ ^ k)) := by
+    intro k
+    calc (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k
+        ≤ (k : ℝ≥0∞) * ENNReal.ofReal (lam ^ n * ρ ^ i * ρ⁻¹ ^ k) := by
+          gcongr
+          exact urnMatrixPow_le hρ hν_summ hρν n i k
+      _ = ENNReal.ofReal (lam ^ n * ρ ^ i) * ((k : ℝ≥0∞) * ENNReal.ofReal (ρ⁻¹ ^ k)) := by
+          rw [ENNReal.ofReal_mul (mul_nonneg (pow_nonneg hlam0 n) (pow_nonneg hρ.le i))]
+          ring
+  calc ∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k
+      ≤ ∑' k : ℕ, ENNReal.ofReal (lam ^ n * ρ ^ i) * ((k : ℝ≥0∞) * ENNReal.ofReal (ρ⁻¹ ^ k)) :=
+        tsum_le_tsum hterm
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ i) *
+          ∑' k : ℕ, (k : ℝ≥0∞) * ENNReal.ofReal (ρ⁻¹ ^ k) :=
+        ENNReal.tsum_mul_left
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ i) * ENNReal.ofReal (ρ / (ρ - 1) ^ 2) := by
+        rw [tsum_coe_mul_ofReal_inv_pow hρ1]
+    _ = ENNReal.ofReal (lam ^ n * ρ ^ (i + 1) / (ρ - 1) ^ 2) := by
+        rw [← ENNReal.ofReal_mul (mul_nonneg (pow_nonneg hlam0 n) (pow_nonneg hρ.le i))]
+        congr 1
+        rw [pow_succ]
+        ring
+
+/-- Subcritical specialization (`1 + 2 * νMean < ρ`, so `λ(ρ) < 1`):
+total expected progeny summed over all generations `n` is finite. -/
+theorem subcritical_tsum_urnMatrixPow_lt_top {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hsub : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i : ℕ) :
+    (∑' n : ℕ, ∑' k : ℕ, urnMatrixPow ρ hρ ν n i k) < ⊤ := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let lam : ℝ := νMean / (ρ - νMean - 1)
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hρν : νMean + 1 < ρ := by linarith
+  have hlam0 : 0 ≤ lam := div_nonneg hν0 (by linarith)
+  have hlam1 : lam < 1 := (div_lt_one (by linarith)).mpr (by linarith)
+  have hC0 : 0 ≤ ρ ^ (i + 1) / (ρ - 1) := div_nonneg (pow_nonneg hρ.le _) (by linarith)
+  have hbound : ∀ n : ℕ,
+      (∑' k : ℕ, urnMatrixPow ρ hρ ν n i k) ≤
+        ENNReal.ofReal (lam ^ n) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) := by
+    intro n
+    refine (tsum_urnMatrixPow_le hρ hν_summ hρν n i).trans_eq ?_
+    rw [← ENNReal.ofReal_mul (pow_nonneg hlam0 n)]
+    congr 1
+    ring
+  have hsum_lam : (∑' n : ℕ, ENNReal.ofReal (lam ^ n)) = ENNReal.ofReal (1 / (1 - lam)) := by
+    rw [← ENNReal.ofReal_tsum_of_nonneg (fun n => pow_nonneg hlam0 n)
+        (summable_geometric_of_lt_one hlam0 hlam1),
+      tsum_geometric_of_lt_one hlam0 hlam1, one_div]
+  calc (∑' n : ℕ, ∑' k : ℕ, urnMatrixPow ρ hρ ν n i k)
+      ≤ ∑' n : ℕ, ENNReal.ofReal (lam ^ n) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) :=
+        tsum_le_tsum hbound
+    _ = (∑' n : ℕ, ENNReal.ofReal (lam ^ n)) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) :=
+        ENNReal.tsum_mul_right
+    _ = ENNReal.ofReal (1 / (1 - lam)) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) := by
+        rw [hsum_lam]
+    _ < ⊤ := ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top
+
+/-- Subcritical specialization (`1 + 2 * νMean < ρ`, so `λ(ρ) < 1`):
+total expected local time summed over all generations `n` is finite. -/
+theorem subcritical_tsum_mul_urnMatrixPow_lt_top {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hsub : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i : ℕ) :
+    (∑' n : ℕ, ∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k) < ⊤ := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  let lam : ℝ := νMean / (ρ - νMean - 1)
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hρν : νMean + 1 < ρ := by linarith
+  have hlam0 : 0 ≤ lam := div_nonneg hν0 (by linarith)
+  have hlam1 : lam < 1 := (div_lt_one (by linarith)).mpr (by linarith)
+  have hbound : ∀ n : ℕ,
+      (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k) ≤
+        ENNReal.ofReal (lam ^ n) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) := by
+    intro n
+    refine (tsum_mul_urnMatrixPow_le hρ hν_summ hρν n i).trans_eq ?_
+    rw [← ENNReal.ofReal_mul (pow_nonneg hlam0 n)]
+    congr 1
+    ring
+  have hsum_lam : (∑' n : ℕ, ENNReal.ofReal (lam ^ n)) = ENNReal.ofReal (1 / (1 - lam)) := by
+    rw [← ENNReal.ofReal_tsum_of_nonneg (fun n => pow_nonneg hlam0 n)
+        (summable_geometric_of_lt_one hlam0 hlam1),
+      tsum_geometric_of_lt_one hlam0 hlam1, one_div]
+  calc (∑' n : ℕ, ∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k)
+      ≤ ∑' n : ℕ, ENNReal.ofReal (lam ^ n) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) :=
+        tsum_le_tsum hbound
+    _ = (∑' n : ℕ, ENNReal.ofReal (lam ^ n)) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) :=
+        ENNReal.tsum_mul_right
+    _ = ENNReal.ofReal (1 / (1 - lam)) * ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) := by
+        rw [hsum_lam]
+    _ < ⊤ := ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top
+
+/-- Critical specialization (`ρ = 1 + 2 * νMean`, `0 < νMean`, so `λ(ρ) = 1`):
+uniform-in-`n` bound on generation-`n` expected progeny. -/
+theorem critical_tsum_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (n i : ℕ) :
+    (∑' k : ℕ, urnMatrixPow ρ hρ ν n i k) ≤ ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : νMean + 1 < ρ := by linarith
+  have hlam : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+      (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1) = 1 := by
+    have hden : ρ - νMean - 1 = νMean := by linarith
+    dsimp only [νMean] at hden
+    rw [hden, div_self hν_pos.ne']
+  simpa [hlam] using tsum_urnMatrixPow_le hρ hν_summ hρν n i
+
+/-- Critical specialization (`ρ = 1 + 2 * νMean`, `0 < νMean`, so `λ(ρ) = 1`):
+uniform-in-`n` bound on generation-`n` expected local time. -/
+theorem critical_tsum_mul_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (n i : ℕ) :
+    (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k) ≤
+      ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : νMean + 1 < ρ := by linarith
+  have hlam : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+      (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1) = 1 := by
+    have hden : ρ - νMean - 1 = νMean := by linarith
+    dsimp only [νMean] at hden
+    rw [hden, div_self hν_pos.ne']
+  simpa [hlam] using tsum_mul_urnMatrixPow_le hρ hν_summ hρν n i
+
 end EJP.P25_EJP1460

@@ -5146,6 +5146,52 @@ theorem urn_expected_localTime_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   · intro r _
     exact ENNReal.mul_ne_top (PMF.apply_ne_top _ _) ENNReal.ofReal_ne_top
 
+/-- **Lemma 3.3 (`ℝ≥0∞` form)**: Exact `lintegral` of the local time at draw count `k`
+after `n` returns to color `0`. -/
+theorem urn_localTime_lintegral_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (n k : ℕ) :
+    ∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x n),
+      if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+      ∂(urnTrajectory ρ hρ ν) =
+    ENNReal.ofReal (∑ ℓ ∈ Finset.Icc 1 n, (urnYLaw ρ hρ n ℓ k).toReal *
+      urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ℓ) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hν0 : 0 ≤ νMean := tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg
+  have hle_top :
+      ∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x n),
+        if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+        ∂(urnTrajectory ρ hρ ν) ≠ ⊤ := by
+    have hae0 := urnTrajectoryFrom_ae_zero ρ hρ ν (initialUrn, 0)
+    have hae_step := urnTrajectoryFrom_ae_step ρ hρ ν (initialUrn, 0)
+    have hae_fin := urnTrajectoryFrom_ae_zeroTime_ne_top hρ hν_summ hρν n initialUrn 0
+    have hdecomp :
+        ∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x n),
+          if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+          ∂(urnTrajectory ρ hρ ν) =
+        ∫⁻ x, (∑ r ∈ Finset.Icc 1 n, urnStageLocalTime x r n k)
+          ∂urnTrajectoryFrom ρ hρ ν (initialUrn, 0) := by
+      unfold urnTrajectory
+      refine MeasureTheory.lintegral_congr_ae ?_
+      filter_upwards [hae0, hae_step, hae_fin] with x hx0 hstep hfin
+      have hN0 : urnColorsAtZeroTime x 0 = 0 := by
+        simp [urnColorsAtZeroTime, urnZeroTime_zero, hx0, initialUrn]
+      have hN_mono : ∀ r < n, urnColorsAtZeroTime x r ≤ urnColorsAtZeroTime x (r + 1) := fun r hr =>
+        urnColorsAtZeroTime_mono_of_ne_top (fun m => (hstep m).1) (Nat.le_succ r)
+          (Nat.succ_le_of_lt hr) hfin
+      symm
+      exact finset_Icc_telescope_sum
+        (fun ℓ => if urnDrawCountAtZeroTime x n ℓ = k then (1 : ℝ≥0∞) else 0)
+        (urnColorsAtZeroTime x) hN0 n hN_mono
+    rw [hdecomp, lintegral_finset_sum_eq (urnTrajectoryFrom ρ hρ ν (initialUrn, 0))
+      (Finset.Icc 1 n) (fun r x => urnStageLocalTime x r n k)
+      (fun r _ => measurable_urnStageLocalTime r n k)]
+    refine ENNReal.sum_lt_top.mpr (fun r hr => ?_) |>.ne
+    rw [Finset.mem_Icc] at hr
+    rw [urnTrajectoryFrom_stageLocalTime_eq hρ hν_summ hρν hr.1 hr.2 initialUrn 0 k]
+    exact ENNReal.mul_lt_top (by simp [urnNBSeq]) ENNReal.ofReal_lt_top
+  rw [← ENNReal.ofReal_toReal hle_top, urn_expected_localTime_eq hρ hν_summ hρν n k]
+
 /-- **Proposition 3.4 (summability)**: For `0 < s < (ρ - νMean) / ρ`, the generating
 function series of expected local times at draw count `k` is summable. -/
 theorem urn_genFun_summable {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
