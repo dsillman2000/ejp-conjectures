@@ -555,4 +555,834 @@ theorem critical_bp_expected_localTime_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF �
   simp_rw [hterm]
   exact critical_tsum_mul_urnMatrixPow_le hρ hν_summ hν_pos hcrit n i
 
+/-! ### Milestone 3A: Critical almost sure extinction (`critical_bp_ae_extinction`) -/
+
+private lemma urnTrajectoryFrom_all_zero_draws_pos {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} :
+    ∀ (i : ℕ) (u : UrnState) (d : ℕ),
+      0 < (urnTrajectoryFrom ρ hρ ν (u, d))
+        {x | ∀ m ∈ Finset.Icc 1 i, (x m).2 = 0} := by
+  intro i
+  induction i with
+  | zero =>
+    intro u d
+    have hset : {x : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 0, (x m).2 = 0} = Set.univ := by
+      ext x; simp
+    rw [hset]
+    unfold urnTrajectoryFrom
+    simp
+  | succ i ih =>
+    intro u d
+    have hν_pos : ∃ j : ℕ, 0 < ν j := by
+      by_contra h
+      push Not at h
+      have h0 : ∀ j : ℕ, ν j = 0 := fun j => le_antisymm (h j) bot_le
+      have hsum := ν.tsum_coe
+      simp [h0] at hsum
+    rcases hν_pos with ⟨j, hj⟩
+    have hset : MeasurableSet {x : ℕ → UrnState × ℕ |
+        ∀ m ∈ Finset.Icc 1 (i + 1), (x m).2 = 0} := by
+      have heq : {x : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 (i + 1), (x m).2 = 0} =
+          ⋂ m ∈ Finset.Icc 1 (i + 1), {x | (x m).2 = 0} := by ext x; simp
+      rw [heq]
+      exact Finset.measurableSet_biInter _ fun m _ =>
+        (measurable_snd.comp (measurable_pi_apply m)) (measurableSet_singleton 0)
+    let ind : (ℕ → UrnState × ℕ) → ℝ≥0∞ :=
+      ({x : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 (i + 1), (x m).2 = 0}).indicator (fun _ => 1)
+    have hmeas : Measurable ind := measurable_const.indicator hset
+    have hμ : (urnTrajectoryFrom ρ hρ ν (u, d))
+          {x | ∀ m ∈ Finset.Icc 1 (i + 1), (x m).2 = 0} =
+        ∫⁻ x, ind x ∂(urnTrajectoryFrom ρ hρ ν (u, d)) := by
+      rw [← lintegral_indicator_one hset]
+      rfl
+    rw [hμ, lintegral_urnTrajectoryFrom ρ hρ ν (u, d) hmeas]
+    let c₀ : Fin (addColors j u).colors := ⟨0, by have := (addColors j u).one_le; omega⟩
+    let s₁ : UrnState × ℕ := (addColors j u, 0)
+    have hle : urnStepPMF ρ hρ ν u s₁ *
+          (∫⁻ y, ind (urnCons (u, d) y) ∂(urnTrajectoryFrom ρ hρ ν s₁)) ≤
+        ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' *
+          ∫⁻ y, ind (urnCons (u, d) y) ∂(urnTrajectoryFrom ρ hρ ν s') :=
+      le_tsum (fun s' => urnStepPMF ρ hρ ν u s' *
+        ∫⁻ y, ind (urnCons (u, d) y) ∂(urnTrajectoryFrom ρ hρ ν s')) s₁
+    refine lt_of_lt_of_le ?_ hle
+    have hstep_pos : 0 < urnStepPMF ρ hρ ν u s₁ := by
+      unfold urnStepPMF
+      rw [PMF.bind_apply]
+      have hterm : ν j * (PMF.map (fun i' : Fin (addColors j u).colors =>
+          (addColors j u, i'.val)) (urnDraw ρ hρ (addColors j u))) s₁ ≤
+          ∑' j' : ℕ, ν j' * (PMF.map (fun i' : Fin (addColors j' u).colors =>
+            (addColors j' u, i'.val)) (urnDraw ρ hρ (addColors j' u))) s₁ :=
+        le_tsum (fun j' => ν j' * (PMF.map (fun i' : Fin (addColors j' u).colors =>
+          (addColors j' u, i'.val)) (urnDraw ρ hρ (addColors j' u))) s₁) j
+      refine lt_of_lt_of_le (ENNReal.mul_pos hj.ne' ?_) hterm
+      rw [PMF.map_apply]
+      classical
+      have hc_le : urnDraw ρ hρ (addColors j u) c₀ ≤
+          ∑' c : Fin (addColors j u).colors,
+            if s₁ = (addColors j u, c.val) then urnDraw ρ hρ (addColors j u) c else 0 := by
+        have hle' := le_tsum (fun c : Fin (addColors j u).colors =>
+          if s₁ = (addColors j u, c.val) then urnDraw ρ hρ (addColors j u) c else 0) c₀
+        simpa [s₁, c₀] using hle'
+      convert (lt_of_lt_of_le ?_ hc_le).ne'
+      dsimp only [c₀]
+      rw [urnDraw_zero]
+      have htot_pos : 0 < urnTotal ρ (addColors j u) := by
+        unfold urnTotal
+        positivity
+      refine ENNReal.div_pos (ENNReal.ofReal_pos.mpr hρ).ne' ?_
+      unfold urnTotal
+      exact ENNReal.add_ne_top.mpr ⟨ENNReal.ofReal_ne_top, ENNReal.natCast_ne_top _⟩
+    have hint_pos : 0 < ∫⁻ y, ind (urnCons (u, d) y) ∂(urnTrajectoryFrom ρ hρ ν s₁) := by
+      have hae0 := urnTrajectoryFrom_ae_zero ρ hρ ν s₁
+      let ind_i : (ℕ → UrnState × ℕ) → ℝ≥0∞ :=
+        ({y : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 i, (y m).2 = 0}).indicator (fun _ => 1)
+      have hcongr : ∫⁻ y, ind (urnCons (u, d) y) ∂(urnTrajectoryFrom ρ hρ ν s₁) =
+          ∫⁻ y, ind_i y ∂(urnTrajectoryFrom ρ hρ ν s₁) := by
+        refine lintegral_congr_ae ?_
+        filter_upwards [hae0] with y hy0
+        have hy0_2 : (y 0).2 = 0 := congrArg Prod.snd hy0
+        have hiff : (∀ m ∈ Finset.Icc 1 (i + 1), (urnCons (u, d) y m).2 = 0) ↔
+            (∀ m ∈ Finset.Icc 1 i, (y m).2 = 0) := by
+          constructor
+          · intro h m hm
+            rw [Finset.mem_Icc] at hm
+            have hm' : m + 1 ∈ Finset.Icc 1 (i + 1) := Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+            exact h (m + 1) hm'
+          · intro h m hm
+            rw [Finset.mem_Icc] at hm
+            rcases m with _ | m'
+            · omega
+            · rcases m' with _ | m''
+              · exact hy0_2
+              · exact h (m'' + 1) (Finset.mem_Icc.mpr ⟨by omega, by omega⟩)
+        dsimp only [ind, ind_i]
+        by_cases hx : ∀ m ∈ Finset.Icc 1 i, (y m).2 = 0
+        · rw [Set.indicator_of_mem (show urnCons (u, d) y ∈ _ from hiff.mpr hx),
+            Set.indicator_of_mem (show y ∈ _ from hx)]
+        · rw [Set.indicator_of_notMem (show urnCons (u, d) y ∉ _ from fun h => hx (hiff.mp h)),
+            Set.indicator_of_notMem (show y ∉ _ from hx)]
+      rw [hcongr]
+      have hset_i : MeasurableSet {y : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 i, (y m).2 = 0} := by
+        have heq : {y : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 i, (y m).2 = 0} =
+            ⋂ m ∈ Finset.Icc 1 i, {y | (y m).2 = 0} := by ext y; simp
+        rw [heq]
+        exact Finset.measurableSet_biInter _ fun m _ =>
+          (measurable_snd.comp (measurable_pi_apply m)) (measurableSet_singleton 0)
+      have hμ' : (urnTrajectoryFrom ρ hρ ν s₁) {y | ∀ m ∈ Finset.Icc 1 i, (y m).2 = 0} =
+          ∫⁻ y, ind_i y ∂(urnTrajectoryFrom ρ hρ ν s₁) := by
+        rw [← lintegral_indicator_one hset_i]
+        rfl
+      rw [← hμ']
+      exact ih (addColors j u) 0
+    exact ENNReal.mul_pos hstep_pos.ne' hint_pos.ne'
+
+private lemma offspringPMF_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    ∃ cs : List ℕ, (∀ c ∈ cs, c = 0) ∧ 0 < offspringPMF ρ hρ ν i cs := by
+  classical
+  have hpos := urnTrajectoryFrom_all_zero_draws_pos hρ (ν := ν) i initialUrn 0
+  have hsub : {x : ℕ → UrnState × ℕ | ∀ m ∈ Finset.Icc 1 i, (x m).2 = 0} ⊆
+      {x : ℕ → UrnState × ℕ | ∀ c ∈ offspringList x i, c = 0} := by
+    intro x hx c hc
+    unfold offspringList at hc
+    rw [List.mem_map] at hc
+    rcases hc with ⟨m, hm, rfl⟩
+    rw [List.mem_range] at hm
+    unfold urnDrawCountAtZeroTime urnColorCount urnZeroTime
+    have hzc : ∀ k ≤ i, urnZeroCount x k = k := by
+      intro k hk
+      unfold urnZeroCount
+      have hfilt : (Finset.Icc 1 k).filter (fun m' => (x m').2 = 0) = Finset.Icc 1 k := by
+        rw [Finset.filter_eq_self]
+        intro m' hm'
+        rw [Finset.mem_Icc] at hm'
+        exact hx m' (Finset.mem_Icc.mpr ⟨hm'.1, hm'.2.trans hk⟩)
+      rw [hfilt, Nat.card_Icc]
+      omega
+    have hex : ∃ n, urnZeroCount x n = i := ⟨i, hzc i le_rfl⟩
+    have hfind : Nat.find hex = i := by
+      refine le_antisymm (Nat.find_min' hex (hzc i le_rfl)) ?_
+      by_contra hlt
+      push Not at hlt
+      have hspec := Nat.find_spec hex
+      rw [hzc _ hlt.le] at hspec
+      omega
+    have hzt_untop : (urnZeroTime x i).untopD 0 = i := by
+      unfold urnZeroTime
+      have hfind : Nat.find hex = i := by
+        refine le_antisymm (Nat.find_min' hex (hzc i le_rfl)) ?_
+        by_contra hlt
+        push Not at hlt
+        have hspec := Nat.find_spec hex
+        rw [hzc _ hlt.le] at hspec
+        omega
+      split_ifs
+      change Nat.find _ = i
+      exact hfind
+    change (Finset.filter (fun m' => (x m').2 = m + 1)
+      (Finset.Icc 1 ((urnZeroTime x i).untopD 0))).card = 0
+    rw [hzt_untop]
+    have hfilt0 : (Finset.Icc 1 i).filter (fun m' => (x m').2 = m + 1) = ∅ := by
+      rw [Finset.filter_eq_empty_iff]
+      intro m' hm'
+      rw [Finset.mem_Icc] at hm'
+      have h0 := hx m' (Finset.mem_Icc.mpr hm')
+      omega
+    rw [hfilt0, Finset.card_empty]
+  have hmeas_all : MeasurableSet {x : ℕ → UrnState × ℕ | ∀ c ∈ offspringList x i, c = 0} :=
+    (measurable_offspringList i) (MeasurableSet.of_discrete (s := {cs : List ℕ | ∀ c ∈ cs, c = 0}))
+  have hpos_all : 0 < (urnTrajectory ρ hρ ν) {x | ∀ c ∈ offspringList x i, c = 0} :=
+    lt_of_lt_of_le hpos (measure_mono hsub)
+  have hmap_pos : 0 < ((urnTrajectory ρ hρ ν).map (fun x => offspringList x i))
+      {cs : List ℕ | ∀ c ∈ cs, c = 0} := by
+    rw [Measure.map_apply (measurable_offspringList i) MeasurableSet.of_discrete]
+    exact hpos_all
+  have hsum_pos : 0 < ∑' cs : List ℕ,
+      if ∀ c ∈ cs, c = 0 then offspringPMF ρ hρ ν i cs else 0 := by
+    have hmeas_map : ((urnTrajectory ρ hρ ν).map (fun x => offspringList x i))
+        {cs : List ℕ | ∀ c ∈ cs, c = 0} =
+        ∑' cs : List ℕ, if ∀ c ∈ cs, c = 0 then offspringPMF ρ hρ ν i cs else 0 := by
+      have hm_map : IsProbabilityMeasure ((urnTrajectory ρ hρ ν).map (fun x => offspringList x i)) :=
+        ⟨by
+          rw [Measure.map_apply (measurable_offspringList i) MeasurableSet.univ]
+          unfold urnTrajectory urnTrajectoryFrom
+          simp⟩
+      rw [← lintegral_indicator_one (MeasurableSet.of_discrete (s := {cs : List ℕ | ∀ c ∈ cs, c = 0})),
+        lintegral_countable']
+      refine tsum_congr fun cs => ?_
+      unfold offspringPMF
+      rw [Measure.toPMF_apply _ cs, mul_comm]
+      by_cases hcs : ∀ c ∈ cs, c = 0
+      · rw [Set.indicator_of_mem (show cs ∈ {cs : List ℕ | ∀ c ∈ cs, c = 0} from hcs),
+          Pi.one_apply, mul_one, ite_eq_left_iff.mpr fun h => absurd hcs h]
+      · rw [Set.indicator_of_notMem (show cs ∉ {cs : List ℕ | ∀ c ∈ cs, c = 0} from hcs),
+          mul_zero, ite_eq_right_iff.mpr fun h => absurd h hcs]
+    rwa [← hmeas_map]
+  by_contra hnone
+  push Not at hnone
+  have hzero : (∑' cs : List ℕ, if ∀ c ∈ cs, c = 0 then offspringPMF ρ hρ ν i cs else 0) = 0 := by
+    refine tsum_eq_zero_iff.mpr fun cs => ?_
+    by_cases hcs : ∀ c ∈ cs, c = 0
+    · have h0 := le_antisymm (hnone cs hcs) bot_le
+      simp [h0]
+    · simp [hcs]
+  rw [hzero] at hsum_pos
+  exact lt_irrefl 0 hsum_pos
+
+private lemma offspringPMF_zero_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    offspringPMF ρ hρ ν 0 = PMF.pure [] := by
+  ext cs
+  have hae : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), offspringList x 0 = [] := by
+    filter_upwards [urnTrajectory_ae_zero ρ hρ ν] with x hx0
+    simp [offspringList, urnColorsAtZeroTime, urnZeroTime_zero, hx0, initialUrn]
+  have h1 : offspringPMF ρ hρ ν 0 [] = 1 := by
+    have hm_map : IsProbabilityMeasure ((urnTrajectory ρ hρ ν).map (fun x => offspringList x 0)) :=
+      ⟨by
+        rw [Measure.map_apply (measurable_offspringList 0) MeasurableSet.univ]
+        unfold urnTrajectory urnTrajectoryFrom
+        simp⟩
+    unfold offspringPMF
+    rw [Measure.toPMF_apply _ [], Measure.map_apply (measurable_offspringList 0)
+      (measurableSet_singleton [])]
+    have hcomp : (urnTrajectory ρ hρ ν) ((fun x => offspringList x 0) ⁻¹' {[]})ᶜ = 0 := by
+      have heq : ((fun x => offspringList x 0) ⁻¹' {[]})ᶜ =
+          {x : ℕ → UrnState × ℕ | ¬ offspringList x 0 = []} := rfl
+      rw [heq, ← ae_iff]
+      exact hae
+    have : IsProbabilityMeasure (urnTrajectory ρ hρ ν) := by
+      unfold urnTrajectory urnTrajectoryFrom; infer_instance
+    exact (prob_compl_eq_zero_iff ((measurable_offspringList 0) (measurableSet_singleton []))).mp hcomp
+  by_cases hcs : cs = []
+  · subst hcs; simp [h1]
+  · have h0 : offspringPMF ρ hρ ν 0 cs = 0 := by
+      by_contra hne
+      have hsum : (1 : ℝ≥0∞) < offspringPMF ρ hρ ν 0 [] + offspringPMF ρ hρ ν 0 cs := by
+        rw [h1]
+        exact ENNReal.lt_add_right ENNReal.one_ne_top hne
+      have hle : offspringPMF ρ hρ ν 0 [] + offspringPMF ρ hρ ν 0 cs ≤
+          ∑' c : List ℕ, offspringPMF ρ hρ ν 0 c := by
+        have hpair : ({[], cs} : Finset (List ℕ)).sum (offspringPMF ρ hρ ν 0) =
+            offspringPMF ρ hρ ν 0 [] + offspringPMF ρ hρ ν 0 cs := by
+          rw [Finset.sum_pair (Ne.symm hcs)]
+        rw [← hpair]
+        exact (CompleteLattice.summable (f := offspringPMF ρ hρ ν 0)).sum_le_tsum
+          {[], cs} (fun _ _ => bot_le)
+      rw [(offspringPMF ρ hρ ν 0).tsum_coe] at hle
+      exact not_lt_of_ge hle hsum
+    simp [PMF.pure_apply, hcs, h0]
+
+private lemma bpStepPMF_all_zeros_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    {s : List ℕ} (hs : ∀ c ∈ s, c = 0) :
+    bpStepPMF ρ hρ ν s = PMF.pure [] := by
+  induction s with
+  | nil => rfl
+  | cons a rest ih =>
+    have ha : a = 0 := hs a List.mem_cons_self
+    have hrest : ∀ c ∈ rest, c = 0 := fun c hc => hs c (List.mem_cons_of_mem _ hc)
+    subst ha
+    simp only [bpStepPMF, offspringPMF_zero_eq_pure, ih hrest, PMF.pure_bind, List.nil_append]
+    ext cs
+    simp only [PMF.map_apply, PMF.pure_apply]
+    rw [tsum_eq_single []]
+    · simp
+    · intro a ha
+      simp [ha]
+
+private lemma bpStepPMF_to_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
+    ∃ s₁ : List ℕ, (∀ c ∈ s₁, c = 0) ∧ 0 < bpStepPMF ρ hρ ν s s₁ := by
+  induction s with
+  | nil => exact ⟨[], fun _ hc => by simp at hc, by simp [bpStepPMF]⟩
+  | cons i rest ih =>
+    rcases offspringPMF_all_zeros_pos ρ hρ ν i with ⟨cs, hcs0, hcs_pos⟩
+    rcases ih with ⟨rs, hrs0, hrs_pos⟩
+    refine ⟨cs ++ rs, ?_, ?_⟩
+    · intro c hc
+      rw [List.mem_append] at hc
+      rcases hc with hc | hc
+      · exact hcs0 c hc
+      · exact hrs0 c hc
+    · simp only [bpStepPMF, PMF.bind_apply]
+      have hle : offspringPMF ρ hρ ν i cs *
+            (PMF.map (fun rs' => cs ++ rs') (bpStepPMF ρ hρ ν rest)) (cs ++ rs) ≤
+          ∑' cs' : List ℕ, offspringPMF ρ hρ ν i cs' *
+            (PMF.map (fun rs' => cs' ++ rs') (bpStepPMF ρ hρ ν rest)) (cs ++ rs) :=
+        le_tsum (fun cs' => offspringPMF ρ hρ ν i cs' *
+          (PMF.map (fun rs' => cs' ++ rs') (bpStepPMF ρ hρ ν rest)) (cs ++ rs)) cs
+      refine lt_of_lt_of_le (ENNReal.mul_pos hcs_pos.ne' (lt_of_lt_of_le hrs_pos ?_).ne') hle
+      rw [PMF.map_apply]
+      convert le_tsum (fun rs' : List ℕ =>
+        if cs ++ rs = cs ++ rs' then bpStepPMF ρ hρ ν rest rs' else 0) rs
+      simp
+
+private lemma trajFrom_bp_two_step_extinct_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (s : List ℕ) :
+    0 < (trajFrom (bpStepPMF ρ hρ ν) s) {Z | Z 2 = []} := by
+  rcases bpStepPMF_to_all_zeros_pos ρ hρ ν s with ⟨s₁, hs₁0, hs₁_pos⟩
+  have hset2 : MeasurableSet {Z : ℕ → List ℕ | Z 2 = ([] : List ℕ)} :=
+    (measurable_pi_apply (X := fun _ : ℕ => List ℕ) 2) (measurableSet_singleton ([] : List ℕ))
+  have hmeas2 : Measurable (fun Z : ℕ → List ℕ => if Z 2 = ([] : List ℕ) then (1 : ℝ≥0∞) else 0) :=
+    Measurable.ite hset2 measurable_const measurable_const
+  have hμ : (trajFrom (bpStepPMF ρ hρ ν) s) {Z | Z 2 = ([] : List ℕ)} =
+      ∫⁻ Z, (if Z 2 = ([] : List ℕ) then (1 : ℝ≥0∞) else 0) ∂(trajFrom (bpStepPMF ρ hρ ν) s) := by
+    rw [← lintegral_indicator_one hset2]
+    refine lintegral_congr fun Z => ?_
+    by_cases hZ : Z 2 = []
+    · have hmem : Z ∈ {Z : ℕ → List ℕ | Z 2 = []} := hZ
+      rw [Set.indicator_of_mem hmem]
+      exact (ite_eq_left_iff.mpr fun h => absurd hZ h).symm
+    · have hnot : Z ∉ {Z : ℕ → List ℕ | Z 2 = []} := hZ
+      rw [Set.indicator_of_notMem hnot]
+      exact (ite_eq_right_iff.mpr fun h => absurd h hZ).symm
+  rw [hμ, lintegral_trajFrom (bpStepPMF ρ hρ ν) s hmeas2]
+  have hle : bpStepPMF ρ hρ ν s s₁ *
+        (∫⁻ Y, (if mcCons s Y 2 = [] then (1 : ℝ≥0∞) else 0)
+          ∂(trajFrom (bpStepPMF ρ hρ ν) s₁)) ≤
+      ∑' s' : List ℕ, bpStepPMF ρ hρ ν s s' *
+        (∫⁻ Y, (if mcCons s Y 2 = [] then (1 : ℝ≥0∞) else 0)
+          ∂(trajFrom (bpStepPMF ρ hρ ν) s')) :=
+    le_tsum (fun s' => bpStepPMF ρ hρ ν s s' *
+      ∫⁻ Y, (if mcCons s Y 2 = [] then (1 : ℝ≥0∞) else 0)
+        ∂(trajFrom (bpStepPMF ρ hρ ν) s')) s₁
+  refine lt_of_lt_of_le ?_ hle
+  have hmeas1 : Measurable (fun Y : ℕ → List ℕ => if Y 1 = ([] : List ℕ) then (1 : ℝ≥0∞) else 0) :=
+    Measurable.ite
+      ((measurable_pi_apply (X := fun _ : ℕ => List ℕ) 1) (measurableSet_singleton ([] : List ℕ)))
+      measurable_const measurable_const
+  have hstep2 : (∫⁻ Y, (if mcCons s Y 2 = [] then (1 : ℝ≥0∞) else 0)
+        ∂(trajFrom (bpStepPMF ρ hρ ν) s₁)) = 1 := by
+    change ∫⁻ Y, (if Y 1 = [] then (1 : ℝ≥0∞) else 0) ∂(trajFrom (bpStepPMF ρ hρ ν) s₁) = 1
+    rw [lintegral_trajFrom (bpStepPMF ρ hρ ν) s₁ hmeas1,
+      bpStepPMF_all_zeros_eq_pure ρ hρ ν hs₁0, tsum_eq_single []]
+    · simp only [PMF.pure_apply, ↓reduceIte, one_mul]
+      have hae : ∀ᵐ W ∂(trajFrom (bpStepPMF ρ hρ ν) []),
+          (if mcCons s₁ W 1 = [] then (1 : ℝ≥0∞) else 0) = 1 := by
+        filter_upwards [trajFrom_ae_zero (bpStepPMF ρ hρ ν) []] with W hW
+        change (if W 0 = [] then (1 : ℝ≥0∞) else 0) = 1
+        simp [hW]
+      rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+    · intro s₂ hs₂
+      simp [PMF.pure_apply, hs₂]
+  rw [hstep2, mul_one]
+  exact hs₁_pos
+
+private def bpBox (M : ℕ) : Set (List ℕ) :=
+  {s : List ℕ | s.length + s.sum ≤ M}
+
+private lemma bpBox_finite (M : ℕ) : (bpBox M).Finite := by
+  induction M with
+  | zero =>
+    have hsub : bpBox 0 ⊆ {[]} := by
+      intro s hs
+      have hlen : s.length = 0 := by
+        unfold bpBox at hs
+        rw [Set.mem_ofPred_eq] at hs
+        omega
+      exact List.length_eq_zero_iff.mp hlen
+    exact (Set.finite_singleton []).subset hsub
+  | succ M ih =>
+    have hsub : bpBox (M + 1) ⊆
+        {[]} ∪ ⋃ a ∈ Finset.range (M + 1), (fun s => a :: s) '' bpBox M := by
+      intro s hs
+      cases s with
+      | nil => exact Or.inl rfl
+      | cons a rest =>
+        refine Or.inr (Set.mem_iUnion₂.mpr ⟨a, Finset.mem_range.mpr ?_, rest, ?_, rfl⟩)
+        · unfold bpBox at hs
+          rw [Set.mem_ofPred_eq, List.length_cons, List.sum_cons] at hs
+          omega
+        · unfold bpBox at hs ⊢
+          rw [Set.mem_ofPred_eq, List.length_cons, List.sum_cons] at hs
+          rw [Set.mem_ofPred_eq]
+          omega
+    refine (Set.Finite.union (Set.finite_singleton []) ?_).subset hsub
+    exact (Finset.finite_toSet _).biUnion fun a _ => ih.image _
+
+private lemma bpBox_unif_extinct_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (M : ℕ) :
+    ∃ δ : ℝ≥0∞, 0 < δ ∧ δ ≤ 1 ∧
+      ∀ s ∈ bpBox M, δ ≤ (trajFrom (bpStepPMF ρ hρ ν) s) {Z | Z 2 = []} := by
+  let hfin := (bpBox_finite M).toFinset
+  have hne : hfin.Nonempty := by
+    refine ⟨[], ?_⟩
+    dsimp only [hfin]
+    rw [Set.Finite.mem_toFinset]
+    simp [bpBox]
+  obtain ⟨s₀, hs₀_mem, hs₀_min⟩ := hfin.exists_min_image
+    (fun s => (trajFrom (bpStepPMF ρ hρ ν) s) {Z | Z 2 = []}) hne
+  refine ⟨(trajFrom (bpStepPMF ρ hρ ν) s₀) {Z | Z 2 = []},
+    trajFrom_bp_two_step_extinct_pos ρ hρ ν s₀, prob_le_one, fun s hs => ?_⟩
+  exact hs₀_min s (by dsimp only [hfin]; exact (Set.Finite.mem_toFinset _).mpr hs)
+
+private noncomputable def bpVisitTime (M : ℕ) : ℕ → (ℕ → List ℕ) → WithTop ℕ
+  | 0, Z => by
+    classical
+    exact if h : ∃ t, Z t ∈ bpBox M then (Nat.find h : WithTop ℕ) else ⊤
+  | m + 1, Z => by
+    classical
+    exact match bpVisitTime M m Z with
+    | ⊤ => ⊤
+    | (t₀ : ℕ) => if h : ∃ t, t₀ + 2 ≤ t ∧ Z t ∈ bpBox M then (Nat.find h : WithTop ℕ) else ⊤
+
+private lemma bpVisitTime_eq_iff_frestrictLe (M m t : ℕ) :
+    ∃ p : (Π _ : Finset.Iic t, List ℕ) → Prop,
+      ∀ Z : ℕ → List ℕ, bpVisitTime M m Z = (t : WithTop ℕ) ↔ p (Preorder.frestrictLe t Z) := by
+  induction m generalizing t with
+  | zero =>
+    classical
+    refine ⟨fun f => f ⟨t, Finset.mem_Iic.mpr le_rfl⟩ ∈ bpBox M ∧
+        ∀ k (hk : k < t), f ⟨k, Finset.mem_Iic.mpr hk.le⟩ ∉ bpBox M, fun Z => ?_⟩
+    unfold bpVisitTime
+    constructor
+    · intro h
+      split_ifs at h with hex
+      · have hfind : Nat.find hex = t := WithTop.coe_inj.mp h
+        have hspec := Nat.find_spec hex
+        rw [hfind] at hspec
+        refine ⟨hspec, fun k hk => ?_⟩
+        exact Nat.find_min hex (hfind ▸ hk)
+      · exact absurd h WithTop.top_ne_coe
+    · rintro ⟨ht, hk⟩
+      split_ifs with h'
+      · congr 1
+        refine le_antisymm (Nat.find_min' h' ht) ?_
+        by_contra hlt
+        push Not at hlt
+        exact hk (Nat.find h') hlt (Nat.find_spec h')
+      · exact absurd ⟨t, ht⟩ h'
+  | succ m ih =>
+    classical
+    choose p hp using ih
+    refine ⟨fun f => ∃ t₀ : ℕ, ∃ ht₀ : t₀ + 2 ≤ t,
+        p t₀ (fun ⟨k, hk⟩ => f ⟨k, Finset.mem_Iic.mpr ((Finset.mem_Iic.mp hk).trans (by omega))⟩) ∧
+        f ⟨t, Finset.mem_Iic.mpr le_rfl⟩ ∈ bpBox M ∧
+        ∀ k (hk1 : t₀ + 2 ≤ k) (hk2 : k < t),
+          f ⟨k, Finset.mem_Iic.mpr hk2.le⟩ ∉ bpBox M, fun Z => ?_⟩
+    unfold bpVisitTime
+    constructor
+    · intro h
+      rcases eq_or_ne (bpVisitTime M m Z) ⊤ with htop | hfin
+      · rw [htop] at h
+        exact absurd h WithTop.top_ne_coe
+      · obtain ⟨t₀, ht₀⟩ := WithTop.ne_top_iff_exists.mp hfin
+        rw [← ht₀] at h
+        dsimp only at h
+        split_ifs at h with hex
+        · have hfind : Nat.find hex = t := WithTop.coe_inj.mp h
+          have hspec := Nat.find_spec hex
+          rw [hfind] at hspec
+          have hp0 : p t₀ (Preorder.frestrictLe t₀ Z) := (hp t₀ Z).mp ht₀.symm
+          refine ⟨t₀, hspec.1, hp0, hspec.2, fun k hk1 hk2 => ?_⟩
+          have hmin := Nat.find_min hex (hfind ▸ hk2)
+          exact fun hmem => hmin ⟨hk1, hmem⟩
+        · exact absurd h WithTop.top_ne_coe
+    · rintro ⟨t₀, ht₀, hp0, ht, hk⟩
+      have htm : bpVisitTime M m Z = (t₀ : WithTop ℕ) := (hp t₀ Z).mpr hp0
+      have hex : ∃ n, t₀ + 2 ≤ n ∧ Z n ∈ bpBox M := ⟨t, ht₀, ht⟩
+      change (match bpVisitTime M m Z with
+        | ⊤ => ⊤
+        | (t₀' : ℕ) => if h : ∃ n, t₀' + 2 ≤ n ∧ Z n ∈ bpBox M then (Nat.find h : WithTop ℕ) else ⊤) =
+        (t : WithTop ℕ)
+      rw [htm]
+      change (if h : ∃ n, t₀ + 2 ≤ n ∧ Z n ∈ bpBox M then (Nat.find h : WithTop ℕ) else ⊤) =
+        (t : WithTop ℕ)
+      split_ifs
+      · congr 1
+        refine le_antisymm (Nat.find_min' _ ⟨ht₀, ht⟩) ?_
+        by_contra hlt
+        push Not at hlt
+        have hspec := Nat.find_spec ‹∃ n, t₀ + 2 ≤ n ∧ Z n ∈ bpBox M›
+        exact hk (Nat.find _) hspec.1 hlt hspec.2
+
+private lemma bpVisitTime_succ_le (M m : ℕ) (Z : ℕ → List ℕ)
+    (hfin : bpVisitTime M (m + 1) Z ≠ ⊤) :
+    bpVisitTime M m Z ≠ ⊤ ∧
+      (bpVisitTime M m Z).untopD 0 + 2 ≤ (bpVisitTime M (m + 1) Z).untopD 0 := by
+  classical
+  rcases eq_or_ne (bpVisitTime M m Z) ⊤ with htop | hfin_m
+  · exfalso; apply hfin; unfold bpVisitTime; rw [htop]
+  · refine ⟨hfin_m, ?_⟩
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hfin_m
+    have hvt_m : (bpVisitTime M m Z).untopD 0 = t := by rw [← ht]; rfl
+    rw [hvt_m]
+    unfold bpVisitTime at hfin ⊢
+    rw [← ht] at hfin ⊢
+    dsimp only at hfin ⊢
+    split_ifs at hfin ⊢ with hex
+    · exact (Nat.find_spec hex).1
+    · exact absurd rfl hfin
+
+private lemma bpVisitTime_mem_box (M m : ℕ) (Z : ℕ → List ℕ)
+    (hfin : bpVisitTime M m Z ≠ ⊤) :
+    Z ((bpVisitTime M m Z).untopD 0) ∈ bpBox M := by
+  classical
+  cases m with
+  | zero =>
+    unfold bpVisitTime at hfin ⊢
+    split_ifs at hfin ⊢ with hex
+    · exact Nat.find_spec hex
+    · exact absurd rfl hfin
+  | succ m =>
+    have hfin_m := (bpVisitTime_succ_le M m Z hfin).1
+    obtain ⟨t₀, ht₀⟩ := WithTop.ne_top_iff_exists.mp hfin_m
+    unfold bpVisitTime at hfin ⊢
+    rw [← ht₀] at hfin ⊢
+    dsimp only at hfin ⊢
+    split_ifs at hfin ⊢ with hex
+    · exact (Nat.find_spec hex).2
+    · exact absurd rfl hfin
+
+private lemma bp_surv_visit_prob_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (s₀ : List ℕ) (M : ℕ) :
+    ∃ δ : ℝ≥0∞, 0 < δ ∧ δ ≤ 1 ∧ ∀ m : ℕ,
+      (trajFrom (bpStepPMF ρ hρ ν) s₀)
+        {Z | bpVisitTime M m Z ≠ ⊤ ∧ ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ []} ≤
+        (1 - δ) ^ m := by
+  rcases bpBox_unif_extinct_pos ρ hρ ν M with ⟨δ, hδ0, hδ1, hbox⟩
+  refine ⟨δ, hδ0, hδ1, fun m => ?_⟩
+  let μ := trajFrom (bpStepPMF ρ hρ ν) s₀
+  induction m with
+  | zero =>
+    simp only [pow_zero]
+    exact prob_le_one
+  | succ m ih =>
+    let τ : (ℕ → List ℕ) → WithTop ℕ := fun Z =>
+      if ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ [] then bpVisitTime M m Z else ⊤
+    have hτ : ∀ t : ℕ, ∃ p : (Π _ : Finset.Iic t, List ℕ) → Prop,
+        ∀ Z : ℕ → List ℕ, τ Z = (t : WithTop ℕ) ↔ p (Preorder.frestrictLe t Z) := by
+      intro t
+      rcases bpVisitTime_eq_iff_frestrictLe M m t with ⟨p, hp⟩
+      refine ⟨fun f => p f ∧ ∀ k (hk : k ≤ t), f ⟨k, Finset.mem_Iic.mpr hk⟩ ≠ [], fun Z => ?_⟩
+      dsimp only [τ]
+      constructor
+      · intro h
+        split_ifs at h with hne
+        · refine ⟨(hp Z).mp h, fun k hk => hne k ?_⟩
+          have huntop : (bpVisitTime M m Z).untopD 0 = t := by
+            rw [h]; exact WithTop.untopD_coe 0 t
+          rwa [huntop]
+        · exact absurd h WithTop.top_ne_coe
+      · rintro ⟨hpZ, hne⟩
+        have hvt : bpVisitTime M m Z = (t : WithTop ℕ) := (hp Z).mpr hpZ
+        have huntop : (bpVisitTime M m Z).untopD 0 = t := by
+          rw [hvt]; exact WithTop.untopD_coe 0 t
+        split_ifs with hnot
+        · exact hvt
+        · exact absurd (fun k hk => hne k (huntop ▸ hk)) hnot
+    let g : (ℕ → List ℕ) → ℝ≥0∞ := fun Y => if Y 2 ≠ [] then (1 : ℝ≥0∞) else 0
+    have hg : Measurable g :=
+      Measurable.ite
+        ((measurable_pi_apply (X := fun _ : ℕ => List ℕ) 2)
+          (measurableSet_singleton ([] : List ℕ))).compl
+        measurable_const measurable_const
+    have hsub_ev : {Z : ℕ → List ℕ | bpVisitTime M (m + 1) Z ≠ ⊤ ∧
+          ∀ k ≤ (bpVisitTime M (m + 1) Z).untopD 0, Z k ≠ []} ⊆
+        {Z | τ Z ≠ ⊤ ∧ g (mcDrop ((τ Z).untopD 0) Z) = 1} := by
+      intro Z ⟨hfin1, hne1⟩
+      have hle := bpVisitTime_succ_le M m Z hfin1
+      have hne_m : ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ [] :=
+        fun k hk => hne1 k (hk.trans (by omega))
+      have hτ_eq : τ Z = bpVisitTime M m Z := ite_eq_left_iff.mpr fun h => absurd hne_m h
+      refine ⟨?_, ?_⟩
+      · rw [hτ_eq]; exact hle.1
+      · dsimp only [g, mcDrop]
+        rw [hτ_eq]
+        have h2 : Z (2 + (bpVisitTime M m Z).untopD 0) ≠ [] :=
+          hne1 _ (by omega)
+        exact ite_eq_left_iff.mpr fun h => absurd h2 h
+    have hmeas_ev1 : MeasurableSet {Z : ℕ → List ℕ | bpVisitTime M (m + 1) Z ≠ ⊤ ∧
+        ∀ k ≤ (bpVisitTime M (m + 1) Z).untopD 0, Z k ≠ []} := by
+      have heq : {Z : ℕ → List ℕ | bpVisitTime M (m + 1) Z ≠ ⊤ ∧
+            ∀ k ≤ (bpVisitTime M (m + 1) Z).untopD 0, Z k ≠ []} =
+          ⋃ t : ℕ, {Z | bpVisitTime M (m + 1) Z = (t : WithTop ℕ)} ∩
+            ⋂ k ∈ Finset.Iic t, {Z | Z k ≠ []} := by
+        ext Z
+        simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff, Finset.mem_Iic,
+          Set.mem_iInter]
+        constructor
+        · rintro ⟨hfin, hne⟩
+          obtain ⟨t', ht'⟩ := WithTop.ne_top_iff_exists.mp hfin
+          have huntop : (bpVisitTime M (m + 1) Z).untopD 0 = t' := by rw [← ht']; rfl
+          exact ⟨t', ht'.symm, fun k hk => hne k (huntop ▸ hk)⟩
+        · rintro ⟨t, ht, hne⟩
+          have huntop : (bpVisitTime M (m + 1) Z).untopD 0 = t := by
+            rw [ht]; exact WithTop.untopD_coe 0 t
+          refine ⟨by rw [ht]; exact WithTop.coe_ne_top, fun k hk => hne k ?_⟩
+          rwa [← huntop]
+      rw [heq]
+      refine MeasurableSet.iUnion fun t => MeasurableSet.inter ?_ ?_
+      · rcases bpVisitTime_eq_iff_frestrictLe M (m + 1) t with ⟨p, hp⟩
+        have hset : {Z : ℕ → List ℕ | bpVisitTime M (m + 1) Z = (t : WithTop ℕ)} =
+            (Preorder.frestrictLe t) ⁻¹' {f | p f} := by ext Z; exact hp Z
+        rw [hset]
+        exact (Preorder.measurable_frestrictLe t) (Set.to_countable _).measurableSet
+      · exact Finset.measurableSet_biInter _ fun k _ =>
+          ((measurable_pi_apply (X := fun _ : ℕ => List ℕ) k)
+            (measurableSet_singleton ([] : List ℕ))).compl
+    have hmeas_τ : MeasurableSet {Z : ℕ → List ℕ | τ Z ≠ ⊤} := by
+      have heq : {Z : ℕ → List ℕ | τ Z ≠ ⊤} =
+          ⋃ t : ℕ, {Z | τ Z = (t : WithTop ℕ)} := by
+        ext Z
+        simp only [Set.mem_ofPred_eq, Set.mem_iUnion]
+        constructor
+        · intro hfin
+          obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hfin
+          exact ⟨t, ht.symm⟩
+        · rintro ⟨t, ht⟩
+          rw [ht]; exact WithTop.coe_ne_top
+      rw [heq]
+      refine MeasurableSet.iUnion fun t => ?_
+      rcases hτ t with ⟨p, hp⟩
+      have hset : {Z : ℕ → List ℕ | τ Z = (t : WithTop ℕ)} =
+          (Preorder.frestrictLe t) ⁻¹' {f | p f} := by ext Z; exact hp Z
+      rw [hset]
+      exact (Preorder.measurable_frestrictLe t) (Set.to_countable _).measurableSet
+    calc μ {Z | bpVisitTime M (m + 1) Z ≠ ⊤ ∧
+            ∀ k ≤ (bpVisitTime M (m + 1) Z).untopD 0, Z k ≠ []}
+        ≤ ∫⁻ Z, (if τ Z ≠ ⊤ then g (mcDrop ((τ Z).untopD 0) Z) else 0) ∂μ := by
+          rw [← lintegral_indicator_one hmeas_ev1]
+          refine lintegral_mono fun Z => ?_
+          by_cases hZ : Z ∈ {Z : ℕ → List ℕ | bpVisitTime M (m + 1) Z ≠ ⊤ ∧
+              ∀ k ≤ (bpVisitTime M (m + 1) Z).untopD 0, Z k ≠ []}
+          · rw [Set.indicator_of_mem hZ]
+            change (1 : ℝ≥0∞) ≤ _
+            obtain ⟨hτZ, hgZ⟩ := hsub_ev hZ
+            rw [ite_eq_left_iff.mpr fun h => absurd hτZ h, hgZ]
+          · rw [Set.indicator_of_notMem hZ]
+            exact bot_le
+      _ = ∫⁻ Z, (if τ Z ≠ ⊤ then
+            ∫⁻ Y, g Y ∂(trajFrom (bpStepPMF ρ hρ ν) (Z ((τ Z).untopD 0))) else 0) ∂μ :=
+          lintegral_trajFrom_shift_stopping (bpStepPMF ρ hρ ν) s₀ hτ hg
+      _ ≤ ∫⁻ Z, (if τ Z ≠ ⊤ then 1 - δ else 0) ∂μ := by
+          refine lintegral_mono fun Z => ?_
+          by_cases hτZ : τ Z = ⊤
+          · simp [hτZ]
+          · rw [ite_eq_left_iff.mpr fun h => absurd hτZ h,
+              ite_eq_left_iff.mpr fun h => absurd hτZ h]
+            have hvt_fin : bpVisitTime M m Z ≠ ⊤ := by
+              intro htop
+              apply hτZ
+              dsimp only [τ]
+              split_ifs <;> [exact htop; rfl]
+            have hτ_eq : τ Z = bpVisitTime M m Z := by
+              dsimp only [τ] at hτZ ⊢
+              split_ifs at hτZ ⊢ <;> [rfl; exact absurd rfl hτZ]
+            have hmem : Z ((τ Z).untopD 0) ∈ bpBox M := by
+              rw [hτ_eq]
+              exact bpVisitTime_mem_box M m Z hvt_fin
+            have hbox_Z := hbox (Z ((τ Z).untopD 0)) hmem
+            have hg_eq : (∫⁻ Y, g Y ∂(trajFrom (bpStepPMF ρ hρ ν) (Z ((τ Z).untopD 0)))) =
+                1 - (trajFrom (bpStepPMF ρ hρ ν) (Z ((τ Z).untopD 0))) {Y | Y 2 = []} := by
+              have hset2 : MeasurableSet {Y : ℕ → List ℕ | Y 2 = ([] : List ℕ)} :=
+                (measurable_pi_apply (X := fun _ : ℕ => List ℕ) 2)
+                  (measurableSet_singleton ([] : List ℕ))
+              have hcompl : (∫⁻ Y, g Y ∂(trajFrom (bpStepPMF ρ hρ ν) (Z ((τ Z).untopD 0)))) =
+                  (trajFrom (bpStepPMF ρ hρ ν) (Z ((τ Z).untopD 0))) {Y | Y 2 = []}ᶜ := by
+                rw [← lintegral_indicator_one hset2.compl]
+                refine lintegral_congr fun Y => ?_
+                by_cases hY : Y 2 = []
+                · have hnot : Y ∉ ({Y : ℕ → List ℕ | Y 2 = []} : Set (ℕ → List ℕ))ᶜ := by
+                    simp [hY]
+                  rw [Set.indicator_of_notMem hnot]
+                  exact ite_eq_right_iff.mpr fun h => absurd hY h
+                · have hmem' : Y ∈ ({Y : ℕ → List ℕ | Y 2 = []} : Set (ℕ → List ℕ))ᶜ := hY
+                  rw [Set.indicator_of_mem hmem']
+                  exact ite_eq_left_iff.mpr fun h => absurd hY h
+              rw [hcompl, measure_compl hset2 (measure_ne_top _ _), measure_univ]
+            rw [hg_eq]
+            exact tsub_le_tsub_left hbox_Z 1
+      _ = (1 - δ) * μ {Z | τ Z ≠ ⊤} := by
+          have h1 : (1 - δ) * μ {Z | τ Z ≠ ⊤} =
+              ∫⁻ Z, ({Z | τ Z ≠ ⊤} : Set (ℕ → List ℕ)).indicator (fun _ => 1 - δ) Z ∂μ := by
+            rw [lintegral_indicator hmeas_τ, setLIntegral_const, mul_comm]
+          rw [h1]
+          refine lintegral_congr fun Z => ?_
+          by_cases hZ : Z ∈ {Z : ℕ → List ℕ | τ Z ≠ ⊤}
+          · rw [Set.indicator_of_mem hZ]
+            exact ite_eq_left_iff.mpr fun h => absurd hZ h
+          · rw [Set.indicator_of_notMem hZ]
+            exact ite_eq_right_iff.mpr fun h => absurd h hZ
+      _ = (1 - δ) * μ {Z | bpVisitTime M m Z ≠ ⊤ ∧
+            ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ []} := by
+          congr 2
+          ext Z
+          dsimp only [τ]
+          simp only [Set.mem_ofPred_eq]
+          constructor
+          · intro h
+            split_ifs at h with hne
+            · exact ⟨h, hne⟩
+            · exact absurd rfl h
+          · rintro ⟨hfin, hne⟩
+            rwa [ite_eq_left_iff.mpr fun h' => absurd hne h']
+      _ ≤ (1 - δ) * (1 - δ) ^ m := by gcongr
+      _ = (1 - δ) ^ (m + 1) := by rw [pow_succ']
+
+/-- **Milestone 3A — Critical almost sure extinction**:
+At criticality `ρ = 1 + 2 * νMean` with `0 < νMean`, `Z` goes extinct almost surely. -/
+theorem critical_bp_ae_extinction {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (i : ℕ) :
+    ∀ᵐ Z ∂(bpTrajectory ρ hρ ν i), ∃ n : ℕ, Z n = [] := by
+  let μ := bpTrajectory ρ hρ ν i
+  let Surv : Set (ℕ → List ℕ) := {Z | ∀ n : ℕ, Z n ≠ ([] : List ℕ)}
+  have hmeas_Surv : MeasurableSet Surv := by
+    have heq : Surv = ⋂ n : ℕ, {Z : ℕ → List ℕ | Z n ≠ ([] : List ℕ)} := by
+      ext Z; simp [Surv]
+    rw [heq]
+    exact MeasurableSet.iInter fun n =>
+      ((measurable_pi_apply (X := fun _ : ℕ => List ℕ) n)
+        (measurableSet_singleton ([] : List ℕ))).compl
+  have hae_escape : ∀ M : ℕ, ∀ᵐ Z ∂μ, Z ∈ Surv → ∃ t₀ : ℕ, ∀ t ≥ t₀, Z t ∉ bpBox M := by
+    intro M
+    rcases bp_surv_visit_prob_le ρ hρ ν [i] M with ⟨δ, hδ0, hδ1, hm_le⟩
+    have hinf_zero : μ (⋂ m : ℕ, {Z | bpVisitTime M m Z ≠ ⊤ ∧
+        ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ []}) = 0 := by
+      refine le_antisymm ?_ bot_le
+      have hle_pow : ∀ m : ℕ, μ (⋂ m' : ℕ, {Z | bpVisitTime M m' Z ≠ ⊤ ∧
+          ∀ k ≤ (bpVisitTime M m' Z).untopD 0, Z k ≠ []}) ≤ (1 - δ) ^ m := fun m =>
+        (measure_mono (Set.iInter_subset _ m)).trans (hm_le m)
+      have h1δ : 1 - δ < 1 := ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hδ0.ne'
+      have htend : Filter.Tendsto (fun m : ℕ => (1 - δ) ^ m) Filter.atTop (nhds 0) :=
+        ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one h1δ
+      exact ge_of_tendsto htend (Filter.Eventually.of_forall hle_pow)
+    have hae_not_inf : ∀ᵐ Z ∂μ, Z ∉ ⋂ m : ℕ, {Z | bpVisitTime M m Z ≠ ⊤ ∧
+        ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ []} := by
+      have hcompl : {Z : ℕ → List ℕ | ¬ Z ∉ ⋂ m : ℕ, {Z | bpVisitTime M m Z ≠ ⊤ ∧
+          ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ []}} =
+          ⋂ m : ℕ, {Z | bpVisitTime M m Z ≠ ⊤ ∧
+            ∀ k ≤ (bpVisitTime M m Z).untopD 0, Z k ≠ []} := by
+        ext Z; simp
+      rw [ae_iff, hcompl, hinf_zero]
+    filter_upwards [hae_not_inf] with Z hZ hSurv
+    by_contra hno
+    push Not at hno
+    apply hZ
+    rw [Set.mem_iInter]
+    intro m
+    have hfin : bpVisitTime M m Z ≠ ⊤ := by
+      induction m with
+      | zero =>
+        obtain ⟨t, _, ht⟩ := hno 0
+        unfold bpVisitTime
+        split_ifs with h'
+        · exact WithTop.coe_ne_top
+        · exact absurd ⟨t, ht⟩ h'
+      | succ m ih =>
+        obtain ⟨t₀, ht₀⟩ := WithTop.ne_top_iff_exists.mp ih
+        obtain ⟨t, ht_ge, ht⟩ := hno (t₀ + 2)
+        unfold bpVisitTime
+        rw [← ht₀]
+        dsimp only
+        split_ifs with h'
+        · exact WithTop.coe_ne_top
+        · exact absurd ⟨t, ht_ge, ht⟩ h'
+    exact ⟨hfin, fun k _ => hSurv k⟩
+  have hae_all : ∀ᵐ Z ∂μ, ∀ M : ℕ, Z ∈ Surv → ∃ t₀ : ℕ, ∀ t ≥ t₀, Z t ∉ bpBox M :=
+    ae_all_iff.mpr hae_escape
+  have hae_liminf : ∀ᵐ Z ∂μ, Z ∈ Surv →
+      Filter.liminf (fun n : ℕ => ((Z n).length + (Z n).sum : ℝ≥0∞)) Filter.atTop = ⊤ := by
+    filter_upwards [hae_all] with Z hZ hSurv
+    rw [eq_top_iff]
+    refine le_of_forall_lt fun c hc => ?_
+    obtain ⟨M, hM⟩ := ENNReal.exists_nat_gt hc.ne
+    obtain ⟨t₀, ht₀⟩ := hZ M hSurv
+    refine lt_of_lt_of_le hM ?_
+    refine Filter.le_liminf_of_le
+      (Filter.IsBoundedUnder.isCoboundedUnder_ge ⟨⊤, Filter.Eventually.of_forall fun _ => le_top⟩) ?_
+    rw [Filter.eventually_atTop]
+    refine ⟨t₀, fun t ht => ?_⟩
+    have hnot := ht₀ t ht
+    unfold bpBox at hnot
+    rw [Set.mem_ofPred_eq, not_le] at hnot
+    exact_mod_cast hnot.le
+  have hfatou : ∫⁻ Z, Filter.liminf (fun n : ℕ => ((Z n).length + (Z n).sum : ℝ≥0∞))
+        Filter.atTop ∂μ < ⊤ := by
+    have hm_meas : ∀ n : ℕ, Measurable (fun Z : ℕ → List ℕ =>
+        ((Z n).length + (Z n).sum : ℝ≥0∞)) := fun n =>
+      (Measurable.of_discrete (f := fun L : List ℕ => (L.length + L.sum : ℝ≥0∞))).comp
+        (measurable_pi_apply n)
+    refine lt_of_le_of_lt (lintegral_liminf_le hm_meas) ?_
+    have hbd : ∀ n : ℕ,
+        ∫⁻ Z, ((Z n).length + (Z n).sum : ℝ≥0∞) ∂μ ≤
+          ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) +
+            ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) := by
+      intro n
+      have hadd : ∫⁻ Z, ((Z n).length + (Z n).sum : ℝ≥0∞) ∂μ =
+          ∫⁻ Z, ((Z n).length : ℝ≥0∞) ∂μ + ∫⁻ Z, ((Z n).sum : ℝ≥0∞) ∂μ :=
+        lintegral_add_left
+          ((Measurable.of_discrete (f := fun L : List ℕ => (L.length : ℝ≥0∞))).comp
+            (measurable_pi_apply n)) _
+      rw [hadd]
+      exact add_le_add
+        (critical_bp_expected_progeny_le hρ hν_summ hν_pos hcrit n i)
+        (critical_bp_expected_localTime_le hρ hν_summ hν_pos hcrit n i)
+    refine lt_of_le_of_lt
+      (Filter.liminf_le_of_le
+        (a := ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) +
+          ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2))
+        ⟨0, Filter.Eventually.of_forall fun _ => bot_le⟩ ?_)
+      (ENNReal.add_lt_top.mpr ⟨ENNReal.ofReal_lt_top, ENNReal.ofReal_lt_top⟩)
+    intro b hb
+    obtain ⟨N, hN⟩ := Filter.eventually_atTop.mp hb
+    exact (hN N le_rfl).trans (hbd N)
+  have htop_Surv : ⊤ * μ Surv ≤
+      ∫⁻ Z, Filter.liminf (fun n : ℕ => ((Z n).length + (Z n).sum : ℝ≥0∞)) Filter.atTop ∂μ := by
+    have h1 : ⊤ * μ Surv = ∫⁻ Z, Surv.indicator (fun _ => (⊤ : ℝ≥0∞)) Z ∂μ := by
+      rw [lintegral_indicator hmeas_Surv, setLIntegral_const]
+    rw [h1]
+    refine lintegral_mono_ae ?_
+    filter_upwards [hae_liminf] with Z hZ
+    by_cases hS : Z ∈ Surv
+    · rw [Set.indicator_of_mem hS, hZ hS]
+    · rw [Set.indicator_of_notMem hS]
+      exact bot_le
+  have hμSurv : μ Surv = 0 := by
+    by_contra hne
+    have hlt := lt_of_le_of_lt htop_Surv hfatou
+    rw [ENNReal.top_mul hne] at hlt
+    exact lt_irrefl ⊤ hlt
+  have hae_not_Surv : ∀ᵐ Z ∂μ, Z ∉ Surv := ae_iff.mpr (by simpa using hμSurv)
+  filter_upwards [hae_not_Surv] with Z hZ
+  by_contra hno
+  push Not at hno
+  exact hZ hno
+
 end EJP.P25_EJP1460
