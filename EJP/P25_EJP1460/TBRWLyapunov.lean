@@ -194,4 +194,38 @@ theorem urnRRem_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnStat
   unfold urnRRem
   rw [urnZeroCount_urnTau_urnCons_of_ne_zero hy r T]
 
+theorem urnColorCount_urnTau_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (r T : ℕ) (hr : 1 ≤ r) {i : ℕ} (hi : 1 ≤ i) :
+    urnColorCount (urnCons s₀ y) (urnTau (T + 1) (urnCons s₀ y) (r + 1)) i =
+      urnColorCount y (urnTau T y r) i := by
+  rw [urnTau_urnCons_of_zero hy r T hr, urnColorCount_urnCons, hy]
+  simp [show ¬ (0 : ℕ) = i by omega]
+
+theorem urnColorCount_urnTau_urnCons_of_ne_zero {s₀ : UrnState × ℕ}
+    {y : ℕ → UrnState × ℕ} (hy : (y 0).2 ≠ 0) (r T : ℕ) (i : ℕ) :
+    urnColorCount (urnCons s₀ y) (urnTau (T + 1) (urnCons s₀ y) (r + 1)) i =
+      Function.update (urnColorCount y (urnTau T y (r + 1))) (y 0).2
+        (urnColorCount y (urnTau T y (r + 1)) (y 0).2 + 1) i := by
+  rw [urnTau_urnCons_of_ne_zero hy r T, urnColorCount_urnCons]
+  by_cases h : i = (y 0).2
+  · subst h
+    rw [Function.update_self]
+    simp [Nat.add_comm]
+  · have h' : ¬(y 0).2 = i := fun hd => h hd.symm
+    simp [Function.update_of_ne h, h']
+
+theorem urnStopColors_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (r T : ℕ) (hr : 1 ≤ r) :
+    urnStopColors (T + 1) (urnCons s₀ y) (r + 1) = urnStopColors T y r := by
+  unfold urnStopColors
+  rw [urnTau_urnCons_of_zero hy r T hr]
+  simp [urnCons]
+
+theorem urnStopColors_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (r T : ℕ) :
+    urnStopColors (T + 1) (urnCons s₀ y) (r + 1) = urnStopColors T y (r + 1) := by
+  unfold urnStopColors
+  rw [urnTau_urnCons_of_ne_zero hy r T]
+  simp [urnCons]
+
 end EJP.P25_EJP1460
