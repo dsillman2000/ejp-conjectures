@@ -306,6 +306,42 @@ theorem urnMatrix_left_eigenvector {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     urnMatrixPow ρ hρ ν (n + 1) i k =
       ∑' j : ℕ, urnMatrixPow ρ hρ ν n i j * urnMatrixEntry ρ hρ ν j k := rfl
 
+theorem urnMatrixPow_left_step (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (n i k : ℕ) :
+    urnMatrixPow ρ hρ ν (n + 1) i k =
+      ∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * urnMatrixPow ρ hρ ν n j k := by
+  induction n generalizing i k with
+  | zero =>
+    simp only [urnMatrixPow_succ, urnMatrixPow_zero]
+    have hL : (∑' j : ℕ, (if i = j then 1 else 0) * urnMatrixEntry ρ hρ ν j k) =
+        urnMatrixEntry ρ hρ ν i k := by
+      rw [tsum_eq_single i]
+      · simp
+      · intro j hj
+        simp [Ne.symm hj]
+    have hR : (∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * (if j = k then 1 else 0)) =
+        urnMatrixEntry ρ hρ ν i k := by
+      rw [tsum_eq_single k]
+      · simp
+      · intro j hj
+        exact mul_eq_zero.mpr (Or.inr (ite_eq_right_iff.mpr fun h => absurd h hj))
+    rw [hL, hR]
+  | succ n ih =>
+    rw [urnMatrixPow_succ]
+    have h1 : ∀ j : ℕ,
+        urnMatrixPow ρ hρ ν (n + 1) i j * urnMatrixEntry ρ hρ ν j k =
+          ∑' m : ℕ, urnMatrixEntry ρ hρ ν i m *
+            (urnMatrixPow ρ hρ ν n m j * urnMatrixEntry ρ hρ ν j k) := by
+      intro j
+      rw [ih i j, ← ENNReal.tsum_mul_right]
+      congr 1
+      ext m
+      ring
+    simp_rw [h1]
+    rw [tsum_comm]
+    refine tsum_congr fun m => ?_
+    rw [urnMatrixPow_succ, ENNReal.tsum_mul_left]
+
 theorem urnMatrixEntry_ne_top {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i k : ℕ) :
@@ -660,6 +696,78 @@ theorem critical_tsum_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
 
 /-- Critical specialization (`ρ = 1 + 2 * νMean`, `0 < νMean`, so `λ(ρ) = 1`):
 uniform-in-`n` bound on generation-`n` expected local time. -/
+theorem critical_tsum_urnMatrixPow_le_geom {ρ t : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ C : ℝ, 0 < C ∧ 1 ≤ C ∧ ∀ (d i : ℕ),
+      (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i) := by
+  let νMean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  have hden : 0 < ρ - 1 := by linarith
+  obtain ⟨K0, hK0⟩ := critical_one_step_bound (ρ := ρ) (m := νMean) hν_pos hcrit ht1 ht2 hαt
+  let C : ℝ := ρ ^ (K0 + 1) / (ρ - 1)
+  have hC1 : 1 ≤ C := by
+    have hpow : ρ ≤ ρ ^ (K0 + 1) := by
+      calc ρ = ρ ^ 1 := (pow_one ρ).symm
+        _ ≤ ρ ^ (K0 + 1) := pow_le_pow_right₀ hρ1.le (by omega)
+    rw [show C = ρ ^ (K0 + 1) / (ρ - 1) from rfl, le_div_iff₀ hden]
+    nlinarith
+  have hCpos : 0 < C := lt_of_lt_of_le zero_lt_one hC1
+  refine ⟨C, hCpos, hC1, ?_⟩
+  intro d
+  induction d with
+  | zero =>
+    intro i
+    rw [show (∑' k : ℕ, urnMatrixPow ρ hρ ν 0 i k) = 1 by
+      rw [tsum_eq_single i]
+      · simp
+      · intro k hk
+        simp [show ¬ i = k from fun h => hk h.symm]]
+    rw [← ENNReal.ofReal_one]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have htpow : 1 ≤ t ^ i := one_le_pow₀ (le_of_lt ht1)
+    nlinarith
+  | succ d ih =>
+    intro i
+    by_cases hi : i ≤ K0
+    · calc (∑' k : ℕ, urnMatrixPow ρ hρ ν (d + 1) i k)
+          ≤ ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) :=
+            critical_tsum_urnMatrixPow_le hρ hν_summ hν_pos hcrit (d + 1) i
+        _ ≤ ENNReal.ofReal C := by
+            refine ENNReal.ofReal_le_ofReal ?_
+            rw [show C = ρ ^ (K0 + 1) / (ρ - 1) from rfl, div_le_div_iff_of_pos_right hden]
+            exact pow_le_pow_right₀ hρ1.le (by omega)
+        _ ≤ ENNReal.ofReal (C * t ^ i) := by
+            refine ENNReal.ofReal_le_ofReal ?_
+            have htpow : 1 ≤ t ^ i := one_le_pow₀ (le_of_lt ht1)
+            nlinarith
+    · simp only [not_le] at hi
+      simp_rw [urnMatrixPow_left_step ρ hρ ν d i]
+      rw [tsum_comm]
+      calc (∑' j : ℕ, ∑' k : ℕ,
+            urnMatrixEntry ρ hρ ν i j * urnMatrixPow ρ hρ ν d j k)
+          = ∑' j : ℕ,
+              urnMatrixEntry ρ hρ ν i j * (∑' k : ℕ, urnMatrixPow ρ hρ ν d j k) := by
+            refine tsum_congr fun j => ?_
+            rw [ENNReal.tsum_mul_left]
+        _ ≤ ∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * ENNReal.ofReal (C * t ^ j) := by
+            gcongr with j
+            exact ih j
+        _ = ENNReal.ofReal C *
+              (∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * ENNReal.ofReal (t ^ j)) := by
+            rw [← ENNReal.tsum_mul_left]
+            refine tsum_congr fun j => ?_
+            rw [ENNReal.ofReal_mul hCpos.le]
+            ring
+        _ ≤ ENNReal.ofReal C * ENNReal.ofReal (t ^ i) := by
+            gcongr
+            exact critical_row_geom hρ hν_summ hcrit ht1 ht2 hK0 hi
+        _ = ENNReal.ofReal (C * t ^ i) := by
+            rw [← ENNReal.ofReal_mul hCpos.le]
+
 theorem critical_tsum_mul_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
