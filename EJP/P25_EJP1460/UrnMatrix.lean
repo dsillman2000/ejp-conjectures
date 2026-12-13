@@ -28,4 +28,17 @@ The left eigenvector `f(k) = ρ^{-k}` and the identity
   ∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x i),
       if urnDrawCountAtZeroTime x i ℓ = k then 1 else 0) ∂(urnTrajectory ρ hρ ν)
 
+
+/-- The Proposition 3.4 closed form at `s = 1/ρ` reduces to the Corollary 3.5 factor. -/
+theorem closedForm_at_inv_rho {ρ νMean : ℝ} (hρ : 0 < ρ) (hρν : νMean + 1 < ρ) (k : ℕ) :
+    νMean * ρ ^ 2 * (1 / ρ) /
+        ((ρ - νMean - ρ * (1 / ρ)) * (ρ + 1 - ρ * (1 / ρ))) *
+        (1 / (ρ + 1 - ρ * (1 / ρ))) ^ k =
+      νMean / (ρ - νMean - 1) * ρ⁻¹ ^ k := by
+  have hρ0 : ρ ≠ 0 := hρ.ne'
+  have hden : ρ - νMean - 1 ≠ 0 := by linarith
+  have hρk : ρ ^ k ≠ 0 := pow_ne_zero k hρ0
+  field_simp [hρ0, hden, hρk]
+  ring
+
 end EJP.P25_EJP1460
