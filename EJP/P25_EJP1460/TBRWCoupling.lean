@@ -11,11 +11,11 @@ trajectories `U : List ℕ → ℕ → UrnState × ℕ` under `Measure.infiniteP
 couples `simTBRW U` pathwise to `simBP U k`, and proves critical recurrence
 (Theorem 1.1) for the forward simulator `simTBRW`.
 
-The corresponding statements for the canonical trajectory `tbrwTrajectory` are proved
-conditionally on the forward-law identity
-`(urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν` (the remaining
-`simTBRW_law`). That identification and the subcritical case are still open; the
-conditional theorems take the identity as an explicit hypothesis, not an axiom.
+The forward-law identity `(urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) =
+tbrwTrajectory ρ ν` is proved as `simTBRW_law` (from the finite-dimensional
+prefix recursion `simTBRW_prefix_law`), so the critical-recurrence statements
+hold unconditionally for the canonical trajectory `tbrwTrajectory`. The
+subcritical case is still open.
 -/
 
 public section
@@ -54,6 +54,12 @@ structure SimState where
   addr : ℕ → List ℕ
   visits : List ℕ → ℕ
   children : List ℕ → List ℕ
+
+/-- The simulator state carries no useful measurable structure: it is only used as the
+state space of an auxiliary chain whose laws are compared through countably supported
+pushforwards. We therefore equip it with the discrete (top) measurable space, so that every
+function out of it is measurable and every subset of it is measurable. -/
+instance : MeasurableSpace SimState := ⊤
 
 /-- Initial simulator state at `(initialState, root = [])`. -/
 @[expose] def simInit : SimState where
@@ -2371,6 +2377,109 @@ private lemma measurable_simTBRW :
   rw [hset]
   exact MeasurableSet.biUnion (Set.to_countable _) fun seq _ => measurableSet_simData_eq n seq
 
+/-! #### Countable coding of simulator prefixes
+
+The simulator state itself lives on an uncountable type, but `simTrace U n` only depends on the
+countable list `simData U n` of raw urn increments. We record here the resulting factorisation of
+the prefix maps, which lets us compare laws of simulator prefixes by comparing measures on a
+countable space. -/
+
+private lemma simData_length (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
+    (simData U n).length = n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨a, ha⟩ : ∃ a, simData U (n + 1) = a :: simData U n := ⟨_, rfl⟩
+    rw [ha, List.length_cons, ih]
+
+private lemma simData_drop (U : List ℕ → ℕ → UrnState × ℕ) {k n : ℕ} (h : k ≤ n) :
+    simData U k = (simData U n).drop (n - k) := by
+  induction n with
+  | zero =>
+    have hk : k = 0 := Nat.le_zero.mp h
+    subst hk
+    rfl
+  | succ n ih =>
+    obtain ⟨a, ha⟩ : ∃ a, simData U (n + 1) = a :: simData U n := ⟨_, rfl⟩
+    rcases Nat.eq_or_lt_of_le h with rfl | hlt
+    · rw [Nat.sub_self, List.drop_zero]
+    · have hk : k ≤ n := Nat.lt_succ_iff.mp hlt
+      rw [ha, show n + 1 - k = (n - k) + 1 from by omega, List.drop_succ_cons, ← ih hk]
+
+/-- Decode a list of raw urn increments (of length `n`) into a simulator prefix. -/
+private def simSeqCode (n : ℕ) (seq : List (ℕ × ℕ)) : Π _ : Finset.Iic n, SimState :=
+  fun i => simTraceList (seq.drop (n - i.1))
+
+private lemma simTrace_prefix_eq_code (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
+    Preorder.frestrictLe n (fun k => simTrace U k) = simSeqCode n (simData U n) := by
+  funext i
+  rw [Preorder.frestrictLe_apply]
+  simp only [simSeqCode]
+  rw [simTrace_eq_simTraceList_simData, simData_drop U (Finset.mem_Iic.mp i.2)]
+
+/-- Decode a list of raw urn increments (of length `n`) into a TBRW prefix. -/
+private def tbrwSeqCode (n : ℕ) (seq : List (ℕ × ℕ)) : Π _ : Finset.Iic n, TBRWState :=
+  fun i => (simTraceList (seq.drop (n - i.1))).tbrw
+
+private lemma simTBRW_prefix_eq_code (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
+    Preorder.frestrictLe n (fun k => simTBRW U k) = tbrwSeqCode n (simData U n) := by
+  funext i
+  rw [Preorder.frestrictLe_apply]
+  simp only [simTBRW, tbrwSeqCode, simTrace_eq_simTraceList_simData]
+  rw [simData_drop U (Finset.mem_Iic.mp i.2)]
+
+/-- Decode a list of raw urn increments (of length `n + 1`) into the pair consisting of the
+simulator prefix up to time `n` and the simulator state at time `n + 1`. -/
+private def simPairCode (n : ℕ) (seq : List (ℕ × ℕ)) :
+    (Π _ : Finset.Iic n, SimState) × SimState :=
+  (simSeqCode n (seq.drop 1), simTraceList seq)
+
+private lemma simTrace_pair_eq_code (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
+    (Preorder.frestrictLe n (fun k => simTrace U k), simTrace U (n + 1)) =
+      simPairCode n (simData U (n + 1)) := by
+  rw [simTrace_prefix_eq_code, simTrace_eq_simTraceList_simData]
+  simp only [simPairCode]
+  rw [simData_drop U (Nat.le_succ n), show n + 1 - n = 1 from by omega]
+
+/-- Two measures on a space with measurable singletons that agree on the singletons of a
+common countable support set are equal. -/
+private lemma measure_eq_of_countable_singletons {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] {μ ν : Measure α} {T : Set α} (hT : T.Countable)
+    (hμ : μ Tᶜ = 0) (hν : ν Tᶜ = 0) (h : ∀ t ∈ T, μ {t} = ν {t}) : μ = ν := by
+  have hkey : ∀ (ρ : Measure α), ρ Tᶜ = 0 → ∀ s : Set α, MeasurableSet s →
+      ρ s = ∑' t : T, ρ (({t.1} : Set α) ∩ s) := by
+    intro ρ hρ s hs
+    have hsplit : ρ s = ρ (s ∩ T) := by
+      have h2 : s \ T ⊆ Tᶜ := fun x hx => hx.2
+      rw [← measure_inter_add_sdiff s hT.measurableSet, measure_mono_null h2 hρ, add_zero]
+    have hbUnion : (⋃ t ∈ T, (({t} : Set α) ∩ s)) = s ∩ T := by
+      ext x
+      constructor
+      · rintro hx
+        simp only [Set.mem_iUnion, Set.mem_inter_iff, Set.mem_singleton_iff] at hx
+        obtain ⟨t, ht, hxt, hxs⟩ := hx
+        exact ⟨hxs, hxt ▸ ht⟩
+      · rintro ⟨hxs, hxT⟩
+        simp only [Set.mem_iUnion, Set.mem_inter_iff, Set.mem_singleton_iff]
+        exact ⟨x, hxT, rfl, hxs⟩
+    rw [hsplit, ← hbUnion]
+    refine measure_biUnion hT ?_ ?_
+    · intro x _ y _ hxy
+      show Disjoint (({x} : Set α) ∩ s) (({y} : Set α) ∩ s)
+      have hd : Disjoint ({x} : Set α) ({y} : Set α) := by
+        rw [Set.disjoint_singleton_left]
+        simpa using hxy
+      exact hd.mono Set.inter_subset_left Set.inter_subset_left
+    · intro t _
+      exact (measurableSet_singleton t).inter hs
+  refine Measure.ext fun s hs => ?_
+  rw [hkey μ hμ s hs, hkey ν hν s hs]
+  refine tsum_congr fun t => ?_
+  by_cases ht : t.1 ∈ s
+  · rw [Set.singleton_inter_of_mem ht, h t t.2]
+  · rw [Set.singleton_inter_of_notMem ht]
+    simp
+
 private lemma grow_parent_castLE_any (s : TBRWState) (j : ℕ) (u : Fin (s.1 + 1)) :
     (grow s j).2.1.parent (u.castLE (by dsimp [grow]; omega)) =
       (s.2.1.parent u).castLE (by dsimp [grow]; omega) := by
@@ -2879,6 +2988,18 @@ private lemma simStepPMF_map_tbrw {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
   rw [simUrnState_eq hU n]
   exact simStepFromPair_map_urnStepPMF (ρ := ρ) hρ ν hU n
 
+/-- The `tbrw` component of one simulator step has the canonical TBRW law, under the a.s.
+prefix conditions only. -/
+private lemma simStepPMF_map_tbrw_prefix {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : UrnPrefixOK U) (n : ℕ) :
+    (simStepPMF ρ hρ ν (simTrace U n)).map (fun st => st.tbrw) =
+      stepPMF ρ ν (simTrace U n).tbrw := by
+  have hvalid : ValidUrnArray (truncUrnArray U n) := validUrnArray_truncUrnArray hU n
+  have htrace : simTrace (truncUrnArray U n) n = simTrace U n :=
+    simTrace_truncUrnArray U n n le_rfl
+  rw [← htrace]
+  exact simStepPMF_map_tbrw hρ ν hvalid n
+
 /-- The children count of the current tree records the number of colors of the urn at the
 walker's address. This version only needs the a.s. prefix conditions, not infinitely many
 returns to the root color. -/
@@ -3264,13 +3385,14 @@ private lemma simTrace_prefix_succ_eq (n : ℕ) (σ : Π _ : Finset.Iic n, SimSt
       rw [hieq]
       simpa [simCombine] using h2
 
-/-- One-step prefix recursion for the simulator, from the fresh-coordinate identity. -/
-private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ)
-    (σ : Π _ : Finset.Iic n, SimState) (st' : SimState) :
-    (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe (n + 1) (fun k => simTrace U k) =
-        simCombine σ st'} =
+/-- One-step prefix recursion for the simulator, from the fresh-coordinate identity, for an
+arbitrary measurable set `B` of possible next states. -/
+private lemma simTrace_cylinder_succ_meas {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ)
+    (σ : Π _ : Finset.Iic n, SimState) (B : Set SimState) :
+    (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ ∧
+        simTrace U (n + 1) ∈ B} =
       (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ} *
-        simStepPMF ρ hρ ν (σ ⟨n, Finset.mem_Iic.mpr le_rfl⟩) st' := by
+        (simStepPMF ρ hρ ν (σ ⟨n, Finset.mem_Iic.mpr le_rfl⟩)).toMeasure B := by
   classical
   set st := σ ⟨n, Finset.mem_Iic.mpr le_rfl⟩ with hst
   set w := st.addr st.tbrw.2.2.val with hw
@@ -3278,15 +3400,15 @@ private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n
   have hc1 : 1 ≤ c := by omega
   let E : Set (List ℕ → ℕ → UrnState × ℕ) :=
     {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ}
-  let NEXT : Set (List ℕ → ℕ → UrnState × ℕ) := {U | simTrace U (n + 1) = st'}
+  let NEXT : Set (List ℕ → ℕ → UrnState × ℕ) := {U | simTrace U (n + 1) ∈ B}
   have hE : MeasurableSet E := measurableSet_simTrace_prefix n σ
-  have hNEXT : MeasurableSet NEXT := measurableSet_simTrace_pred (n + 1) (fun s => s = st')
+  have hNEXT : MeasurableSet NEXT := measurableSet_simTrace_pred (n + 1) (fun s => s ∈ B)
   let F : (List ℕ → ℕ → UrnState × ℕ) → ℝ≥0∞ := E.indicator fun _ => 1
   have hF : Measurable F := Measurable.indicator measurable_const hE
   have hFval : ∀ U, F U = if U ∈ E then 1 else 0 := by
     intro U; simp only [F, Set.indicator_apply]
   set K : (UrnState × ℕ) → (UrnState × ℕ) → ℝ≥0∞ := fun prev new =>
-    if simStepData st (new.1.colors - prev.1.colors, new.2) = st' then 1 else 0
+    if simStepData st (new.1.colors - prev.1.colors, new.2) ∈ B then 1 else 0
   have hK : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => K p.1 p.2 := by
     refine Measurable.ite ?_ measurable_const measurable_const
     have hpair : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) =>
@@ -3300,7 +3422,8 @@ private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n
       have h3 : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => p.2.2 := by
         simpa [Function.comp_def] using measurable_snd.comp measurable_snd
       exact (h2.sub h1).prodMk h3
-    exact hpair (Set.to_countable {jd : ℕ × ℕ | simStepData st jd = st'}).measurableSet
+    exact hpair (Set.to_countable {jd : ℕ × ℕ |
+      simStepData st jd ∈ B}).measurableSet
   have hforward : ∀ (U' : List ℕ → ℕ → UrnState × ℕ) (x' : ℕ → UrnState × ℕ),
       Preorder.frestrictLe n (fun k => simTrace U' k) = σ →
       (∀ m < c, x' m = U' w m) →
@@ -3361,18 +3484,20 @@ private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n
       by_cases hN : U ∈ NEXT
       · have hval : K (U w (c - 1)) (U w c) = 1 := by
           have hcond : simStepData st
-              ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) = st' := by
-            have hN' : simTrace U (n + 1) = st' := hN
-            rw [← hstepU]
-            exact hnext.symm.trans hN'
+              ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) ∈ B := by
+            have hN' : simTrace U (n + 1) ∈ B := hN
+            rw [hnext, hstepU] at hN'
+            exact hN'
           simp only [K, ite_eq_left hcond]
         have hmem : U ∈ E ∩ NEXT := ⟨hU, hN⟩
         simp only [hFval, ite_eq_left hU, hval, one_mul, Set.indicator_apply, ite_eq_left hmem]
       · have hval : K (U w (c - 1)) (U w c) = 0 := by
           have hcond : simStepData st
-              ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) ≠ st' := by
+              ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) ∉ B := by
             intro h
-            exact hN (hnext.trans (hstepU.trans h))
+            exact hN (by
+              show simTrace U (n + 1) ∈ B
+              rw [hnext, hstepU]; exact h)
           simp only [K, ite_eq_right hcond]
         have hmem : U ∉ E ∩ NEXT := fun h => hN h.2
         simp only [hFval, ite_eq_left hU, hval, mul_zero, Set.indicator_apply,
@@ -3410,14 +3535,25 @@ private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n
       rw [hsum]
     · simp only [hFval, ite_eq_right hUE, zero_mul]
   have hconst : ∑' p, urnStepPMF ρ hρ ν (simUrnState st) p * K (simUrnState st, 0) p =
-      simStepPMF ρ hρ ν st st' := by
-    rw [simStepPMF, PMF.map_apply]
+      (simStepPMF ρ hρ ν st).toMeasure B := by
+    rw [simStepPMF,
+      PMF.toMeasure_map_apply (fun p : UrnState × ℕ =>
+        simStepData st (p.1.colors - (simUrnState st).colors, p.2))
+        (urnStepPMF ρ hρ ν (simUrnState st)) B Measurable.of_discrete
+        MeasurableSet.of_discrete,
+      PMF.toMeasure_apply _ MeasurableSet.of_discrete]
     refine tsum_congr fun p => ?_
-    by_cases h : simStepData st (p.1.colors - (simUrnState st).colors, p.2) = st'
-    · simp only [K, ite_eq_left h, mul_one]
-      exact (ite_eq_left h.symm).symm
-    · simp only [K, ite_eq_right h, mul_zero]
-      exact (ite_eq_right (fun hh => h (Eq.symm hh))).symm
+    by_cases hp : simStepData st (p.1.colors - (simUrnState st).colors, p.2) ∈ B
+    · rw [Set.indicator_of_mem (show p ∈ (fun p : UrnState × ℕ =>
+          simStepData st (p.1.colors - (simUrnState st).colors, p.2)) ⁻¹' B from hp)]
+      rw [show K (simUrnState st, 0) p = 1 from by
+        simp only [K]; rw [ite_eq_left hp]]
+      rw [mul_one]
+    · rw [Set.indicator_of_notMem (show p ∉ (fun p : UrnState × ℕ =>
+          simStepData st (p.1.colors - (simUrnState st).colors, p.2)) ⁻¹' B from hp)]
+      rw [show K (simUrnState st, 0) p = 0 from by
+        simp only [K]; rw [ite_eq_right hp]]
+      rw [mul_zero]
   have hleft : ∫⁻ U, F U * K (U w (c - 1)) (U w c) ∂(urnArrayMeasure ρ hρ ν) =
       (urnArrayMeasure ρ hρ ν) (E ∩ NEXT) := by
     rw [show ∫⁻ U, F U * K (U w (c - 1)) (U w c) ∂(urnArrayMeasure ρ hρ ν) =
@@ -3432,9 +3568,369 @@ private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n
   have hright : ∫⁻ U, F U *
         (∑' p, urnStepPMF ρ hρ ν (U w (c - 1)).1 p * K (U w (c - 1)) p)
         ∂(urnArrayMeasure ρ hρ ν) =
-      (urnArrayMeasure ρ hρ ν) E * simStepPMF ρ hρ ν st st' := by
+      (urnArrayMeasure ρ hρ ν) E * (simStepPMF ρ hρ ν st).toMeasure B := by
     rw [lintegral_congr_ae hright_pt, hconst, lintegral_mul_const _ hF, hFint]
-  rw [simTrace_prefix_succ_eq n σ st', ← hleft, hfresh, hright]
+  change (urnArrayMeasure ρ hρ ν) (E ∩ NEXT) = _
+  rw [← hleft, hfresh, hright]
+
+/-! #### The cylinder recursion for `simTBRW` -/
+
+/-- Append a last state to a finite TBRW prefix. -/
+private def tbrwCombine {n : ℕ} (τ : Π _ : Finset.Iic n, TBRWState) (s' : TBRWState) :
+    Π _ : Finset.Iic (n + 1), TBRWState :=
+  fun i => if h : i.1 ≤ n then τ ⟨i.1, Finset.mem_Iic.mpr h⟩ else s'
+
+private lemma tbrw_prefix_succ_eq (n : ℕ) (τ : Π _ : Finset.Iic n, TBRWState)
+    (s' : TBRWState) :
+    {U : List ℕ → ℕ → UrnState × ℕ |
+        Preorder.frestrictLe (n + 1) (fun k => simTBRW U k) = tbrwCombine τ s'} =
+      {U | Preorder.frestrictLe n (fun k => simTBRW U k) = τ} ∩
+        {U | simTBRW U (n + 1) = s'} := by
+  ext U
+  simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
+  constructor
+  · intro h
+    refine ⟨?_, ?_⟩
+    · funext i
+      simpa [tbrwCombine, Finset.mem_Iic.mp i.2] using congrFun h
+        ⟨i.1, Finset.mem_Iic.mpr (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩
+    · simpa [tbrwCombine] using congrFun h ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩
+  · rintro ⟨h1, h2⟩
+    funext i
+    by_cases hi : i.1 ≤ n
+    · simpa [tbrwCombine, hi] using congrFun h1 ⟨i.1, Finset.mem_Iic.mpr hi⟩
+    · have hi' : (i : ℕ) = n + 1 := by have := Finset.mem_Iic.mp i.2; omega
+      have hieq : i = ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩ := Subtype.ext hi'
+      rw [hieq]
+      simpa [tbrwCombine] using h2
+
+private lemma tbrwCombine_frestrict {n : ℕ} (τ : Π _ : Finset.Iic (n + 1), TBRWState) :
+    tbrwCombine (fun i => τ ⟨i.1, Finset.mem_Iic.mpr
+      (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩)
+      (τ ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩) = τ := by
+  funext i
+  by_cases hi : i.1 ≤ n
+  · rw [tbrwCombine, dite_eq_left hi]
+  · rw [tbrwCombine, dite_eq_right hi]
+    have hi' : (i : ℕ) = n + 1 := by have := Finset.mem_Iic.mp i.2; omega
+    exact (congrArg τ (Subtype.ext hi')).symm
+
+/-- Simulator prefixes that are compatible with a fixed TBRW prefix `τ`, among the countably
+many prefixes that arise from a list of urn increments. -/
+private def simFibreSet (n : ℕ) (τ : Π _ : Finset.Iic n, TBRWState) :
+    Set (Π _ : Finset.Iic n, SimState) :=
+  {σ | (∀ k, (σ k).tbrw = τ k) ∧ σ ∈ Set.range (simSeqCode n)}
+
+private lemma simFibreSet_countable (n : ℕ) (τ : Π _ : Finset.Iic n, TBRWState) :
+    (simFibreSet n τ).Countable :=
+  (Set.countable_range (simSeqCode n)).mono fun _ hσ => hσ.2
+
+private lemma tbrw_prefix_eq_biUnion (n : ℕ) (τ : Π _ : Finset.Iic n, TBRWState) :
+    {U : List ℕ → ℕ → UrnState × ℕ |
+        Preorder.frestrictLe n (fun k => simTBRW U k) = τ} =
+      ⋃ σ ∈ simFibreSet n τ,
+        {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ} := by
+  ext U
+  simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_prop]
+  constructor
+  · intro hU
+    refine ⟨Preorder.frestrictLe n (fun k => simTrace U k), ⟨?_, ?_⟩, rfl⟩
+    · intro k
+      show (simTrace U k.1).tbrw = τ k
+      have h := congrFun hU k
+      rwa [Preorder.frestrictLe_apply] at h
+    · rw [simTrace_prefix_eq_code]
+      exact ⟨simData U n, rfl⟩
+  · rintro ⟨σ, ⟨htbrw, -⟩, hσ⟩
+    funext k
+    show (simTrace U k.1).tbrw = τ k
+    have hk : simTrace U k.1 = σ k := by
+      have h := congrFun hσ k
+      rwa [Preorder.frestrictLe_apply] at h
+    rw [hk]
+    exact htbrw k
+
+/-- Cylinder mass of a finite TBRW prefix. -/
+private noncomputable def qtbrw (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ)
+    (τ : Π _ : Finset.Iic n, TBRWState) : ℝ≥0∞ :=
+  (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe n (fun k => simTBRW U k) = τ}
+
+private theorem qtbrw_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ)
+    (τ : Π _ : Finset.Iic n, TBRWState) (s' : TBRWState) :
+    qtbrw ρ hρ ν (n + 1) (tbrwCombine τ s') =
+      qtbrw ρ hρ ν n τ * stepPMF ρ ν (τ ⟨n, Finset.mem_Iic.mpr le_rfl⟩) s' := by
+  classical
+  unfold qtbrw
+  set S := simFibreSet n τ with hS
+  set F : (Π _ : Finset.Iic n, SimState) → Set (List ℕ → ℕ → UrnState × ℕ) :=
+    fun σ => {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ} with hF
+  set NEXT : Set (List ℕ → ℕ → UrnState × ℕ) := {U | simTBRW U (n + 1) = s'} with hNEXT
+  set c : ℝ≥0∞ := stepPMF ρ ν (τ ⟨n, Finset.mem_Iic.mpr le_rfl⟩) s' with hc
+  rw [tbrw_prefix_succ_eq n τ s']
+  have hpart : {U | Preorder.frestrictLe n (fun k => simTBRW U k) = τ} = ⋃ σ ∈ S, F σ :=
+    tbrw_prefix_eq_biUnion n τ
+  have hdisj : S.PairwiseDisjoint (fun σ => F σ ∩ NEXT) := by
+    intro σ₁ _ σ₂ _ hne
+    show Disjoint (F σ₁ ∩ NEXT) (F σ₂ ∩ NEXT)
+    have hd : Disjoint (F σ₁) (F σ₂) := by
+      rw [Set.disjoint_left]
+      intro U hU1 hU2
+      exact hne (hU1.symm.trans hU2)
+    exact hd.mono Set.inter_subset_left Set.inter_subset_left
+  have hdisj' : S.PairwiseDisjoint F := by
+    intro σ₁ _ σ₂ _ hne
+    show Disjoint (F σ₁) (F σ₂)
+    rw [Set.disjoint_left]
+    intro U hU1 hU2
+    exact hne (hU1.symm.trans hU2)
+  have hmeas : ∀ σ ∈ S, MeasurableSet (F σ ∩ NEXT) := by
+    intro σ _
+    exact (measurableSet_simTrace_prefix n σ).inter
+      (((measurable_pi_apply (n + 1)).comp measurable_simTBRW) (measurableSet_singleton s'))
+  have hmeas' : ∀ σ ∈ S, MeasurableSet (F σ) :=
+    fun σ _ => measurableSet_simTrace_prefix n σ
+  have hmain : (urnArrayMeasure ρ hρ ν)
+        ({U | Preorder.frestrictLe n (fun k => simTBRW U k) = τ} ∩ NEXT) =
+      ∑' σ : {σ // σ ∈ S}, (urnArrayMeasure ρ hρ ν) (F σ.1 ∩ NEXT) := by
+    rw [hpart]
+    have hid : (⋃ σ ∈ S, F σ) ∩ NEXT = ⋃ σ ∈ S, F σ ∩ NEXT := by
+      ext U
+      simp only [Set.mem_inter_iff, Set.mem_iUnion, exists_prop]
+      tauto
+    rw [hid, measure_biUnion (simFibreSet_countable n τ) hdisj hmeas]
+  have hsumS : (urnArrayMeasure ρ hρ ν)
+        {U | Preorder.frestrictLe n (fun k => simTBRW U k) = τ} =
+      ∑' σ : {σ // σ ∈ S}, (urnArrayMeasure ρ hρ ν) (F σ.1) := by
+    rw [hpart, measure_biUnion (simFibreSet_countable n τ) hdisj' hmeas']
+  -- the transition factor is the canonical one, for every fibre carrying mass
+  have hkey : ∀ σ : {σ // σ ∈ S},
+      (urnArrayMeasure ρ hρ ν) (F σ.1 ∩ NEXT) =
+        (urnArrayMeasure ρ hρ ν) (F σ.1) * c := by
+    intro σ
+    have hcyl := simTrace_cylinder_succ_meas (ρ := ρ) hρ ν n σ.1
+      {st' : SimState | st'.tbrw = s'}
+    have hset : F σ.1 ∩ NEXT = {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ.1 ∧
+        simTrace U (n + 1) ∈ {st' : SimState | st'.tbrw = s'}} := by
+      ext U
+      simp only [hF, hNEXT, Set.mem_inter_iff, Set.mem_ofPred_eq, simTBRW]
+    rw [hset, hcyl]
+    simp only [hF]
+    by_cases hzero : (urnArrayMeasure ρ hρ ν)
+        {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ.1} = 0
+    · rw [hzero, zero_mul, zero_mul]
+    · -- a non-null fibre contains a genuine urn array
+      set E : Set (List ℕ → ℕ → UrnState × ℕ) :=
+        {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ.1} with hE
+      set P : Set (List ℕ → ℕ → UrnState × ℕ) := {U | UrnPrefixOK U} with hPset
+      have hP : (urnArrayMeasure ρ hρ ν) Pᶜ = 0 := by
+        rw [hPset]
+        exact ae_iff.mp (ae_urnPrefixOK ρ hρ ν)
+      have hsub : E ⊆ (E ∩ P) ∪ Pᶜ := by
+        intro U hU
+        by_cases h : U ∈ P
+        · exact Or.inl ⟨hU, h⟩
+        · exact Or.inr h
+      have hfull : (urnArrayMeasure ρ hρ ν) (E ∩ P) =
+          (urnArrayMeasure ρ hρ ν) E := by
+        refine le_antisymm (measure_mono Set.inter_subset_left) ?_
+        calc (urnArrayMeasure ρ hρ ν) E ≤ (urnArrayMeasure ρ hρ ν) ((E ∩ P) ∪ Pᶜ) :=
+              measure_mono hsub
+          _ ≤ (urnArrayMeasure ρ hρ ν) (E ∩ P) + (urnArrayMeasure ρ hρ ν) Pᶜ :=
+              measure_union_le (s := E ∩ P) (t := Pᶜ)
+          _ = (urnArrayMeasure ρ hρ ν) (E ∩ P) := by rw [hP, add_zero]
+      obtain ⟨U₀, hU₀F, hU₀OK⟩ : (E ∩ P).Nonempty := by
+        by_contra hempty
+        rw [Set.not_nonempty_iff_eq_empty] at hempty
+        exact hzero (by rw [← hfull, hempty, measure_empty])
+      have hσn : simTrace U₀ n = σ.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩ := by
+        have h := congrFun hU₀F ⟨n, Finset.mem_Iic.mpr le_rfl⟩
+        rwa [Preorder.frestrictLe_apply] at h
+      have hstep := simStepPMF_map_tbrw_prefix (ρ := ρ) hρ ν hU₀OK n
+      have hmapeq : (simStepPMF ρ hρ ν (σ.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩)).map
+            (fun st => st.tbrw) =
+          stepPMF ρ ν (σ.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩).tbrw := by
+        rw [← hσn]
+        exact hstep
+      have hfac : (simStepPMF ρ hρ ν (σ.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩)).toMeasure
+            {st' : SimState | st'.tbrw = s'} =
+          ((simStepPMF ρ hρ ν (σ.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩)).map
+            (fun st => st.tbrw)).toMeasure {s'} := by
+        rw [PMF.toMeasure_map_apply (fun st : SimState => st.tbrw)
+          (simStepPMF ρ hρ ν (σ.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩)) {s'}
+          Measurable.of_discrete MeasurableSet.of_discrete]
+        congr 1
+      rw [hfac]
+      rw [hmapeq]
+      rw [PMF.toMeasure_apply_singleton _ _ MeasurableSet.of_discrete]
+      rw [σ.2.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩]
+  rw [hmain, hsumS, ← ENNReal.tsum_mul_right]
+  exact tsum_congr hkey
+
+/-! #### Finite-dimensional law of `simTBRW` -/
+
+/-! #### Finite-dimensional law of `simTBRW` -/
+
+private lemma stepFamily_apply_singleton (ρ : ℝ) (ν : PMF ℕ) (n : ℕ)
+    (τ : Π _ : Finset.Iic n, TBRWState) (s' : TBRWState) :
+    (stepFamily ρ ν n τ) {s'} =
+      stepPMF ρ ν (τ ⟨n, Finset.mem_Iic.mpr le_rfl⟩) s' := by
+  rw [stepFamily, Kernel.comap_apply]
+  exact PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton s')
+
+private lemma piSingleton_apply_eq (n : ℕ) (s' : TBRWState) :
+    (MeasurableEquiv.piSingleton (X := fun _ : ℕ => TBRWState) n) s' = fun _ => s' := by
+  funext i
+  obtain ⟨j, hj⟩ := i
+  obtain rfl : j = n + 1 := Nat.mem_Ioc_succ.1 hj
+  rfl
+
+private lemma IicProdIoc_piSingleton_combine {n : ℕ} (τ : Π _ : Finset.Iic n, TBRWState)
+    (s' : TBRWState) :
+    (MeasurableEquiv.IicProdIoc (X := fun _ : ℕ => TBRWState) (Nat.le_succ n))
+      (τ, (MeasurableEquiv.piSingleton (X := fun _ : ℕ => TBRWState) n) s') =
+      tbrwCombine τ s' := by
+  funext i
+  rw [piSingleton_apply_eq, MeasurableEquiv.coe_IicProdIoc]
+  simp only [IicProdIoc_def]
+  by_cases hi : i.1 ≤ n
+  · rw [dite_eq_left hi, tbrwCombine, dite_eq_left hi]
+  · rw [dite_eq_right hi, tbrwCombine, dite_eq_right hi]
+
+/-- Singleton recursion for the finite-dimensional laws of the reference TBRW chain. -/
+private lemma partialTraj_succ_singleton (ρ : ℝ) (ν : PMF ℕ) (n : ℕ)
+    (τ : Π _ : Finset.Iic n, TBRWState) (s' : TBRWState) :
+    (Kernel.partialTraj (X := fun _ => TBRWState) (stepFamily ρ ν) 0 (n + 1)
+        (fun _ : Finset.Iic 0 => initialState)) {tbrwCombine τ s'} =
+      (Kernel.partialTraj (X := fun _ => TBRWState) (stepFamily ρ ν) 0 n
+        (fun _ : Finset.Iic 0 => initialState)) {τ} *
+        stepPMF ρ ν (τ ⟨n, Finset.mem_Iic.mpr le_rfl⟩) s' := by
+  classical
+  set x₀ : Π _ : Finset.Iic 0, TBRWState := fun _ => initialState with hx₀
+  set μ : Measure (Π _ : Finset.Iic n, TBRWState) :=
+    Kernel.partialTraj (X := fun _ => TBRWState) (stepFamily ρ ν) 0 n x₀ with hμ
+  set e := MeasurableEquiv.IicProdIoc (X := fun _ : ℕ => TBRWState) (Nat.le_succ n) with he
+  set π := MeasurableEquiv.piSingleton (X := fun _ : ℕ => TBRWState) n with hπ
+  set p₀ : (Π _ : Finset.Iic n, TBRWState) × (Π _ : Finset.Ioc n (n + 1), TBRWState) :=
+    (τ, π s') with hp₀
+  have hpre : IicProdIoc (X := fun _ : ℕ => TBRWState) n (n + 1) ⁻¹'
+      {tbrwCombine τ s'} = {p₀} := by
+    rw [← MeasurableEquiv.coe_IicProdIoc (X := fun _ : ℕ => TBRWState) (Nat.le_succ n)]
+    ext p
+    simp only [Set.mem_preimage, Set.mem_singleton_iff]
+    constructor
+    · intro hp
+      exact e.injective (hp.trans (IicProdIoc_piSingleton_combine τ s').symm)
+    · rintro rfl
+      exact IicProdIoc_piSingleton_combine τ s'
+  have hmeasIic : Measurable (IicProdIoc (X := fun _ : ℕ => TBRWState) n (n + 1)) :=
+    measurable_IicProdIoc
+  rw [Kernel.partialTraj_succ_of_le (Nat.zero_le n),
+    Kernel.map_apply (f := IicProdIoc (X := fun _ : ℕ => TBRWState) n (n + 1)) _ hmeasIic,
+    Kernel.comp_apply]
+  rw [Measure.map_apply (f := IicProdIoc (X := fun _ : ℕ => TBRWState) n (n + 1)) hmeasIic
+    (measurableSet_singleton _), hpre]
+  rw [Measure.bind_apply (measurableSet_singleton _) (Kernel.measurable _).aemeasurable]
+  have hfac2 : ∀ x : Π _ : Finset.Iic n, TBRWState,
+      (((stepFamily ρ ν n).map π) x) {(π s')} =
+        ((stepFamily ρ ν n) x) {s'} := by
+    intro x
+    rw [Kernel.map_apply (κ := stepFamily ρ ν n) (f := ⇑π) π.measurable,
+      MeasurableEquiv.map_apply]
+    congr 1
+    ext y
+    simp only [Set.mem_preimage, Set.mem_singleton_iff]
+    exact ⟨fun h => π.injective h, fun h => by rw [h]⟩
+  have hpt : ∀ x : Π _ : Finset.Iic n, TBRWState,
+      (Kernel.id ×ₖ ((stepFamily ρ ν n).map π)) x ({p₀} : Set _) =
+      (({τ} : Set (Π _ : Finset.Iic n, TBRWState)).indicator
+        (fun _ => ((stepFamily ρ ν n) τ) {s'})) x := by
+    intro x
+    have hxn : (Kernel.id ×ₖ ((stepFamily ρ ν n).map π)) x ({p₀} : Set _) =
+        (Measure.dirac x) {τ} * (((stepFamily ρ ν n).map π) x) {(π s')} := by
+      rw [Kernel.prod_apply, ← Set.singleton_prod_singleton, Measure.prod_prod, Kernel.id_apply]
+    rw [hxn, hfac2]
+    by_cases hx : x = τ
+    · rw [hx, Measure.dirac_apply' _ (measurableSet_singleton τ),
+        Set.indicator_of_mem (Set.mem_singleton _), Pi.one_apply, one_mul,
+        Set.indicator_of_mem (Set.mem_singleton _)]
+    · rw [Set.indicator_of_notMem (by simpa using hx)]
+      have hzero : (Measure.dirac x) {τ} = 0 := by
+        rw [Measure.dirac_apply' x (measurableSet_singleton τ)]
+        exact Set.indicator_of_notMem (by simpa using hx) 1
+      rw [hzero, zero_mul]
+  rw [lintegral_congr hpt, lintegral_indicator_const (measurableSet_singleton τ), mul_comm,
+    stepFamily_apply_singleton]
+
+private lemma measurable_tbrwPrefix (n : ℕ) :
+    Measurable (fun U : List ℕ → ℕ → UrnState × ℕ =>
+      Preorder.frestrictLe n (fun k => simTBRW U k)) :=
+  (Preorder.measurable_frestrictLe n).comp measurable_simTBRW
+
+private lemma qtbrw_eq_map_apply (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ)
+    (τ : Π _ : Finset.Iic n, TBRWState) :
+    qtbrw ρ hρ ν n τ = ((urnArrayMeasure ρ hρ ν).map
+      (fun U => Preorder.frestrictLe n (fun k => simTBRW U k))) {τ} := by
+  rw [qtbrw, Measure.map_apply (f := fun U : List ℕ → ℕ → UrnState × ℕ =>
+      Preorder.frestrictLe n (fun k => simTBRW U k)) (measurable_tbrwPrefix n)
+    (measurableSet_singleton τ)]
+  -- both sides are the measure of the same set, written with `⁻¹'` respectively a set-builder
+  congr 1
+
+/-- The prefix of `simTBRW U` has the reference TBRW law. -/
+private theorem simTBRW_prefix_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ) :
+    (urnArrayMeasure ρ hρ ν).map (fun U => Preorder.frestrictLe n (fun k => simTBRW U k)) =
+      Kernel.partialTraj (X := fun _ => TBRWState) (stepFamily ρ ν) 0 n
+        (fun _ : Finset.Iic 0 => initialState) := by
+  classical
+  set x₀ : Π _ : Finset.Iic 0, TBRWState := fun _ => initialState with hx₀
+  induction n with
+  | zero =>
+    have hconst : (fun U : List ℕ → ℕ → UrnState × ℕ =>
+        Preorder.frestrictLe 0 (fun k => simTBRW U k)) = fun _ => x₀ := by
+      funext U i
+      have hi : (i : ℕ) = 0 := Nat.le_zero.mp (Finset.mem_Iic.mp i.2)
+      rw [Preorder.frestrictLe_apply, hi]
+      rfl
+    rw [hconst, Measure.map_const, measure_univ, one_smul, Kernel.partialTraj_self,
+      Kernel.id_apply]
+  | succ n ih =>
+    refine Measure.ext_of_singleton fun τ' => ?_
+    rw [← qtbrw_eq_map_apply ρ hρ ν (n + 1) τ']
+    set τ : Π _ : Finset.Iic n, TBRWState :=
+      fun i => τ' ⟨i.1, Finset.mem_Iic.mpr (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩
+    set s' : TBRWState := τ' ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩
+    have hτ : τ' = tbrwCombine τ s' := (tbrwCombine_frestrict τ').symm
+    rw [hτ, qtbrw_succ, partialTraj_succ_singleton,
+      qtbrw_eq_map_apply ρ hρ ν n τ, ih]
+
+/-- The finite-dimensional projections of `tbrwTrajectory` are the `partialTraj` laws of the
+step kernel. -/
+private lemma tbrwTrajectory_map_frestrictLe (ρ : ℝ) (ν : PMF ℕ) (n : ℕ) :
+    (tbrwTrajectory ρ ν).map (Preorder.frestrictLe n) =
+      Kernel.partialTraj (X := fun _ => TBRWState) (stepFamily ρ ν) 0 n
+        (fun _ : Finset.Iic 0 => initialState) := by
+  have htraj : tbrwTrajectory ρ ν = Kernel.traj (X := fun _ => TBRWState)
+      (stepFamily ρ ν) 0 (fun _ : Finset.Iic 0 => initialState) := by
+    rw [tbrwTrajectory, Kernel.trajMeasure,
+      Measure.map_dirac' (MeasurableEquiv.piUnique _).symm.measurable,
+      Measure.dirac_bind (Kernel.measurable _)]
+    rfl
+  rw [htraj, Kernel.traj_map_frestrictLe_apply]
+
+/-- **The law of the forward simulator.** The simulated TBRW trajectory `simTBRW U` under the
+independent-urn array measure has exactly the canonical `(ρ, ν)`-TBRW law. This is the
+`simTBRW_law` statement of Milestone 3B-2. -/
+theorem simTBRW_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν := by
+  refine eq_trajMeasure_of_map_frestrictLe (S := TBRWState) initialState (stepFamily ρ ν)
+    (μ := (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U)) ?_
+  intro n
+  have hcomp : ((urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U)).map
+        (Preorder.frestrictLe n) =
+      (urnArrayMeasure ρ hρ ν).map (fun U => Preorder.frestrictLe n (fun k => simTBRW U k)) :=
+    Measure.map_map (Preorder.measurable_frestrictLe n) measurable_simTBRW
+  rw [hcomp, simTBRW_prefix_law ρ hρ ν n]
+  exact (tbrwTrajectory_map_frestrictLe ρ ν n).symm
 
 /-! #### Measurability of the root-loop events -/
 
@@ -3501,45 +3997,42 @@ theorem simTBRW_ae_rootLoopTime_ne_top_of_critical {ρ : ℝ} (hρ : 0 < ρ) {ν
   filter_upwards [hvalid, hbp'] with U hU hD
   exact (simTBRW_rootLoopTime_le_of_simBP_eq_nil hU k hD.choose hD.choose_spec).1
 
-/-- **Theorem 1.1, critical case, canonical trajectory form, conditional on the forward
-law.** If `(urnArrayMeasure ρ hρ ν).map simTBRW = tbrwTrajectory ρ ν` (the remaining
-`simTBRW_law` statement of Milestone 3B-2) and the root-loop event is measurable, then at
-criticality the canonical TBRW crosses the root loop infinitely often almost surely. -/
-theorem tbrwTrajectory_ae_rootLoopTime_ne_top_of_law {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+/-- **Theorem 1.1, critical case, canonical trajectory form.** At criticality the canonical
+TBRW crosses the root loop at every level almost surely. Obtained by transporting the forward
+simulator statement along `simTBRW_law`. -/
+theorem tbrwTrajectory_ae_rootLoopTime_ne_top_of_critical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
     (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
-    (hlaw : (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν)
     (k : ℕ) :
     ∀ᵐ x ∂(tbrwTrajectory ρ ν), rootLoopTime x k ≠ ⊤ := by
-  rw [← hlaw]
+  rw [← simTBRW_law ρ hρ ν]
   exact (ae_map_iff (μ := urnArrayMeasure ρ hρ ν) (f := fun U => simTBRW U)
     measurable_simTBRW.aemeasurable (measurableSet_rootLoopTime_ne_top k)).mpr
     (simTBRW_ae_rootLoopTime_ne_top_of_critical hρ hν_summ hν_pos hcrit k)
 
-/-- **Theorem 1.1, critical case, canonical trajectory form** (conditional on the forward
-law): almost surely, the canonical TBRW crosses the root loop at every level, i.e. returns
-to the root infinitely often. -/
-theorem tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_law {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+/-- **Theorem 1.1, critical case, canonical trajectory form**: almost surely, the canonical
+TBRW crosses the root loop at every level, i.e. returns to the root infinitely often. -/
+theorem tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_critical {ρ : ℝ} (hρ : 0 < ρ)
+    {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
-    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
-    (hlaw : (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν) :
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
     ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, rootLoopTime x k ≠ ⊤ := by
   rw [ae_all_iff]
   intro k
-  exact tbrwTrajectory_ae_rootLoopTime_ne_top_of_law hρ hν_summ hν_pos hcrit hlaw k
+  exact tbrwTrajectory_ae_rootLoopTime_ne_top_of_critical hρ hν_summ hν_pos hcrit k
 
-/-- **Theorem 1.1, critical case, unbounded root-loop count** (conditional on the forward
-law): almost surely `rootLoopCount x ·` is unbounded. -/
-theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_law {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+/-- **Theorem 1.1, critical case, unbounded root-loop count**: almost surely
+`rootLoopCount x ·` is unbounded. -/
+theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_critical {ρ : ℝ} (hρ : 0 < ρ)
+    {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
-    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
-    (hlaw : (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν) :
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
     ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, ∃ n : ℕ, rootLoopCount x n = k := by
-  filter_upwards [tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_law hρ hν_summ hν_pos hcrit
-    hlaw] with x hx k
+  filter_upwards [tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_critical hρ hν_summ hν_pos
+    hcrit] with x hx k
   obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (hx k)
   exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
 
