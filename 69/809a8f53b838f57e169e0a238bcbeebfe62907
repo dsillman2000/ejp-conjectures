@@ -1,0 +1,31 @@
+Makefile
+  s_904bc91ddd3967::t_708041a8723425 1-2,5,11-13,23-24
+wiki/formalization/repository-map/_index.md
+  s_904bc91ddd3967::t_30e05111204f48 3,7,19-21,23
+README.md
+  s_904bc91ddd3967::t_dcb3a695ae0c1d 1,3-5,7-28,32-34,37-40,43-56,58,60-63,72
+wiki/_index.md
+  s_904bc91ddd3967::t_16325aa9ce8ed7 3,7,12,18,20,22
+wiki/formalization/_index.md
+  s_904bc91ddd3967::t_399477c4376535 3,7,16,24,26,28
+wiki/formalization/proof-status/_index.md
+  s_904bc91ddd3967::t_0fc46cfb7222da 22
+wiki/offended-voter-model/_index.md
+  s_904bc91ddd3967::t_87f941a4fe18ae 27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "69809a8f53b838f57e169e0a238bcbeebfe62907",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
