@@ -41,4 +41,30 @@ theorem closedForm_at_inv_rho {ρ νMean : ℝ} (hρ : 0 < ρ) (hρν : νMean +
   field_simp [hρ0, hden, hρk]
   ring
 
+/-- **Corollary 3.5 (summability)**: For `νMean + 1 < ρ`, the left-eigenvector series
+`∑' i, ρ⁻¹ ^ i * M_{i,k}` is summable. -/
+theorem urnMatrixEntry_toReal_summable {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (k : ℕ) :
+    Summable fun i : ℕ => ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal := by
+  have hs0 : 0 < 1 / ρ := div_pos one_pos hρ
+  have hs1 : 1 / ρ < (ρ - ∑' j : ℕ, (j : ℝ) * (ν j).toReal) / ρ :=
+    div_lt_div_of_pos_right (by linarith) hρ
+  simpa only [one_div, urnMatrixEntry] using
+    urn_genFun_summable hρ hν_summ (by linarith) hs0 hs1 k
+
+/-- **Corollary 3.5**: `f(k) = ρ⁻¹ ^ k` is a left eigenvector of `M` with eigenvalue
+`νMean / (ρ - νMean - 1)` when `νMean + 1 < ρ`. -/
+theorem urnMatrix_left_eigenvector {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) + 1 < ρ) (k : ℕ) :
+    (∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal) =
+      (∑' j : ℕ, (j : ℝ) * (ν j).toReal) /
+        (ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) - 1) * ρ⁻¹ ^ k := by
+  have hs0 : 0 < 1 / ρ := div_pos one_pos hρ
+  have hs1 : 1 / ρ < (ρ - ∑' j : ℕ, (j : ℝ) * (ν j).toReal) / ρ :=
+    div_lt_div_of_pos_right (by linarith) hρ
+  have hgf := urn_genFun_eq hρ hν_summ (by linarith) hs0 hs1 k
+  simpa only [one_div, urnMatrixEntry] using hgf.trans (closedForm_at_inv_rho hρ hρν k)
+
 end EJP.P25_EJP1460
