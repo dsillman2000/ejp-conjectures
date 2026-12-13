@@ -1,0 +1,38 @@
+EJP/P25_EJP1460/TBRWCoupling.lean
+  s_37212a87c0763a::t_0181f1fc7a5f56 2738-2744
+  s_37212a87c0763a::t_01e2196e27eeec 2475
+  s_37212a87c0763a::t_aadf35db6c790b 2619
+  s_37212a87c0763a::t_53d0d15b34b14f 2704-2710
+  s_37212a87c0763a::t_1b10ac85e1f7e2 1681,2756-2761
+  s_37212a87c0763a::t_15a83e3d127ff7 1-1680,1682-2474,2476-2618,2620-2703,2711-2737,2745-2755,2762-2838
+EJP.lean
+  s_904bc91ddd3967::t_047409f76d58a0 121
+EJP/P25_EJP1460/Defs.lean
+  s_904bc91ddd3967::t_8e0adad8328ff8 37
+EJP/P25_EJP1460/UrnSpectral.lean
+  s_904bc91ddd3967::t_dda7a0183cc11b 506-517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a38991e3c2dc507c5010117aeb4fb49c3dd934ab",
+  "prompts": {},
+  "sessions": {
+    "s_37212a87c0763a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8ff72777ffeZiiGT4SwOzWPcQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
