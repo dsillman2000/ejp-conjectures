@@ -106,7 +106,7 @@ theorem statB_update {w : ℕ → ℝ} {t : ℝ} {u : UrnState} {d : ℕ → ℕ
 
 /-- The 4A-2 Lyapunov function
 `Φ(r,c,A,B) = ρ^r ((A - κ c)^2 + k₁ B + (c + a)^2)`. -/
-@[expose] noncomputable def lyapunovPhi (ρ κ k1 a : ℝ) (r c A B : ℝ) : ℝ :=
+@[expose] noncomputable def lyapunovPhi (ρ κ k1 a : ℝ) (r : ℕ) (c A B : ℝ) : ℝ :=
   ρ ^ r * ((A - κ * c) ^ 2 + k1 * B + (c + a) ^ 2)
 
 @[simp] theorem urnTau_zero_index (T : ℕ) (x : ℕ → UrnState × ℕ) : urnTau T x 0 = 0 := by
@@ -166,5 +166,32 @@ theorem urnTau_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState
     rw [hx, ← ht]
     change min (t + 1) (T + 1) = min t T + 1
     omega
+
+theorem urnZeroCount_urnTau_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (r T : ℕ) (hr : 1 ≤ r) :
+    urnZeroCount (urnCons s₀ y) (urnTau (T + 1) (urnCons s₀ y) (r + 1)) =
+      urnZeroCount y (urnTau T y r) + 1 := by
+  rw [urnTau_urnCons_of_zero hy r T hr, urnZeroCount_urnCons, hy]
+  ac_rfl
+
+theorem urnZeroCount_urnTau_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (r T : ℕ) :
+    urnZeroCount (urnCons s₀ y) (urnTau (T + 1) (urnCons s₀ y) (r + 1)) =
+      urnZeroCount y (urnTau T y (r + 1)) := by
+  rw [urnTau_urnCons_of_ne_zero hy r T, urnZeroCount_urnCons]
+  simp [hy]
+
+theorem urnRRem_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (r T : ℕ) (hr : 1 ≤ r) :
+    urnRRem (T + 1) (urnCons s₀ y) (r + 1) = urnRRem T y r := by
+  unfold urnRRem
+  rw [urnZeroCount_urnTau_urnCons_of_zero hy r T hr]
+  omega
+
+theorem urnRRem_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (r T : ℕ) :
+    urnRRem (T + 1) (urnCons s₀ y) (r + 1) = urnRRem T y (r + 1) := by
+  unfold urnRRem
+  rw [urnZeroCount_urnTau_urnCons_of_ne_zero hy r T]
 
 end EJP.P25_EJP1460
