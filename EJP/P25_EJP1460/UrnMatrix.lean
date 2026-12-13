@@ -40,6 +40,32 @@ theorem urnMatrixEntry_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   unfold urnMatrixEntry
   exact urn_localTime_lintegral_eq hρ hν_summ hρν i k
 
+/-- At criticality `ρ = 1 + 2m` there is a geometric base `t` with `1 < t` and `t^2 < ρ`,
+and the urn ratio `ρ/(ρ-m) = ρ/(1+m)` lies below `√ρ`. -/
+lemma critical_geom_base {ρ m : ℝ} (hm : 0 < m) (hcrit : ρ = 1 + 2 * m) :
+    ∃ t : ℝ, 1 < t ∧ t ^ 2 < ρ ∧ ρ / (1 + m) < t := by
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  have hs : 1 < Real.sqrt ρ := by
+    rw [show (1 : ℝ) = Real.sqrt 1 by simp]
+    exact Real.sqrt_lt_sqrt (by norm_num) hρ1
+  have hα : ρ / (1 + m) < Real.sqrt ρ := by
+    have hαpos : 0 < ρ / (1 + m) := by positivity
+    have hsq : (Real.sqrt ρ) ^ 2 = ρ := Real.sq_sqrt (by linarith : (0 : ℝ) ≤ ρ)
+    have hlt : (ρ / (1 + m)) ^ 2 < ρ := by
+      rw [hcrit]
+      field_simp [show 1 + m ≠ 0 by linarith]
+      nlinarith [sq_nonneg m]
+    nlinarith [Real.sqrt_nonneg ρ]
+  refine ⟨(ρ / (1 + m) + Real.sqrt ρ) / 2, ?_, ?_, by linarith⟩
+  · have hα1 : 1 < ρ / (1 + m) := by
+      rw [hcrit]
+      field_simp [show 1 + m ≠ 0 by linarith]
+      linarith
+    linarith
+  · have hαpos : 0 < ρ / (1 + m) := by positivity
+    have hsq : (Real.sqrt ρ) ^ 2 = ρ := Real.sq_sqrt (by linarith : (0 : ℝ) ≤ ρ)
+    nlinarith [Real.sqrt_nonneg ρ, hαpos]
+
 /-- Generating function of a row of the expectation matrix. For `0 ≤ t` with
 `t / (1 + ρ) < 1`,
 `∑_k M_{i,k} t^k = ∑_{ℓ=1}^i E[N_ℓ - N_{ℓ-1}] * (ρ / (1 + ρ - t))^(i - ℓ + 1)`. -/
