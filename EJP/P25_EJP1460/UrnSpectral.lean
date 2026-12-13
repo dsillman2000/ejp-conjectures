@@ -480,4 +480,27 @@ theorem sum_urnWeight (ρ : ℝ) (u : UrnState) :
   rw [hn]
   simp [add_comm]
 
+
+/-- Draw a uniform random ball from the urn and record its color. -/
+@[expose] noncomputable def urnDraw (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) : PMF (Fin u.colors) :=
+  PMF.normalize (urnWeight ρ u)
+    (by
+      rw [tsum_fintype, sum_urnWeight, urnTotal]
+      exact ne_of_gt (by positivity))
+    (by
+      rw [tsum_fintype, sum_urnWeight, urnTotal]
+      exact (ENNReal.add_lt_top.mpr
+        ⟨ENNReal.ofReal_lt_top, ENNReal.natCast_lt_top _⟩).ne)
+
+/-- Probability of drawing the root color. -/
+theorem urnDraw_zero (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) :
+    urnDraw ρ hρ u ⟨0, by have := u.one_le; omega⟩ =
+      ENNReal.ofReal ρ / urnTotal ρ u := by
+  rw [urnDraw, PMF.normalize_apply]
+  have hw : urnWeight ρ u ⟨0, by have := u.one_le; omega⟩ = ENNReal.ofReal ρ := by
+    simp [urnWeight, urnWeightNat]
+  have ht : (∑' x, urnWeight ρ u x) = urnTotal ρ u := by
+    rw [tsum_fintype, sum_urnWeight]
+  rw [hw, ht, div_eq_mul_inv]
+
 end EJP.P25_EJP1460
