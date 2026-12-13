@@ -1,0 +1,19 @@
+EJP/P25_EJP1460/UrnMatrix.lean
+  s_904bc91ddd3967::t_47503d78d04e38 309-344,699-770
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "066152c670cee2aca7a5999796027e7bd38bfbcf",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
