@@ -246,6 +246,13 @@ theorem urnYLaw_pgf {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ} (ht0 : 0 ≤ t)
   rw [hbase] at h
   simpa [urnYLaw] using h
 
+/-- Second-moment generating function of `urnYLaw`: the same PGF evaluated at `t^2`. -/
+theorem urnYLaw_pgf_sq {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ}
+    (ht : t ^ 2 / (1 + ρ) < 1) (k ℓ : ℕ) :
+    ∑' m : ℕ, (t ^ 2) ^ m * (urnYLaw ρ hρ k ℓ m).toReal =
+      (ρ / (1 + ρ - t ^ 2)) ^ (k - ℓ + 1) :=
+  urnYLaw_pgf hρ (sq_nonneg t) ht k ℓ
+
 theorem summable_urnYLaw_pgf {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ} (ht0 : 0 ≤ t)
     (ht1 : t / (1 + ρ) < 1) (k ℓ : ℕ) :
     Summable fun m : ℕ => t ^ m * (urnYLaw ρ hρ k ℓ m).toReal := by
@@ -259,6 +266,11 @@ theorem summable_urnYLaw_pgf {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ} (ht0 : 0 ≤ t)
     simpa [div_eq_mul_inv, mul_comm] using ht1
   unfold urnYLaw
   exact summable_negBinomPMF_pgf hp0 hp1 ht0 ht' (k - ℓ)
+
+theorem summable_urnYLaw_pgf_sq {ρ : ℝ} (hρ : 0 < ρ) {t : ℝ}
+    (ht : t ^ 2 / (1 + ρ) < 1) (k ℓ : ℕ) :
+    Summable fun m : ℕ => (t ^ 2) ^ m * (urnYLaw ρ hρ k ℓ m).toReal :=
+  summable_urnYLaw_pgf hρ (sq_nonneg t) ht k ℓ
 
 /-- Expected number of new colors added in a single `urnStepPMF` transition equals the mean of `ν`. -/
 theorem urnStepPMF_expected_newColors {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
