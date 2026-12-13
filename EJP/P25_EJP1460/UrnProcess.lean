@@ -142,10 +142,15 @@ instance (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ) :
   unfold urnFamily
   infer_instance
 
+/-- Law on `ℕ → UrnState × ℕ` of the TBRW urn starting at `s₀`. -/
+@[expose] noncomputable def urnTrajectoryFrom (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (s₀ : UrnState × ℕ) : Measure (ℕ → UrnState × ℕ) :=
+  Kernel.trajMeasure (κ := urnFamily ρ hρ ν) (Measure.dirac s₀)
+
 /-- Law on `ℕ → UrnState × ℕ` of the TBRW urn starting at `(initialUrn, 0)`. -/
 @[expose] noncomputable def urnTrajectory (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
     Measure (ℕ → UrnState × ℕ) :=
-  Kernel.trajMeasure (κ := urnFamily ρ hρ ν) (Measure.dirac (initialUrn, 0))
+  urnTrajectoryFrom ρ hρ ν (initialUrn, 0)
 
 /-- Number of times color `0` has been drawn in steps `1, ..., n`. -/
 @[expose] noncomputable def urnZeroCount (x : ℕ → UrnState × ℕ) (n : ℕ) : ℕ := by
@@ -620,32 +625,37 @@ theorem urn_genFun_series_eq {ρ : ℝ} (hρ : 0 < ρ) {νMean : ℝ}
 
 /-! ### Trajectory support, path counts, and Proposition 3.4 reduction -/
 
-/-- Along `urnTrajectory`, the initial state at time `0` is `(initialUrn, 0)` a.s. -/
-theorem urnTrajectory_ae_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
-    ∀ᵐ x ∂(urnTrajectory ρ hρ ν), x 0 = (initialUrn, 0) := by
-  have hpi : ((Measure.dirac (initialUrn, 0)).map
+/-- Along `urnTrajectoryFrom`, the initial state at time `0` is `s₀` a.s. -/
+theorem urnTrajectoryFrom_ae_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s₀ : UrnState × ℕ) :
+    ∀ᵐ x ∂(urnTrajectoryFrom ρ hρ ν s₀), x 0 = s₀ := by
+  have hpi : ((Measure.dirac s₀).map
       (MeasurableEquiv.piUnique (fun _ : Finset.Iic 0 => UrnState × ℕ)).symm) =
-      Measure.dirac (fun _ : Finset.Iic 0 => (initialUrn, 0)) := by
+      Measure.dirac (fun _ : Finset.Iic 0 => s₀) := by
     rw [Measure.map_dirac]
     rfl
-  have htraj : urnTrajectory ρ hρ ν =
-      Kernel.traj (urnFamily ρ hρ ν) 0 (fun _ : Finset.Iic 0 => (initialUrn, 0)) := by
-    unfold urnTrajectory Kernel.trajMeasure
+  have htraj : urnTrajectoryFrom ρ hρ ν s₀ =
+      Kernel.traj (urnFamily ρ hρ ν) 0 (fun _ : Finset.Iic 0 => s₀) := by
+    unfold urnTrajectoryFrom Kernel.trajMeasure
     rw [hpi, Measure.dirac_bind (Kernel.measurable _)]
-  have hmap : (urnTrajectory ρ hρ ν).map (Preorder.frestrictLe 0) =
-      Measure.dirac (fun _ : Finset.Iic 0 => (initialUrn, 0)) := by
+  have hmap : (urnTrajectoryFrom ρ hρ ν s₀).map (Preorder.frestrictLe 0) =
+      Measure.dirac (fun _ : Finset.Iic 0 => s₀) := by
     rw [htraj, ← Kernel.map_apply _ (Preorder.measurable_frestrictLe 0),
       Kernel.traj_map_frestrictLe, Kernel.partialTraj_self, Kernel.id_apply]
   have hmeas_pt : MeasurableSet {y : Π _ : Finset.Iic 0, UrnState × ℕ |
-      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = (initialUrn, 0)} := by
+      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = s₀} := by
     change MeasurableSet ((fun y : Π _ : Finset.Iic 0, UrnState × ℕ =>
-        y ⟨0, Finset.mem_Iic.mpr le_rfl⟩) ⁻¹' {(initialUrn, (0 : ℕ))})
+        y ⟨0, Finset.mem_Iic.mpr le_rfl⟩) ⁻¹' {s₀})
     exact measurable_pi_apply (⟨0, Finset.mem_Iic.mpr le_rfl⟩ : Finset.Iic 0)
-      (measurableSet_singleton (initialUrn, (0 : ℕ)))
-  have hae : ∀ᵐ y ∂((urnTrajectory ρ hρ ν).map (Preorder.frestrictLe 0)),
-      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = (initialUrn, 0) := by
+      (measurableSet_singleton s₀)
+  have hae : ∀ᵐ y ∂((urnTrajectoryFrom ρ hρ ν s₀).map (Preorder.frestrictLe 0)),
+      y ⟨0, Finset.mem_Iic.mpr le_rfl⟩ = s₀ := by
     rw [hmap, ae_dirac_iff hmeas_pt]
   exact ae_of_ae_map (Preorder.measurable_frestrictLe 0).aemeasurable hae
+
+/-- Along `urnTrajectory`, the initial state at time `0` is `(initialUrn, 0)` a.s. -/
+theorem urnTrajectory_ae_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(urnTrajectory ρ hρ ν), x 0 = (initialUrn, 0) :=
+  urnTrajectoryFrom_ae_zero ρ hρ ν (initialUrn, 0)
 
 private lemma urnStepPMF_ae_step (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState) :
     ∀ᵐ p' ∂(urnStepPMF ρ hρ ν u).toMeasure,
@@ -872,5 +882,226 @@ theorem urn_genFun_summable_and_eq_of_expected_localTime {ρ : ℝ} (hρ : 0 < �
   simp_rw [hlemma33]
   exact ⟨urn_genFun_series_summable hρ hν0 hρν hs0 hs1 k,
     urn_genFun_series_eq hρ hν0 hρν hs0 hs1 k⟩
+
+/-! ### 1-step Markov disintegration on `urnTrajectoryFrom` -/
+
+/-- Shift a trajectory by one step: `(urnShift x) n = x (n + 1)`. -/
+@[expose] def urnShift (x : ℕ → UrnState × ℕ) : ℕ → UrnState × ℕ := fun n => x (n + 1)
+
+/-- Prepend an initial state `s₀` to a trajectory `y`. -/
+@[expose] def urnCons (s₀ : UrnState × ℕ) (y : ℕ → UrnState × ℕ) : ℕ → UrnState × ℕ :=
+  fun n => Nat.casesOn n s₀ y
+
+lemma measurable_urnShift : Measurable urnShift :=
+  Measurable.of_eval fun n => measurable_pi_apply (n + 1)
+
+lemma measurable_urnCons (s₀ : UrnState × ℕ) : Measurable (urnCons s₀) :=
+  Measurable.of_eval fun n => match n with
+  | 0 => measurable_const
+  | m + 1 => measurable_pi_apply m
+
+private lemma urnTrajectoryFrom_eq_traj (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s₀ : UrnState × ℕ) :
+    urnTrajectoryFrom ρ hρ ν s₀ =
+      Kernel.traj (urnFamily ρ hρ ν) 0 (fun _ : Finset.Iic 0 => s₀) := by
+  have hpi : ((Measure.dirac s₀).map
+      (MeasurableEquiv.piUnique (fun _ : Finset.Iic 0 => UrnState × ℕ)).symm) =
+      Measure.dirac (fun _ : Finset.Iic 0 => s₀) := by
+    rw [Measure.map_dirac]
+    rfl
+  unfold urnTrajectoryFrom Kernel.trajMeasure
+  rw [hpi, Measure.dirac_bind (Kernel.measurable _)]
+
+private def shiftIic (b : ℕ) (f : Π _ : Finset.Iic (b + 1), UrnState × ℕ) :
+    Π _ : Finset.Iic b, UrnState × ℕ :=
+  fun i => f ⟨i.1 + 1, Finset.mem_Iic.mpr (Nat.succ_le_succ (Finset.mem_Iic.mp i.2))⟩
+
+private lemma measurable_shiftIic (b : ℕ) : Measurable (shiftIic b) :=
+  Measurable.of_eval fun i =>
+    measurable_pi_apply (⟨i.1 + 1, Finset.mem_Iic.mpr (Nat.succ_le_succ (Finset.mem_Iic.mp i.2))⟩ :
+      Finset.Iic (b + 1))
+
+private lemma map_shiftIic_partialTraj (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (x₁ : Π _ : Finset.Iic 1, UrnState × ℕ) (b : ℕ) :
+    (Kernel.partialTraj (X := fun _ => UrnState × ℕ) (urnFamily ρ hρ ν) 1 (b + 1) x₁).map (shiftIic b) =
+      Kernel.partialTraj (X := fun _ => UrnState × ℕ) (urnFamily ρ hρ ν) 0 b
+        (fun _ : Finset.Iic 0 => x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩) := by
+  induction b with
+  | zero =>
+    rw [Kernel.partialTraj_self, Kernel.partialTraj_self, Kernel.id_apply, Kernel.id_apply,
+      Measure.map_dirac]
+    congr 1
+    funext ⟨i, hi⟩
+    have hi0 : i = 0 := Nat.le_zero.mp (Finset.mem_Iic.mp hi)
+    subst hi0
+    rfl
+  | succ b ih =>
+    let κ : (n : ℕ) → Kernel (Π _ : Finset.Iic n, UrnState × ℕ) (UrnState × ℕ) := urnFamily ρ hρ ν
+    have hL : (Kernel.partialTraj (X := fun _ => UrnState × ℕ) κ 1 (b + 2) x₁).map (shiftIic (b + 1)) =
+        (Kernel.partialTraj (X := fun _ => UrnState × ℕ) κ 1 (b + 1) x₁).bind
+          ((Kernel.id ×ₖ ((κ (b + 1)).map
+            (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) (b + 1)))).map
+            (shiftIic (b + 1) ∘ IicProdIoc (X := fun _ => UrnState × ℕ) (b + 1) (b + 2))) := by
+      rw [Kernel.partialTraj_succ_of_le (by omega : 1 ≤ b + 1),
+        Kernel.map_apply _ (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)),
+        Measure.map_map (measurable_shiftIic (b + 1))
+          (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)),
+        Kernel.comp_apply]
+      rw [Measure.map_bind (Kernel.measurable _).aemeasurable
+        ((measurable_shiftIic (b + 1)).comp
+          (measurable_IicProdIoc (X := fun _ => UrnState × ℕ))).aemeasurable]
+      congr 1
+      funext f
+      rw [Kernel.map_apply _ ((measurable_shiftIic (b + 1)).comp
+        (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)))]
+    have hR : Kernel.partialTraj (X := fun _ => UrnState × ℕ) κ 0 (b + 1)
+          (fun _ : Finset.Iic 0 => x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩) =
+        (Kernel.partialTraj (X := fun _ => UrnState × ℕ) κ 0 b
+          (fun _ : Finset.Iic 0 => x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩)).bind
+          ((Kernel.id ×ₖ ((κ b).map
+            (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) b))).map
+            (IicProdIoc (X := fun _ => UrnState × ℕ) b (b + 1))) := by
+      rw [Kernel.partialTraj_succ_of_le (Nat.zero_le b),
+        Kernel.map_apply _ (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)),
+        Kernel.comp_apply]
+      rw [Measure.map_bind (Kernel.measurable _).aemeasurable
+        (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)).aemeasurable]
+      congr 1
+      funext g
+      rw [Kernel.map_apply _ (measurable_IicProdIoc (X := fun _ => UrnState × ℕ))]
+    rw [hL, hR, ← ih, Measure.bind_map (measurable_shiftIic b).aemeasurable
+      (Kernel.measurable _).aemeasurable]
+    congr 1
+    funext f
+    rw [Kernel.map_apply _ ((measurable_shiftIic (b + 1)).comp
+          (measurable_IicProdIoc (X := fun _ => UrnState × ℕ))),
+      Kernel.map_apply _ (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)),
+      Kernel.prod_apply, Kernel.prod_apply, Kernel.id_apply, Kernel.id_apply,
+      Measure.dirac_prod, Measure.dirac_prod,
+      Measure.map_map ((measurable_shiftIic (b + 1)).comp
+        (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)))
+        measurable_prodMk_left,
+      Measure.map_map (measurable_IicProdIoc (X := fun _ => UrnState × ℕ))
+        measurable_prodMk_left,
+      Kernel.map_apply _ (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) (b + 1)).measurable,
+      Kernel.map_apply _ (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) b).measurable,
+      Measure.map_map (Measurable.comp ((measurable_shiftIic (b + 1)).comp
+        (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)))
+        measurable_prodMk_left)
+        (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) (b + 1)).measurable,
+      Measure.map_map (Measurable.comp (measurable_IicProdIoc (X := fun _ => UrnState × ℕ))
+        measurable_prodMk_left)
+        (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) b).measurable]
+    have hκ : κ (b + 1) f = κ b (shiftIic b f) := by
+      simp [κ, urnFamily, shiftIic]
+    rw [hκ]
+    refine Measure.map_congr (ae_of_all _ fun s => ?_)
+    funext i
+    rcases i with ⟨i, hi⟩
+    rw [Finset.mem_Iic] at hi
+    by_cases hib : i ≤ b
+    · have hi1 : i + 1 ≤ b + 1 := Nat.succ_le_succ hib
+      simp [shiftIic, IicProdIoc, hib, hi1]
+    · have hib' : i = b + 1 := by omega
+      subst hib'
+      simp [shiftIic, IicProdIoc, MeasurableEquiv.piSingleton]
+
+private lemma map_urnShift_traj (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (x₁ : Π _ : Finset.Iic 1, UrnState × ℕ) :
+    (Kernel.traj (urnFamily ρ hρ ν) 1 x₁).map urnShift =
+      urnTrajectoryFrom ρ hρ ν (x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩) := by
+  rw [urnTrajectoryFrom_eq_traj, Kernel.traj_apply]
+  have hlim := Kernel.isProjectiveLimit_trajFun (X := fun _ : ℕ => UrnState × ℕ)
+    (urnFamily ρ hρ ν) 0 (fun _ : Finset.Iic 0 => x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩)
+  have hfam := Kernel.isProjectiveMeasureFamily_partialTraj (X := fun _ : ℕ => UrnState × ℕ)
+    (urnFamily ρ hρ ν) (fun _ : Finset.Iic 0 => x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩)
+  have _ : ∀ i : Finset ℕ, IsFiniteMeasure (inducedFamily (X := fun _ : ℕ => UrnState × ℕ)
+      (fun n => Kernel.partialTraj (X := fun _ : ℕ => UrnState × ℕ) (urnFamily ρ hρ ν) 0 n
+        (fun _ : Finset.Iic 0 => x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩)) i) := fun _ => by
+    unfold inducedFamily
+    infer_instance
+  refine (hlim.unique ((isProjectiveLimit_nat_iff hfam _).2 fun b => ?_)).symm
+  rw [inducedFamily_Iic,
+    Measure.map_map (Preorder.measurable_frestrictLe b) measurable_urnShift]
+  rw [show (Preorder.frestrictLe b ∘ urnShift : (ℕ → UrnState × ℕ) → _) =
+        shiftIic b ∘ Preorder.frestrictLe (b + 1) from rfl,
+    ← Measure.map_map (measurable_shiftIic b) (Preorder.measurable_frestrictLe (b + 1)),
+    ← Kernel.traj_apply,
+    Kernel.traj_map_frestrictLe_apply (X := fun _ => UrnState × ℕ) (κ := urnFamily ρ hρ ν) 1 (b + 1) x₁,
+    map_shiftIic_partialTraj]
+
+/-- 1-step Markov disintegration on `urnTrajectoryFrom`: integrating `g` over
+`urnTrajectoryFrom ρ hρ ν s₀` splits the first transition via `urnStepPMF ρ hρ ν s₀.1`
+and shifts the remaining trajectory. -/
+theorem lintegral_urnTrajectoryFrom (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s₀ : UrnState × ℕ)
+    {g : (ℕ → UrnState × ℕ) → ℝ≥0∞} (hg : Measurable g) :
+    ∫⁻ x, g x ∂(urnTrajectoryFrom ρ hρ ν s₀) =
+      ∑' s₁ : UrnState × ℕ, urnStepPMF ρ hρ ν s₀.1 s₁ *
+        ∫⁻ y, g (urnCons s₀ y) ∂(urnTrajectoryFrom ρ hρ ν s₁) := by
+  have hae : ∀ᵐ x ∂(urnTrajectoryFrom ρ hρ ν s₀), g x = g (urnCons s₀ (urnShift x)) := by
+    filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν s₀] with x hx0
+    congr 1
+    funext n
+    cases n with
+    | zero => exact hx0
+    | succ m => rfl
+  rw [lintegral_congr_ae hae]
+  have htraj : urnTrajectoryFrom ρ hρ ν s₀ =
+      (Kernel.traj (urnFamily ρ hρ ν) 1) ∘ₘ
+        (Kernel.partialTraj (urnFamily ρ hρ ν) 0 1 (fun _ : Finset.Iic 0 => s₀)) := by
+    rw [urnTrajectoryFrom_eq_traj, ← Kernel.traj_comp_partialTraj (Nat.zero_le 1), Kernel.comp_apply]
+  have hg' : Measurable fun x => g (urnCons s₀ (urnShift x)) :=
+    hg.comp ((measurable_urnCons s₀).comp measurable_urnShift)
+  rw [htraj, Measure.lintegral_bind (Kernel.measurable _).aemeasurable hg'.aemeasurable]
+  have hinner : ∀ x₁ : Π _ : Finset.Iic 1, UrnState × ℕ,
+      ∫⁻ x, g (urnCons s₀ (urnShift x)) ∂(Kernel.traj (urnFamily ρ hρ ν) 1 x₁) =
+        ∫⁻ y, g (urnCons s₀ y) ∂(urnTrajectoryFrom ρ hρ ν (x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩)) := by
+    intro x₁
+    rw [← map_urnShift_traj ρ hρ ν x₁]
+    exact (lintegral_map (hg.comp (measurable_urnCons s₀)) measurable_urnShift).symm
+  simp_rw [hinner]
+  have hm_comp : Measurable (fun s₁ : UrnState × ℕ =>
+      IicProdIoc (X := fun _ => UrnState × ℕ) 0 (0 + 1)
+        (fun _ : Finset.Iic 0 => s₀,
+          MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) 0 s₁)) :=
+    (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)).comp
+      (measurable_prodMk_left.comp
+        (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) 0).measurable)
+  have hp01 : Kernel.partialTraj (X := fun _ => UrnState × ℕ) (urnFamily ρ hρ ν) 0 1
+        (fun _ : Finset.Iic 0 => s₀) =
+      ((urnStepPMF ρ hρ ν s₀.1).toMeasure).map
+        (fun s₁ => IicProdIoc (X := fun _ => UrnState × ℕ) 0 (0 + 1)
+          (fun _ : Finset.Iic 0 => s₀,
+            MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) 0 s₁)) := by
+    rw [Kernel.partialTraj_succ_self 0,
+      Kernel.map_apply _ (measurable_IicProdIoc (X := fun _ => UrnState × ℕ)),
+      Kernel.prod_apply, Kernel.id_apply, Measure.dirac_prod,
+      Measure.map_map (measurable_IicProdIoc (X := fun _ => UrnState × ℕ))
+        measurable_prodMk_left,
+      Kernel.map_apply _ (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) 0).measurable,
+      Measure.map_map ((measurable_IicProdIoc (X := fun _ => UrnState × ℕ)).comp
+        measurable_prodMk_left)
+        (MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) 0).measurable]
+    rfl
+  have : Countable UrnState :=
+    Function.Injective.countable (f := fun u : UrnState => u.colors)
+      fun ⟨a, _⟩ ⟨b, _⟩ h => by cases h; rfl
+  have hm_top : Measurable (fun s₁ : UrnState × ℕ =>
+      ∫⁻ y, g (urnCons s₀ y) ∂urnTrajectoryFrom ρ hρ ν s₁) :=
+    fun s _ => (Set.to_countable _).measurableSet
+  have hm_eval : Measurable (fun x₁ : Π _ : Finset.Iic 1, UrnState × ℕ =>
+      ∫⁻ y, g (urnCons s₀ y) ∂urnTrajectoryFrom ρ hρ ν (x₁ ⟨1, Finset.mem_Iic.mpr le_rfl⟩)) :=
+    hm_top.comp (measurable_pi_apply (⟨1, Finset.mem_Iic.mpr le_rfl⟩ : Finset.Iic 1))
+  rw [hp01, lintegral_map hm_eval hm_comp]
+  have heval : ∀ s₁ : UrnState × ℕ,
+      (IicProdIoc (X := fun _ => UrnState × ℕ) 0 (0 + 1)
+        (fun _ : Finset.Iic 0 => s₀,
+          MeasurableEquiv.piSingleton (X := fun _ => UrnState × ℕ) 0 s₁))
+        ⟨1, Finset.mem_Iic.mpr le_rfl⟩ = s₁ := by
+    intro s₁
+    simp [IicProdIoc, MeasurableEquiv.piSingleton]
+  simp_rw [heval]
+  rw [lintegral_countable']
+  refine tsum_congr fun s₁ => ?_
+  rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton s₁), mul_comm]
 
 end EJP.P25_EJP1460
