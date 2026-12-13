@@ -1,0 +1,20 @@
+EJP/P25_EJP1460/TBRWCoupling.lean
+  s_37212a87c0763a::t_1b30c2b795ad99 2907-2925
+  s_37212a87c0763a::t_5e24f9758b38ab 2926-2935,3156-3438
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2269122bdbe37ba9a567e49caf5e856830f0b5b",
+  "prompts": {},
+  "sessions": {
+    "s_37212a87c0763a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8ff72777ffeZiiGT4SwOzWPcQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
