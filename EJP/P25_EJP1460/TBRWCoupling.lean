@@ -8,9 +8,14 @@ public import Mathlib.Probability.ProductMeasure
 
 Constructs the TBRW forward from an independent Ulam–Harris array of urn
 trajectories `U : List ℕ → ℕ → UrnState × ℕ` under `Measure.infinitePi`,
-couples `simTBRW U` pathwise to `simBP U k`, and proves recurrence of `tbrwTrajectory`
-for both subcritical (`1 + 2 * νMean < ρ`) and critical (`ρ = 1 + 2 * νMean`,
-`0 < νMean`) regimes (Theorem 1.1).
+couples `simTBRW U` pathwise to `simBP U k`, and proves critical recurrence
+(Theorem 1.1) for the forward simulator `simTBRW`.
+
+The corresponding statements for the canonical trajectory `tbrwTrajectory` are proved
+conditionally on the forward-law identity
+`(urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν` (the remaining
+`simTBRW_law`). That identification and the subcritical case are still open; the
+conditional theorems take the identity as an explicit hypothesis, not an axiom.
 -/
 
 public section
@@ -2833,6 +2838,398 @@ private lemma simStepFromPair_map_urnStepPMF {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF
     split_ifs with heq
     · exact absurd (congrArg Sigma.fst heq) hs1
     · rfl
+
+/-! #### Law of `simTBRW`: the SimState chain and its one-step transition -/
+
+/-- Canonical urn state at the walker's current address, read off from the tree: one more
+color than the number of children recorded for that address. -/
+private noncomputable def simUrnState (st : SimState) : UrnState :=
+  ⟨(st.children (st.addr st.tbrw.2.2.val)).length + 1, by omega⟩
+
+/-- One-step transition of the forward simulator on `SimState`: sample the next urn entry at
+the walker's current address from `urnStepPMF` and run the deterministic step. -/
+private noncomputable def simStepPMF (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (st : SimState) :
+    PMF SimState :=
+  (urnStepPMF ρ hρ ν (simUrnState st)).map fun p =>
+    simStepData st (p.1.colors - (simUrnState st).colors, p.2)
+
+private lemma urnState_ext {u v : UrnState} (h : u.colors = v.colors) : u = v := by
+  cases u; cases v; simp_all
+
+private lemma simUrnState_eq {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (n : ℕ) :
+    simUrnState (simTrace U n) =
+      (U ((simTrace U n).addr (simTrace U n).tbrw.2.2.val)
+        ((simTrace U n).visits ((simTrace U n).addr (simTrace U n).tbrw.2.2.val))).1 := by
+  have hlen := (simTrace_invariants hU n).2.2.2.1
+    ((simTrace U n).addr (simTrace U n).tbrw.2.2.val)
+  have hpos := (U ((simTrace U n).addr (simTrace U n).tbrw.2.2.val)
+    ((simTrace U n).visits ((simTrace U n).addr (simTrace U n).tbrw.2.2.val))).1.one_le
+  refine urnState_ext ?_
+  dsimp only [simUrnState]
+  omega
+
+/-- The `tbrw` component of one simulator step has the canonical TBRW law. -/
+private lemma simStepPMF_map_tbrw {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (n : ℕ) :
+    (simStepPMF ρ hρ ν (simTrace U n)).map (fun st => st.tbrw) =
+      stepPMF ρ ν (simTrace U n).tbrw := by
+  rw [simStepPMF, PMF.map_comp]
+  change (urnStepPMF ρ hρ ν (simUrnState (simTrace U n))).map
+      (simStepFromPair (simTrace U n) (simUrnState (simTrace U n))) = _
+  rw [simUrnState_eq hU n]
+  exact simStepFromPair_map_urnStepPMF (ρ := ρ) hρ ν hU n
+
+/-- The children count of the current tree records the number of colors of the urn at the
+walker's address. This version only needs the a.s. prefix conditions, not infinitely many
+returns to the root color. -/
+private lemma simTrace_children_length_prefix {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : UrnPrefixOK U) (n : ℕ) (w : List ℕ) :
+    ((simTrace U n).children w).length = (U w ((simTrace U n).visits w)).1.colors - 1 := by
+  have hvalid : ValidUrnArray (truncUrnArray U n) := validUrnArray_truncUrnArray hU n
+  have htrace : simTrace (truncUrnArray U n) n = simTrace U n :=
+    simTrace_truncUrnArray U n n le_rfl
+  have hinv := (simTrace_invariants hvalid n).2.2.2.1 w
+  rw [htrace] at hinv
+  have hle : (simTrace U n).visits w ≤ n := simTrace_visits_le U n w
+  simpa [truncUrnArray, hle] using hinv
+
+/-- The visit counter at a fixed address is nondecreasing in time. -/
+private lemma simTrace_visits_mono (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) (w : List ℕ) :
+    (simTrace U n).visits w ≤ (simTrace U (n + 1)).visits w := by
+  set st := simTrace U n with hst
+  have hstep : simTrace U (n + 1) = simStep U st := rfl
+  rw [hstep]
+  dsimp only [simStep]
+  split_ifs with h
+  · rw [h]; omega
+  · exact le_rfl
+
+/-! #### Fresh-coordinate identity for the independent-urn array -/
+
+private lemma urnStepKernel_eq_mcKernel {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    urnStepKernel ρ hρ ν = mcKernel (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) := by
+  ext p
+  rfl
+
+private lemma urnFamily_eq_mcFamily {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    urnFamily ρ hρ ν = mcFamily (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) := by
+  funext n
+  rw [urnFamily, mcFamily, urnStepKernel_eq_mcKernel]
+
+private lemma urnTrajectory_eq_trajFrom {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    urnTrajectory ρ hρ ν =
+      trajFrom (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) (initialUrn, 0) := by
+  simp only [urnTrajectory, urnTrajectoryFrom, trajFrom]
+  congr 1
+
+/-- Coupled one-step Markov identity for a single urn trajectory. -/
+private lemma lintegral_urnTrajectory_pair {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {m : ℕ} {h : (Π _ : Finset.Iic m, UrnState × ℕ) → ℝ≥0∞} (hh : Measurable h)
+    {K : (UrnState × ℕ) → (UrnState × ℕ) → ℝ≥0∞}
+    (hK : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => K p.1 p.2) :
+    ∫⁻ x, h (Preorder.frestrictLe m x) * K (x m) (x (m + 1)) ∂(urnTrajectory ρ hρ ν) =
+      ∫⁻ x, h (Preorder.frestrictLe m x) *
+        (∑' y, urnStepPMF ρ hρ ν (x m).1 y * K (x m) y) ∂(urnTrajectory ρ hρ ν) := by
+  rw [urnTrajectory_eq_trajFrom hρ ν]
+  exact lintegral_trajFrom_pair (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) m
+    (initialUrn, 0) hh hK
+
+/-- Reassemble an urn array from its row `w` and the remaining rows. -/
+private def urnArrayJoin (w : List ℕ) :
+    (ℕ → UrnState × ℕ) × ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) →
+      List ℕ → ℕ → UrnState × ℕ :=
+  fun p w' => if h : w' = w then p.1 else p.2 ⟨w', h⟩
+
+private lemma measurable_urnArrayJoin (w : List ℕ) : Measurable (urnArrayJoin w) := by
+  refine Measurable.of_eval fun w' => Measurable.of_eval fun m => ?_
+  by_cases h : w' = w
+  · subst h
+    simpa [urnArrayJoin, Function.comp_def] using (measurable_pi_apply m).comp measurable_fst
+  · simpa [urnArrayJoin, h, Function.comp_def] using (measurable_pi_apply m).comp
+      ((measurable_pi_apply (⟨w', h⟩ : {w' : List ℕ // w' ≠ w})).comp measurable_snd)
+
+private lemma urnArrayJoin_split (w : List ℕ) (U : List ℕ → ℕ → UrnState × ℕ) :
+    urnArrayJoin w (U w, fun w' => U w'.1) = U := by
+  funext w' m
+  by_cases h : w' = w
+  · subst h; simp [urnArrayJoin]
+  · simp [urnArrayJoin, h]
+
+private lemma urnArrayMeasure_map_split {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (w : List ℕ) :
+    (urnArrayMeasure ρ hρ ν).map (fun U : List ℕ → ℕ → UrnState × ℕ =>
+        (U w, fun w' : {w' : List ℕ // w' ≠ w} => U w'.1)) =
+      (urnTrajectory ρ hρ ν).prod
+        (Measure.infinitePi fun _ : {w' : List ℕ // w' ≠ w} => urnTrajectory ρ hρ ν) := by
+  simpa [urnArrayMeasure] using infinitePi_splitAt (urnTrajectory ρ hρ ν) w
+
+/-- Fresh-coordinate identity for the independent-urn array. If `F` only sees row `w` at
+indices `< c`, then the joint law of the prefix entry `U w (c-1)` and the fresh entry
+`U w c` is the prefix law times `urnStepPMF` applied to the prefix entry. -/
+private lemma lintegral_urnArrayMeasure_fresh {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {w : List ℕ} {c : ℕ} (hc : 1 ≤ c)
+    {F : (List ℕ → ℕ → UrnState × ℕ) → ℝ≥0∞} (hF : Measurable F)
+    (hF_ind : ∀ (U : List ℕ → ℕ → UrnState × ℕ) (x : ℕ → UrnState × ℕ),
+      (∀ m < c, x m = U w m) → F (Function.update U w x) = F U)
+    {K : (UrnState × ℕ) → (UrnState × ℕ) → ℝ≥0∞}
+    (hK : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => K p.1 p.2) :
+    ∫⁻ U, F U * K (U w (c - 1)) (U w c) ∂(urnArrayMeasure ρ hρ ν) =
+      ∫⁻ U, F U *
+        (∑' p, urnStepPMF ρ hρ ν (U w (c - 1)).1 p * K (U w (c - 1)) p)
+        ∂(urnArrayMeasure ρ hρ ν) := by
+  classical
+  let μ := urnArrayMeasure ρ hρ ν
+  let restμ := Measure.infinitePi fun _ : {w' : List ℕ // w' ≠ w} => urnTrajectory ρ hρ ν
+  let splitFun : (List ℕ → ℕ → UrnState × ℕ) →
+      (ℕ → UrnState × ℕ) × ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) :=
+    fun U => (U w, fun w' => U w'.1)
+  have hsplitFun : Measurable splitFun :=
+    (measurable_pi_apply w).prodMk (Measurable.of_eval fun w' => measurable_pi_apply w'.1)
+  have hsplit : μ.map splitFun = (urnTrajectory ρ hρ ν).prod restμ := by
+    simpa [μ, restμ, splitFun] using urnArrayMeasure_map_split (ρ := ρ) hρ ν w
+  -- the two integrands as functions of the split pair
+  let g₁ : (ℕ → UrnState × ℕ) × ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) → ℝ≥0∞ :=
+    fun p => F (urnArrayJoin w p) *
+      K ((urnArrayJoin w p) w (c - 1)) ((urnArrayJoin w p) w c)
+  let g₂ : (ℕ → UrnState × ℕ) × ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) → ℝ≥0∞ :=
+    fun p => F (urnArrayJoin w p) *
+      (∑' q, urnStepPMF ρ hρ ν ((urnArrayJoin w p) w (c - 1)).1 q *
+        K ((urnArrayJoin w p) w (c - 1)) q)
+  have hjoin_eval : ∀ (p : (ℕ → UrnState × ℕ) × ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ)),
+      (urnArrayJoin w p) w = p.1 := fun p => by simp [urnArrayJoin]
+  have hgF : Measurable fun p : (ℕ → UrnState × ℕ) ×
+      ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) => F (urnArrayJoin w p) :=
+    hF.comp (measurable_urnArrayJoin w)
+  have hgK : Measurable fun p : (ℕ → UrnState × ℕ) ×
+      ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) =>
+      K ((urnArrayJoin w p) w (c - 1)) ((urnArrayJoin w p) w c) := by
+    simp only [hjoin_eval]
+    have hm : Measurable fun p : (ℕ → UrnState × ℕ) ×
+        ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) => (p.1 (c - 1), p.1 c) :=
+      ((measurable_pi_apply (c - 1)).comp measurable_fst).prodMk
+        ((measurable_pi_apply c).comp measurable_fst)
+    simpa [Function.comp_def] using hK.comp hm
+  have hg₁ : Measurable g₁ := hgF.mul hgK
+  have hg₂ : Measurable g₂ := by
+    refine hgF.mul ?_
+    have hterm : Measurable fun p : (ℕ → UrnState × ℕ) ×
+        ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) =>
+        ∑' q, urnStepPMF ρ hρ ν ((urnArrayJoin w p) w (c - 1)).1 q *
+          K ((urnArrayJoin w p) w (c - 1)) q := by
+      simp only [hjoin_eval]
+      refine Measurable.tsum fun q => ?_
+      have hrow : Measurable fun p : (ℕ → UrnState × ℕ) ×
+          ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) => p.1 (c - 1) :=
+        (measurable_pi_apply (c - 1)).comp measurable_fst
+      have hu : Measurable fun p : (ℕ → UrnState × ℕ) ×
+          ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) => (p.1 (c - 1)).1 :=
+        measurable_fst.comp hrow
+      have hq : Measurable fun p : (ℕ → UrnState × ℕ) ×
+          ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) =>
+          urnStepPMF ρ hρ ν (p.1 (c - 1)).1 q :=
+        (measurable_from_top (f := fun u : UrnState => urnStepPMF ρ hρ ν u q)).comp hu
+      have hKq : Measurable fun p : (ℕ → UrnState × ℕ) ×
+          ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) =>
+          K (p.1 (c - 1)) q := by
+        have hm : Measurable fun p : (ℕ → UrnState × ℕ) ×
+            ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) => (p.1 (c - 1), q) :=
+          hrow.prodMk measurable_const
+        simpa [Function.comp_def] using hK.comp hm
+      exact hq.mul hKq
+    exact hterm
+  have step1 : ∫⁻ U, F U * K (U w (c - 1)) (U w c) ∂μ = ∫⁻ p, g₁ p ∂(μ.map splitFun) := by
+    rw [lintegral_map hg₁ hsplitFun]
+    refine lintegral_congr fun U => ?_
+    simp only [g₁, splitFun, urnArrayJoin_split]
+  have step2 : ∫⁻ U, F U *
+        (∑' p, urnStepPMF ρ hρ ν (U w (c - 1)).1 p * K (U w (c - 1)) p) ∂μ =
+      ∫⁻ p, g₂ p ∂(μ.map splitFun) := by
+    rw [lintegral_map hg₂ hsplitFun]
+    refine lintegral_congr fun U => ?_
+    simp only [g₂, splitFun, urnArrayJoin_split]
+  rw [step1, step2, hsplit]
+  -- now integrate over the product measure
+  have hKprod : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => K p.1 p.2 := hK
+  let extend : (Π _ : Finset.Iic (c - 1), UrnState × ℕ) → (ℕ → UrnState × ℕ) :=
+    fun pre m => if h : m < c then pre ⟨m, Finset.mem_Iic.mpr (by omega)⟩ else (initialUrn, 0)
+  have hextend : Measurable extend := by
+    refine Measurable.of_eval fun m => ?_
+    by_cases h : m < c
+    · simpa [extend, h] using
+        (measurable_pi_apply (⟨m, Finset.mem_Iic.mpr (by omega)⟩ : Finset.Iic (c - 1)))
+    · simp [extend, h]
+  -- `F` on the joined array only depends on the prefix `x 0 .. x (c-1)` of the row
+  have hdep : ∀ (x : ℕ → UrnState × ℕ) (V : {w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ),
+      F (urnArrayJoin w (x, V)) = F (urnArrayJoin w (extend (Preorder.frestrictLe (c - 1) x), V)) := by
+    intro x V
+    have hagree : ∀ m < c, x m = (extend (Preorder.frestrictLe (c - 1) x)) m := by
+      intro m hm
+      simp only [extend, dite_eq_left hm]
+      rfl
+    have hupd : urnArrayJoin w (x, V) =
+        Function.update (urnArrayJoin w (extend (Preorder.frestrictLe (c - 1) x), V)) w x := by
+      funext w' m
+      by_cases hw : w' = w
+      · subst hw
+        simp [urnArrayJoin, Function.update]
+      · simp [urnArrayJoin, Function.update, hw]
+    rw [hupd]
+    exact hF_ind (urnArrayJoin w (extend (Preorder.frestrictLe (c - 1) x), V)) x (by
+      simpa [urnArrayJoin] using hagree)
+  have hrow : ∀ (V : {w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ),
+      ∫⁻ x, F (urnArrayJoin w (x, V)) * K (x (c - 1)) (x c) ∂(urnTrajectory ρ hρ ν) =
+        ∫⁻ x, F (urnArrayJoin w (x, V)) *
+          (∑' q, urnStepPMF ρ hρ ν (x (c - 1)).1 q * K (x (c - 1)) q)
+          ∂(urnTrajectory ρ hρ ν) := by
+    intro V
+    let hV : (Π _ : Finset.Iic (c - 1), UrnState × ℕ) → ℝ≥0∞ :=
+      fun pre => F (urnArrayJoin w (extend pre, V))
+    have hhV : Measurable hV :=
+      hF.comp ((measurable_urnArrayJoin w).comp (hextend.prodMk measurable_const))
+    have hgoal : ∀ x : ℕ → UrnState × ℕ,
+        F (urnArrayJoin w (x, V)) * K (x (c - 1)) (x c) =
+          hV (Preorder.frestrictLe (c - 1) x) * K (x (c - 1)) (x ((c - 1) + 1)) := by
+      intro x
+      rw [hdep x V]
+      congr 2
+      rw [Nat.sub_add_cancel hc]
+    calc ∫⁻ x, F (urnArrayJoin w (x, V)) * K (x (c - 1)) (x c) ∂(urnTrajectory ρ hρ ν)
+        = ∫⁻ x, hV (Preorder.frestrictLe (c - 1) x) * K (x (c - 1)) (x ((c - 1) + 1))
+            ∂(urnTrajectory ρ hρ ν) := lintegral_congr hgoal
+      _ = ∫⁻ x, hV (Preorder.frestrictLe (c - 1) x) *
+            (∑' q, urnStepPMF ρ hρ ν (x (c - 1)).1 q * K (x (c - 1)) q)
+            ∂(urnTrajectory ρ hρ ν) :=
+          lintegral_urnTrajectory_pair hρ ν hhV hK
+      _ = _ := by
+          refine lintegral_congr fun x => ?_
+          rw [hdep x V]
+  have hprod : ∫⁻ p, g₁ p ∂((urnTrajectory ρ hρ ν).prod restμ) =
+      ∫⁻ p, g₂ p ∂((urnTrajectory ρ hρ ν).prod restμ) := by
+    change ∫⁻ p : (ℕ → UrnState × ℕ) × ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ),
+        F (urnArrayJoin w p) * K ((urnArrayJoin w p) w (c - 1)) ((urnArrayJoin w p) w c)
+        ∂((urnTrajectory ρ hρ ν).prod restμ) =
+      ∫⁻ p, F (urnArrayJoin w p) *
+        (∑' q, urnStepPMF ρ hρ ν ((urnArrayJoin w p) w (c - 1)).1 q *
+          K ((urnArrayJoin w p) w (c - 1)) q) ∂((urnTrajectory ρ hρ ν).prod restμ)
+    rw [← MeasureTheory.lintegral_prod_swap (μ := urnTrajectory ρ hρ ν) (ν := restμ) (f := g₁),
+      ← MeasureTheory.lintegral_prod_swap (μ := urnTrajectory ρ hρ ν) (ν := restμ) (f := g₂),
+      MeasureTheory.lintegral_prod (μ := restμ) (ν := urnTrajectory ρ hρ ν)
+        (fun z : ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) × (ℕ → UrnState × ℕ) => g₁ z.swap)
+        ((hg₁.comp measurable_swap).aemeasurable),
+      MeasureTheory.lintegral_prod (μ := restμ) (ν := urnTrajectory ρ hρ ν)
+        (fun z : ({w' : List ℕ // w' ≠ w} → ℕ → UrnState × ℕ) × (ℕ → UrnState × ℕ) => g₂ z.swap)
+        ((hg₂.comp measurable_swap).aemeasurable)]
+    refine lintegral_congr fun V => ?_
+    dsimp only [g₁, g₂, Prod.swap]
+    simp only [hjoin_eval]
+    exact hrow V
+  exact hprod
+
+/-! #### Measurability of the root-loop events -/
+
+private lemma measurableSet_rootLoopAt (i : ℕ) :
+    MeasurableSet {x : ℕ → TBRWState | rootLoopAt x i} := by
+  have h1 : Measurable fun x : ℕ → TBRWState => (x i).2.2.val :=
+    (measurable_from_top (f := fun s : TBRWState => s.2.2.val)).comp (measurable_pi_apply i)
+  have h2 : Measurable fun x : ℕ → TBRWState => (x (i + 1)).2.2.val :=
+    (measurable_from_top (f := fun s : TBRWState => s.2.2.val)).comp
+      (measurable_pi_apply (i + 1))
+  have heq : {x : ℕ → TBRWState | rootLoopAt x i} =
+      {x | (x i).2.2.val = 0} ∩ {x | (x (i + 1)).2.2.val = 0} := by
+    ext x; simp [rootLoopAt]
+  rw [heq]
+  exact (measurableSet_eq_fun h1 measurable_const).inter
+    (measurableSet_eq_fun h2 measurable_const)
+
+private lemma measurable_rootLoopCount (n : ℕ) :
+    Measurable fun x : ℕ → TBRWState => rootLoopCount x n := by
+  have h : (fun x : ℕ → TBRWState => rootLoopCount x n) =
+      fun x => ∑ i ∈ Finset.range n, if rootLoopAt x i then (1 : ℕ) else 0 := by
+    funext x
+    rw [rootLoopCount, Finset.card_filter]
+  rw [h]
+  exact Finset.measurable_sum _ fun i _ =>
+    Measurable.ite (measurableSet_rootLoopAt i) measurable_const measurable_const
+
+private lemma measurableSet_rootLoopTime_ne_top (k : ℕ) :
+    MeasurableSet {x : ℕ → TBRWState | rootLoopTime x k ≠ ⊤} := by
+  have heq : {x : ℕ → TBRWState | rootLoopTime x k ≠ ⊤} =
+      ⋃ t : ℕ, {x | rootLoopCount x t = k} := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion]
+    constructor
+    · intro h
+      obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp h
+      exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
+    · rintro ⟨t, ht⟩
+      simp only [rootLoopTime]
+      rw [dite_eq_left ⟨t, ht⟩]
+      exact WithTop.coe_ne_top
+  rw [heq]
+  exact MeasurableSet.iUnion fun t =>
+    (measurable_rootLoopCount t) (measurableSet_singleton k)
+
+/-! #### Theorem 1.1 (critical regime): recurrence at the root -/
+
+/-- **Theorem 1.1, critical case, forward simulator form.** For `ρ = 1 + 2 * νMean` with
+`0 < νMean`, the forward simulator `simTBRW U` crosses the root loop infinitely often
+`urnArrayMeasure`-almost surely. -/
+theorem simTBRW_ae_rootLoopTime_ne_top_of_critical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (k : ℕ) :
+    ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), rootLoopTime (simTBRW U) k ≠ ⊤ := by
+  have hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by rw [hcrit]; linarith
+  have hvalid : ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), ValidUrnArray U :=
+    ae_validUrnArray hρ hν_summ hρν
+  have hbp : ∀ᵐ Z ∂(bpTrajectory ρ hρ ν k), ∃ D : ℕ, Z D = [] :=
+    critical_bp_ae_extinction hρ hν_summ hν_pos hcrit k
+  rw [← simBP_law ρ hρ ν k] at hbp
+  have hbp' : ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), ∃ D : ℕ, simBP U k D = [] :=
+    ae_of_ae_map (measurable_simBP k).aemeasurable hbp
+  filter_upwards [hvalid, hbp'] with U hU hD
+  exact (simTBRW_rootLoopTime_le_of_simBP_eq_nil hU k hD.choose hD.choose_spec).1
+
+/-- **Theorem 1.1, critical case, canonical trajectory form, conditional on the forward
+law.** If `(urnArrayMeasure ρ hρ ν).map simTBRW = tbrwTrajectory ρ ν` (the remaining
+`simTBRW_law` statement of Milestone 3B-2) and the root-loop event is measurable, then at
+criticality the canonical TBRW crosses the root loop infinitely often almost surely. -/
+theorem tbrwTrajectory_ae_rootLoopTime_ne_top_of_law {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hlaw : (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν)
+    (k : ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), rootLoopTime x k ≠ ⊤ := by
+  rw [← hlaw]
+  exact (ae_map_iff (μ := urnArrayMeasure ρ hρ ν) (f := fun U => simTBRW U)
+    measurable_simTBRW.aemeasurable (measurableSet_rootLoopTime_ne_top k)).mpr
+    (simTBRW_ae_rootLoopTime_ne_top_of_critical hρ hν_summ hν_pos hcrit k)
+
+/-- **Theorem 1.1, critical case, canonical trajectory form** (conditional on the forward
+law): almost surely, the canonical TBRW crosses the root loop at every level, i.e. returns
+to the root infinitely often. -/
+theorem tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_law {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hlaw : (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, rootLoopTime x k ≠ ⊤ := by
+  rw [ae_all_iff]
+  intro k
+  exact tbrwTrajectory_ae_rootLoopTime_ne_top_of_law hρ hν_summ hν_pos hcrit hlaw k
+
+/-- **Theorem 1.1, critical case, unbounded root-loop count** (conditional on the forward
+law): almost surely `rootLoopCount x ·` is unbounded. -/
+theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_law {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hlaw : (urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) = tbrwTrajectory ρ ν) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, ∃ n : ℕ, rootLoopCount x n = k := by
+  filter_upwards [tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_law hρ hν_summ hν_pos hcrit
+    hlaw] with x hx k
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (hx k)
+  exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
 
 end EJP.P25_EJP1460
 

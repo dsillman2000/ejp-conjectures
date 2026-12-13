@@ -376,6 +376,41 @@ theorem lintegral_trajFrom_shift_det (step : S → PMF S) (m : ℕ) (s₀ : S)
       rfl
     rw [hL, hR, ih s₁ hh']
 
+/-- Coupled one-step Markov identity on `trajFrom`: the joint law of the prefix up to
+time `m` and of the next state `x (m+1)` is the prefix law times `step (x m)`. This is
+the form needed when the test function couples the last state of the prefix with the
+next state. -/
+theorem lintegral_trajFrom_pair (step : S → PMF S) (m : ℕ) (s₀ : S)
+    {h : (Π _ : Finset.Iic m, S) → ℝ≥0∞} (hh : Measurable h)
+    {K : S → S → ℝ≥0∞} (hK : Measurable fun p : S × S => K p.1 p.2) :
+    ∫⁻ x, h (Preorder.frestrictLe m x) * K (x m) (x (m + 1)) ∂(trajFrom step s₀) =
+      ∫⁻ x, h (Preorder.frestrictLe m x) *
+        (∑' y, step (x m) y * K (x m) y) ∂(trajFrom step s₀) := by
+  have hg : Measurable fun y : ℕ → S => K (y 0) (y 1) := by
+    have hm : Measurable fun y : ℕ → S => (y 0, y 1) :=
+      (measurable_pi_apply 0).prodMk (measurable_pi_apply 1)
+    simpa [Function.comp_def] using hK.comp hm
+  have hinner : ∀ s : S, ∫⁻ y, K (y 0) (y 1) ∂(trajFrom step s) =
+      ∑' z, step s z * K s z := by
+    intro s
+    rw [lintegral_trajFrom step s hg]
+    refine tsum_congr fun z => ?_
+    have hsingle : ∫⁻ w, K ((mcCons s w) 0) ((mcCons s w) 1) ∂(trajFrom step z) = K s z := by
+      have hae : ∀ᵐ w ∂(trajFrom step z),
+          K ((mcCons s w) 0) ((mcCons s w) 1) = K s z := by
+        filter_upwards [trajFrom_ae_zero step z] with w hw
+        rw [show (mcCons s w) 0 = s from rfl, show (mcCons s w) 1 = w 0 from rfl, hw]
+      rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+    rw [hsingle]
+  calc ∫⁻ x, h (Preorder.frestrictLe m x) * K (x m) (x (m + 1)) ∂(trajFrom step s₀)
+      = ∫⁻ x, h (Preorder.frestrictLe m x) *
+          (∫⁻ y, K (y 0) (y 1) ∂(trajFrom step (x m))) ∂(trajFrom step s₀) := by
+        simpa [mcDrop, Nat.add_comm] using lintegral_trajFrom_shift_det step m s₀ hh hg
+    _ = ∫⁻ x, h (Preorder.frestrictLe m x) *
+          (∑' y, step (x m) y * K (x m) y) ∂(trajFrom step s₀) := by
+        refine lintegral_congr fun x => ?_
+        rw [hinner]
+
 /-- Discrete stopping-time strong Markov property on `trajFrom`.
 Here `τ : (ℕ → S) → WithTop ℕ` is a stopping time if for each `t : ℕ`, the event
 `τ x = t` is determined by `Preorder.frestrictLe t x`. -/

@@ -451,6 +451,10 @@ structure UrnState where
   colors : ℕ
   one_le : 1 ≤ colors
 
+instance : Countable UrnState :=
+  Function.Injective.countable (f := fun u : UrnState => u.colors)
+    (fun u v h => by cases u; cases v; simp_all)
+
 /-- Weight of color index `i`: `ρ` for color `0` and `1` for every other color. -/
 @[expose] noncomputable def urnWeightNat (ρ : ℝ) (i : ℕ) : ℝ≥0∞ :=
   if i = 0 then ENNReal.ofReal ρ else 1
