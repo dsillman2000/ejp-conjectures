@@ -62,6 +62,10 @@ decreasing_by exact T.parent_lt i (Fin.pos_iff_ne_zero.mpr h)
 @[expose] noncomputable def leafMean (ν : PMF ℕ) : ℝ≥0∞ :=
   ∑' k : ℕ, (k : ℝ≥0∞) * ν k
 
+/-- Second moment of the number of new leaves added per step under `ν`. -/
+@[expose] noncomputable def leafSecondMoment (ν : PMF ℕ) : ℝ≥0∞ :=
+  ∑' k : ℕ, (k : ℝ≥0∞) ^ 2 * ν k
+
 /-- The one-vertex rooted tree `{0}`. -/
 @[expose] def initialTree : RootedTree 1 where
   parent _ := 0
