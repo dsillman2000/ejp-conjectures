@@ -1,0 +1,23 @@
+EJP/P25_EJP1460/PartialResults.lean
+  s_904bc91ddd3967::t_e4036b15f59d2b 1852-1871
+EJP/P25_EJP1460/UrnMatrix.lean
+  s_904bc91ddd3967::t_923054d8f89660 43-124
+EJP/P25_EJP1460/UrnProcess.lean
+  s_904bc91ddd3967::t_8e7a917dcc2586 249-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f52dadedfa3b070281bb02b4c03b509fd6ea16e6",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
