@@ -356,4 +356,174 @@ theorem urnNMean_sub (ρ νMean : ℝ) {k : ℕ} (hk : 1 ≤ k) :
   rw [hIcc, Finset.sum_insert hnot]
   ring
 
+/-! ### Generating function identity (Proposition 3.4) -/
+
+private lemma tsum_choose_add_pow_of_lt_one {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) (k : ℕ) :
+    Summable (fun r : ℕ => (Nat.choose (r + k) r : ℝ) * q ^ r) ∧
+      ∑' r : ℕ, (Nat.choose (r + k) r : ℝ) * q ^ r = (1 - q)⁻¹ ^ (k + 1) := by
+  have hp0 : 0 < 1 - q := sub_pos.mpr hq1
+  have hp1 : 1 - q ≤ 1 := sub_le_self 1 hq0
+  have hts : ∑' r : ℕ, ENNReal.ofReal
+      ((Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r) = 1 := by
+    have h := negBinomPMF_tsum (1 - q) hp0 hp1 k
+    simpa [negBinomPMF_apply, sub_sub_cancel] using h
+  have hnonneg : ∀ r : ℕ, 0 ≤ (Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r := fun r =>
+    mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hp0.le _)) (pow_nonneg hq0 _)
+  have hsumm : Summable fun r : ℕ =>
+      (Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r := by
+    refine summable_of_sum_le (c := 1) hnonneg fun s => ?_
+    have hle : (∑ r ∈ s, ENNReal.ofReal ((Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r)) ≤ 1 := by
+      rw [← hts]
+      exact sum_le_tsum s
+    rw [← ENNReal.ofReal_sum_of_nonneg (fun r _ => hnonneg r), ← ENNReal.ofReal_one] at hle
+    exact (ENNReal.ofReal_le_ofReal_iff zero_le_one).mp hle
+  have hsum1 : ∑' r : ℕ, (Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r = 1 := by
+    have hof : ENNReal.ofReal (∑' r : ℕ, (Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r) =
+        ENNReal.ofReal 1 := by
+      rw [ENNReal.ofReal_tsum_of_nonneg hnonneg hsumm, hts, ENNReal.ofReal_one]
+    exact (ENNReal.ofReal_eq_ofReal_iff
+      (tsum_nonneg hnonneg) zero_le_one).mp hof
+  have hfactor : ∀ r : ℕ,
+      (Nat.choose (r + k) r : ℝ) * q ^ r =
+        ((1 - q)⁻¹ ^ (k + 1)) * ((Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r) := by
+    intro r
+    have hne : (1 - q) ≠ 0 := hp0.ne'
+    calc (Nat.choose (r + k) r : ℝ) * q ^ r
+        = ((1 - q)⁻¹ ^ (k + 1) * (1 - q) ^ (k + 1)) *
+            ((Nat.choose (r + k) r : ℝ) * q ^ r) := by
+          rw [← mul_pow, inv_mul_cancel₀ hne, one_pow, one_mul]
+      _ = ((1 - q)⁻¹ ^ (k + 1)) *
+            ((Nat.choose (r + k) r : ℝ) * (1 - q) ^ (k + 1) * q ^ r) := by ring
+  refine ⟨?_, ?_⟩
+  · exact (hsumm.mul_left ((1 - q)⁻¹ ^ (k + 1))).congr fun r => (hfactor r).symm
+  · simp_rw [hfactor]
+    rw [tsum_mul_left, hsum1, mul_one]
+
+/-- Analytic/series core of Proposition 3.4: closed form for the `s^n`-weighted sum
+over `urnYLaw` and `urnDeltaNMean`. -/
+theorem urn_genFun_series_eq {ρ : ℝ} (hρ : 0 < ρ) {νMean : ℝ}
+    (hν0 : 0 ≤ νMean) (hρν : νMean < ρ)
+    {s : ℝ} (hs0 : 0 < s) (hs1 : s < (ρ - νMean) / ρ) (k : ℕ) :
+    ∑' n : ℕ, s ^ n *
+        ∑ ℓ ∈ Finset.Icc 1 n, (urnYLaw ρ hρ n ℓ k).toReal * urnDeltaNMean ρ νMean ℓ =
+      νMean * ρ ^ 2 * s /
+        ((ρ - νMean - ρ * s) * (ρ + 1 - ρ * s)) *
+        (1 / (ρ + 1 - ρ * s)) ^ k := by
+  have hq0 : 0 ≤ s * ρ / (1 + ρ) := by positivity
+  have hsρ_lt : s * ρ < ρ - νMean := by
+    have := (lt_div_iff₀ hρ).mp hs1
+    linarith
+  have hq1 : s * ρ / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    linarith
+  have hr0 : 0 ≤ s * ρ / (ρ - νMean) := div_nonneg (by positivity) (sub_nonneg.mpr hρν.le)
+  have hr1 : s * ρ / (ρ - νMean) < 1 := by
+    rw [div_lt_one (sub_pos.mpr hρν)]
+    exact hsρ_lt
+  -- Factor `a r * b m`
+  let a : ℕ → ℝ := fun r =>
+    s ^ r * (Nat.choose (k + r) k : ℝ) * (ρ / (1 + ρ)) ^ (r + 1) * (1 - ρ / (1 + ρ)) ^ k
+  let b : ℕ → ℝ := fun m => s ^ (m + 1) * urnDeltaNMean ρ νMean (m + 1)
+  have ha_nonneg : ∀ r, 0 ≤ a r := fun r => by
+    dsimp [a]
+    refine mul_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hs0.le _) (Nat.cast_nonneg _))
+      (pow_nonneg (by positivity) _)) (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+  have hb_nonneg : ∀ m, 0 ≤ b m := fun m => by
+    dsimp [b, urnDeltaNMean]
+    exact mul_nonneg (pow_nonneg hs0.le _)
+      (mul_nonneg hν0 (pow_nonneg (div_nonneg hρ.le (sub_nonneg.mpr hρν.le)) _))
+  obtain ⟨hcho_summ, hcho_tsum⟩ := tsum_choose_add_pow_of_lt_one hq0 hq1 k
+  have ha_eq : ∀ r : ℕ, a r = (ρ / (1 + ρ)) * (1 - ρ / (1 + ρ)) ^ k *
+      ((Nat.choose (r + k) r : ℝ) * (s * ρ / (1 + ρ)) ^ r) := fun r => by
+    dsimp [a]
+    rw [← Nat.choose_symm (by omega : r ≤ r + k), show r + k - r = k by omega, add_comm r k]
+    rw [pow_succ, mul_div_assoc', div_pow, div_pow, mul_pow]
+    ring
+  have ha_summ : Summable a := by
+    simpa only [← ha_eq] using hcho_summ.mul_left ((ρ / (1 + ρ)) * (1 - ρ / (1 + ρ)) ^ k)
+  have ha_tsum : ∑' r : ℕ, a r =
+      (ρ / (ρ + 1 - ρ * s)) * (1 / (ρ + 1 - ρ * s)) ^ k := by
+    simp_rw [ha_eq]
+    rw [tsum_mul_left, hcho_tsum]
+    have h1q : 1 - s * ρ / (1 + ρ) = (ρ + 1 - ρ * s) / (1 + ρ) := by
+      field_simp [show 1 + ρ ≠ 0 by positivity]
+      ring
+    have h1p : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by
+      field_simp [show 1 + ρ ≠ 0 by positivity]
+      ring
+    rw [h1q, h1p, inv_div]
+    have hden1 : ρ + 1 - ρ * s ≠ 0 := by linarith
+    have hden2 : 1 + ρ ≠ 0 := by positivity
+    rw [div_pow, div_pow, div_pow, one_pow, pow_succ (1 + ρ) k, pow_succ (ρ + 1 - ρ * s) k]
+    field_simp [hden1, hden2]
+  have hb_eq : ∀ m : ℕ, b m = νMean * (s * ρ / (ρ - νMean)) * (s * ρ / (ρ - νMean)) ^ m := fun m => by
+    dsimp [b, urnDeltaNMean]
+    rw [pow_succ, pow_succ, mul_div_assoc', div_pow, div_pow, mul_pow]
+    ring
+  have hb_summ : Summable b := by
+    simpa only [← hb_eq] using (summable_geometric_of_lt_one hr0 hr1).mul_left
+      (νMean * (s * ρ / (ρ - νMean)))
+  have hb_tsum : ∑' m : ℕ, b m = νMean * ρ * s / (ρ - νMean - ρ * s) := by
+    simp_rw [hb_eq]
+    rw [tsum_mul_left, tsum_geometric_of_lt_one hr0 hr1]
+    have hden1 : ρ - νMean ≠ 0 := (sub_pos.mpr hρν).ne'
+    have hden2 : ρ - νMean - ρ * s ≠ 0 := by linarith
+    field_simp [hden1, hden2]
+  have hab_summ : Summable fun p : ℕ × ℕ => a p.1 * b p.2 :=
+    summable_mul_of_summable_norm
+      (by simpa [Real.norm_of_nonneg (ha_nonneg _)] using ha_summ)
+      (by simpa [Real.norm_of_nonneg (hb_nonneg _)] using hb_summ)
+  -- Reindex `(r, m) ↦ (r + m + 1, m + 1)` into `Σ n : ℕ, {ℓ : ℕ // ℓ ∈ Finset.Icc 1 n}`
+  let e : ℕ × ℕ ≃ Σ n : ℕ, {ℓ : ℕ // ℓ ∈ Finset.Icc 1 n} :=
+    { toFun := fun ⟨r, m⟩ => ⟨r + m + 1, ⟨m + 1, Finset.mem_Icc.mpr ⟨by omega, by omega⟩⟩⟩
+      invFun := fun ⟨n, ⟨ℓ, hℓ⟩⟩ =>
+        have h1 : 1 ≤ ℓ := (Finset.mem_Icc.mp hℓ).1
+        have h2 : ℓ ≤ n := (Finset.mem_Icc.mp hℓ).2
+        (n - ℓ, ℓ - 1)
+      left_inv := fun ⟨r, m⟩ => by simp
+      right_inv := fun ⟨n, ⟨ℓ, hℓ⟩⟩ => by
+        have h1 : 1 ≤ ℓ := (Finset.mem_Icc.mp hℓ).1
+        have h2 : ℓ ≤ n := (Finset.mem_Icc.mp hℓ).2
+        ext <;> simp <;> omega }
+  have he_term : ∀ p : ℕ × ℕ,
+      a p.1 * b p.2 =
+        s ^ (e p).1 * ((urnYLaw ρ hρ (e p).1 (e p).2.1 k).toReal *
+          urnDeltaNMean ρ νMean (e p).2.1) := by
+    rintro ⟨r, m⟩
+    have hnonneg_y : 0 ≤ (Nat.choose (k + (r + m + 1 - (m + 1))) k : ℝ) *
+        (ρ / (1 + ρ)) ^ (r + m + 1 - (m + 1) + 1) * (1 - ρ / (1 + ρ)) ^ k :=
+      mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (by positivity) _))
+        (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ (by linarith) (by positivity))) _)
+    have hy : (urnYLaw ρ hρ (r + m + 1) (m + 1) k).toReal =
+        (Nat.choose (k + r) k : ℝ) * (ρ / (1 + ρ)) ^ (r + 1) * (1 - ρ / (1 + ρ)) ^ k := by
+      rw [urnYLaw_apply, ENNReal.toReal_ofReal hnonneg_y,
+        show r + m + 1 - (m + 1) = r by omega]
+    dsimp [e, a, b]
+    rw [hy, show r + m + 1 = r + (m + 1) by omega, pow_add]
+    ring
+  have hsigma_summ : Summable fun q : Σ n : ℕ, {ℓ : ℕ // ℓ ∈ Finset.Icc 1 n} =>
+      s ^ q.1 * ((urnYLaw ρ hρ q.1 q.2.1 k).toReal * urnDeltaNMean ρ νMean q.2.1) := by
+    rw [← e.summable_iff]
+    refine hab_summ.congr fun p => he_term p
+  have hsigma_tsum : (∑' q : Σ n : ℕ, {ℓ : ℕ // ℓ ∈ Finset.Icc 1 n},
+      s ^ q.1 * ((urnYLaw ρ hρ q.1 q.2.1 k).toReal * urnDeltaNMean ρ νMean q.2.1)) =
+      ∑' n : ℕ, s ^ n *
+        ∑ ℓ ∈ Finset.Icc 1 n, (urnYLaw ρ hρ n ℓ k).toReal * urnDeltaNMean ρ νMean ℓ := by
+    rw [hsigma_summ.tsum_sigma' (fun n => (hasSum_fintype _).summable)]
+    refine tsum_congr fun n => ?_
+    rw [tsum_fintype]
+    dsimp only
+    rw [Finset.mul_sum]
+    exact Finset.sum_coe_sort (Finset.Icc 1 n)
+      (fun ℓ => s ^ n * ((urnYLaw ρ hρ n ℓ k).toReal * urnDeltaNMean ρ νMean ℓ))
+  rw [← hsigma_tsum, ← e.tsum_eq]
+  have hprod_eq : (∑' p : ℕ × ℕ,
+      s ^ (e p).1 * ((urnYLaw ρ hρ (e p).1 (e p).2.1 k).toReal * urnDeltaNMean ρ νMean (e p).2.1)) =
+      (∑' r : ℕ, a r) * (∑' m : ℕ, b m) := by
+    rw [← tsum_congr he_term, ha_summ.tsum_mul_tsum hb_summ hab_summ]
+  rw [hprod_eq, ha_tsum, hb_tsum]
+  have hden1 : ρ - νMean - ρ * s ≠ 0 := by linarith
+  have hden2 : ρ + 1 - ρ * s ≠ 0 := by linarith
+  field_simp [hden1, hden2]
+
 end EJP.P25_EJP1460
