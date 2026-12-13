@@ -109,4 +109,62 @@ theorem statB_update {w : ℕ → ℝ} {t : ℝ} {u : UrnState} {d : ℕ → ℕ
 @[expose] noncomputable def lyapunovPhi (ρ κ k1 a : ℝ) (r c A B : ℝ) : ℝ :=
   ρ ^ r * ((A - κ * c) ^ 2 + k1 * B + (c + a) ^ 2)
 
+@[simp] theorem urnTau_zero_index (T : ℕ) (x : ℕ → UrnState × ℕ) : urnTau T x 0 = 0 := by
+  simp [urnTau, urnZeroTime_zero]
+
+theorem urnTau_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (r T : ℕ) (hr : 1 ≤ r) :
+    urnTau (T + 1) (urnCons s₀ y) (r + 1) = urnTau T y r + 1 := by
+  unfold urnTau
+  by_cases htop : urnZeroTime y r = ⊤
+  · have hx_top : urnZeroTime (urnCons s₀ y) (r + 1) = ⊤ := by
+      by_contra h
+      obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp h
+      have hxle : urnZeroTime (urnCons s₀ y) (r + 1) ≤ ((t + 1 : ℕ) : WithTop ℕ) := by
+        rw [← ht]
+        exact WithTop.coe_le_coe.mpr (Nat.le_succ t)
+      have hy_le := (urnZeroTime_urnCons_of_zero (s₀ := s₀) hy (r := r) hr (T := t)).mp hxle
+      rw [htop] at hy_le
+      exact (not_le_of_gt (WithTop.coe_lt_top t)) hy_le
+    simp [htop, hx_top]
+  · obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp htop
+    have hx : urnZeroTime (urnCons s₀ y) (r + 1) = ((t + 1 : ℕ) : WithTop ℕ) := by
+      have h := urnZeroTime_untopD_urnCons_of_zero (s₀ := s₀) hy (r := r) hr htop
+      rw [← ht, WithTop.untopD_coe] at h
+      rw [WithTop.untopD_eq_iff] at h
+      rcases h with h | ⟨_, hzero⟩
+      · exact h
+      · omega
+    rw [hx, ← ht]
+    change min (t + 1) (T + 1) = min t T + 1
+    omega
+
+theorem urnTau_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (r T : ℕ) :
+    urnTau (T + 1) (urnCons s₀ y) (r + 1) = urnTau T y (r + 1) + 1 := by
+  unfold urnTau
+  by_cases htop : urnZeroTime y (r + 1) = ⊤
+  · have hx_top : urnZeroTime (urnCons s₀ y) (r + 1) = ⊤ := by
+      by_contra h
+      obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp h
+      have hxle : urnZeroTime (urnCons s₀ y) (r + 1) ≤ ((t + 1 : ℕ) : WithTop ℕ) := by
+        rw [← ht]
+        exact WithTop.coe_le_coe.mpr (Nat.le_succ t)
+      have hy_le := (urnZeroTime_urnCons_of_ne_zero (s₀ := s₀) hy (r := r + 1) (by omega)
+        (T := t)).mp hxle
+      rw [htop] at hy_le
+      exact (not_le_of_gt (WithTop.coe_lt_top t)) hy_le
+    simp [htop, hx_top]
+  · obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp htop
+    have hx : urnZeroTime (urnCons s₀ y) (r + 1) = ((t + 1 : ℕ) : WithTop ℕ) := by
+      have h := urnZeroTime_untopD_urnCons_of_ne_zero (s₀ := s₀) hy (r := r + 1) (by omega) htop
+      rw [← ht, WithTop.untopD_coe] at h
+      rw [WithTop.untopD_eq_iff] at h
+      rcases h with h | ⟨_, hzero⟩
+      · exact h
+      · omega
+    rw [hx, ← ht]
+    change min (t + 1) (T + 1) = min t T + 1
+    omega
+
 end EJP.P25_EJP1460
