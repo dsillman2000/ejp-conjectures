@@ -34,7 +34,7 @@ instance (n : ℕ) [NeZero n] : Finite (RootedTree n) :=
     cases T₁; cases T₂; simp_all
 
 /-- State of the TBRW: tree size `n + 1`, rooted tree, and walker vertex. -/
-@[expose] def TBRWState : Type := Σ n : ℕ, RootedTree (n + 1) × Fin (n + 1)
+abbrev TBRWState : Type := Σ n : ℕ, RootedTree (n + 1) × Fin (n + 1)
 
 instance : Countable TBRWState := by
   unfold TBRWState

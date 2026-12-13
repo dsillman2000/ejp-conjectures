@@ -503,4 +503,16 @@ theorem urnDraw_zero (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) :
     rw [tsum_fintype, sum_urnWeight]
   rw [hw, ht, div_eq_mul_inv]
 
+/-- Probability of drawing a non-root color. -/
+theorem urnDraw_nonroot (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState)
+    (i : Fin u.colors) (hi : i.val ≠ 0) :
+    urnDraw ρ hρ u i = 1 / urnTotal ρ u := by
+  rw [urnDraw, PMF.normalize_apply]
+  have hw : urnWeight ρ u i = 1 := by
+    simp [urnWeight, urnWeightNat, hi]
+  have ht : (∑' x, urnWeight ρ u x) = urnTotal ρ u := by
+    rw [tsum_fintype, sum_urnWeight]
+  rw [hw, ht]
+  simp
+
 end EJP.P25_EJP1460
