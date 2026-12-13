@@ -8,14 +8,18 @@ public import Mathlib.Probability.ProductMeasure
 
 Constructs the TBRW forward from an independent Ulam–Harris array of urn
 trajectories `U : List ℕ → ℕ → UrnState × ℕ` under `Measure.infinitePi`,
-couples `simTBRW U` pathwise to `simBP U k`, and proves critical recurrence
+couples `simTBRW U` pathwise to `simBP U k`, and proves recurrence
 (Theorem 1.1) for the forward simulator `simTBRW`.
 
 The forward-law identity `(urnArrayMeasure ρ hρ ν).map (fun U => simTBRW U) =
 tbrwTrajectory ρ ν` is proved as `simTBRW_law` (from the finite-dimensional
-prefix recursion `simTBRW_prefix_law`), so the critical-recurrence statements
-hold unconditionally for the canonical trajectory `tbrwTrajectory`. The
-subcritical case is still open.
+prefix recursion `simTBRW_prefix_law`), so the recurrence statements hold
+unconditionally for the canonical trajectory `tbrwTrajectory`. Almost-sure
+recurrence is formalized in both recurrent regimes: the critical case
+`ρ = 1 + 2 * νMean` and the supercritical-bias case `1 + 2 * νMean < ρ`, in which
+the branching process dies out almost surely and the walk nevertheless returns to
+the root infinitely often. The transient regime `ρ < 1 + 2 * νMean` and positive
+recurrence are not formalized here.
 -/
 
 public section
@@ -4033,6 +4037,91 @@ theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_critical {ρ : ℝ} (hρ : 
     ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, ∃ n : ℕ, rootLoopCount x n = k := by
   filter_upwards [tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_critical hρ hν_summ hν_pos
     hcrit] with x hx k
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (hx k)
+  exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
+
+/-! #### Theorem 1.1 (subcritical regime): recurrence at the root -/
+
+/-- **Theorem 1.1, subcritical case, forward simulator form.** For `ρ > 1 + 2 * νMean` the
+forward simulator `simTBRW U` crosses the root loop infinitely often
+`urnArrayMeasure`-almost surely. -/
+theorem simTBRW_ae_rootLoopTime_ne_top_of_subcritical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hsub : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (k : ℕ) :
+    ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), rootLoopTime (simTBRW U) k ≠ ⊤ := by
+  have hmean_nn : (0 : ℝ) ≤ ∑' j : ℕ, (j : ℝ) * (ν j).toReal :=
+    tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg j) ENNReal.toReal_nonneg
+  have hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by linarith
+  have hvalid : ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), ValidUrnArray U :=
+    ae_validUrnArray hρ hν_summ hρν
+  have hbp : ∀ᵐ Z ∂(bpTrajectory ρ hρ ν k), ∃ D : ℕ, Z D = [] :=
+    subcritical_bp_ae_extinction hρ hν_summ hsub k
+  rw [← simBP_law ρ hρ ν k] at hbp
+  have hbp' : ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), ∃ D : ℕ, simBP U k D = [] :=
+    ae_of_ae_map (measurable_simBP k).aemeasurable hbp
+  filter_upwards [hvalid, hbp'] with U hU hD
+  exact (simTBRW_rootLoopTime_le_of_simBP_eq_nil hU k hD.choose hD.choose_spec).1
+
+/-- **Theorem 1.1, subcritical case, canonical trajectory form.** For `ρ > 1 + 2 * νMean` the
+canonical TBRW crosses the root loop at every level almost surely. Obtained by transporting the
+forward simulator statement along `simTBRW_law`. -/
+theorem tbrwTrajectory_ae_rootLoopTime_ne_top_of_subcritical {ρ : ℝ} (hρ : 0 < ρ)
+    {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hsub : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (k : ℕ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), rootLoopTime x k ≠ ⊤ := by
+  rw [← simTBRW_law ρ hρ ν]
+  exact (ae_map_iff (μ := urnArrayMeasure ρ hρ ν) (f := fun U => simTBRW U)
+    measurable_simTBRW.aemeasurable (measurableSet_rootLoopTime_ne_top k)).mpr
+    (simTBRW_ae_rootLoopTime_ne_top_of_subcritical hρ hν_summ hsub k)
+
+/-- **Theorem 1.1, subcritical case, canonical trajectory form**: almost surely, the canonical
+TBRW crosses the root loop at every level, i.e. returns to the root infinitely often. -/
+theorem tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_subcritical {ρ : ℝ} (hρ : 0 < ρ)
+    {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hsub : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, rootLoopTime x k ≠ ⊤ := by
+  rw [ae_all_iff]
+  intro k
+  exact tbrwTrajectory_ae_rootLoopTime_ne_top_of_subcritical hρ hν_summ hsub k
+
+/-- **Theorem 1.1, subcritical case, unbounded root-loop count**: for `ρ > 1 + 2 * νMean`,
+almost surely `rootLoopCount x ·` is unbounded. -/
+theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_subcritical {ρ : ℝ} (hρ : 0 < ρ)
+    {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hsub : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, ∃ n : ℕ, rootLoopCount x n = k := by
+  filter_upwards [tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_subcritical hρ hν_summ hsub]
+    with x hx k
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (hx k)
+  exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
+
+/-! #### Theorem 1.1 (unified recurrent regimes) -/
+
+/-- **Theorem 1.1, unified recurrent form.** For `1 + 2 * νMean ≤ ρ` with `0 < νMean`, the
+canonical TBRW crosses the root loop at every level almost surely. This combines the critical
+and supercritical-bias cases. -/
+theorem tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hge : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ≤ ρ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, rootLoopTime x k ≠ ⊤ := by
+  rcases lt_or_eq_of_le hge with hlt | heq
+  · exact tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_subcritical hρ hν_summ hlt
+  · exact tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_critical hρ hν_summ hν_pos heq.symm
+
+/-- **Theorem 1.1, unified recurrent form, unbounded root-loop count**: under
+`1 + 2 * νMean ≤ ρ` and `0 < νMean`, almost surely `rootLoopCount x ·` is unbounded. -/
+theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hge : 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ≤ ρ) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν), ∀ k : ℕ, ∃ n : ℕ, rootLoopCount x n = k := by
+  filter_upwards [tbrwTrajectory_ae_all_rootLoopTime_ne_top_of_ge hρ hν_summ hν_pos hge]
+    with x hx k
   obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (hx k)
   exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
 

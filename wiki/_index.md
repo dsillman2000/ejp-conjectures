@@ -15,7 +15,7 @@ updated: 2026-12-13T14:30:00Z
 
 ***
 
-Documentation for the Lean 4 / Mathlib programme formalizing open conjectures from probability papers in the Electronic Journal of Probability. The repository currently covers Eichhorn–Hermann–Seiler's *The offended voter model*, Moumeni's quantitative-merging paper, and Blanc-Renaudie et al. on the biased tree-builder random walk. Theorem 1.1 of the last paper (critical recurrence) is formalized unconditionally in `EJP/P25_EJP1460/TBRWCoupling.lean`; Question 1.5 remains open.
+Documentation for the Lean 4 / Mathlib programme formalizing open conjectures from probability papers in the Electronic Journal of Probability. The repository currently covers Eichhorn–Hermann–Seiler's *The offended voter model*, Moumeni's quantitative-merging paper, and Blanc-Renaudie et al. on the biased tree-builder random walk. Theorem 1.1 almost-sure recurrence of the last paper is formalized unconditionally in both recurrent regimes (with a unified `1 + 2 * νMean ≤ ρ` corollary) in `EJP/P25_EJP1460/TBRWCoupling.lean`; transience and positive recurrence are not formalized, and Question 1.5 remains open.
 
 Start with [[formalization/_index|formalization/]] for the layout and commands, then [[offended-voter-model/_index|offended-voter-model/]] for the OVModel paper and why Conjectures 4.1 and the corrected 4.2 are still open. The [[formalization/proof-status/_index|proof-status/]] page records the current frontier: Part B (epoch bootstrap) and Part C (near-boundary exit) both committed; the schedule instantiation toward `NoDenseDisconnection` remains.
 
