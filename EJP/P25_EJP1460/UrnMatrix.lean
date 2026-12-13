@@ -224,6 +224,35 @@ theorem tsum_urnMatrixEntry_mul_pow {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   rw [← ENNReal.ofReal_tsum_of_nonneg (fun k => mul_nonneg (pow_nonneg ht0 k) (hA_nonneg k)) hsum]
   rw [htsum]
 
+/-- One-step geometric bound in the row-generating-function form. -/
+lemma critical_row_geom {ρ t : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    {K0 : ℕ} (hK0 : ∀ i : ℕ, K0 < i →
+      (∑' j : ℕ, (j : ℝ) * (ν j).toReal) * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal))) ^ ℓ *
+          (ρ / (1 + ρ - t)) ^ (i - ℓ + 1)) ≤ t ^ i)
+    {i : ℕ} (hi : K0 < i) :
+    (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)) ≤
+      ENNReal.ofReal (t ^ i) := by
+  have ht0 : 0 ≤ t := by linarith
+  have hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by
+    rw [hcrit]
+    linarith
+  have htρ : t < ρ := by nlinarith
+  have htdiv : t / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    linarith
+  rw [tsum_urnMatrixEntry_mul_pow hρ hν_summ hρν ht0 htdiv i]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hden : ρ - (∑' j : ℕ, (j : ℝ) * (ν j).toReal) = 1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal) := by
+    rw [hcrit]
+    ring
+  have h := hK0 i hi
+  rw [Finset.mul_sum] at h
+  simpa [urnDeltaNMean, hden, mul_assoc] using h
+
 /-- The Proposition 3.4 closed form at `s = 1/ρ` reduces to the Corollary 3.5 factor. -/
 theorem closedForm_at_inv_rho {ρ νMean : ℝ} (hρ : 0 < ρ) (hρν : νMean + 1 < ρ) (k : ℕ) :
     νMean * ρ ^ 2 * (1 / ρ) /
