@@ -25,7 +25,7 @@ The left eigenvector `f(k) = ρ^{-k}` and the identity
 /-- `M_{i,k}`: expected number of type-`k` children of a type-`i` particle. -/
 @[expose] noncomputable def urnMatrixEntry (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i k : ℕ) :
     ℝ≥0∞ :=
-  ∫⁻ x, (∑ ℓ ∈ Finset.range (urnColorsAtZeroTime x i),
+  ∫⁻ x, (∑ ℓ ∈ Finset.Icc 1 (urnColorsAtZeroTime x i),
       if urnDrawCountAtZeroTime x i ℓ = k then 1 else 0) ∂(urnTrajectory ρ hρ ν)
 
 end EJP.P25_EJP1460
