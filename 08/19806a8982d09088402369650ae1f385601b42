@@ -1,0 +1,29 @@
+AGENTS.md
+  s_904bc91ddd3967::t_0088cd29a97fd8 30,32-36,38,40
+Makefile
+  s_904bc91ddd3967::t_97ef342cc3af06 9-10
+  s_904bc91ddd3967::t_06deeec29ac3f7 8
+  s_904bc91ddd3967::t_5ec2c48b84239c 13-16,41,48,70-71
+  s_904bc91ddd3967::t_27e17ca9580547 54-62,67-69
+  s_904bc91ddd3967::t_36ab5b74a39619 29
+  s_904bc91ddd3967::t_8644e5ba80c414 2,5-7,11,18-19,22-28,30,32,36-40,42-47,49-53
+README.md
+  s_904bc91ddd3967::t_9bfab844491e80 38,40-44,48-53,58-61
+  s_904bc91ddd3967::t_889eb030db19fa 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0819806a8982d09088402369650ae1f385601b42",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
