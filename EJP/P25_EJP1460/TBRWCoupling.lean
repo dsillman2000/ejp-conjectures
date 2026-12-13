@@ -2904,6 +2904,35 @@ private lemma simTrace_visits_mono (U : List ℕ → ℕ → UrnState × ℕ) (n
   · rw [h]; omega
   · exact le_rfl
 
+/-- Changing row `w` of the urn array only at indices above the current visit count does
+not change the simulator state. Proved with `simStep_eq_simStepData` so that no `simStep`
+record has to be unfolded. -/
+private lemma simTrace_update_row (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ)
+    (x : ℕ → UrnState × ℕ) :
+    ∀ n : ℕ, (∀ m ≤ (simTrace U n).visits w, x m = U w m) →
+      simTrace (Function.update U w x) n = simTrace U n
+  | 0, _ => rfl
+  | n + 1, h => by
+    have ih : simTrace (Function.update U w x) n = simTrace U n :=
+      simTrace_update_row U w x n fun m hm => h m (hm.trans (simTrace_visits_mono U n w))
+    change simStep (Function.update U w x) (simTrace (Function.update U w x) n) =
+      simStep U (simTrace U n)
+    rw [ih, simStep_eq_simStepData, simStep_eq_simStepData]
+    simp only [Nat.add_sub_cancel]
+    set st := simTrace U n
+    set w' := st.addr st.tbrw.2.2.val
+    by_cases hw : w' = w
+    · subst hw
+      have hvis : (simTrace U (n + 1)).visits w' = st.visits w' + 1 := by
+        change (simStep U st).visits w' = st.visits w' + 1
+        simp [simStep, st, w']
+      have h0 : Function.update U w' x w' (st.visits w') = U w' (st.visits w') := by
+        rw [Function.update_self]; exact h _ (by omega)
+      have h1 : Function.update U w' x w' (st.visits w' + 1) = U w' (st.visits w' + 1) := by
+        rw [Function.update_self]; exact h _ (by omega)
+      exact congrArg (simStepData st) (by simp [h0, h1])
+    · exact congrArg (simStepData st) (by simp [Function.update_of_ne hw])
+
 /-! #### Fresh-coordinate identity for the independent-urn array -/
 
 private lemma urnStepKernel_eq_mcKernel {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
@@ -3123,6 +3152,289 @@ private lemma lintegral_urnArrayMeasure_fresh {ρ : ℝ} (hρ : 0 < ρ) (ν : PM
     simp only [hjoin_eval]
     exact hrow V
   exact hprod
+
+/-! #### Measurability of simulator cylinders -/
+
+private lemma measurableSet_simTrace_pred (n : ℕ) (p : SimState → Prop) :
+    MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | p (simTrace U n)} := by
+  have hset : {U : List ℕ → ℕ → UrnState × ℕ | p (simTrace U n)} =
+      ⋃ seq ∈ {seq : List (ℕ × ℕ) | p (simTraceList seq)}, {U | simData U n = seq} := by
+    ext U
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_prop]
+    constructor
+    · intro h
+      exact ⟨simData U n, by rwa [← simTrace_eq_simTraceList_simData], rfl⟩
+    · rintro ⟨seq, hseq, hdata⟩
+      rw [simTrace_eq_simTraceList_simData, hdata]
+      exact hseq
+  rw [hset]
+  exact MeasurableSet.biUnion (Set.to_countable _) fun seq _ => measurableSet_simData_eq n seq
+
+private lemma measurableSet_simTrace_prefix :
+    ∀ (n : ℕ) (σ : Π _ : Finset.Iic n, SimState),
+      MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+        Preorder.frestrictLe n (fun k => simTrace U k) = σ} := by
+  intro n
+  induction n with
+  | zero =>
+    intro σ
+    by_cases h : simInit = σ ⟨0, Finset.mem_Iic.mpr le_rfl⟩
+    · have heq : {U : List ℕ → ℕ → UrnState × ℕ |
+          Preorder.frestrictLe 0 (fun k => simTrace U k) = σ} = Set.univ := by
+        ext U
+        simp only [Set.mem_ofPred_eq, Set.mem_univ, iff_true]
+        funext i
+        have hi0 : (i : ℕ) = 0 := Nat.le_zero.mp (Finset.mem_Iic.mp i.2)
+        rw [show i = ⟨0, Finset.mem_Iic.mpr (Nat.zero_le 0)⟩ from Subtype.ext hi0]
+        rw [Preorder.frestrictLe_apply]
+        exact h
+      rw [heq]; exact MeasurableSet.univ
+    · have heq : {U : List ℕ → ℕ → UrnState × ℕ |
+          Preorder.frestrictLe 0 (fun k => simTrace U k) = σ} = ∅ := by
+        ext U
+        simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
+        intro hU
+        apply h
+        simpa [simTrace] using congrFun hU ⟨0, Finset.mem_Iic.mpr le_rfl⟩
+      rw [heq]; exact MeasurableSet.empty
+  | succ n ih =>
+    intro σ
+    let σn : Π _ : Finset.Iic n, SimState :=
+      fun i => σ ⟨i.1, Finset.mem_Iic.mpr (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩
+    have hset : {U : List ℕ → ℕ → UrnState × ℕ |
+        Preorder.frestrictLe (n + 1) (fun k => simTrace U k) = σ} =
+        {U | Preorder.frestrictLe n (fun k => simTrace U k) = σn} ∩
+        {U | simTrace U (n + 1) = σ ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩} := by
+      ext U
+      simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
+      constructor
+      · intro h
+        refine ⟨?_, ?_⟩
+        · funext i
+          simpa [σn] using congrFun h ⟨i.1, Finset.mem_Iic.mpr
+            (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩
+        · simpa using congrFun h ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩
+      · rintro ⟨h1, h2⟩
+        funext i
+        by_cases hi : i.1 ≤ n
+        · simpa [σn, hi] using congrFun h1 ⟨i.1, Finset.mem_Iic.mpr hi⟩
+        · have hi' : (i : ℕ) = n + 1 := by have := Finset.mem_Iic.mp i.2; omega
+          have hieq : i = ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩ := Subtype.ext hi'
+          rw [hieq]
+          simpa using h2
+    rw [hset]
+    exact (ih σn).inter (measurableSet_simTrace_pred (n + 1)
+      (fun s => s = σ ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩))
+
+/-- Append a last state to a finite simulator prefix. -/
+private def simCombine {n : ℕ} (σ : Π _ : Finset.Iic n, SimState) (st' : SimState) :
+    Π _ : Finset.Iic (n + 1), SimState :=
+  fun i => if h : i.1 ≤ n then σ ⟨i.1, Finset.mem_Iic.mpr h⟩ else st'
+
+/-- Monotonicity of the visit counter over a time interval. -/
+private lemma simTrace_visits_mono_le (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (i : ℕ) :
+    ∀ {n : ℕ}, i ≤ n → (simTrace U i).visits w ≤ (simTrace U n).visits w := by
+  intro n h
+  induction n, h using Nat.le_induction with
+  | base => exact le_rfl
+  | succ k hk ih => exact ih.trans (simTrace_visits_mono U k w)
+
+/-- Splitting one simulator step off a finite prefix. -/
+private lemma simTrace_prefix_succ_eq (n : ℕ) (σ : Π _ : Finset.Iic n, SimState)
+    (st' : SimState) :
+    {U : List ℕ → ℕ → UrnState × ℕ |
+        Preorder.frestrictLe (n + 1) (fun k => simTrace U k) = simCombine σ st'} =
+      {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ} ∩
+        {U | simTrace U (n + 1) = st'} := by
+  ext U
+  simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
+  constructor
+  · intro h
+    refine ⟨?_, ?_⟩
+    · funext i
+      simpa [simCombine, Finset.mem_Iic.mp i.2] using congrFun h
+        ⟨i.1, Finset.mem_Iic.mpr (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩
+    · simpa [simCombine] using congrFun h ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩
+  · rintro ⟨h1, h2⟩
+    funext i
+    by_cases hi : i.1 ≤ n
+    · simpa [simCombine, hi] using congrFun h1 ⟨i.1, Finset.mem_Iic.mpr hi⟩
+    · have hi' : (i : ℕ) = n + 1 := by have := Finset.mem_Iic.mp i.2; omega
+      have hieq : i = ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩ := Subtype.ext hi'
+      rw [hieq]
+      simpa [simCombine] using h2
+
+/-- One-step prefix recursion for the simulator, from the fresh-coordinate identity. -/
+private lemma simTrace_cylinder_succ {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (n : ℕ)
+    (σ : Π _ : Finset.Iic n, SimState) (st' : SimState) :
+    (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe (n + 1) (fun k => simTrace U k) =
+        simCombine σ st'} =
+      (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ} *
+        simStepPMF ρ hρ ν (σ ⟨n, Finset.mem_Iic.mpr le_rfl⟩) st' := by
+  classical
+  set st := σ ⟨n, Finset.mem_Iic.mpr le_rfl⟩ with hst
+  set w := st.addr st.tbrw.2.2.val with hw
+  set c := st.visits w + 1 with hc
+  have hc1 : 1 ≤ c := by omega
+  let E : Set (List ℕ → ℕ → UrnState × ℕ) :=
+    {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ}
+  let NEXT : Set (List ℕ → ℕ → UrnState × ℕ) := {U | simTrace U (n + 1) = st'}
+  have hE : MeasurableSet E := measurableSet_simTrace_prefix n σ
+  have hNEXT : MeasurableSet NEXT := measurableSet_simTrace_pred (n + 1) (fun s => s = st')
+  let F : (List ℕ → ℕ → UrnState × ℕ) → ℝ≥0∞ := E.indicator fun _ => 1
+  have hF : Measurable F := Measurable.indicator measurable_const hE
+  have hFval : ∀ U, F U = if U ∈ E then 1 else 0 := by
+    intro U; simp only [F, Set.indicator_apply]
+  set K : (UrnState × ℕ) → (UrnState × ℕ) → ℝ≥0∞ := fun prev new =>
+    if simStepData st (new.1.colors - prev.1.colors, new.2) = st' then 1 else 0
+  have hK : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => K p.1 p.2 := by
+    refine Measurable.ite ?_ measurable_const measurable_const
+    have hpair : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) =>
+        (p.2.1.colors - p.1.1.colors, p.2.2) := by
+      have h1 : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => p.1.1.colors :=
+        (measurable_from_top (f := fun u : UrnState => u.colors)).comp
+          (by simpa [Function.comp_def] using measurable_fst.comp measurable_fst)
+      have h2 : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => p.2.1.colors :=
+        (measurable_from_top (f := fun u : UrnState => u.colors)).comp
+          (by simpa [Function.comp_def] using measurable_fst.comp measurable_snd)
+      have h3 : Measurable fun p : (UrnState × ℕ) × (UrnState × ℕ) => p.2.2 := by
+        simpa [Function.comp_def] using measurable_snd.comp measurable_snd
+      exact (h2.sub h1).prodMk h3
+    exact hpair (Set.to_countable {jd : ℕ × ℕ | simStepData st jd = st'}).measurableSet
+  have hforward : ∀ (U' : List ℕ → ℕ → UrnState × ℕ) (x' : ℕ → UrnState × ℕ),
+      Preorder.frestrictLe n (fun k => simTrace U' k) = σ →
+      (∀ m < c, x' m = U' w m) →
+      Preorder.frestrictLe n (fun k => simTrace (Function.update U' w x') k) = σ := by
+    intro U' x' hU' hx'
+    have hn' : (simTrace U' n).visits w = c - 1 := by
+      have hcon := congrFun hU' ⟨n, Finset.mem_Iic.mpr le_rfl⟩
+      have hcon' := congrArg (fun s : SimState => s.visits w) hcon
+      simpa [Preorder.frestrictLe_apply, st, hc] using hcon'
+    funext i
+    rw [Preorder.frestrictLe_apply]
+    have hrowi : simTrace (Function.update U' w x') i.1 = simTrace U' i.1 := by
+      refine simTrace_update_row U' w x' i.1 ?_
+      intro m hm
+      have hle : (simTrace U' i.1).visits w ≤ (simTrace U' n).visits w :=
+        simTrace_visits_mono_le U' w i.1 (Finset.mem_Iic.mp i.2)
+      exact hx' m (by omega)
+    rw [hrowi]
+    exact congrFun hU' i
+  have hF_ind : ∀ (U : List ℕ → ℕ → UrnState × ℕ) (x : ℕ → UrnState × ℕ),
+      (∀ m < c, x m = U w m) → F (Function.update U w x) = F U := by
+    intro U x hx
+    have hback : Function.update (Function.update U w x) w (U w) = U := by
+      funext v
+      by_cases hv : v = w
+      · subst hv; simp
+      · simp [Function.update, hv]
+    have hiff : Function.update U w x ∈ E ↔ U ∈ E := by
+      constructor
+      · intro hU'
+        have hU'fun : Preorder.frestrictLe n
+            (fun k => simTrace (Function.update U w x) k) = σ := hU'
+        have hx' : ∀ m < c, (U w) m = (Function.update U w x) w m := by
+          intro m hm
+          rw [Function.update_self]
+          exact (hx m hm).symm
+        have := hforward (Function.update U w x) (U w) hU'fun hx'
+        rwa [hback] at this
+      · intro hU
+        exact hforward U x hU hx
+    rw [hFval, hFval]
+    by_cases hU : U ∈ E
+    · simp only [ite_eq_left hU, ite_eq_left (hiff.mpr hU)]
+    · simp only [ite_eq_right hU, ite_eq_right (fun h => hU (hiff.mp h))]
+  have hfresh := lintegral_urnArrayMeasure_fresh (ρ := ρ) hρ ν (w := w) (c := c) hc1
+    hF hF_ind hK
+  have hleft_pt : ∀ U : List ℕ → ℕ → UrnState × ℕ,
+      F U * K (U w (c - 1)) (U w c) = (E ∩ NEXT).indicator (fun _ => 1) U := by
+    intro U
+    by_cases hU : U ∈ E
+    · have hstU : simTrace U n = st := by
+        have := congrFun hU ⟨n, Finset.mem_Iic.mpr le_rfl⟩
+        simpa [Preorder.frestrictLe_apply, st] using this
+      have hstepU : simStep U st = simStepData st
+          ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) :=
+        simStep_eq_simStepData U st
+      have hnext : simTrace U (n + 1) = simStep U st := by rw [simTrace, hstU]
+      by_cases hN : U ∈ NEXT
+      · have hval : K (U w (c - 1)) (U w c) = 1 := by
+          have hcond : simStepData st
+              ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) = st' := by
+            have hN' : simTrace U (n + 1) = st' := hN
+            rw [← hstepU]
+            exact hnext.symm.trans hN'
+          simp only [K, ite_eq_left hcond]
+        have hmem : U ∈ E ∩ NEXT := ⟨hU, hN⟩
+        simp only [hFval, ite_eq_left hU, hval, one_mul, Set.indicator_apply, ite_eq_left hmem]
+      · have hval : K (U w (c - 1)) (U w c) = 0 := by
+          have hcond : simStepData st
+              ((U w c).1.colors - (U w (c - 1)).1.colors, (U w c).2) ≠ st' := by
+            intro h
+            exact hN (hnext.trans (hstepU.trans h))
+          simp only [K, ite_eq_right hcond]
+        have hmem : U ∉ E ∩ NEXT := fun h => hN h.2
+        simp only [hFval, ite_eq_left hU, hval, mul_zero, Set.indicator_apply,
+          ite_eq_right hmem]
+    · have hmem : U ∉ E ∩ NEXT := fun h => hU h.1
+      simp only [hFval, ite_eq_right hU, zero_mul, Set.indicator_apply, ite_eq_right hmem]
+  have hright_pt : ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν),
+      F U * (∑' p, urnStepPMF ρ hρ ν (U w (c - 1)).1 p * K (U w (c - 1)) p) =
+        F U * (∑' p, urnStepPMF ρ hρ ν (simUrnState st) p *
+          K (simUrnState st, 0) p) := by
+    filter_upwards [ae_urnPrefixOK ρ hρ ν] with U hU
+    by_cases hUE : U ∈ E
+    · have hstU : simTrace U n = st := by
+        have := congrFun hUE ⟨n, Finset.mem_Iic.mpr le_rfl⟩
+        simpa [Preorder.frestrictLe_apply, st] using this
+      have hcol : (U w (c - 1)).1.colors = (simUrnState st).colors := by
+        have hinv := simTrace_children_length_prefix hU n w
+        rw [hstU] at hinv
+        have hcle : c - 1 = st.visits w := by simp [hc]
+        have hw' : (st.children w).length = (st.children (st.addr st.tbrw.2.2.val)).length := by
+          rw [hw]
+        rw [hw'] at hinv
+        rw [hcle]
+        have hpos : 1 ≤ (U w (st.visits w)).1.colors := (U w (st.visits w)).1.one_le
+        simp only [simUrnState]
+        omega
+      have hu : (U w (c - 1)).1 = simUrnState st := urnState_ext hcol
+      have hsum : (∑' p, urnStepPMF ρ hρ ν (U w (c - 1)).1 p * K (U w (c - 1)) p) =
+          (∑' p, urnStepPMF ρ hρ ν (simUrnState st) p * K (simUrnState st, 0) p) := by
+        refine tsum_congr fun p => ?_
+        rw [hu]
+        congr 1
+        simp only [K]
+        rw [hu]
+      rw [hsum]
+    · simp only [hFval, ite_eq_right hUE, zero_mul]
+  have hconst : ∑' p, urnStepPMF ρ hρ ν (simUrnState st) p * K (simUrnState st, 0) p =
+      simStepPMF ρ hρ ν st st' := by
+    rw [simStepPMF, PMF.map_apply]
+    refine tsum_congr fun p => ?_
+    by_cases h : simStepData st (p.1.colors - (simUrnState st).colors, p.2) = st'
+    · simp only [K, ite_eq_left h, mul_one]
+      exact (ite_eq_left h.symm).symm
+    · simp only [K, ite_eq_right h, mul_zero]
+      exact (ite_eq_right (fun hh => h (Eq.symm hh))).symm
+  have hleft : ∫⁻ U, F U * K (U w (c - 1)) (U w c) ∂(urnArrayMeasure ρ hρ ν) =
+      (urnArrayMeasure ρ hρ ν) (E ∩ NEXT) := by
+    rw [show ∫⁻ U, F U * K (U w (c - 1)) (U w c) ∂(urnArrayMeasure ρ hρ ν) =
+        ∫⁻ U, (E ∩ NEXT).indicator (fun _ => 1) U ∂(urnArrayMeasure ρ hρ ν) from
+      lintegral_congr hleft_pt]
+    rw [lintegral_indicator_const (hE.inter hNEXT) 1, one_mul]
+  have hFint : ∫⁻ U, F U ∂(urnArrayMeasure ρ hρ ν) = (urnArrayMeasure ρ hρ ν) E := by
+    rw [show ∫⁻ U, F U ∂(urnArrayMeasure ρ hρ ν) =
+        ∫⁻ U, E.indicator (fun _ => 1) U ∂(urnArrayMeasure ρ hρ ν) from
+      lintegral_congr fun U => by simp only [F, Set.indicator_apply]]
+    rw [lintegral_indicator_const hE 1, one_mul]
+  have hright : ∫⁻ U, F U *
+        (∑' p, urnStepPMF ρ hρ ν (U w (c - 1)).1 p * K (U w (c - 1)) p)
+        ∂(urnArrayMeasure ρ hρ ν) =
+      (urnArrayMeasure ρ hρ ν) E * simStepPMF ρ hρ ν st st' := by
+    rw [lintegral_congr_ae hright_pt, hconst, lintegral_mul_const _ hF, hFint]
+  rw [simTrace_prefix_succ_eq n σ st', ← hleft, hfresh, hright]
 
 /-! #### Measurability of the root-loop events -/
 
