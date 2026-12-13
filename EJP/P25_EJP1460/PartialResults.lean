@@ -1819,6 +1819,36 @@ theorem negBinomPMF_mean (p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) (r : ℕ) :
     simpa using hsucc
   exact hzero.tsum_eq
 
+/-- Probability-generating function of the negative-binomial law:
+for `0 ≤ t` with `(1 - p) * t < 1`,
+`∑ m, t^m * P(N = m) = (p / (1 - (1 - p) * t)) ^ (r + 1)`. -/
+theorem negBinomPMF_pgf {p t : ℝ} (hp0 : 0 < p) (hp1 : p ≤ 1)
+    (ht0 : 0 ≤ t) (ht1 : (1 - p) * t < 1) (r : ℕ) :
+    ∑' m : ℕ, t ^ m * (negBinomPMF p hp0 hp1 r m).toReal =
+      (p / (1 - (1 - p) * t)) ^ (r + 1) := by
+  have hnonneg : ∀ m : ℕ, 0 ≤ (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m :=
+    fun m => mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hp0.le _))
+      (pow_nonneg (sub_nonneg.mpr hp1) _)
+  have htoReal : ∀ m : ℕ, (negBinomPMF p hp0 hp1 r m).toReal =
+      (Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m := fun m =>
+    ENNReal.toReal_ofReal (hnonneg m)
+  have hq0 : 0 ≤ (1 - p) * t := mul_nonneg (sub_nonneg.mpr hp1) ht0
+  have hq1 : (1 - p) * t < 1 := ht1
+  have hp'0 : 0 < 1 - (1 - p) * t := by linarith
+  have hp'1 : 1 - (1 - p) * t ≤ 1 := by linarith
+  have hseries : ∑' m : ℕ, (Nat.choose (m + r) m : ℝ) * ((1 - p) * t) ^ m =
+      (1 - (1 - p) * t)⁻¹ ^ (r + 1) := by
+    have h := (summable_and_tsum_choose_mul_pow hp'0 hp'1 r).2
+    simpa only [show 1 - (1 - (1 - p) * t) = (1 - p) * t by ring] using h
+  have hterm : ∀ m : ℕ,
+      t ^ m * ((Nat.choose (m + r) m : ℝ) * p ^ (r + 1) * (1 - p) ^ m) =
+        p ^ (r + 1) * ((Nat.choose (m + r) m : ℝ) * ((1 - p) * t) ^ m) := by
+    intro m
+    rw [mul_pow]
+    ring
+  simp_rw [htoReal, hterm, tsum_mul_left, hseries]
+  rw [← mul_pow, div_eq_mul_inv]
+
 theorem negBinomPMF_mean_ratio {ρ : ℝ} (hρ : 0 < ρ) (r : ℕ) :
     ∑' m : ℕ, (m : ℝ) *
         (negBinomPMF (ρ / (1 + ρ)) (by positivity)
