@@ -196,6 +196,26 @@ theorem urnZeroTime_zero (x : ℕ → UrnState × ℕ) : urnZeroTime x 0 = 0 := 
     urnDrawCountAtZeroTime x 0 i = 0 := by
   simp [urnDrawCountAtZeroTime, urnColorCount, urnZeroTime_zero]
 
+/-- Weighted first-moment statistic `A_w = ∑ w_i t^{Y_k^i}` over the non-root colors. -/
+@[expose] noncomputable def urnWeightedA (w : ℕ → ℝ) (t : ℝ)
+    (x : ℕ → UrnState × ℕ) (k : ℕ) : ℝ :=
+  ∑ i ∈ Finset.Icc 1 (urnColorsAtZeroTime x k),
+    w i * t ^ urnDrawCountAtZeroTime x k i
+
+/-- Weighted second-moment statistic `B_w = ∑ w_i^2 t^{2 Y_k^i}` over the non-root colors. -/
+@[expose] noncomputable def urnWeightedB (w : ℕ → ℝ) (t : ℝ)
+    (x : ℕ → UrnState × ℕ) (k : ℕ) : ℝ :=
+  ∑ i ∈ Finset.Icc 1 (urnColorsAtZeroTime x k),
+    (w i) ^ 2 * (t ^ 2) ^ urnDrawCountAtZeroTime x k i
+
+theorem urnWeightedA_nonneg {w : ℕ → ℝ} {t : ℝ} (hw : ∀ i, 0 ≤ w i)
+    (ht : 0 ≤ t) (x : ℕ → UrnState × ℕ) (k : ℕ) : 0 ≤ urnWeightedA w t x k :=
+  Finset.sum_nonneg fun i _ => mul_nonneg (hw i) (pow_nonneg ht _)
+
+theorem urnWeightedB_nonneg {w : ℕ → ℝ} {t : ℝ}
+    (x : ℕ → UrnState × ℕ) (k : ℕ) : 0 ≤ urnWeightedB w t x k :=
+  Finset.sum_nonneg fun i _ => mul_nonneg (sq_nonneg (w i)) (pow_nonneg (sq_nonneg t) _)
+
 /-! ### Negative-binomial law `urnYLaw` for `Y_k^i` and mean formulas -/
 
 /-- Negative-binomial law of `Y_k^i` conditioned on `N_{ℓ - 1} < i ≤ N_ℓ`:
