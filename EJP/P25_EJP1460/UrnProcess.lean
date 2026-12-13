@@ -647,6 +647,76 @@ theorem urnTrajectory_ae_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
     rw [hmap, ae_dirac_iff hmeas_pt]
   exact ae_of_ae_map (Preorder.measurable_frestrictLe 0).aemeasurable hae
 
+private lemma urnStepPMF_ae_step (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState) :
+    ∀ᵐ p' ∂(urnStepPMF ρ hρ ν u).toMeasure,
+      u.colors ≤ p'.1.colors ∧ p'.2 < p'.1.colors := by
+  classical
+  rw [ae_iff, PMF.toMeasure_apply_eq_zero_iff, Set.disjoint_left]
+  · intro p' hp' hnot
+    rw [PMF.mem_support_iff] at hp'
+    have hex : ∃ j : ℕ, ∃ i : Fin (addColors j u).colors,
+        p' = (addColors j u, i.val) := by
+      by_contra hcon
+      push Not at hcon
+      apply hp'
+      unfold urnStepPMF
+      rw [PMF.bind_apply]
+      refine tsum_eq_zero_iff.mpr fun j => ?_
+      refine mul_eq_zero.mpr (Or.inr ?_)
+      rw [PMF.map_apply]
+      refine tsum_eq_zero_iff.mpr fun i => ?_
+      split_ifs with h
+      · exact absurd h (hcon j i)
+      · rfl
+    rcases hex with ⟨j, i, rfl⟩
+    exact hnot ⟨by simp [addColors_colors], i.isLt⟩
+  · have hm1 : Measurable fun p' : UrnState × ℕ => p'.1.colors :=
+      (measurable_from_top (f := fun u : UrnState => u.colors)).comp measurable_fst
+    have hm2 : Measurable fun p' : UrnState × ℕ => p'.2 := measurable_snd
+    exact ((measurableSet_le measurable_const hm1).inter (measurableSet_lt hm2 hm1)).compl
+
+/-- Along `urnTrajectory`, the number of colors is nondecreasing and every drawn color
+is strictly less than the current color count a.s. -/
+theorem urnTrajectory_ae_step (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ᵐ x ∂(urnTrajectory ρ hρ ν), ∀ m : ℕ,
+      (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+      (x (m + 1)).2 < (x (m + 1)).1.colors := by
+  rw [ae_all_iff]
+  intro n
+  let P : (UrnState × ℕ) × (UrnState × ℕ) → Prop :=
+    fun q => q.1.1.colors ≤ q.2.1.colors ∧ q.2.2 < q.2.1.colors
+  have hmeas : MeasurableSet
+      {p : (Π _ : Finset.Iic n, UrnState × ℕ) × (UrnState × ℕ) |
+        P (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩, p.2)} := by
+    have hm_a : Measurable fun p : (Π _ : Finset.Iic n, UrnState × ℕ) × (UrnState × ℕ) =>
+        (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩).1.colors :=
+      (measurable_from_top (f := fun u : UrnState => u.colors)).comp
+        (measurable_fst.comp ((measurable_pi_apply _).comp measurable_fst))
+    have hm_b1 : Measurable fun p : (Π _ : Finset.Iic n, UrnState × ℕ) × (UrnState × ℕ) =>
+        p.2.1.colors :=
+      (measurable_from_top (f := fun u : UrnState => u.colors)).comp
+        (measurable_fst.comp measurable_snd)
+    have hm_b2 : Measurable fun p : (Π _ : Finset.Iic n, UrnState × ℕ) × (UrnState × ℕ) =>
+        p.2.2 :=
+      measurable_snd.comp measurable_snd
+    exact (measurableSet_le hm_a hm_b1).inter (measurableSet_lt hm_b2 hm_b1)
+  have hcomp : ∀ᵐ p ∂((urnTrajectory ρ hρ ν).map (Preorder.frestrictLe n) ⊗ₘ urnFamily ρ hρ ν n),
+      P (p.1 ⟨n, Finset.mem_Iic.mpr le_rfl⟩, p.2) := by
+    refine Measure.ae_compProd_of_ae_ae hmeas (ae_of_all _ fun f => ?_)
+    rw [urnFamily, Kernel.comap_apply, urnStepKernel]
+    exact urnStepPMF_ae_step ρ hρ ν (f ⟨n, Finset.mem_Iic.mpr le_rfl⟩).1
+  have hmap : (urnTrajectory ρ hρ ν).map (Preorder.frestrictLe n) ⊗ₘ urnFamily ρ hρ ν n =
+      (urnTrajectory ρ hρ ν).map (fun x => (Preorder.frestrictLe n x, x (n + 1))) := by
+    unfold urnTrajectory
+    exact Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure
+  rw [hmap] at hcomp
+  exact ae_of_ae_map
+    ((Preorder.measurable_frestrictLe n).prodMk (measurable_pi_apply (n + 1))).aemeasurable hcomp
+
+theorem urnColorsAtZeroTime_zero_of_init {x : ℕ → UrnState × ℕ} (hx0 : x 0 = (initialUrn, 0)) :
+    urnColorsAtZeroTime x 0 = 0 := by
+  simp [urnColorsAtZeroTime, urnZeroTime_zero, hx0, initialUrn]
+
 theorem urnZeroCount_succ (x : ℕ → UrnState × ℕ) (m : ℕ) :
     urnZeroCount x (m + 1) =
       urnZeroCount x m + if (x (m + 1)).2 = 0 then 1 else 0 := by
@@ -663,6 +733,44 @@ theorem urnZeroCount_succ (x : ℕ → UrnState × ℕ) (m : ℕ) :
   split_ifs with h
   · rw [Finset.card_insert_of_notMem (by simp [hnot]), add_comm]
   · simp
+
+theorem urnZeroCount_exists_le (x : ℕ → UrnState × ℕ) {T k : ℕ}
+    (hk : k ≤ urnZeroCount x T) : ∃ m ≤ T, urnZeroCount x m = k := by
+  induction T generalizing k with
+  | zero =>
+    simp only [urnZeroCount_zero, Nat.le_zero] at hk
+    exact ⟨0, le_rfl, by simp [hk]⟩
+  | succ T ih =>
+    by_cases hle : k ≤ urnZeroCount x T
+    · obtain ⟨m, hmT, hm⟩ := ih hle
+      exact ⟨m, hmT.trans (Nat.le_succ T), hm⟩
+    · have hsucc := urnZeroCount_succ x T
+      have hk_eq : k = urnZeroCount x (T + 1) := by
+        split_ifs at hsucc <;> omega
+      exact ⟨T + 1, le_rfl, hk_eq.symm⟩
+
+theorem urnZeroTime_mono_of_ne_top (x : ℕ → UrnState × ℕ) {j₁ j₂ : ℕ}
+    (hj : j₁ ≤ j₂) (hfin : urnZeroTime x j₂ ≠ ⊤) :
+    urnZeroTime x j₁ ≠ ⊤ ∧ (urnZeroTime x j₁).untopD 0 ≤ (urnZeroTime x j₂).untopD 0 := by
+  classical
+  unfold urnZeroTime at hfin ⊢
+  split_ifs at hfin with h2
+  · have h2spec : urnZeroCount x (Nat.find h2) = j₂ := Nat.find_spec h2
+    obtain ⟨m, hm_le, hm_eq⟩ := urnZeroCount_exists_le x (hj.trans h2spec.ge)
+    have h1 : ∃ n, urnZeroCount x n = j₁ := ⟨m, hm_eq⟩
+    rw [dite_eq_left_of_eq_true (eq_true h1), dite_eq_left_of_eq_true (eq_true h2)]
+    refine ⟨WithTop.coe_ne_top, ?_⟩
+    exact (Nat.find_min' h1 hm_eq).trans hm_le
+  · exact absurd rfl hfin
+
+theorem urnColorsAtZeroTime_mono_of_ne_top {x : ℕ → UrnState × ℕ}
+    (hmono : ∀ m : ℕ, (x m).1.colors ≤ (x (m + 1)).1.colors)
+    {n j₁ j₂ : ℕ} (hj : j₁ ≤ j₂) (hj₂ : j₂ ≤ n) (hfin : urnZeroTime x n ≠ ⊤) :
+    urnColorsAtZeroTime x j₁ ≤ urnColorsAtZeroTime x j₂ := by
+  have hfin2 : urnZeroTime x j₂ ≠ ⊤ := (urnZeroTime_mono_of_ne_top x hj₂ hfin).1
+  have hle := (urnZeroTime_mono_of_ne_top x hj hfin2).2
+  have hcmono : Monotone fun m => (x m).1.colors := monotone_nat_of_le_succ hmono
+  exact Nat.sub_le_sub_right (hcmono hle) 1
 
 theorem urnColorCount_succ (x : ℕ → UrnState × ℕ) (m i : ℕ) :
     urnColorCount x (m + 1) i =
