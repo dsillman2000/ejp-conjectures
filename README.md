@@ -35,14 +35,30 @@ fetch Mathlib.
 
 ```bash
 lake exe cache get      # once, after a fresh clone
+make check              # whole library + every smoke test (the default)
 make build              # lake build EJP
-make smoke              # lake exe smoke_P25_EJP1465
+make build-lib          # only EJP.Lib
+make build-1460         # one paper's modules
+make smoke              # every paper's smoke executable
+make smoke-1465         # one paper's smoke executable
+make check-1456         # build + smoke one paper (build only if it has no smoke exe)
 make clean              # lake clean
 ```
+
+`make help` lists the targets and the paper ids discovered from `EJP/P25_EJP*/`. The
+current ids are `1456`, `1460`, and `1465`. Only paper 1465 has a smoke executable:
+`make check-1465` is its full check, while `make check-1456` and `make check-1460` build
+that paper and report that no smoke executable exists. `make build-<id>` builds every
+module in the paper directory, including modules not yet imported by `EJP.lean`.
 
 `make build` must be warning-free and `sorry`-free. `make smoke` prints four tuples and
 expects `(2,0,0,2,true)`, `(6,2,2,2,true)`, `(28,12,8,8,true)`, `(216,88,52,76,true)`.
 CI runs `lean-action` on push and pull request.
+
+For a single module, use Lake directly, for example
+`lake build EJP.P25_EJP1456.LowerBound`. Adding `EJP/P25_EJP<id>/` automatically registers
+`build-<id>` and `check-<id>`; a new smoke executable also needs a `[[lean_exe]]` entry in
+`lakefile.toml` and its id in `SMOKE_PAPERS` in the `Makefile`.
 
 ## Layout
 

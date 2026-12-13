@@ -27,10 +27,17 @@ add its imports to `EJP.lean`, and add a row here and in `README.md`. One Lake l
 ## Commands
 
 - `lake exe cache get` once after a fresh clone, to fetch the mathlib cache.
+- `make check` → build the whole library and run every smoke test (the default).
 - `make build` → `lake build EJP`; must be warning-free and `sorry`-free.
-- `make smoke` → `lake exe smoke_P25_EJP1465`; expected tuples:
+- `make build-lib` → build only the reusable `EJP.Lib` modules.
+- `make build-<id>` → build one paper's modules by DOI id (`1456`, `1460`, `1465`),
+  including modules not yet imported by `EJP.lean`.
+- `make smoke` → every paper's smoke executable. `make smoke-1465` →
+  `lake exe smoke_P25_EJP1465`; expected tuples:
   `(2,0,0,2,true)`, `(6,2,2,2,true)`, `(28,12,8,8,true)`, `(216,88,52,76,true)`.
+- `make check-<id>` → build that paper, then smoke it if a smoke executable exists.
 - `make clean` → `lake clean`.
+- For one module, use Lake directly (`lake build EJP.P25_EJP1456.LowerBound`).
 - Verify every change with `make build`. Run `make smoke` for changes under
   `EJP/P25_EJP1465/` or to the executable. CI runs `lean-action` on push and pull request;
   keep it green.
