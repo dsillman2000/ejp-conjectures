@@ -1,0 +1,16 @@
+EJP/P25_EJP1460/UrnMatrix.lean
+  h_4cc74772b10fd4 70-453
+EJP/P25_EJP1460/UrnProcess.lean
+  h_4cc74772b10fd4 5149-5194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "49fda260ce4d09aba964dca602c9bbf25c5be531",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
