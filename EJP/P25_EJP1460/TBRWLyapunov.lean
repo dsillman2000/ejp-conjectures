@@ -717,4 +717,93 @@ theorem statV_update_weight {w : ℕ → ℝ} {t : ℝ} {d : ℕ → ℕ} {i : �
     ring
   · simp only [statV, Function.update_of_ne h]
 
+/-- Adding one colour raises `statA` (at zero draw counts) by `1`. -/
+theorem statA_addColors_one {w : ℕ → ℝ} {t : ℝ} (u : UrnState)
+    (hw : ∀ i, u.colors ≤ i → w i = 1) :
+    statA w t (addColors 1 u) (fun _ => 0) = statA w t u (fun _ => 0) + 1 := by
+  rw [statA, statA, addColors_colors]
+  have hu : 1 ≤ u.colors := u.one_le
+  have h1 : u.colors + 1 - 1 = u.colors - 1 + 1 := by omega
+  rw [h1, Finset.sum_Icc_succ_top (by omega : 1 ≤ u.colors - 1 + 1)]
+  have hc : u.colors - 1 + 1 = u.colors := by omega
+  simp [hc, hw u.colors le_rfl]
+
+/-- Adding one colour raises `statB` (at zero draw counts) by `1`. -/
+theorem statB_addColors_one {w : ℕ → ℝ} {t : ℝ} (u : UrnState)
+    (hw : ∀ i, u.colors ≤ i → w i = 1) :
+    statB w t (addColors 1 u) (fun _ => 0) = statB w t u (fun _ => 0) + 1 := by
+  rw [statB, statB, addColors_colors]
+  have hu : 1 ≤ u.colors := u.one_le
+  have h1 : u.colors + 1 - 1 = u.colors - 1 + 1 := by omega
+  rw [h1, Finset.sum_Icc_succ_top (by omega : 1 ≤ u.colors - 1 + 1)]
+  have hc : u.colors - 1 + 1 = u.colors := by omega
+  simp [hc, hw u.colors le_rfl]
+
+/-- Adding `j` colours raises `statA` (at zero draw counts) by `j`. -/
+theorem statA_addColors_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState)
+    (hw : ∀ i, u.colors ≤ i → w i = 1) (j : ℕ) :
+    statA w t (addColors j u) (fun _ => 0) = statA w t u (fun _ => 0) + j := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+    have hw' : ∀ i, (addColors j u).colors ≤ i → w i = 1 := by
+      intro i hi
+      rw [addColors_colors] at hi
+      exact hw i (by omega)
+    rw [← addColors_add (j := j) (k := 1), statA_addColors_one (addColors j u) hw', ih]
+    push_cast
+    ring
+
+/-- Adding `j` colours raises `statB` (at zero draw counts) by `j`. -/
+theorem statB_addColors_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState)
+    (hw : ∀ i, u.colors ≤ i → w i = 1) (j : ℕ) :
+    statB w t (addColors j u) (fun _ => 0) = statB w t u (fun _ => 0) + j := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+    have hw' : ∀ i, (addColors j u).colors ≤ i → w i = 1 := by
+      intro i hi
+      rw [addColors_colors] at hi
+      exact hw i (by omega)
+    rw [← addColors_add (j := j) (k := 1), statB_addColors_one (addColors j u) hw', ih]
+    push_cast
+    ring
+
+/-- A non-root draw at colour `i`, recorded by pushing `t` into `w`, raises `statA`
+(at zero draw counts) by `(t - 1) * w i`. -/
+theorem statA_update_weight_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState) {i : ℕ}
+    (hi : i ∈ Finset.Icc 1 (u.colors - 1)) :
+    statA (Function.update w i (t * w i)) t u (fun _ => 0)
+      = statA w t u (fun _ => 0) + (t - 1) * w i := by
+  rw [statA, statA]
+  conv_lhs => rw [← Finset.sum_erase_add _ _ hi]
+  conv_rhs => rw [← Finset.sum_erase_add _ _ hi]
+  have hsum : ∑ x ∈ (Finset.Icc 1 (u.colors - 1)).erase i,
+      (Function.update w i (t * w i)) x * t ^ (fun _ => 0) x
+      = ∑ x ∈ (Finset.Icc 1 (u.colors - 1)).erase i, w x * t ^ (fun _ => 0) x := by
+    refine Finset.sum_congr rfl fun k hk => ?_
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hk)]
+  rw [hsum]
+  simp [Function.update_self]
+  ring
+
+/-- A non-root draw at colour `i`, recorded by pushing `t` into `w`, raises `statB`
+(at zero draw counts) by `(t^2 - 1) * (w i)^2`. -/
+theorem statB_update_weight_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState) {i : ℕ}
+    (hi : i ∈ Finset.Icc 1 (u.colors - 1)) :
+    statB (Function.update w i (t * w i)) t u (fun _ => 0)
+      = statB w t u (fun _ => 0) + (t ^ 2 - 1) * (w i) ^ 2 := by
+  rw [statB, statB]
+  conv_lhs => rw [← Finset.sum_erase_add _ _ hi]
+  conv_rhs => rw [← Finset.sum_erase_add _ _ hi]
+  have hsum : ∑ x ∈ (Finset.Icc 1 (u.colors - 1)).erase i,
+      ((Function.update w i (t * w i)) x) ^ 2 * (t ^ 2) ^ (fun _ => 0) x
+      = ∑ x ∈ (Finset.Icc 1 (u.colors - 1)).erase i,
+          (w x) ^ 2 * (t ^ 2) ^ (fun _ => 0) x := by
+    refine Finset.sum_congr rfl fun k hk => ?_
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hk)]
+  rw [hsum]
+  simp [Function.update_self]
+  ring
+
 end EJP.P25_EJP1460
