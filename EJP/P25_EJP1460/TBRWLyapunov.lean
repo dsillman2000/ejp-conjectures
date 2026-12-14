@@ -21,7 +21,7 @@ public section
 namespace EJP.P25_EJP1460
 
 open scoped BigOperators ENNReal
-open MeasureTheory
+open MeasureTheory Filter
 
 /-- First-moment statistic `∑ w_i t^{d_i}` over the non-root colors. -/
 @[expose] noncomputable def statA (w : ℕ → ℝ) (t : ℝ) (u : UrnState) (d : ℕ → ℕ) : ℝ :=
@@ -1956,6 +1956,34 @@ theorem urnStopColors_eventually_const {x : ℕ → UrnState × ℕ} {r : ℕ}
   intro T hT
   unfold urnStopColors
   rw [urnTau_eventually_const hfin T hT]
+
+
+set_option maxHeartbeats 1600000 in
+/-- **Fatou step of 4A-2(d).** The `liminf` in `T` of the stopped Lyapunov functional is
+still dominated by the initial `lyapunovPhi`. -/
+theorem lintegral_liminf_urnPhi_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (u : UrnState) (d : ℕ) (w : ℕ → ℝ) (hw : ∀ i, u.colors ≤ i → w i = 1) (r : ℕ) :
+    ∫⁻ x, liminf (fun T : ℕ => ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)) atTop
+        ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+      ≤ ENNReal.ofReal (lyapunovPhi ρ κ k1 a r (((u.colors - 1 : ℕ) : ℝ))
+          (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+  refine le_trans (lintegral_liminf_le (f := fun T x =>
+    ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)) (fun T => measurable_urnPhi ρ κ k1 a t w T r)) ?_
+  refine Filter.liminf_le_of_le
+    (u := fun T => ∫⁻ x, ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)
+      ∂(urnTrajectoryFrom ρ hρpos ν (u, d)))
+    ⟨0, Filter.Eventually.of_forall fun _ => zero_le⟩ (fun b hb => ?_)
+  obtain ⟨n, hn⟩ := hb.exists
+  exact le_trans hn (urnPhi_horizon_le ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+    hmean_top hsecond_top hconst n r u d w hw)
 
 
 end EJP.P25_EJP1460
