@@ -2525,4 +2525,39 @@ theorem sum_range_eq_rho_sub_tail {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
   linarith
 
 
+/-- Summed lower bound: the total `ρ^{-i}`-weighted mass of the truncated `d`-step matrix is
+at least the normaliser `Z_K` minus `(K+1)` copies of the tail bound. -/
+theorem sum_sum_lower {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (d K : ℕ) :
+    (∑ k ∈ Finset.range (K + 1), ρ⁻¹ ^ k) -
+        ((K + 1 : ℕ) : ℝ) * (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ)))
+      ≤ ∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+          ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal := by
+  have h1 : ∀ k ∈ Finset.range (K + 1),
+      ρ⁻¹ ^ k - C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))
+        ≤ ∑ i ∈ Finset.range (K + 1), ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal := by
+    intro k _
+    rw [sum_range_eq_rho_sub_tail hν_summ hρν hm_pos hcrit ht0 hC0 htρ hC hfin d k K]
+    have htail := entry_tail_le (ρ := ρ) (t := t) (C := C) (ν := ν) (hρ := hρ)
+      ht0 hC0 htρ hC d k K
+    simp only [Nat.add_assoc] at htail ⊢
+    linarith
+  have h2 : (∑ k ∈ Finset.range (K + 1), ρ⁻¹ ^ k) -
+      ((K + 1 : ℕ) : ℝ) * (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ)))
+      = ∑ k ∈ Finset.range (K + 1),
+          (ρ⁻¹ ^ k - C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+    rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range]
+    push_cast
+    ring
+  rw [h2]
+  exact Finset.sum_le_sum h1
+
+
 end EJP.P25_EJP1460
