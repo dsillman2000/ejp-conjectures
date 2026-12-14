@@ -371,6 +371,17 @@ lemma c_shift_le {m ρ c a ξ : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
   rw [h3]
   nlinarith
 
+lemma D_shift_identity {m ρ t κ c ξ D' : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
+    (hc : 0 ≤ c) (hξ : 0 ≤ ξ) :
+    ((2 * t - 1 + (c + ξ)) * D' ^ 2 + 2 * (t - 1) * κ * (c + ξ) * D') /
+        (ρ + (c + ξ)) =
+      (D' ^ 2 + 2 * (t - 1) * κ * D') +
+        (-2 * (1 + m - t) * D' ^ 2 - 2 * (t - 1) * κ * ρ * D') / (ρ + (c + ξ)) := by
+  subst hρ
+  have hne : 1 + 2 * m + (c + ξ) ≠ 0 := by linarith
+  field_simp [hne]
+  ring
+
 lemma D_shift_le {m ρ t κ c ξ D' : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
     (ht1 : t < 1 + m) (hc : 0 ≤ c) (hξ : 0 ≤ ξ) :
     (-2 * (1 + m - t) * D' ^ 2 - 2 * (t - 1) * κ * ρ * D') / (ρ + (c + ξ)) ≤
