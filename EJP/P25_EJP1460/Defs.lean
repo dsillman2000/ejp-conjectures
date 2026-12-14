@@ -66,6 +66,22 @@ decreasing_by exact T.parent_lt i (Fin.pos_iff_ne_zero.mpr h)
 @[expose] noncomputable def leafSecondMoment (ν : PMF ℕ) : ℝ≥0∞ :=
   ∑' k : ℕ, (k : ℝ≥0∞) ^ 2 * ν k
 
+theorem leafMean_toReal_eq_tsum (ν : PMF ℕ) :
+    (leafMean ν).toReal = ∑' k : ℕ, (k : ℝ) * (ν k).toReal := by
+  unfold leafMean
+  rw [ENNReal.tsum_toReal_eq (fun k => ?_)]
+  · refine tsum_congr fun k => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_natCast]
+  · exact ENNReal.mul_ne_top (by simp) (PMF.apply_ne_top _ _)
+
+theorem leafSecondMoment_toReal_eq_tsum (ν : PMF ℕ) :
+    (leafSecondMoment ν).toReal = ∑' k : ℕ, (k : ℝ) ^ 2 * (ν k).toReal := by
+  unfold leafSecondMoment
+  rw [ENNReal.tsum_toReal_eq (fun k => ?_)]
+  · refine tsum_congr fun k => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_natCast]
+  · exact ENNReal.mul_ne_top (by simp) (PMF.apply_ne_top _ _)
+
 /-- The one-vertex rooted tree `{0}`. -/
 @[expose] def initialTree : RootedTree 1 where
   parent _ := 0
