@@ -2305,4 +2305,17 @@ theorem urnMatrixPow_toReal_le_of_rowBound {ρ t C : ℝ} (hρ : 0 < ρ) (ν : P
     _ = C * t ^ i := h2
 
 
+/-- The real-valued matrix entry is the negative-binomial mixture of the paper. -/
+theorem urnMatrixEntry_toReal {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i k : ℕ) :
+    (urnMatrixEntry ρ hρ ν i k).toReal =
+      ∑ ℓ ∈ Finset.Icc 1 i, (urnYLaw ρ hρ i ℓ k).toReal *
+        urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ℓ := by
+  rw [urnMatrixEntry_eq_tsum hρ hν_summ hρν i k, ENNReal.toReal_ofReal]
+  refine Finset.sum_nonneg fun ℓ _ => mul_nonneg ENNReal.toReal_nonneg ?_
+  unfold urnDeltaNMean
+  positivity
+
+
 end EJP.P25_EJP1460
