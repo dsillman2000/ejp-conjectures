@@ -406,4 +406,64 @@ lemma D_shift_le {m ρ t κ c ξ D' : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
   field_simp [hρpos.ne', hA.ne']
   rfl
 
+lemma lyapunovPhi_draw_le {m t ρ κ k1 a c A B ξ : ℝ}
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (ht1 : t < 1 + m)
+    (hκ : κ = m / (1 + m - t))
+    (hc : 0 ≤ c) (hξ : 0 ≤ ξ) :
+    let c' := c + ξ
+    let D := A - κ * c
+    let D' := D + (1 - κ) * ξ
+    let B' := B + ξ
+    ((2 * t - 1 + c') * D' ^ 2 + 2 * (t - 1) * κ * c' * D') / (ρ + c')
+      + k1 * B'
+      + ((1 + c') / (ρ + c')) * (c' + a) ^ 2
+    ≤ (D ^ 2 + k1 * B + (c + a) ^ 2)
+      + 2 * ((1 - t) / (1 + m - t)) * (ξ - m) * D
+      + 2 * c * (ξ - m)
+      + (1 + (1 - κ) ^ 2) * ξ ^ 2
+      + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * ξ
+      + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ) := by
+  dsimp only
+  set D : ℝ := A - κ * c
+  set D' : ℝ := D + (1 - κ) * ξ
+  have hden : 0 < 1 + m - t := by linarith
+  have hD := D_shift_identity (m := m) (ρ := ρ) (t := t) (κ := κ) (c := c) (ξ := ξ)
+    (D' := D') hm hρ hc hξ
+  have hDle := D_shift_le (m := m) (ρ := ρ) (t := t) (κ := κ) (c := c) (ξ := ξ)
+    (D' := D') hm hρ ht1 hc hξ
+  have hc_le := c_shift_le (m := m) (ρ := ρ) (c := c) (a := a) (ξ := ξ) hm hρ hc hξ
+  have hlin : (1 - κ) * ξ + (t - 1) * κ = ((1 - t) / (1 + m - t)) * (ξ - m) := by
+    rw [hκ]
+    field_simp [hden.ne']
+    ring
+  have hDexp : D' ^ 2 + 2 * (t - 1) * κ * D' =
+      D ^ 2 + 2 * (((1 - t) / (1 + m - t)) * (ξ - m)) * D
+        + (1 - κ) ^ 2 * ξ ^ 2 + 2 * (t - 1) * κ * (1 - κ) * ξ := by
+    rw [show D' = D + (1 - κ) * ξ from rfl]
+    linear_combination (2 * D) * hlin
+  calc
+    ((2 * t - 1 + (c + ξ)) * D' ^ 2 + 2 * (t - 1) * κ * (c + ξ) * D') / (ρ + (c + ξ))
+        + k1 * (B + ξ)
+        + ((1 + (c + ξ)) / (ρ + (c + ξ))) * (c + ξ + a) ^ 2
+        = (D' ^ 2 + 2 * (t - 1) * κ * D') +
+            (-2 * (1 + m - t) * D' ^ 2 - 2 * (t - 1) * κ * ρ * D') / (ρ + (c + ξ))
+            + k1 * (B + ξ)
+            + ((1 + (c + ξ)) / (ρ + (c + ξ))) * (c + ξ + a) ^ 2 := by
+          rw [hD]
+      _ ≤ (D' ^ 2 + 2 * (t - 1) * κ * D') +
+            (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)))
+            + (k1 * B + k1 * ξ)
+            + ((c + a) ^ 2 + 2 * c * (ξ - m) + ξ ^ 2 + 2 * (a - m) * ξ - 4 * m * a + 2 * m * ρ) := by
+          have hk : k1 * (B + ξ) = k1 * B + k1 * ξ := by ring
+          rw [hk]
+          linarith [hDle, hc_le]
+      _ = (D ^ 2 + k1 * B + (c + a) ^ 2)
+            + 2 * ((1 - t) / (1 + m - t)) * (ξ - m) * D
+            + 2 * c * (ξ - m)
+            + (1 + (1 - κ) ^ 2) * ξ ^ 2
+            + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * ξ
+            + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ) := by
+          rw [hDexp]
+          ring
+
 end EJP.P25_EJP1460
