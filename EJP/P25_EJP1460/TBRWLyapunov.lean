@@ -2775,4 +2775,26 @@ theorem sq_integral_le_meas_mul_sq_integral {Ω : Type*} {mΩ : MeasurableSpace 
   exact hsquared
 
 
+/-- The truncated process inherits the 4A-1 geometric row estimate: killing types `> K`
+only removes mass, so the truncated `d`-step row sum is still at most `C t^i`. -/
+theorem tsum_urnMatrixPowTrunc_le_rowBound {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i)) :
+    ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPowTrunc ρ hρ ν K d i k) ≤ ENNReal.ofReal (C * t ^ i) := by
+  intro d i
+  refine (tsum_le_tsum fun k => urnMatrixPowTrunc_le_urnMatrixPow ρ hρ ν K d i k).trans (hC d i)
+
+/-- Consequently each truncated entry is bounded by the same geometric row estimate. -/
+theorem urnMatrixPowTrunc_toReal_le {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (d i k : ℕ) :
+    (urnMatrixPowTrunc ρ hρ ν K d i k).toReal ≤ C * t ^ i := by
+  have h1 : urnMatrixPowTrunc ρ hρ ν K d i k
+      ≤ ENNReal.ofReal (C * t ^ i) :=
+    (le_tsum (fun k' => urnMatrixPowTrunc ρ hρ ν K d i k') k).trans
+      (tsum_urnMatrixPowTrunc_le_rowBound hρ ν K hC d i)
+  calc (urnMatrixPowTrunc ρ hρ ν K d i k).toReal
+      ≤ (ENNReal.ofReal (C * t ^ i)).toReal := ENNReal.toReal_mono ENNReal.ofReal_ne_top h1
+    _ = C * t ^ i := ENNReal.toReal_ofReal (mul_nonneg hC0 (pow_nonneg ht0 i))
+
+
 end EJP.P25_EJP1460
