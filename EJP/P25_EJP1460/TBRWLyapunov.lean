@@ -2428,4 +2428,43 @@ theorem tsum_pow_shift_geometric_le {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) (K :
   tsum_pow_shift_geometric hr0 hr1 K
 
 
+/-- Tail of the `ρ^{-i}`-weighted mass of a single matrix entry beyond type `K`. -/
+theorem entry_tail_le {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (d k K : ℕ) :
+    (∑' i : ℕ, ρ⁻¹ ^ (i + K + 1) * (urnMatrixPow ρ hρ ν d (i + K + 1) k).toReal)
+      ≤ C * ((t / ρ) ^ (K + 1) / (1 - t / ρ)) := by
+  have hρinv : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr0 : 0 ≤ t / ρ := div_nonneg ht0 hρ.le
+  have hr1 : t / ρ < 1 := by rw [div_lt_one hρ]; exact htρ
+  have halg : ∀ n : ℕ, ρ⁻¹ ^ n * (C * t ^ n) = C * (t / ρ) ^ n := by
+    intro n
+    simp only [div_eq_mul_inv, mul_pow]
+    ring
+  have hb : ∀ i : ℕ, ρ⁻¹ ^ (i + K + 1) *
+      (urnMatrixPow ρ hρ ν d (i + K + 1) k).toReal ≤ C * (t / ρ) ^ (i + K + 1) := by
+    intro i
+    have h1 := urnMatrixPow_toReal_le_of_rowBound hρ ν hC ht0 hC0 d (i + K + 1) k
+    calc ρ⁻¹ ^ (i + K + 1) * (urnMatrixPow ρ hρ ν d (i + K + 1) k).toReal
+        ≤ ρ⁻¹ ^ (i + K + 1) * (C * t ^ (i + K + 1)) :=
+          mul_le_mul_of_nonneg_left h1 (pow_nonneg hρinv _)
+      _ = C * (t / ρ) ^ (i + K + 1) := halg _
+  have hsumR : Summable fun i : ℕ => C * (t / ρ) ^ (i + K + 1) := by
+    have hgeo : Summable fun i : ℕ => (t / ρ) ^ i := summable_geometric_of_lt_one hr0 hr1
+    have h2 : Summable fun i : ℕ => C * ((t / ρ) ^ (K + 1) * (t / ρ) ^ i) :=
+      (hgeo.mul_left ((t / ρ) ^ (K + 1))).mul_left C
+    refine h2.congr fun i => ?_
+    rw [show i + K + 1 = (K + 1) + i by omega, pow_add]
+    ring
+  have hnonneg : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ (i + K + 1) *
+      (urnMatrixPow ρ hρ ν d (i + K + 1) k).toReal :=
+    fun i => mul_nonneg (pow_nonneg hρinv _) ENNReal.toReal_nonneg
+  have hsumL : Summable fun i : ℕ => ρ⁻¹ ^ (i + K + 1) *
+      (urnMatrixPow ρ hρ ν d (i + K + 1) k).toReal :=
+    Summable.of_nonneg_of_le hnonneg hb hsumR
+  refine (hsumL.tsum_le_tsum hb hsumR).trans (le_of_eq ?_)
+  rw [tsum_mul_left, tsum_pow_shift_geometric hr0 hr1 K]
+
+
 end EJP.P25_EJP1460
