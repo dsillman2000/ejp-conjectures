@@ -1609,4 +1609,36 @@ theorem measurable_urnStopColors (T r : ℕ) :
   exact measurable_from_top.comp (h1.sub measurable_const)
 
 
+/-- Projection of an infinite trajectory onto its first `T+1` states. -/
+def trajProj (T : ℕ) (x : ℕ → UrnState × ℕ) : Fin (T + 1) → UrnState × ℕ :=
+  fun k => x k.val
+
+/-- Padding a finite prefix back to an infinite trajectory (garbage after `T`). -/
+def trajPad (T : ℕ) (v : Fin (T + 1) → UrnState × ℕ) : ℕ → UrnState × ℕ :=
+  fun n => v ⟨min n T, by have := Nat.min_le_right n T; omega⟩
+
+theorem trajPad_trajProj (T : ℕ) (x : ℕ → UrnState × ℕ) {n : ℕ} (hn : n ≤ T) :
+    trajPad T (trajProj T x) n = x n := by
+  simp only [trajPad, trajProj, Nat.min_eq_left hn]
+
+theorem urnZeroCount_trajPad_trajProj (T : ℕ) (x : ℕ → UrnState × ℕ) {n : ℕ} (hn : n ≤ T) :
+    urnZeroCount (trajPad T (trajProj T x)) n = urnZeroCount x n := by
+  unfold urnZeroCount
+  congr 1
+  refine Finset.filter_congr fun m hm => ?_
+  have hm1 : 1 ≤ m := (Finset.mem_Icc.mp hm).1
+  have hmT : m ≤ T := le_trans (Finset.mem_Icc.mp hm).2 hn
+  rw [trajPad_trajProj T x hmT]
+
+theorem urnColorCount_trajPad_trajProj (T : ℕ) (x : ℕ → UrnState × ℕ) {n : ℕ} (hn : n ≤ T) :
+    urnColorCount (trajPad T (trajProj T x)) n = urnColorCount x n := by
+  funext i
+  unfold urnColorCount
+  congr 1
+  refine Finset.filter_congr fun m hm => ?_
+  have hm1 : 1 ≤ m := (Finset.mem_Icc.mp hm).1
+  have hmT : m ≤ T := le_trans (Finset.mem_Icc.mp hm).2 hn
+  rw [trajPad_trajProj T x hmT]
+
+
 end EJP.P25_EJP1460
