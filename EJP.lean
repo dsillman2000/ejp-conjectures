@@ -120,3 +120,4 @@ import EJP.P25_EJP1460.UrnProcess
 import EJP.P25_EJP1460.UrnMatrix
 import EJP.P25_EJP1460.TBRWCoupling
 import EJP.P25_EJP1460.TBRWLyapunov
+import EJP.P25_EJP1460.TBRWTruncated
