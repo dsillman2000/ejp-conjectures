@@ -1641,4 +1641,74 @@ theorem urnColorCount_trajPad_trajProj (T : ℕ) (x : ℕ → UrnState × ℕ) {
   rw [trajPad_trajProj T x hmT]
 
 
+theorem urnTau_eq_of_eq_le {x y : ℕ → UrnState × ℕ} {T r : ℕ}
+    (h : ∀ n ≤ T, urnZeroCount x n = urnZeroCount y n) :
+    urnTau T x r = urnTau T y r := by
+  classical
+  have hcoe : ∀ k : ℕ, WithTop.untopD T ((k : ℕ) : WithTop ℕ) = k :=
+    fun k => WithTop.untopD_coe T k
+  have htop : WithTop.untopD T (⊤ : WithTop ℕ) = T := WithTop.untopD_top T
+  have helper : ∀ (z : ℕ → UrnState × ℕ),
+      (¬ ∃ n ≤ T, urnZeroCount z n = r) → urnTau T z r = T := by
+    intro z hno
+    unfold urnTau urnZeroTime
+    split_ifs with hz
+    · rw [hcoe (Nat.find hz)]
+      have hgt : T < Nat.find hz := by
+        by_contra hle
+        exact hno ⟨Nat.find hz, by omega, Nat.find_spec hz⟩
+      omega
+    · rw [htop]
+      exact min_self T
+  by_cases hex : ∃ n ≤ T, urnZeroCount x n = r
+  · rcases hex with ⟨n₀, hn₀T, hn₀⟩
+    have hx : ∃ n, urnZeroCount x n = r := ⟨n₀, hn₀⟩
+    have hy : ∃ n, urnZeroCount y n = r := ⟨n₀, (h n₀ hn₀T).symm.trans hn₀⟩
+    have hfx_le : Nat.find hx ≤ T := le_trans (Nat.find_min' hx hn₀) hn₀T
+    have hfy_le : Nat.find hy ≤ T :=
+      le_trans (Nat.find_min' hy ((h n₀ hn₀T).symm.trans hn₀)) hn₀T
+    have hfx_eq : Nat.find hx = Nat.find hy := by
+      refine le_antisymm ?_ ?_
+      · exact Nat.find_min' hx ((h _ hfy_le).trans (Nat.find_spec hy))
+      · exact Nat.find_min' hy ((h _ hfx_le).symm.trans (Nat.find_spec hx))
+    unfold urnTau urnZeroTime
+    rw [dite_eq_left_of_eq_true (eq_true hx), dite_eq_left_of_eq_true (eq_true hy), hfx_eq]
+  · have hnoy : ¬ ∃ n ≤ T, urnZeroCount y n = r := by
+      rintro ⟨n, hnT, hn⟩
+      exact hex ⟨n, hnT, (h n hnT).trans hn⟩
+    rw [helper x hex, helper y hnoy]
+
+/-- `urnPhi` at horizon `T` only depends on the first `T+1` states. -/
+theorem urnPhi_trajPad_trajProj (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T r : ℕ)
+    (x : ℕ → UrnState × ℕ) :
+    urnPhi ρ κ k1 a t w T (trajPad T (trajProj T x)) r = urnPhi ρ κ k1 a t w T x r := by
+  set y := trajPad T (trajProj T x) with hy
+  have htau : urnTau T y r = urnTau T x r :=
+    urnTau_eq_of_eq_le (fun n hn => urnZeroCount_trajPad_trajProj T x hn)
+  have hle : urnTau T x r ≤ T := by unfold urnTau; exact min_le_right _ _
+  have hcnt : urnZeroCount y (urnTau T x r) = urnZeroCount x (urnTau T x r) :=
+    urnZeroCount_trajPad_trajProj T x hle
+  have hcol : urnColorCount y (urnTau T x r) = urnColorCount x (urnTau T x r) :=
+    urnColorCount_trajPad_trajProj T x hle
+  have hst : y (urnTau T x r) = x (urnTau T x r) := trajPad_trajProj T x hle
+  unfold urnPhi urnRRem urnStopColors urnStopA urnStopB
+  rw [htau, hcnt, hcol, hst]
+
+/-- Measurability of the `4A-2` Lyapunov functional at a fixed horizon. -/
+theorem measurable_urnPhi (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T r : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)) := by
+  have hfun : (fun x : ℕ → UrnState × ℕ => ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r))
+      = (fun v : Fin (T + 1) → UrnState × ℕ =>
+          ENNReal.ofReal (urnPhi ρ κ k1 a t w T (trajPad T v) r)) ∘ trajProj T := by
+    funext x
+    simp only [Function.comp_apply, urnPhi_trajPad_trajProj]
+  rw [hfun]
+  have h1 : Measurable (fun v : Fin (T + 1) → UrnState × ℕ =>
+      ENNReal.ofReal (urnPhi ρ κ k1 a t w T (trajPad T v) r)) := Measurable.of_discrete
+  have h2 : Measurable (trajProj T) := by
+    refine measurable_pi_iff.mpr fun k => ?_
+    exact measurable_pi_apply k.val
+  exact h1.comp h2
+
+
 end EJP.P25_EJP1460
