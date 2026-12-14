@@ -1,6 +1,7 @@
 module
 
 public import EJP.P25_EJP1460.UrnProcess
+public import EJP.P25_EJP1460.UrnMatrix
 
 /-!
 # 4A-2 Lyapunov statistics on urn states
@@ -2151,6 +2152,48 @@ theorem lintegral_urnWeightedA_sq_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
     _ = ENNReal.ofReal (2 * max 1 (κ ^ 2) * lyapunovPhi ρ κ k1 a r
           (((u.colors - 1 : ℕ) : ℝ)) (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
         rw [ENNReal.ofReal_mul hc2]
+
+
+/-- The type-truncated expectation matrix: types `> K` are killed. -/
+@[expose] noncomputable def urnMatrixTrunc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (i k : ℕ) : ℝ≥0∞ :=
+  if i ≤ K ∧ k ≤ K then urnMatrixEntry ρ hρ ν i k else 0
+
+/-- Iterated `d`-step expectation matrix of the type-truncated process. -/
+@[expose] noncomputable def urnMatrixPowTrunc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    ℕ → ℕ → ℕ → ℝ≥0∞
+  | 0, i, k => if i = k then 1 else 0
+  | n + 1, i, k =>
+      ∑' j : ℕ, urnMatrixPowTrunc ρ hρ ν K n i j * urnMatrixTrunc ρ hρ ν K j k
+
+@[simp] theorem urnMatrixPowTrunc_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i k : ℕ) :
+    urnMatrixPowTrunc ρ hρ ν K 0 i k = if i = k then 1 else 0 := rfl
+
+@[simp] theorem urnMatrixPowTrunc_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K n i k : ℕ) :
+    urnMatrixPowTrunc ρ hρ ν K (n + 1) i k =
+      ∑' j : ℕ, urnMatrixPowTrunc ρ hρ ν K n i j * urnMatrixTrunc ρ hρ ν K j k := rfl
+
+theorem urnMatrixTrunc_le_urnMatrixEntry (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i k : ℕ) :
+    urnMatrixTrunc ρ hρ ν K i k ≤ urnMatrixEntry ρ hρ ν i k := by
+  unfold urnMatrixTrunc
+  split_ifs
+  · exact le_refl _
+  · exact zero_le
+
+/-- Truncating types only removes mass: the truncated `d`-step expectation matrix is
+dominated by the full one. -/
+theorem urnMatrixPowTrunc_le_urnMatrixPow (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    ∀ (d i k : ℕ), urnMatrixPowTrunc ρ hρ ν K d i k ≤ urnMatrixPow ρ hρ ν d i k := by
+  intro d
+  induction d with
+  | zero =>
+    intro i k
+    rw [urnMatrixPowTrunc_zero, urnMatrixPow_zero]
+  | succ n ih =>
+    intro i k
+    rw [urnMatrixPowTrunc_succ, urnMatrixPow_succ]
+    refine tsum_le_tsum fun j => ?_
+    exact mul_le_mul' (ih i j) (urnMatrixTrunc_le_urnMatrixEntry ρ hρ ν K j k)
 
 
 end EJP.P25_EJP1460
