@@ -911,4 +911,42 @@ theorem lyapunovPhi_draw_expectation {m t ρ κ k1 a c A B : ℝ} (j r : ℕ) {s
   field_simp
   linear_combination hQST
 
+/-- The Lyapunov functional is nonnegative, so `ENNReal.ofReal` commutes with sums of its
+values. -/
+theorem lyapunovPhi_nonneg {ρ κ k1 a : ℝ} (r : ℕ) (c A B : ℝ)
+    (hρ : 0 ≤ ρ) (hk1 : 0 ≤ k1) (hB : 0 ≤ B) :
+    0 ≤ lyapunovPhi ρ κ k1 a r c A B := by
+  unfold lyapunovPhi
+  have h1 : 0 ≤ (A - κ * c) ^ 2 := sq_nonneg _
+  have h2 : 0 ≤ k1 * B := mul_nonneg hk1 hB
+  have h3 : 0 ≤ (c + a) ^ 2 := sq_nonneg _
+  exact mul_nonneg (pow_nonneg hρ r) (by linarith)
+
+theorem urnTotal_eq_ofReal' {ρ : ℝ} (hρ : 0 < ρ) (u : UrnState) :
+    urnTotal ρ u = ENNReal.ofReal (ρ + (u.colors - 1 : ℕ)) := by
+  rw [urnTotal, ENNReal.ofReal_add hρ.le (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+
+/-- The total urn weight is `ρ + c` on the reals. -/
+theorem urnTotal_toReal {ρ : ℝ} (hρ : 0 ≤ ρ) (u : UrnState) :
+    (urnTotal ρ u).toReal = ρ + (u.colors - 1 : ℕ) := by
+  rw [urnTotal, ENNReal.toReal_add ENNReal.ofReal_ne_top (by simp),
+    ENNReal.toReal_ofReal hρ, ENNReal.toReal_natCast]
+
+/-- The root draw has real probability `ρ / (ρ + c)`. -/
+theorem urnDraw_zero_toReal (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) :
+    (urnDraw ρ hρ u ⟨0, by have := u.one_le; omega⟩).toReal =
+      ρ / (ρ + (u.colors - 1 : ℕ)) := by
+  rw [urnDraw_zero, ENNReal.toReal_div, ENNReal.toReal_ofReal hρ.le, urnTotal_toReal hρ.le]
+
+/-- Every non-root draw has real probability `1 / (ρ + c)`. -/
+theorem urnDraw_nonroot_toReal (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState)
+    (i : Fin u.colors) (hi : i.val ≠ 0) :
+    (urnDraw ρ hρ u i).toReal = 1 / (ρ + (u.colors - 1 : ℕ)) := by
+  rw [urnDraw, PMF.normalize_apply]
+  have hwi : urnWeight ρ u i = 1 := by simp [urnWeight, urnWeightNat, hi]
+  have ht : (∑' x, urnWeight ρ u x) = urnTotal ρ u := by
+    rw [tsum_fintype, sum_urnWeight]
+  rw [hwi, ht, ENNReal.toReal_mul, ENNReal.toReal_one, ENNReal.toReal_inv,
+    urnTotal_toReal hρ.le, one_mul, one_div]
+
 end EJP.P25_EJP1460
