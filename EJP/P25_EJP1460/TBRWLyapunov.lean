@@ -1751,4 +1751,22 @@ theorem urnStepPMF_support_colors {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (u : 
   (urnStepPMF_support hρ ν u hp).1
 
 
+/-- `statA` ignores the value of the draw-count function at colour `0`: the sum runs over
+`Icc 1 (u.colors - 1)`. -/
+theorem statA_update_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (c : ℕ → ℕ) (v : ℕ) :
+    statA w t u (Function.update c 0 v) = statA w t u c := by
+  rw [statA, statA]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  have hi1 : 1 ≤ i := (Finset.mem_Icc.mp hi).1
+  rw [Function.update_of_ne (by omega : i ≠ 0)]
+
+/-- `statB` ignores the value of the draw-count function at colour `0`. -/
+theorem statB_update_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (c : ℕ → ℕ) (v : ℕ) :
+    statB w t u (Function.update c 0 v) = statB w t u c := by
+  rw [statB, statB]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  have hi1 : 1 ≤ i := (Finset.mem_Icc.mp hi).1
+  rw [Function.update_of_ne (by omega : i ≠ 0)]
+
+
 end EJP.P25_EJP1460
