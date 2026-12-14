@@ -1900,4 +1900,22 @@ theorem urnPhi_horizon_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
             (weight_invariant_update hcol hlt hw)
 
 
+/-- `A^2` is controlled by the Lyapunov bracket, so the stopping-time second moment of the
+weighted colour count follows from the bound on `lyapunovPhi`. -/
+theorem weightedA_sq_le {κ k1 a c A B : ℝ} (hk1 : 0 ≤ k1)
+    (hc : 0 ≤ c) (ha : 0 ≤ a) (hB : 0 ≤ B) :
+    A ^ 2 ≤ 2 * max 1 (κ ^ 2) * ((A - κ * c) ^ 2 + k1 * B + (c + a) ^ 2) := by
+  have h1 : A ^ 2 ≤ 2 * (A - κ * c) ^ 2 + 2 * κ ^ 2 * c ^ 2 := by
+    nlinarith [sq_nonneg ((A - κ * c) - κ * c)]
+  have h2 : c ^ 2 ≤ (c + a) ^ 2 := by nlinarith [mul_nonneg hc ha]
+  have h3 : (0 : ℝ) ≤ k1 * B := mul_nonneg hk1 hB
+  have h4 : (1 : ℝ) ≤ max 1 (κ ^ 2) := le_max_left _ _
+  have h5 : κ ^ 2 ≤ max 1 (κ ^ 2) := le_max_right _ _
+  have h6 : (0 : ℝ) ≤ (A - κ * c) ^ 2 + k1 * B + (c + a) ^ 2 := by
+    have := sq_nonneg (A - κ * c)
+    have := sq_nonneg (c + a)
+    linarith
+  nlinarith [h1, h2, h3, h4, h5, h6]
+
+
 end EJP.P25_EJP1460
