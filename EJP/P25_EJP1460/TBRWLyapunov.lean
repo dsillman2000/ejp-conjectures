@@ -983,4 +983,110 @@ theorem sum_fin_eq_zero_add_icc {n : ℕ} (hn : 1 ≤ n) (f : ℕ → ℝ) :
     simp only [Nat.add_comm]
     rw [add_comm]
 
+set_option maxHeartbeats 1600000 in
+/-- The colour average as a sum over `Fin (addColors j u).colors`: root branch weighted by
+`ρ/(ρ+c')`, non-root branches by `1/(ρ+c')`. Equals `ρ^(r+1)·lyapunovDraw`. -/
+theorem urnDraw_lyapunovPhi_eq {m t ρ κ k1 a : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
+    (hρpos : 0 < ρ) (ht2 : t ^ 2 < ρ) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (u : UrnState) (w : ℕ → ℝ) (hw : ∀ i, u.colors ≤ i → w i = 1) (j r : ℕ) :
+    ∑ c : Fin (addColors j u).colors,
+        (urnDraw ρ hρpos (addColors j u) c).toReal *
+          (if c.val = 0 then
+            lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+              (statA w t (addColors j u) (fun _ => 0))
+              (statB w t (addColors j u) (fun _ => 0))
+          else
+            lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+              (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+              (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0)))
+      = ρ ^ (r + 1) * lyapunovDraw t ρ κ k1 a (((u.colors - 1 : ℕ) : ℝ))
+          (statA w t u (fun _ => 0) - κ * (((u.colors - 1 : ℕ) : ℝ)))
+          (statB w t u (fun _ => 0)) j := by
+  classical
+  set n := (addColors j u).colors with hn_def
+  set c0 : ℝ := ((u.colors - 1 : ℕ) : ℝ) with hc0_def
+  set A' : ℝ := statA w t (addColors j u) (fun _ => 0) with hA'_def
+  set B' : ℝ := statB w t (addColors j u) (fun _ => 0) with hB'_def
+  set A : ℝ := statA w t u (fun _ => 0) with hA_def
+  set B : ℝ := statB w t u (fun _ => 0) with hB_def
+  have hn1 : 1 ≤ n := by rw [hn_def]; exact (addColors j u).one_le
+  set g : ℕ → ℝ := fun i =>
+    if i = 0 then ρ / (ρ + (c0 + j)) * lyapunovPhi ρ κ k1 a r (c0 + j) A' B'
+    else 1 / (ρ + (c0 + j)) * lyapunovPhi ρ κ k1 a (r + 1) (c0 + j)
+      (statA (Function.update w i (t * w i)) t (addColors j u) (fun _ => 0))
+      (statB (Function.update w i (t * w i)) t (addColors j u) (fun _ => 0)) with hg_def
+  have hcp : (((n - 1 : ℕ)) : ℝ) = c0 + j := by
+    rw [hn_def, hc0_def, addColors_colors_sub_one_cast]
+  -- rewrite the `Fin`-sum as a sum of `g` over the values
+  have hstep : (∑ c : Fin (addColors j u).colors,
+        (urnDraw ρ hρpos (addColors j u) c).toReal *
+          (if c.val = 0 then lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ)) A' B'
+           else lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+             (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+             (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))))
+      = ∑ c : Fin n, g c.val := by
+    rw [hn_def] at hn1
+    refine Finset.sum_congr rfl fun c _ => ?_
+    have hcv : (((n - 1 : ℕ)) : ℝ) = c0 + j := hcp
+    by_cases h : c.val = 0
+    · have hc : c = ⟨0, by omega⟩ := by ext; simpa using h
+      rw [hc]
+      simp only [hg_def, ↓reduceIte]
+      rw [urnDraw_zero_toReal ρ hρpos (addColors j u)]
+      rw [show ((addColors j u).colors - 1 : ℕ) = n - 1 from by rw [hn_def]]
+      rw [hcv]
+    · have hc : ¬ c.val = 0 := h
+      rw [ite_eq_right h]
+      simp only [hg_def, ite_eq_right h]
+      rw [urnDraw_nonroot_toReal ρ hρpos (addColors j u) c hc]
+      rw [show ((addColors j u).colors - 1 : ℕ) = n - 1 from by rw [hn_def]]
+      rw [hcv]
+  rw [hstep, Fin.sum_univ_eq_sum_range g n]
+  have hrange : Finset.range n = insert 0 (Finset.Icc 1 (n - 1)) := by
+    ext x
+    simp only [Finset.mem_range, Finset.mem_insert, Finset.mem_Icc]
+    omega
+  rw [hrange, Finset.sum_insert (by simp [Finset.mem_Icc])]
+  -- root plus non-root
+  have hg0 : g 0 = ρ / (ρ + (c0 + j)) * lyapunovPhi ρ κ k1 a r (c0 + j) A' B' := by
+    simp only [hg_def, ↓reduceIte]
+  have hgn : ∑ i ∈ Finset.Icc 1 (n - 1), g i
+      = ∑ i ∈ Finset.Icc 1 (n - 1), (1 / (ρ + (c0 + j))) *
+          lyapunovPhi ρ κ k1 a (r + 1) (c0 + j)
+            (A' + (t - 1) * w i) (B' + (t ^ 2 - 1) * (w i) ^ 2) := by
+    refine Finset.sum_congr rfl fun i hi => ?_
+    have hi1 : 1 ≤ i := (Finset.mem_Icc.mp hi).1
+    have hin : i < n := by have := (Finset.mem_Icc.mp hi).2; omega
+    have hmem : i ∈ Finset.Icc 1 ((addColors j u).colors - 1) := by
+      rw [← hn_def]
+      exact Finset.mem_Icc.mpr ⟨hi1, by omega⟩
+    simp only [hg_def, ite_eq_right (by omega : ¬ i = 0)]
+    rw [statA_update_weight_zero (addColors j u) hmem,
+      statB_update_weight_zero (addColors j u) hmem]
+  rw [hg0, hgn]
+  -- apply the abstract colour-average identity
+  have hcard : ((Finset.Icc 1 (n - 1)).card : ℝ) = c0 + j := by
+    rw [hn_def, hc0_def]
+    rw [card_Icc_addColors]
+    push_cast
+    ring
+  have hsumA : ∑ i ∈ Finset.Icc 1 (n - 1), w i = A + j := by
+    have h := statA_addColors_zero (t := t) u hw j
+    rw [hA_def]
+    simpa [statA, hn_def] using h
+  have hsumB : ∑ i ∈ Finset.Icc 1 (n - 1), (w i) ^ 2 = B + j := by
+    have h := statB_addColors_zero (t := t) u hw j
+    rw [hB_def]
+    simpa [statB, hn_def] using h
+  have hA' : A' = A + j := by
+    rw [hA'_def, hA_def]; exact statA_addColors_zero (t := t) u hw j
+  have hB' : B' = B + j := by
+    rw [hB'_def, hB_def]; exact statB_addColors_zero (t := t) u hw j
+  rw [hA', hB']
+  have hdraw := lyapunovPhi_draw_expectation (m := m) (t := t) (ρ := ρ) (κ := κ)
+    (k1 := k1) (a := a) (c := c0) (A := A) (B := B) j r (s := Finset.Icc 1 (n - 1)) (v := w)
+    hm hρ ht2 hk1 (by rw [hc0_def]; positivity) hcard hsumA hsumB
+  exact hdraw
+
+
 end EJP.P25_EJP1460
