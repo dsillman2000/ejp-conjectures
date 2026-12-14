@@ -2266,4 +2266,24 @@ theorem urnMatrix_left_eigenvector_critical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF 
   exact h
 
 
+/-- One step of the urn matrix power is the matrix itself. -/
+theorem urnMatrixPow_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i k : ℕ) :
+    urnMatrixPow ρ hρ ν 1 i k = urnMatrixEntry ρ hρ ν i k := by
+  rw [show (1 : ℕ) = 0 + 1 from rfl, urnMatrixPow_succ]
+  simp only [urnMatrixPow_zero]
+  rw [tsum_eq_single i]
+  · simp
+  · intro j hj
+    rw [ite_eq_right (Ne.symm hj), zero_mul]
+
+/-- The `d = 1` case of the iterated left-eigenvector identity. -/
+theorem tsum_urnMatrixPow_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (k : ℕ) :
+    (∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν 1 i k).toReal) = ρ⁻¹ ^ k := by
+  simp_rw [urnMatrixPow_one]
+  exact urnMatrix_left_eigenvector_critical hρ hν_summ hm_pos hcrit k
+
+
 end EJP.P25_EJP1460
