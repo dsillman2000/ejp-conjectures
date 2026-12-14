@@ -1986,4 +1986,39 @@ theorem lintegral_liminf_urnPhi_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
     hmean_top hsecond_top hconst n r u d w hw)
 
 
+/-- On the event that the `r`-th return to colour `0` happens, `urnPhi` is eventually the
+limiting stopped value, whose arguments are read at the return time itself. -/
+theorem urnPhi_eventually_const (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) {x : ℕ → UrnState × ℕ} {r : ℕ}
+    (hfin : urnZeroTime x r ≠ ⊤) :
+    ∀ T : ℕ, (urnZeroTime x r).untopD 0 ≤ T →
+      urnPhi ρ κ k1 a t w T x r
+        = lyapunovPhi ρ κ k1 a 0
+            (((x ((urnZeroTime x r).untopD 0)).1.colors - 1 : ℕ) : ℝ)
+            (statA w t (x ((urnZeroTime x r).untopD 0)).1
+              (urnColorCount x ((urnZeroTime x r).untopD 0)))
+            (statB w t (x ((urnZeroTime x r).untopD 0)).1
+              (urnColorCount x ((urnZeroTime x r).untopD 0))) := by
+  intro T hT
+  have htau := urnTau_eventually_const hfin T hT
+  have hrrem := urnRRem_eventually_zero hfin T hT
+  have hcol := urnStopColors_eventually_const hfin T hT
+  unfold urnPhi urnStopA urnStopB
+  rw [hrrem, hcol, htau]
+
+/-- The `liminf` in the horizon equals the limiting stopped value. -/
+theorem liminf_urnPhi_eq (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) {x : ℕ → UrnState × ℕ} {r : ℕ}
+    (hfin : urnZeroTime x r ≠ ⊤) :
+    liminf (fun T : ℕ => ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)) atTop
+      = ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0
+          (((x ((urnZeroTime x r).untopD 0)).1.colors - 1 : ℕ) : ℝ)
+          (statA w t (x ((urnZeroTime x r).untopD 0)).1
+            (urnColorCount x ((urnZeroTime x r).untopD 0)))
+          (statB w t (x ((urnZeroTime x r).untopD 0)).1
+            (urnColorCount x ((urnZeroTime x r).untopD 0)))) := by
+  refine Filter.Tendsto.liminf_eq ?_
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [Filter.eventually_ge_atTop ((urnZeroTime x r).untopD 0)] with T hT
+  rw [urnPhi_eventually_const ρ κ k1 a t w hfin T hT]
+
+
 end EJP.P25_EJP1460
