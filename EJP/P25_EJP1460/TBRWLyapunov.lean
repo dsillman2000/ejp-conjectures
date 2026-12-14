@@ -2286,4 +2286,23 @@ theorem tsum_urnMatrixPow_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   exact urnMatrix_left_eigenvector_critical hρ hν_summ hm_pos hcrit k
 
 
+/-- A single entry of the `d`-step matrix is bounded by the whole row sum. -/
+theorem urnMatrixPow_le_rowTsum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i k : ℕ) :
+    urnMatrixPow ρ hρ ν d i k ≤ ∑' k' : ℕ, urnMatrixPow ρ hρ ν d i k' :=
+  le_tsum (fun k' => urnMatrixPow ρ hρ ν d i k') k
+
+/-- Consequently each entry is bounded by the geometric row bound of 4A-1. -/
+theorem urnMatrixPow_toReal_le_of_rowBound {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (ht : 0 ≤ t) (hC0 : 0 ≤ C) (d i k : ℕ) :
+    (urnMatrixPow ρ hρ ν d i k).toReal ≤ C * t ^ i := by
+  have h1 : urnMatrixPow ρ hρ ν d i k ≤ ENNReal.ofReal (C * t ^ i) :=
+    (urnMatrixPow_le_rowTsum ρ hρ ν d i k).trans (hC d i)
+  have h2 : (ENNReal.ofReal (C * t ^ i)).toReal = C * t ^ i :=
+    ENNReal.toReal_ofReal (mul_nonneg hC0 (pow_nonneg ht i))
+  calc (urnMatrixPow ρ hρ ν d i k).toReal
+      ≤ (ENNReal.ofReal (C * t ^ i)).toReal := ENNReal.toReal_mono ENNReal.ofReal_ne_top h1
+    _ = C * t ^ i := h2
+
+
 end EJP.P25_EJP1460
