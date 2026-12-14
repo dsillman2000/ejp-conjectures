@@ -2048,4 +2048,23 @@ theorem urnWeightedA_sq_le {ρ κ k1 a t : ℝ} (w : ℕ → ℝ)
   simpa [lyapunovPhi] using this
 
 
+/-- From the initial urn (a single root colour) with weight `1`, the Lyapunov functional
+collapses to `a^2 ρ^r`, so `C₂ = 2 max(1, κ²) a²`. -/
+theorem lyapunovPhi_initialUrn (ρ κ k1 a t : ℝ) (r : ℕ) :
+    lyapunovPhi ρ κ k1 a r (((initialUrn.colors - 1 : ℕ)) : ℝ)
+        (statA (fun _ => 1) t initialUrn (fun _ => 0))
+        (statB (fun _ => 1) t initialUrn (fun _ => 0)) = a ^ 2 * ρ ^ r := by
+  have hc : ((initialUrn.colors - 1 : ℕ) : ℝ) = 0 := by
+    simp [initialUrn]
+  have hA : statA (fun _ => 1) t initialUrn (fun _ => 0) = 0 := by
+    unfold statA
+    simp [initialUrn]
+  have hB : statB (fun _ => 1) t initialUrn (fun _ => 0) = 0 := by
+    unfold statB
+    simp [initialUrn]
+  unfold lyapunovPhi
+  rw [hc, hA, hB]
+  ring
+
+
 end EJP.P25_EJP1460
