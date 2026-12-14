@@ -1516,4 +1516,62 @@ theorem measurable_urnColorCount_apply {τ : (ℕ → UrnState × ℕ) → ℕ} 
       (measurable_urnColorCount n i (measurableSet_singleton m))
 
 
+theorem measurableSet_urnZeroTime_eq_top (r : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroTime x r = ⊤} := by
+  have hset : {x : ℕ → UrnState × ℕ | urnZeroTime x r = ⊤} =
+      (⋃ n : ℕ, {x | urnZeroTime x r = ((n : ℕ) : WithTop ℕ)})ᶜ := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_compl_iff, Set.mem_iUnion, not_exists]
+    exact ⟨fun h n => fun hn => WithTop.coe_ne_top (hn.symm.trans h), fun h => by
+      rcases eq_or_ne (urnZeroTime x r) ⊤ with htop | hfin
+      · exact htop
+      · obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp hfin
+        exact absurd hk.symm (h k)⟩
+  rw [hset]
+  exact (MeasurableSet.iUnion fun n => measurableSet_urnZeroTime_eq r n).compl
+
+theorem measurable_urnZeroTime_untopD_zero (r : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => (urnZeroTime x r).untopD 0) := by
+  refine measurable_to_countable' fun m => ?_
+  obtain rfl | hm := eq_or_ne m 0
+  · have hset : {x : ℕ → UrnState × ℕ | (urnZeroTime x r).untopD 0 = 0} =
+        {x | urnZeroTime x r = ((0 : ℕ) : WithTop ℕ)} ∪ {x | urnZeroTime x r = ⊤} := by
+      ext x
+      simp only [Set.mem_ofPred_eq, Set.mem_union]
+      rcases eq_or_ne (urnZeroTime x r) ⊤ with htop | hfin
+      · simp [htop]
+      · obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp hfin
+        rw [← hk, WithTop.untopD_coe]
+        simp
+    change MeasurableSet {x : ℕ → UrnState × ℕ | (urnZeroTime x r).untopD 0 = 0}
+    rw [hset]
+    exact (measurableSet_urnZeroTime_eq r 0).union (measurableSet_urnZeroTime_eq_top r)
+  · have hset : {x : ℕ → UrnState × ℕ | (urnZeroTime x r).untopD 0 = m} =
+        {x | urnZeroTime x r = ((m : ℕ) : WithTop ℕ)} := by
+      ext x
+      simp only [Set.mem_ofPred_eq]
+      rcases eq_or_ne (urnZeroTime x r) ⊤ with htop | hfin
+      · simp [htop, Ne.symm hm]
+      · obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp hfin
+        rw [← hk, WithTop.untopD_coe]
+        simp
+    change MeasurableSet {x : ℕ → UrnState × ℕ | (urnZeroTime x r).untopD 0 = m}
+    rw [hset]
+    exact measurableSet_urnZeroTime_eq r m
+
+theorem measurable_urnTau (T : ℕ) (r : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => urnTau T x r) := by
+  have hfun : (fun x : ℕ → UrnState × ℕ => urnTau T x r)
+      = fun x => if urnZeroTime x r = ⊤ then T else min ((urnZeroTime x r).untopD 0) T := by
+    funext x
+    unfold urnTau
+    rcases eq_or_ne (urnZeroTime x r) ⊤ with htop | hfin
+    · simp [htop]
+    · obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp hfin
+      rw [← hk, WithTop.untopD_coe, ite_eq_right WithTop.coe_ne_top, WithTop.untopD_coe]
+  rw [hfun]
+  refine Measurable.ite (measurableSet_urnZeroTime_eq_top r) measurable_const ?_
+  exact (measurable_urnZeroTime_untopD_zero r).min measurable_const
+
+
 end EJP.P25_EJP1460
