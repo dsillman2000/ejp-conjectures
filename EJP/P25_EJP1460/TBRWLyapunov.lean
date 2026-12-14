@@ -949,4 +949,38 @@ theorem urnDraw_nonroot_toReal (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState)
   rw [hwi, ht, ENNReal.toReal_mul, ENNReal.toReal_one, ENNReal.toReal_inv,
     urnTotal_toReal hρ.le, one_mul, one_div]
 
+/-- The colour count of `addColors j u` exceeds that of `u` by exactly `j`, on the reals. -/
+theorem addColors_colors_sub_one_cast (j : ℕ) (u : UrnState) :
+    (((addColors j u).colors - 1 : ℕ) : ℝ) = ((u.colors - 1 : ℕ) : ℝ) + j := by
+  rw [addColors_colors]
+  have hu : 1 ≤ u.colors := u.one_le
+  have hsub : u.colors + j - 1 = u.colors - 1 + j := by omega
+  rw [hsub, Nat.cast_add]
+
+/-- The non-root colour set of `addColors j u` has `c + j` elements. -/
+theorem card_Icc_addColors (j : ℕ) (u : UrnState) :
+    (Finset.Icc 1 ((addColors j u).colors - 1)).card = (u.colors - 1) + j := by
+  rw [addColors_colors]
+  have hu : 1 ≤ u.colors := u.one_le
+  have hsub : u.colors + j - 1 = u.colors - 1 + j := by omega
+  rw [hsub, Nat.card_Icc]
+  omega
+
+/-- Splitting a sum over `Fin n` into the root colour `0` and the non-root set
+`Icc 1 (n-1)`. -/
+theorem sum_fin_eq_zero_add_icc {n : ℕ} (hn : 1 ≤ n) (f : ℕ → ℝ) :
+    ∑ c : Fin n, f c.val = f 0 + ∑ i ∈ Finset.Icc 1 (n - 1), f i := by
+  rw [Fin.sum_univ_eq_sum_range f n]
+  cases n with
+  | zero => omega
+  | succ m =>
+    rw [show m + 1 - 1 = m from rfl, Finset.sum_range_succ']
+    have hset : Finset.Icc 1 m = Finset.Ico 1 (m + 1) := by
+      ext x
+      simp only [Finset.mem_Icc, Finset.mem_Ico]
+      omega
+    rw [hset, Finset.sum_Ico_eq_sum_range, Nat.add_sub_cancel]
+    simp only [Nat.add_comm]
+    rw [add_comm]
+
 end EJP.P25_EJP1460
