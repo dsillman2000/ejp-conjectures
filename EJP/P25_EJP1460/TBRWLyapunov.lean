@@ -2641,4 +2641,20 @@ theorem tendsto_const_mul_log_nat_atTop {c : ℝ} (hc : 0 < c) :
   Filter.Tendsto.const_mul_atTop hc tendsto_log_nat_atTop
 
 
+/-- `Nat.ceil` preserves divergence to infinity. -/
+theorem tendsto_nat_ceil_atTop {x : ℕ → ℝ} (hx : Tendsto x atTop atTop) :
+    Tendsto (fun d : ℕ => ⌈x d⌉₊) atTop atTop := by
+  refine tendsto_atTop_atTop.mpr fun a => ?_
+  obtain ⟨b, hb⟩ := eventually_atTop.mp (hx.eventually (eventually_ge_atTop (a : ℝ)))
+  exact ⟨b, fun d hd => by
+    have h1 : (a : ℝ) ≤ x d := hb d hd
+    have h2 : x d ≤ ((⌈x d⌉₊ : ℕ) : ℝ) := Nat.le_ceil _
+    exact_mod_cast le_trans h1 h2⟩
+
+/-- The truncation horizon `K d = ⌈C₀ log d⌉` diverges to infinity. -/
+theorem tendsto_ceil_const_mul_log_atTop {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun d : ℕ => ⌈c * Real.log d⌉₊) atTop atTop :=
+  tendsto_nat_ceil_atTop (tendsto_const_mul_log_nat_atTop hc)
+
+
 end EJP.P25_EJP1460
