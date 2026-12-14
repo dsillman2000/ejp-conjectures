@@ -2657,4 +2657,59 @@ theorem tendsto_ceil_const_mul_log_atTop {c : ℝ} (hc : 0 < c) :
   tendsto_nat_ceil_atTop (tendsto_const_mul_log_nat_atTop hc)
 
 
+/-- The truncation error at horizon `K d = ⌈c log d⌉` is eventually at most `1/2`. -/
+theorem eventually_truncation_error_le_half {ρ t C c : ℝ} (hρ : 0 < ρ)
+    (ht0 : 0 ≤ t) (htρ : t < ρ) (hc : 0 < c) :
+    ∀ᶠ d : ℕ in atTop,
+      ((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) *
+        (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ))) ≤ 1 / 2 := by
+  have hr0 : 0 ≤ t / ρ := div_nonneg ht0 hρ.le
+  have hr1 : t / ρ < 1 := by rw [div_lt_one hρ]; exact htρ
+  have hK := tendsto_ceil_const_mul_log_atTop hc
+  have hseq : Tendsto (fun d : ℕ =>
+      ((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) * (t / ρ) ^ (⌈c * Real.log d⌉₊ + 1))
+      atTop (𝓝 0) :=
+    (tendsto_succ_mul_pow_succ hr0 hr1).comp hK
+  have herr : Tendsto (fun d : ℕ => C / (1 - t / ρ) *
+      (((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) * (t / ρ) ^ (⌈c * Real.log d⌉₊ + 1)))
+      atTop (𝓝 0) := by
+    have := hseq.const_mul (C / (1 - t / ρ))
+    simpa [mul_comm, mul_left_comm, mul_assoc] using this
+  filter_upwards [herr.eventually (eventually_le_nhds (by norm_num : (0 : ℝ) < 1 / 2))]
+    with d hd
+  have halg : ((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) *
+        (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ)))
+      = C / (1 - t / ρ) *
+        (((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) * (t / ρ) ^ (⌈c * Real.log d⌉₊ + 1)) := by
+    ring
+  rw [halg]
+  exact hd
+
+/-- **4A-3, first conclusion.** At the critical bias, the `π_K`-first moment of the
+type-truncated process with `K = ⌈C₀ log d⌉` is eventually at least `1/2`. -/
+theorem piKFirstMoment_ge_half {ρ t C c : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ) (hc : 0 < c)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤) :
+    ∀ᶠ d : ℕ in atTop, 1 / 2 ≤ piKFirstMoment ρ hρ ν d ⌈c * Real.log d⌉₊ := by
+  have hr0 : 0 ≤ t / ρ := div_nonneg ht0 hρ.le
+  have hr1 : t / ρ < 1 := by rw [div_lt_one hρ]; exact htρ
+  have hden : 0 < 1 - t / ρ := by linarith
+  filter_upwards [eventually_truncation_error_le_half (ρ := ρ) (t := t) (C := C) (c := c)
+    hρ ht0 htρ hc] with d hd
+  have h1 := piKFirstMoment_lower (ρ := ρ) (t := t) (C := C) hν_summ hρν hm_pos hcrit
+    ht0 hC0 htρ hC hfin d (⌈c * Real.log d⌉₊)
+  have herr_nonneg : 0 ≤ ((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) *
+      (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ))) := by
+    refine mul_nonneg (by positivity) (mul_nonneg hC0 ?_)
+    exact div_nonneg (pow_nonneg hr0 _) hden.le
+  have h2 := error_div_le (ρ := ρ) (err := ((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) *
+    (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ)))) hρ (⌈c * Real.log d⌉₊) herr_nonneg
+  linarith
+
+
 end EJP.P25_EJP1460
