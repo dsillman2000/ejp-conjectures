@@ -806,4 +806,27 @@ theorem statB_update_weight_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState) {i :
   simp [Function.update_self]
   ring
 
+/-- The quadratic collapse at the heart of the colour-average identity: averaging
+`(D' + (t-1) v)^2 + k1 (B' + (t^2-1) v^2) + (c'+a)^2` over a colour set with first and
+second moments `A`, `B` gives a function of `D'`, `A`, `B`, `B'`, `c'` and the cardinality. -/
+theorem sum_quadratic_collapse {t k1 a c' D' B' A B : ℝ} {v : ℕ → ℝ} {s : Finset ℕ}
+    (hA : ∑ i ∈ s, v i = A) (hB : ∑ i ∈ s, (v i) ^ 2 = B) :
+    ∑ i ∈ s, ((D' + (t - 1) * v i) ^ 2 + k1 * (B' + (t ^ 2 - 1) * (v i) ^ 2)
+        + (c' + a) ^ 2)
+      = (s.card : ℝ) * D' ^ 2 + 2 * (t - 1) * D' * A
+        + ((t - 1) ^ 2 + k1 * (t ^ 2 - 1)) * B
+        + (s.card : ℝ) * (k1 * B') + (s.card : ℝ) * (c' + a) ^ 2 := by
+  have hterm : ∀ i ∈ s, ((D' + (t - 1) * v i) ^ 2 + k1 * (B' + (t ^ 2 - 1) * (v i) ^ 2)
+        + (c' + a) ^ 2)
+      = (D' ^ 2 + k1 * B' + (c' + a) ^ 2) + (2 * (t - 1) * D') * v i
+        + ((t - 1) ^ 2 + k1 * (t ^ 2 - 1)) * (v i) ^ 2 := by
+    intro i _
+    ring
+  rw [Finset.sum_congr rfl hterm]
+  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_const,
+    ← Finset.mul_sum, ← Finset.mul_sum]
+  rw [hA, hB]
+  simp only [nsmul_eq_mul]
+  ring
+
 end EJP.P25_EJP1460
