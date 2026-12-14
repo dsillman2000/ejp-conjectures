@@ -829,4 +829,86 @@ theorem sum_quadratic_collapse {t k1 a c' D' B' A B : ℝ} {v : ℕ → ℝ} {s 
   simp only [nsmul_eq_mul]
   ring
 
+/-- Scalar bracket identity closing the colour average: after the quadratic collapse the
+bracket equals the `lyapunovDraw` numerator. Uses `ρ = 1 + 2m` and
+`(t-1)^2 + k1(t^2-1) = 2mk1`. -/
+theorem bracket_identity {m t ρ κ k1 a c A B : ℝ} (j : ℕ) (hρ : ρ = 1 + 2 * m)
+    (hk : (t - 1) ^ 2 + k1 * (t ^ 2 - 1) = 2 * m * k1) :
+    (1 + (c + j)) * (A + j - κ * (c + j)) ^ 2
+      + 2 * (t - 1) * (A + j - κ * (c + j)) * (A + j)
+      + ((t - 1) ^ 2 + k1 * (t ^ 2 - 1)) * (B + j)
+      + k1 * (1 + (c + j)) * (B + j)
+      + (1 + (c + j)) * (c + j + a) ^ 2
+    = (2 * t - 1 + (c + j)) * (A + j - κ * (c + j)) ^ 2
+      + 2 * (t - 1) * κ * (c + j) * (A + j - κ * (c + j))
+      + k1 * (ρ + (c + j)) * (B + j)
+      + (1 + (c + j)) * (c + j + a) ^ 2 := by
+  subst hρ
+  rw [hk]
+  ring
+
+/-- **Colour-average identity.** For a colour set `s` with `c + j` elements and effective
+weights `v` whose first and second moments are `A + j` and `B + j`, the average of the
+next-step Lyapunov functional over the root/non-root draw is exactly
+`ρ^(r+1) * lyapunovDraw`: the root branch carries weight `ρ/(ρ+c')` and shifts `r+1 → r`,
+each non-root branch carries weight `1/(ρ+c')` and shifts `w ↦ update w i (t*w i)`. -/
+theorem lyapunovPhi_draw_expectation {m t ρ κ k1 a c A B : ℝ} (j r : ℕ) {s : Finset ℕ}
+    {v : ℕ → ℝ}
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (ht2 : t ^ 2 < ρ)
+    (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2)) (hc : 0 ≤ c)
+    (hs : (s.card : ℝ) = c + j)
+    (hA : ∑ i ∈ s, v i = A + j) (hB : ∑ i ∈ s, (v i) ^ 2 = B + j) :
+    (ρ / (ρ + (c + j))) * lyapunovPhi ρ κ k1 a r (c + j) (A + j) (B + j)
+      + ∑ i ∈ s, (1 / (ρ + (c + j))) * lyapunovPhi ρ κ k1 a (r + 1) (c + j)
+          (A + (j : ℝ) + (t - 1) * v i) (B + (j : ℝ) + (t ^ 2 - 1) * (v i) ^ 2)
+    = ρ ^ (r + 1) * lyapunovDraw t ρ κ k1 a c (A - κ * c) B (j : ℝ) := by
+  have hρpos : 0 < ρ := by rw [hρ]; linarith
+  have hne : ρ - t ^ 2 ≠ 0 := by linarith
+  have hden : ρ + (c + (j : ℝ)) ≠ 0 := by positivity
+  have hkp : k1 * (ρ - t ^ 2) = (t - 1) ^ 2 := by
+    rw [hk1]; field_simp
+  have hkt : (t - 1) ^ 2 + k1 * (t ^ 2 - 1) = 2 * m * k1 := by
+    have h1 : ρ - 1 = 2 * m := by rw [hρ]; ring
+    nlinarith [hkp, h1]
+  have hsum : (∑ i ∈ s, (1 / (ρ + (c + (j : ℝ)))) * lyapunovPhi ρ κ k1 a (r + 1)
+        (c + (j : ℝ)) (A + (j : ℝ) + (t - 1) * v i)
+        (B + (j : ℝ) + (t ^ 2 - 1) * (v i) ^ 2) : ℝ)
+      = (1 / (ρ + (c + (j : ℝ)))) * ρ ^ (r + 1) *
+          ∑ i ∈ s, ((A + (j : ℝ) - κ * (c + (j : ℝ)) + (t - 1) * v i) ^ 2
+            + k1 * ((B + (j : ℝ)) + (t ^ 2 - 1) * (v i) ^ 2)
+            + (c + (j : ℝ) + a) ^ 2) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp only [lyapunovPhi]
+    ring
+  have hroot : (ρ / (ρ + (c + (j : ℝ)))) * lyapunovPhi ρ κ k1 a r (c + (j : ℝ))
+        (A + (j : ℝ)) (B + (j : ℝ))
+      = ρ ^ (r + 1) / (ρ + (c + (j : ℝ))) *
+          ((A + (j : ℝ) - κ * (c + (j : ℝ))) ^ 2 + k1 * (B + (j : ℝ))
+            + (c + (j : ℝ) + a) ^ 2) := by
+    simp only [lyapunovPhi, pow_succ]
+    rw [mul_comm (ρ ^ r) ρ]
+    field_simp
+  have hcollapse := sum_quadratic_collapse (t := t) (k1 := k1) (a := a) (c' := c + (j : ℝ))
+    (D' := A + (j : ℝ) - κ * (c + (j : ℝ))) (B' := B + (j : ℝ)) (A := A + (j : ℝ))
+    (B := B + (j : ℝ)) (v := v) (s := s) hA hB
+  have hbr := bracket_identity (m := m) (t := t) (ρ := ρ) (κ := κ) (k1 := k1) (a := a)
+    (c := c) (A := A) (B := B) j hρ hkt
+  rw [hsum, hroot, hcollapse, hs]
+  simp only [lyapunovDraw]
+  have hQST : ((A + (j : ℝ) - κ * (c + (j : ℝ))) ^ 2 + k1 * (B + (j : ℝ))
+        + (c + (j : ℝ) + a) ^ 2)
+      + ((c + (j : ℝ)) * (A + (j : ℝ) - κ * (c + (j : ℝ))) ^ 2
+        + 2 * (t - 1) * (A + (j : ℝ) - κ * (c + (j : ℝ))) * (A + (j : ℝ))
+        + ((t - 1) ^ 2 + k1 * (t ^ 2 - 1)) * (B + (j : ℝ))
+        + (c + (j : ℝ)) * (k1 * (B + (j : ℝ))) + (c + (j : ℝ)) * (c + (j : ℝ) + a) ^ 2)
+      = (2 * t - 1 + (c + (j : ℝ))) * (A + (j : ℝ) - κ * (c + (j : ℝ))) ^ 2
+        + 2 * (t - 1) * κ * (c + (j : ℝ)) * (A + (j : ℝ) - κ * (c + (j : ℝ)))
+        + k1 * (ρ + (c + (j : ℝ))) * (B + (j : ℝ))
+        + (1 + (c + (j : ℝ))) * (c + (j : ℝ) + a) ^ 2 := by
+    rw [← hbr]
+    ring
+  field_simp
+  linear_combination hQST
+
 end EJP.P25_EJP1460
