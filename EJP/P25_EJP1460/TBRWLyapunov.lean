@@ -2797,4 +2797,39 @@ theorem urnMatrixPowTrunc_toReal_le {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
     _ = C * t ^ i := ENNReal.toReal_ofReal (mul_nonneg hC0 (pow_nonneg ht0 i))
 
 
+/-- Finite colour sum bound for the truncated process at a fixed starting type. -/
+theorem sum_range_urnMatrixPowTrunc_toReal_le {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (d i : ℕ) :
+    (∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d i k).toReal) ≤ C * t ^ i := by
+  have hrow := tsum_urnMatrixPowTrunc_le_rowBound hρ ν K hC d i
+  have h1 : (∑ k ∈ Finset.range (K + 1), urnMatrixPowTrunc ρ hρ ν K d i k)
+      ≤ ENNReal.ofReal (C * t ^ i) := (sum_le_tsum _).trans hrow
+  have hne : ∀ k ∈ Finset.range (K + 1), urnMatrixPowTrunc ρ hρ ν K d i k ≠ ⊤ := by
+    intro k _
+    exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top ((le_tsum _ k).trans hrow)
+  rw [← ENNReal.toReal_sum hne]
+  calc (∑ k ∈ Finset.range (K + 1), urnMatrixPowTrunc ρ hρ ν K d i k).toReal
+      ≤ (ENNReal.ofReal (C * t ^ i)).toReal := ENNReal.toReal_mono ENNReal.ofReal_ne_top h1
+    _ = C * t ^ i := ENNReal.toReal_ofReal (mul_nonneg hC0 (pow_nonneg ht0 i))
+
+/-- **Truncated resolvent bound.** Summing the truncated `d'`-step mass over `d' ≤ d` and
+the first `K+1` colours costs only `(d+1) · C t^i` — the polynomial-in-`d` control the
+4A-3 second-moment argument needs. -/
+theorem sum_range_resolvent_urnMatrixPowTrunc_le {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (d i : ℕ) :
+    (∑ d' ∈ Finset.range (d + 1),
+        ∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d' i k).toReal)
+      ≤ ((d + 1 : ℕ) : ℝ) * (C * t ^ i) := by
+  calc (∑ d' ∈ Finset.range (d + 1),
+        ∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d' i k).toReal)
+      ≤ ∑ _d' ∈ Finset.range (d + 1), C * t ^ i :=
+        Finset.sum_le_sum fun d' _ => sum_range_urnMatrixPowTrunc_toReal_le hρ ν K ht0 hC0 hC d' i
+    _ = ((d + 1 : ℕ) : ℝ) * (C * t ^ i) := by
+        rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+
+
 end EJP.P25_EJP1460
