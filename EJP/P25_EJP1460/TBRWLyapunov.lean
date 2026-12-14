@@ -371,4 +371,28 @@ lemma c_shift_le {m ρ c a ξ : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
   rw [h3]
   nlinarith
 
+lemma D_shift_le {m ρ t κ c ξ D' : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
+    (ht1 : t < 1 + m) (hc : 0 ≤ c) (hξ : 0 ≤ ξ) :
+    (-2 * (1 + m - t) * D' ^ 2 - 2 * (t - 1) * κ * ρ * D') / (ρ + (c + ξ)) ≤
+      ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) := by
+  have hA : 0 < 1 + m - t := by linarith
+  have hρpos : 0 < ρ := by rw [hρ]; linarith
+  have hden : 0 < ρ + (c + ξ) := by positivity
+  have hkey : -2 * (1 + m - t) * D' ^ 2 - 2 * (t - 1) * κ * ρ * D' ≤
+      ((t - 1) * κ * ρ) ^ 2 / (2 * (1 + m - t)) := by
+    rw [le_div_iff₀ (by positivity : 0 < 2 * (1 + m - t))]
+    nlinarith [sq_nonneg (2 * (1 + m - t) * D' + (t - 1) * κ * ρ)]
+  have hstep1 : (-2 * (1 + m - t) * D' ^ 2 - 2 * (t - 1) * κ * ρ * D') /
+        (ρ + (c + ξ)) ≤
+      (((t - 1) * κ * ρ) ^ 2 / (2 * (1 + m - t))) / (ρ + (c + ξ)) :=
+    div_le_div_of_nonneg_right hkey hden.le
+  have hnum : 0 ≤ ((t - 1) * κ * ρ) ^ 2 / (2 * (1 + m - t)) := by positivity
+  have hden_ge : ρ ≤ ρ + (c + ξ) := by linarith
+  have hstep2 : (((t - 1) * κ * ρ) ^ 2 / (2 * (1 + m - t))) / (ρ + (c + ξ)) ≤
+      (((t - 1) * κ * ρ) ^ 2 / (2 * (1 + m - t))) / ρ :=
+    div_le_div_of_nonneg_left hnum hρpos hden_ge
+  refine hstep1.trans (hstep2.trans ?_)
+  field_simp [hρpos.ne', hA.ne']
+  rfl
+
 end EJP.P25_EJP1460
