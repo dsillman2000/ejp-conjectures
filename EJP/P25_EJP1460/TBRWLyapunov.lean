@@ -1769,4 +1769,47 @@ theorem statB_update_zero {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (c : ℕ �
   rw [Function.update_of_ne (by omega : i ≠ 0)]
 
 
+theorem urnTau_urnCons_one_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (T : ℕ) : urnTau (T + 1) (urnCons s₀ y) 1 = 1 := by
+  have hcoe : ∀ k : ℕ, WithTop.untopD (T + 1) ((k : ℕ) : WithTop ℕ) = k :=
+    fun k => WithTop.untopD_coe (T + 1) k
+  have h1 : urnZeroCount (urnCons s₀ y) 1 = 1 := by
+    rw [urnZeroCount_urnCons, hy]
+    simp
+  have h2 : ∀ k < 1, urnZeroCount (urnCons s₀ y) k ≠ 1 := by
+    intro k hk hkeq
+    have hk0 : k = 0 := by omega
+    subst hk0
+    rw [urnZeroCount_zero] at hkeq
+    omega
+  have hzt : urnZeroTime (urnCons s₀ y) 1 = ((1 : ℕ) : WithTop ℕ) := by
+    rw [urnZeroTime_eq_coe_iff]
+    exact ⟨h1, h2⟩
+  unfold urnTau
+  rw [hzt, hcoe]
+  omega
+
+/-- In the `r = 1` root branch the functional collapses to the time-`0` statistic. -/
+theorem urnPhi_urnCons_one_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T : ℕ) :
+    urnPhi ρ κ k1 a t w (T + 1) (urnCons s₀ y) 1
+      = lyapunovPhi ρ κ k1 a 0 (((y 0).1.colors - 1 : ℕ) : ℝ)
+          (statA w t (y 0).1 0) (statB w t (y 0).1 0) := by
+  have htau := urnTau_urnCons_one_of_zero (s₀ := s₀) hy T
+  have hzc : urnZeroCount (urnCons s₀ y) 1 = 1 := by
+    rw [urnZeroCount_urnCons, hy]
+    simp
+  have hc : urnColorCount (urnCons s₀ y) 1 = Function.update (0 : ℕ → ℕ) 0 1 := by
+    funext i
+    rw [urnColorCount_urnCons, urnColorCount_zero, hy]
+    by_cases hi : i = 0
+    · subst hi
+      simp
+    · have h0i : ¬(0 : ℕ) = i := fun h => hi h.symm
+      simp [Function.update, hi, h0i]
+  unfold urnPhi urnRRem urnStopColors urnStopA urnStopB
+  rw [htau, hzc, Nat.sub_self, hc, statA_update_zero, statB_update_zero]
+  rfl
+
+
 end EJP.P25_EJP1460
