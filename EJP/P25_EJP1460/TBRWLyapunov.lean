@@ -319,4 +319,26 @@ theorem urnStopB_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnSta
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [urnColorCount_urnCons_succ_of_ne_zero (urnTau T y (r + 1)) i]
 
+/-- The stopped Lyapunov functional on a trajectory. -/
+@[expose] noncomputable def urnPhi (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T : ℕ)
+    (x : ℕ → UrnState × ℕ) (r : ℕ) : ℝ :=
+  lyapunovPhi ρ κ k1 a (urnRRem T x r) (urnStopColors T x r) (urnStopA w t T x r)
+    (urnStopB w t T x r)
+
+theorem urnPhi_urnCons_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 = 0) (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (r T : ℕ) (hr : 1 ≤ r) :
+    urnPhi ρ κ k1 a t w (T + 1) (urnCons s₀ y) (r + 1) =
+      urnPhi ρ κ k1 a t w T y r := by
+  unfold urnPhi
+  rw [urnRRem_urnCons_of_zero hy r T hr, urnStopColors_urnCons_of_zero hy r T hr,
+    urnStopA_urnCons_of_zero hy w t r T hr, urnStopB_urnCons_of_zero hy w t r T hr]
+
+theorem urnPhi_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState × ℕ}
+    (hy : (y 0).2 ≠ 0) (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (r T : ℕ) :
+    urnPhi ρ κ k1 a t w (T + 1) (urnCons s₀ y) (r + 1) =
+      urnPhi ρ κ k1 a t (Function.update w (y 0).2 (t * w (y 0).2)) T y (r + 1) := by
+  unfold urnPhi
+  rw [urnRRem_urnCons_of_ne_zero hy r T, urnStopColors_urnCons_of_ne_zero hy r T,
+    urnStopA_urnCons_of_ne_zero hy w t r T, urnStopB_urnCons_of_ne_zero hy w t r T]
+
 end EJP.P25_EJP1460
