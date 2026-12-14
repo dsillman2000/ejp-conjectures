@@ -689,4 +689,32 @@ theorem tsum_lyapunovDraw_le_const {m m₂ t ρ κ k1 : ℝ} (ν : PMF ℕ)
   dsimp only at h
   linarith
 
+/-- Effective colour weight `v_i = w_i t^{d_i}`, whose first and second moments over the
+non-root colours are `statA` and `statB`. -/
+@[expose] noncomputable def statV (w : ℕ → ℝ) (t : ℝ) (d : ℕ → ℕ) (i : ℕ) : ℝ :=
+  w i * t ^ d i
+
+/-- `statA` is the first moment of the effective weights `statV`. -/
+theorem statA_eq_sum_statV {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (d : ℕ → ℕ) :
+    statA w t u d = ∑ i ∈ Finset.Icc 1 (u.colors - 1), statV w t d i := rfl
+
+/-- `statB` is the second moment of the effective weights `statV`. -/
+theorem statB_eq_sum_statV {w : ℕ → ℝ} {t : ℝ} (u : UrnState) (d : ℕ → ℕ) :
+    statB w t u d = ∑ i ∈ Finset.Icc 1 (u.colors - 1), (statV w t d i) ^ 2 := by
+  rw [statB]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [statV, mul_pow, ← pow_mul]
+  ring_nf
+
+/-- Pushing the `t` into the weight is the same as incrementing the draw count. -/
+theorem statV_update_weight {w : ℕ → ℝ} {t : ℝ} {d : ℕ → ℕ} {i : ℕ} :
+    statV (Function.update w i (t * w i)) t d =
+      statV w t (Function.update d i (d i + 1)) := by
+  funext k
+  by_cases h : k = i
+  · subst h
+    simp only [statV, Function.update_self, pow_succ]
+    ring
+  · simp only [statV, Function.update_of_ne h]
+
 end EJP.P25_EJP1460
