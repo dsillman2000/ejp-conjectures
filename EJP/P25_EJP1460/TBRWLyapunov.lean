@@ -2021,4 +2021,31 @@ theorem liminf_urnPhi_eq (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) {x : ℕ → Urn
   rw [urnPhi_eventually_const ρ κ k1 a t w hfin T hT]
 
 
+/-- The stopped `statA` at the return time is the paper's `A_w = ∑ w_i t^{Y_r^i}`. -/
+theorem statA_untopD_eq_urnWeightedA (w : ℕ → ℝ) (t : ℝ) (x : ℕ → UrnState × ℕ) (r : ℕ) :
+    statA w t (x ((urnZeroTime x r).untopD 0)).1 (urnColorCount x ((urnZeroTime x r).untopD 0))
+      = urnWeightedA w t x r := rfl
+
+/-- The stopped `statB` at the return time is the paper's `B_w = ∑ w_i^2 t^{2 Y_r^i}`. -/
+theorem statB_untopD_eq_urnWeightedB (w : ℕ → ℝ) (t : ℝ) (x : ℕ → UrnState × ℕ) (r : ℕ) :
+    statB w t (x ((urnZeroTime x r).untopD 0)).1 (urnColorCount x ((urnZeroTime x r).untopD 0))
+      = urnWeightedB w t x r := rfl
+
+/-- The paper's weighted first moment is controlled by the limiting Lyapunov bracket. -/
+theorem urnWeightedA_sq_le {ρ κ k1 a t : ℝ} (w : ℕ → ℝ)
+    (hk1 : 0 ≤ k1) (ha : 0 ≤ a)
+    (x : ℕ → UrnState × ℕ) (r : ℕ) :
+    (urnWeightedA w t x r) ^ 2
+      ≤ 2 * max 1 (κ ^ 2) * lyapunovPhi ρ κ k1 a 0 (urnColorsAtZeroTime x r)
+          (urnWeightedA w t x r) (urnWeightedB w t x r) := by
+  have hc : (0 : ℝ) ≤ (urnColorsAtZeroTime x r : ℕ) := by positivity
+  have hB : (0 : ℝ) ≤ urnWeightedB w t x r := by
+    unfold urnWeightedB
+    refine Finset.sum_nonneg fun i _ => ?_
+    exact mul_nonneg (sq_nonneg _) (pow_nonneg (sq_nonneg t) _)
+  have := weightedA_sq_le (κ := κ) (k1 := k1) (a := a) (c := (urnColorsAtZeroTime x r : ℕ))
+    (A := urnWeightedA w t x r) (B := urnWeightedB w t x r) hk1 hc ha hB
+  simpa [lyapunovPhi] using this
+
+
 end EJP.P25_EJP1460
