@@ -341,4 +341,15 @@ theorem urnPhi_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnState
   rw [urnRRem_urnCons_of_ne_zero hy r T, urnStopColors_urnCons_of_ne_zero hy r T,
     urnStopA_urnCons_of_ne_zero hy w t r T, urnStopB_urnCons_of_ne_zero hy w t r T]
 
+lemma k1_cancel (t ρ c : ℝ) (h : ρ - t ^ 2 ≠ 0) :
+    ((t - 1) ^ 2 / (ρ - t ^ 2)) * (t ^ 2 + c) + (t - 1) ^ 2 =
+      ((t - 1) ^ 2 / (ρ - t ^ 2)) * (ρ + c) := by
+  field_simp [h]
+  ring
+
+lemma c_div_add_rho (c ρ : ℝ) (h : ρ + c ≠ 0) :
+    c / (ρ + c) = 1 - ρ / (ρ + c) := by
+  field_simp [h]
+  ring
+
 end EJP.P25_EJP1460
