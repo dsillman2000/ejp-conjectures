@@ -31,7 +31,15 @@ The main objects are:
 - `offspringPMFTrunc_count_expectation`: `E_i[N_i^{(K)}(k)] = urnMatrixTrunc i k`;
 - `bpStepPMFTrunc` / `bpTrajectoryTrunc`: the truncated branching process;
 - `bpTrajectoryTrunc_count_expectation`: `E_i[Z_n^{(K)}(k)] = urnMatrixPowTrunc n i k`;
-- `bpTrajectoryTrunc_length`: `E_i[|Z_n^{(K)}|] = ∑_k urnMatrixPowTrunc n i k`.
+- `bpTrajectoryTrunc_length`: `E_i[|Z_n^{(K)}|] = ∑_k urnMatrixPowTrunc n i k`;
+- `bpStepFunc`: the one-step quadratic functional
+  `Q_f(s) = ∑_{s'} step s s' * (∑_{y ∈ s'} f y)^2`;
+- `bpStepFunc_cons`: the branching decomposition
+  `Q_f(i :: rest) = Q_f [i] + 2 (M f i) (M f rest) + Q_f rest` where
+  `M f s = ∑_{y ∈ s} E[# y children] f y`;
+- `bpStepFunc_le`: iterating the decomposition gives
+  `Q_f(s) ≤ (M f s)^2 + ∑_{i ∈ s} Q_f [i]`,
+  the list-level quadratic bound behind the telescoping second moment.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -377,7 +385,7 @@ type-`i` particle. -/
     Measure (ℕ → List ℕ) :=
   trajFrom (bpStepPMFTrunc ρ hρ ν K) [i]
 
-private lemma list_map_sum_eq_tsum_count (s : List ℕ) (f : ℕ → ℝ≥0∞) :
+theorem list_map_sum_eq_tsum_count (s : List ℕ) (f : ℕ → ℝ≥0∞) :
     (s.map f).sum = ∑' k : ℕ, (s.count k : ℝ≥0∞) * f k := by
   induction s with
   | nil => simp
@@ -525,5 +533,199 @@ theorem bpTrajectoryTrunc_length (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : �
   · intro k
     exact (((Measurable.of_discrete (f := fun L : List ℕ => (L.count k : ℝ≥0∞))).comp
       (measurable_pi_apply n))).aemeasurable
+
+theorem tsum_pmf_bind_mul {α β : Type*} (p : PMF α) (q : α → PMF β) (G : β → ℝ≥0∞) :
+    (∑' b : β, (p.bind q) b * G b) = ∑' a : α, p a * ∑' b : β, q a b * G b := by
+  calc (∑' b : β, (p.bind q) b * G b)
+      = ∑' b : β, (∑' a : α, p a * q a b) * G b := by
+        refine tsum_congr fun b => ?_
+        rw [PMF.bind_apply]
+    _ = ∑' b : β, ∑' a : α, p a * q a b * G b := by
+        refine tsum_congr fun b => ?_
+        rw [ENNReal.tsum_mul_right]
+    _ = ∑' a : α, ∑' b : β, p a * q a b * G b := tsum_comm
+    _ = ∑' a : α, p a * ∑' b : β, q a b * G b := by
+        refine tsum_congr fun a => ?_
+        rw [← ENNReal.tsum_mul_left]
+        refine tsum_congr fun b => ?_
+        ring
+
+theorem bpStepPMFTrunc_singleton (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i : ℕ) :
+    bpStepPMFTrunc ρ hρ ν K [i] = offspringPMFTrunc ρ hρ ν K i := by
+  have h : bpStepPMFTrunc ρ hρ ν K [i] =
+      (offspringPMFTrunc ρ hρ ν K i).bind
+        (fun cs => PMF.map (fun rs => cs ++ rs) (PMF.pure [])) := rfl
+  rw [h]
+  simp [PMF.pure_map]
+
+private lemma list_map_sum_tsum (s : List ℕ) (M : ℕ → ℕ → ℝ≥0∞) (f : ℕ → ℝ≥0∞) :
+    (s.map fun i => ∑' k : ℕ, M i k * f k).sum
+      = ∑' k : ℕ, (s.map fun i => M i k).sum * f k := by
+  induction s with
+  | nil => simp
+  | cons a rest ih =>
+    simp only [List.map_cons, List.sum_cons, ih]
+    rw [← tsum_add]
+    refine tsum_congr fun k => ?_
+    rw [add_mul]
+
+theorem tsum_step_map_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (s : List ℕ) (f : ℕ → ℝ≥0∞) :
+    (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ * (s₁.map f).sum)
+      = (s.map fun i => ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k).sum := by
+  have hlist : ∀ s₁ : List ℕ, (s₁.map f).sum = ∑' k : ℕ, (s₁.count k : ℝ≥0∞) * f k :=
+    fun s₁ => list_map_sum_eq_tsum_count s₁ f
+  simp_rw [hlist]
+  calc (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ *
+        ∑' k : ℕ, (s₁.count k : ℝ≥0∞) * f k)
+      = ∑' s₁ : List ℕ, ∑' k : ℕ,
+          bpStepPMFTrunc ρ hρ ν K s s₁ * ((s₁.count k : ℝ≥0∞) * f k) := by
+        refine tsum_congr fun s₁ => ?_
+        rw [ENNReal.tsum_mul_left]
+    _ = ∑' k : ℕ, ∑' s₁ : List ℕ,
+          bpStepPMFTrunc ρ hρ ν K s s₁ * ((s₁.count k : ℝ≥0∞) * f k) := tsum_comm
+    _ = ∑' k : ℕ, (∑' s₁ : List ℕ,
+          bpStepPMFTrunc ρ hρ ν K s s₁ * (s₁.count k : ℝ≥0∞)) * f k := by
+        refine tsum_congr fun k => ?_
+        rw [← ENNReal.tsum_mul_right]
+        refine tsum_congr fun s₁ => ?_
+        ring
+    _ = ∑' k : ℕ, (s.map fun i => urnMatrixTrunc ρ hρ ν K i k).sum * f k := by
+        simp_rw [bpStepPMFTrunc_count_expectation]
+    _ = (s.map fun i => ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k).sum :=
+        (list_map_sum_tsum s (fun i k => urnMatrixTrunc ρ hρ ν K i k) f).symm
+
+@[expose] noncomputable def bpStepFunc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (f : ℕ → ℝ≥0∞) (s : List ℕ) : ℝ≥0∞ :=
+  ∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ * ((s₁.map f).sum) ^ 2
+
+theorem bpStepFunc_singleton (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (f : ℕ → ℝ≥0∞) (i : ℕ) :
+    bpStepFunc ρ hρ ν K f [i] =
+      ∑' cs : List ℕ, offspringPMFTrunc ρ hρ ν K i cs * ((cs.map f).sum) ^ 2 := by
+  unfold bpStepFunc
+  rw [bpStepPMFTrunc_singleton]
+
+private lemma sum_step_shift (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (f : ℕ → ℝ≥0∞) (i : ℕ) :
+    (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K [i] s₁ * (s₁.map f).sum)
+      = ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k := by
+  have h := tsum_step_map_sum ρ hρ ν K [i] f
+  simpa using h
+
+theorem bpStepFunc_cons (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (f : ℕ → ℝ≥0∞) (i : ℕ) (rest : List ℕ) :
+    bpStepFunc ρ hρ ν K f (i :: rest) =
+      bpStepFunc ρ hρ ν K f [i]
+        + 2 * (∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k)
+            * (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K rest s₁ * (s₁.map f).sum)
+        + bpStepFunc ρ hρ ν K f rest := by
+  set p := offspringPMFTrunc ρ hρ ν K i with hp_def
+  set step := bpStepPMFTrunc ρ hρ ν K with hstep_def
+  set X : List ℕ → ℝ≥0∞ := fun s₁ => (s₁.map f).sum with hX_def
+  have hstep : step (i :: rest) = p.bind (fun cs => (step rest).map (fun rs => cs ++ rs)) := rfl
+  have hQ : bpStepFunc ρ hρ ν K f (i :: rest)
+      = ∑' cs : List ℕ, p cs * ∑' rs : List ℕ, step rest rs * (X cs + X rs) ^ 2 := by
+    unfold bpStepFunc
+    change (∑' s₁ : List ℕ, step (i :: rest) s₁ * X s₁ ^ 2) = _
+    rw [hstep, tsum_pmf_bind_mul]
+    refine tsum_congr fun cs => ?_
+    refine congrArg (p cs * ·) ?_
+    rw [tsum_pmf_map_mul]
+    refine tsum_congr fun rs => ?_
+    congr 2
+    simp only [hX_def]
+    rw [List.map_append, List.sum_append]
+  have hinner : ∀ cs : List ℕ,
+      (∑' rs : List ℕ, step rest rs * (X cs + X rs) ^ 2)
+        = (X cs) ^ 2 + 2 * X cs * (∑' rs : List ℕ, step rest rs * X rs)
+            + bpStepFunc ρ hρ ν K f rest := by
+    intro cs
+    have hexp : ∀ rs : List ℕ,
+        step rest rs * (X cs + X rs) ^ 2
+          = step rest rs * (X cs) ^ 2 + step rest rs * (2 * X cs * X rs)
+              + step rest rs * (X rs) ^ 2 := by
+      intro rs
+      ring
+    simp_rw [hexp]
+    rw [tsum_add, tsum_add]
+    have h1 : (∑' rs : List ℕ, step rest rs * (X cs) ^ 2) = (X cs) ^ 2 := by
+      rw [ENNReal.tsum_mul_right, (step rest).tsum_coe, one_mul]
+    have h2 : (∑' rs : List ℕ, step rest rs * (2 * X cs * X rs))
+        = 2 * X cs * (∑' rs : List ℕ, step rest rs * X rs) := by
+      rw [← ENNReal.tsum_mul_left]
+      refine tsum_congr fun rs => ?_
+      ring
+    have h3 : (∑' rs : List ℕ, step rest rs * (X rs) ^ 2) = bpStepFunc ρ hρ ν K f rest := by
+      rfl
+    rw [h1, h2, h3]
+  rw [hQ]
+  simp_rw [hinner]
+  set Mi := ∑' cs : List ℕ, p cs * X cs with hMi_def
+  set Mrest := ∑' rs : List ℕ, step rest rs * X rs with hMrest_def
+  set Qrest := bpStepFunc ρ hρ ν K f rest with hQrest_def
+  have hdist : ∀ cs : List ℕ,
+      p cs * (X cs ^ 2 + 2 * X cs * Mrest + Qrest)
+        = p cs * (X cs) ^ 2 + p cs * (2 * X cs * Mrest) + p cs * Qrest := by
+    intro cs; ring
+  simp_rw [hdist]
+  rw [tsum_add, tsum_add]
+  have h0 : (∑' cs : List ℕ, p cs * (X cs) ^ 2) = bpStepFunc ρ hρ ν K f [i] := by
+    rw [bpStepFunc_singleton]
+  have h1 : (∑' cs : List ℕ, p cs * (2 * X cs * Mrest)) = 2 * Mi * Mrest := by
+    simp_rw [show ∀ cs : List ℕ, p cs * (2 * X cs * Mrest) = (p cs * (2 * X cs)) * Mrest
+      from fun cs => by ring]
+    rw [ENNReal.tsum_mul_right]
+    congr 1
+    rw [← ENNReal.tsum_mul_left]
+    refine tsum_congr fun cs => ?_
+    ring
+  have h2 : (∑' cs : List ℕ, p cs * Qrest) = Qrest := by
+    rw [ENNReal.tsum_mul_right, p.tsum_coe, one_mul]
+  rw [h0, h1, h2]
+  have hMi : Mi = ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k := by
+    rw [hMi_def, hp_def]
+    change (∑' s₁ : List ℕ, offspringPMFTrunc ρ hρ ν K i s₁ * (s₁.map f).sum) =
+      ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k
+    rw [← bpStepPMFTrunc_singleton ρ hρ ν K i]
+    exact sum_step_shift ρ hρ ν K f i
+  rw [hMi]
+
+theorem bpStepFunc_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (f : ℕ → ℝ≥0∞) (s : List ℕ) :
+    bpStepFunc ρ hρ ν K f s ≤
+      ((s.map fun i => ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k).sum) ^ 2
+        + (s.map fun i => bpStepFunc ρ hρ ν K f [i]).sum := by
+  induction s with
+  | nil =>
+      have h : bpStepFunc ρ hρ ν K f [] = 0 := by
+        unfold bpStepFunc
+        rw [show bpStepPMFTrunc ρ hρ ν K [] = PMF.pure [] from rfl]
+        rw [tsum_eq_single []]
+        · simp
+        · intro s₁ hs₁
+          simp [PMF.pure_apply, hs₁]
+      rw [h]
+      simp
+  | cons i rest ih =>
+      rw [bpStepFunc_cons, tsum_step_map_sum ρ hρ ν K rest f]
+      simp only [List.map_cons, List.sum_cons]
+      set Mi := ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * f k with hMi_def
+      set Mrest := (rest.map fun j => ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K j k * f k).sum
+      set Qi := bpStepFunc ρ hρ ν K f [i]
+      set Prest := (rest.map fun j => bpStepFunc ρ hρ ν K f [j]).sum
+      have hsq : (Mi + Mrest) ^ 2 = Mi ^ 2 + 2 * Mi * Mrest + Mrest ^ 2 := by ring
+      rw [hsq]
+      calc Qi + 2 * Mi * Mrest + bpStepFunc ρ hρ ν K f rest
+          ≤ Qi + 2 * Mi * Mrest + (Mrest ^ 2 + Prest) := by
+            gcongr
+        _ ≤ (Mi ^ 2 + Qi) + 2 * Mi * Mrest + Mrest ^ 2 + Prest := by
+            have hle : Qi ≤ Mi ^ 2 + Qi := le_add_self
+            calc Qi + 2 * Mi * Mrest + (Mrest ^ 2 + Prest)
+                = Qi + (2 * Mi * Mrest + (Mrest ^ 2 + Prest)) := by ring
+              _ ≤ (Mi ^ 2 + Qi) + (2 * Mi * Mrest + (Mrest ^ 2 + Prest)) :=
+                  add_le_add_left hle _
+              _ = (Mi ^ 2 + Qi) + 2 * Mi * Mrest + Mrest ^ 2 + Prest := by ring
+        _ = (Mi ^ 2 + 2 * Mi * Mrest + Mrest ^ 2) + (Qi + Prest) := by ring
 
 end EJP.P25_EJP1460
