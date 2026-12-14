@@ -2832,4 +2832,42 @@ theorem sum_range_resolvent_urnMatrixPowTrunc_le {ρ t C : ℝ} (hρ : 0 < ρ) (
         rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 
 
+/-- `ρ^{-i}`-weighted form of the truncated resolvent bound: summing over generations and
+types against the left eigenvector `ρ^{-i}` costs only `(d+1) · C/(1 - t/ρ)`. -/
+theorem weighted_resolvent_urnMatrixPowTrunc_le {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (d : ℕ) :
+    (∑' i : ℕ, ρ⁻¹ ^ i * (∑ d' ∈ Finset.range (d + 1),
+        ∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d' i k).toReal))
+      ≤ ((d + 1 : ℕ) : ℝ) * (C / (1 - t / ρ)) := by
+  have hρinv : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr0 : 0 ≤ t / ρ := div_nonneg ht0 hρ.le
+  have hr1 : t / ρ < 1 := by rw [div_lt_one hρ]; exact htρ
+  have hb : ∀ i : ℕ, ρ⁻¹ ^ i * (∑ d' ∈ Finset.range (d + 1),
+      ∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d' i k).toReal)
+      ≤ ((d + 1 : ℕ) : ℝ) * C * (t / ρ) ^ i := by
+    intro i
+    have h1 := sum_range_resolvent_urnMatrixPowTrunc_le hρ ν K ht0 hC0 hC d i
+    have h2 : ρ⁻¹ ^ i * (((d + 1 : ℕ) : ℝ) * (C * t ^ i))
+        = ((d + 1 : ℕ) : ℝ) * C * (t / ρ) ^ i := by
+      rw [div_eq_mul_inv, mul_pow]
+      ring
+    calc ρ⁻¹ ^ i * (∑ d' ∈ Finset.range (d + 1),
+          ∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d' i k).toReal)
+        ≤ ρ⁻¹ ^ i * (((d + 1 : ℕ) : ℝ) * (C * t ^ i)) :=
+          mul_le_mul_of_nonneg_left h1 (pow_nonneg hρinv _)
+      _ = ((d + 1 : ℕ) : ℝ) * C * (t / ρ) ^ i := h2
+  have hgeo : Summable fun i : ℕ => ((d + 1 : ℕ) : ℝ) * C * (t / ρ) ^ i :=
+    (summable_geometric_of_lt_one hr0 hr1).mul_left _
+  have hnonneg : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ i * (∑ d' ∈ Finset.range (d + 1),
+      ∑ k ∈ Finset.range (K + 1), (urnMatrixPowTrunc ρ hρ ν K d' i k).toReal) :=
+    fun i => mul_nonneg (pow_nonneg hρinv _)
+      (Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => ENNReal.toReal_nonneg)
+  have hsum := (Summable.of_nonneg_of_le hnonneg hb hgeo).tsum_le_tsum hb hgeo
+  refine hsum.trans (le_of_eq ?_)
+  rw [tsum_mul_left, tsum_geometric_of_lt_one hr0 hr1, div_eq_mul_inv]
+  ring
+
+
 end EJP.P25_EJP1460
