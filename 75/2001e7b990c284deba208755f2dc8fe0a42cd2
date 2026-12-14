@@ -1,0 +1,19 @@
+EJP/P25_EJP1460/TBRWLyapunov.lean
+  s_904bc91ddd3967::t_020e41eb42eb57 2333-2367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "752001e7b990c284deba208755f2dc8fe0a42cd2",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
