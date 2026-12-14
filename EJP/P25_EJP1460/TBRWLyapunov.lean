@@ -2489,4 +2489,40 @@ theorem tsum_rho_pow_mul_toReal_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   exact h1.symm
 
 
+/-- Splitting the weighted mass at type `K`: the finite prefix is `ρ^{-k}` minus the
+`i > K` tail. -/
+theorem sum_range_eq_rho_sub_tail {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (d k K : ℕ) :
+    (∑ i ∈ Finset.range (K + 1), ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal)
+      = ρ⁻¹ ^ k - (∑' j : ℕ,
+          ρ⁻¹ ^ (j + (K + 1)) * (urnMatrixPow ρ hρ ν d (j + (K + 1)) k).toReal) := by
+  have hρinv : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr0 : 0 ≤ t / ρ := div_nonneg ht0 hρ.le
+  have hr1 : t / ρ < 1 := by rw [div_lt_one hρ]; exact htρ
+  have hb : ∀ i : ℕ, ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal ≤ C * (t / ρ) ^ i := by
+    intro i
+    have h1 := urnMatrixPow_toReal_le_of_rowBound hρ ν hC ht0 hC0 d i k
+    calc ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal
+        ≤ ρ⁻¹ ^ i * (C * t ^ i) := mul_le_mul_of_nonneg_left h1 (pow_nonneg hρinv _)
+      _ = C * (t / ρ) ^ i := by
+          simp only [div_eq_mul_inv, mul_pow]
+          ring
+  have hgeo : Summable fun i : ℕ => C * (t / ρ) ^ i :=
+    (summable_geometric_of_lt_one hr0 hr1).mul_left C
+  have hnonneg : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal :=
+    fun i => mul_nonneg (pow_nonneg hρinv _) ENNReal.toReal_nonneg
+  have hs : Summable fun i : ℕ => ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal :=
+    Summable.of_nonneg_of_le hnonneg hb hgeo
+  have hsplit := hs.sum_add_tsum_nat_add (K + 1)
+  rw [tsum_rho_pow_mul_toReal_eq hρ hν_summ hρν hm_pos hcrit hfin d k] at hsplit
+  linarith
+
+
 end EJP.P25_EJP1460
