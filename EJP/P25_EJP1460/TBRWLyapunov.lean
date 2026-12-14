@@ -1918,4 +1918,44 @@ theorem weightedA_sq_le {κ k1 a c A B : ℝ} (hk1 : 0 ≤ k1)
   nlinarith [h1, h2, h3, h4, h5, h6]
 
 
+/-- On the event that the `r`-th return to colour `0` happens, the stopped time is
+eventually constant in the horizon. -/
+theorem urnTau_eventually_const {x : ℕ → UrnState × ℕ} {r : ℕ}
+    (hfin : urnZeroTime x r ≠ ⊤) :
+    ∀ T : ℕ, (urnZeroTime x r).untopD 0 ≤ T →
+      urnTau T x r = (urnZeroTime x r).untopD 0 := by
+  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hk0 : (urnZeroTime x r).untopD 0 = k := by
+    rw [← hk]
+    exact WithTop.untopD_coe 0 k
+  intro T hT
+  have hkT : k ≤ T := by rw [← hk0]; exact hT
+  unfold urnTau
+  rw [← hk, WithTop.untopD_coe]
+  exact min_eq_left hkT
+
+/-- Consequently the remaining-root-draw count vanishes eventually. -/
+theorem urnRRem_eventually_zero {x : ℕ → UrnState × ℕ} {r : ℕ}
+    (hfin : urnZeroTime x r ≠ ⊤) :
+    ∀ T : ℕ, (urnZeroTime x r).untopD 0 ≤ T → urnRRem T x r = 0 := by
+  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hk0 : (urnZeroTime x r).untopD 0 = k := by
+    rw [← hk]
+    exact WithTop.untopD_coe 0 k
+  have hcount : urnZeroCount x k = r := (urnZeroTime_eq_coe_iff x).mp hk.symm |>.1
+  intro T hT
+  unfold urnRRem
+  rw [urnTau_eventually_const hfin T hT, hk0, hcount, Nat.sub_self]
+
+/-- And the stopped colour count is eventually the colour count at the return time. -/
+theorem urnStopColors_eventually_const {x : ℕ → UrnState × ℕ} {r : ℕ}
+    (hfin : urnZeroTime x r ≠ ⊤) :
+    ∀ T : ℕ, (urnZeroTime x r).untopD 0 ≤ T →
+      urnStopColors T x r =
+        (x ((urnZeroTime x r).untopD 0)).1.colors - 1 := by
+  intro T hT
+  unfold urnStopColors
+  rw [urnTau_eventually_const hfin T hT]
+
+
 end EJP.P25_EJP1460
