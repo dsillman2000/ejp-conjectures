@@ -2246,4 +2246,24 @@ theorem piK_tsum {ρ : ℝ} (hρ : 0 < ρ) (K : ℕ) : (∑' i : ℕ, piK ρ K i
   exact piK_sum hρ K
 
 
+/-- At criticality the left eigenvector `ρ^{-i}` has eigenvalue `1`:
+`∑_i ρ^{-i} M_{i,k} = ρ^{-k}`. -/
+theorem urnMatrix_left_eigenvector_critical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (k : ℕ) :
+    (∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal) = ρ⁻¹ ^ k := by
+  set m := ∑' j : ℕ, (j : ℝ) * (ν j).toReal with hm_def
+  have hmpos : 0 < m := hm_pos
+  have hρν : m + 1 < ρ := by rw [hcrit]; linarith
+  have h := urnMatrix_left_eigenvector hρ hν_summ hρν k
+  have hcoef : m / (ρ - m - 1) = 1 := by
+    rw [hcrit]
+    have hsub : (1 + 2 * m) - m - 1 = m := by ring
+    rw [hsub]
+    exact div_self hmpos.ne'
+  rw [hcoef, one_mul] at h
+  exact h
+
+
 end EJP.P25_EJP1460
