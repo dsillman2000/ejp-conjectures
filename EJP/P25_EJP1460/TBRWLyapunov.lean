@@ -1122,4 +1122,64 @@ theorem lyapunovDraw_nonneg_of_urn {m t ρ κ k1 a : ℝ} (hm : 0 < m) (hρ : ρ
   exact nonneg_of_mul_nonneg_right hsum hpos
 
 
+/-- Summability of the `ν`-average of `lyapunovDraw`, extracted from
+`tsum_lyapunovDraw_le`. Uses the uniform lower bound `lyapunovDraw_lower` and the explicit
+quadratic upper bound. -/
+theorem summable_pmf_mul_lyapunovDraw {m t ρ κ k1 a c D B : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (ht1 : t < 1 + m) (ht : 1 ≤ t)
+    (hκ : κ = m / (1 + m - t)) (hk1 : 0 ≤ k1)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hc : 0 ≤ c) (hB : 0 ≤ B) :
+    Summable fun ξ : ℕ => (ν ξ).toReal * lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ) := by
+  classical
+  set R : ℕ → ℝ := fun ξ =>
+      (D ^ 2 + k1 * B + (c + a) ^ 2)
+      + 2 * ((1 - t) / (1 + m - t)) * ((ξ : ℝ) - m) * D
+      + 2 * c * ((ξ : ℝ) - m)
+      + (1 + (1 - κ) ^ 2) * (ξ : ℝ) ^ 2
+      + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * (ξ : ℝ)
+      + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ) with hRdef
+  have hpoint : ∀ ξ : ℕ, lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ) ≤ R ξ := by
+    intro ξ
+    have h := lyapunovPhi_draw_le (m := m) (t := t) (ρ := ρ) (κ := κ) (k1 := k1)
+      (a := a) (c := c) (A := D + κ * c) (B := B) (ξ := (ξ : ℝ))
+      hm hρ ht1 hκ hc (Nat.cast_nonneg ξ)
+    simp only at h
+    simpa [lyapunovDraw, R] using h
+  have hsum_nu : Summable fun ξ : ℕ => (ν ξ).toReal := summable_pmf_toReal ν
+  have hsum1 : Summable fun ξ : ℕ => (ν ξ).toReal * (ξ : ℝ) :=
+    summable_pmf_mul_natCast ν hmean_top
+  have hsum2 : Summable fun ξ : ℕ => (ν ξ).toReal * (ξ : ℝ) ^ 2 :=
+    summable_pmf_mul_sq ν hsecond_top
+  have hR : Summable fun ξ : ℕ => (ν ξ).toReal * R ξ := by
+    have h := (((hsum_nu.mul_left (D ^ 2 + k1 * B + (c + a) ^ 2)).add
+      (hsum2.mul_left (1 + (1 - κ) ^ 2))).add
+      (hsum1.mul_left (2 * ((1 - t) / (1 + m - t)) * D + 2 * c
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m)))).add
+      (hsum_nu.mul_left (-2 * ((1 - t) / (1 + m - t)) * D * m - 2 * c * m
+        + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ)))
+    refine h.congr fun ξ => ?_
+    simp only [R]
+    ring
+  have hdiff : Summable fun ξ : ℕ =>
+      (ν ξ).toReal * (R ξ - lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ)) := by
+    have hnonneg : ∀ ξ : ℕ, 0 ≤
+        (ν ξ).toReal * (R ξ - lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ)) :=
+      fun ξ => mul_nonneg (by positivity) (by linarith [hpoint ξ])
+    have hb : Summable fun ξ : ℕ =>
+        (ν ξ).toReal * (R ξ + (t - 1) ^ 2 * κ ^ 2) := by
+      have h := hR.add (hsum_nu.mul_left ((t - 1) ^ 2 * κ ^ 2))
+      refine h.congr fun ξ => ?_
+      ring
+    refine Summable.of_nonneg_of_le hnonneg (fun ξ => ?_) hb
+    have hlow := lyapunovDraw_lower (m := m) (t := t) (ρ := ρ) (κ := κ) (k1 := k1)
+      (a := a) (c := c) (D := D) (B := B) (ξ := (ξ : ℝ)) hm hρ ht hk1 hc hB
+      (Nat.cast_nonneg ξ)
+    have hν : 0 ≤ (ν ξ).toReal := by positivity
+    nlinarith [hν, hlow]
+  have h := hR.sub hdiff
+  refine h.congr fun ξ => ?_
+  ring
+
+
 end EJP.P25_EJP1460
