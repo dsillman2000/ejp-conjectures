@@ -2318,4 +2318,16 @@ theorem urnMatrixEntry_toReal {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   positivity
 
 
+/-- `d = 0` case of the iterated left-eigenvector identity, in `ℝ≥0∞` form: the
+`ρ^{-i}`-weighted mass of the identity matrix is `ρ^{-k}`. -/
+theorem tsum_ofReal_mul_urnMatrixPow_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (k : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν 0 i k)
+      = ENNReal.ofReal (ρ⁻¹ ^ k) := by
+  simp only [urnMatrixPow_zero]
+  rw [tsum_eq_single k]
+  · simp
+  · intro j hj
+    rw [ite_eq_right hj, mul_zero]
+
+
 end EJP.P25_EJP1460
