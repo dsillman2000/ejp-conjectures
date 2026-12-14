@@ -1089,4 +1089,37 @@ theorem urnDraw_lyapunovPhi_eq {m t ρ κ k1 a : ℝ} (hm : 0 < m) (hρ : ρ = 1
   exact hdraw
 
 
+/-- `lyapunovDraw` is nonnegative in the urn context: it equals `ρ^(r+1)`-normalised
+average of nonnegative `lyapunovPhi` values (by the colour-average identity), so it is a
+sum of nonnegative terms divided by `ρ^(r+1) > 0`. -/
+theorem lyapunovDraw_nonneg_of_urn {m t ρ κ k1 a : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
+    (hρpos : 0 < ρ) (ht2 : t ^ 2 < ρ) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (u : UrnState) (w : ℕ → ℝ) (hw : ∀ i, u.colors ≤ i → w i = 1) (j r : ℕ) :
+    0 ≤ lyapunovDraw t ρ κ k1 a ((u.colors - 1 : ℕ) : ℝ)
+        (statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+        (statB w t u (fun _ => 0)) j := by
+  have hk1n : 0 ≤ k1 := by
+    rw [hk1]
+    have h : 0 < ρ - t ^ 2 := by linarith
+    positivity
+  have h := urnDraw_lyapunovPhi_eq (a := a) (κ := κ) hm hρ hρpos ht2 hk1 u w hw j r
+  have hpos : 0 < ρ ^ (r + 1) := pow_pos hρpos _
+  have hsum : 0 ≤ ∑ c : Fin (addColors j u).colors,
+      (urnDraw ρ hρpos (addColors j u) c).toReal *
+        (if c.val = 0 then
+          lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+            (statA w t (addColors j u) (fun _ => 0))
+            (statB w t (addColors j u) (fun _ => 0))
+        else
+          lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+            (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+            (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))) := by
+    refine Finset.sum_nonneg fun c _ => mul_nonneg ENNReal.toReal_nonneg ?_
+    split_ifs with hc
+    · exact lyapunovPhi_nonneg _ _ _ _ hρpos.le hk1n (statB_nonneg _ _)
+    · exact lyapunovPhi_nonneg _ _ _ _ hρpos.le hk1n (statB_nonneg _ _)
+  rw [h] at hsum
+  exact nonneg_of_mul_nonneg_right hsum hpos
+
+
 end EJP.P25_EJP1460
