@@ -2412,4 +2412,20 @@ theorem sum_range_toReal_le_rowBound {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ
     _ = C * t ^ i := h3
 
 
+/-- Geometric tail: `∑_{j} r^{j+K+1} = r^{K+1}/(1-r)` for `0 ≤ r < 1`. -/
+theorem tsum_pow_shift_geometric {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) (K : ℕ) :
+    (∑' j : ℕ, r ^ (j + K + 1)) = r ^ (K + 1) / (1 - r) := by
+  have hsum : (∑' j : ℕ, r ^ j) = (1 - r)⁻¹ := tsum_geometric_of_lt_one hr0 hr1
+  have hmul : (∑' j : ℕ, r ^ (j + K + 1)) = r ^ (K + 1) * (∑' j : ℕ, r ^ j) := by
+    rw [← tsum_mul_left]
+    refine tsum_congr fun j => ?_
+    rw [show j + K + 1 = (K + 1) + j by omega, pow_add]
+  rw [hmul, hsum, div_eq_mul_inv]
+
+/-- The same tail, bounded by its first term over `1 - r`. -/
+theorem tsum_pow_shift_geometric_le {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) (K : ℕ) :
+    (∑' j : ℕ, r ^ (j + K + 1)) = r ^ (K + 1) * (1 - r)⁻¹ :=
+  tsum_pow_shift_geometric hr0 hr1 K
+
+
 end EJP.P25_EJP1460
