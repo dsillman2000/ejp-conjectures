@@ -1812,4 +1812,92 @@ theorem urnPhi_urnCons_one_of_zero {s₀ : UrnState × ℕ} {y : ℕ → UrnStat
   rfl
 
 
+set_option maxHeartbeats 3200000 in
+/-- **Finite-horizon Lyapunov bound.** For every horizon `T`, remaining root draws `r`,
+starting urn `u`, starting second component `d` and admissible weight `w`, the expected
+value of `urnPhi` at the stopped time is at most the initial `lyapunovPhi`. -/
+theorem urnPhi_horizon_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0) :
+    ∀ (T : ℕ) (r : ℕ) (u : UrnState) (d : ℕ) (w : ℕ → ℝ),
+      (∀ i, u.colors ≤ i → w i = 1) →
+      ∫⁻ x, ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r) ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+        ≤ ENNReal.ofReal (lyapunovPhi ρ κ k1 a r (((u.colors - 1 : ℕ) : ℝ))
+            (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+  intro T
+  induction T with
+  | zero =>
+    intro r u d w _
+    exact le_of_eq (lintegral_urnPhi_of_urnTau_zero (ρ := ρ) (κ := κ) (k1 := k1) (a := a)
+      (t := t) (w := w) (T := 0) (u := u) (d := d) (r := r) hρpos ν (fun x => urnTau_zero x r))
+  | succ T IH =>
+    intro r u d w hw
+    rcases r with _ | r'
+    · exact le_of_eq (lintegral_urnPhi_of_urnTau_zero (ρ := ρ) (κ := κ) (k1 := k1) (a := a)
+        (t := t) (w := w) (T := T + 1) (u := u) (d := d) (r := 0) hρpos ν
+        (fun x => urnTau_zero_index (T + 1) x))
+    ·
+      rw [lintegral_urnTrajectoryFrom ρ hρpos ν (u, d)
+        (measurable_urnPhi ρ κ k1 a t w (T + 1) (r' + 1))]
+      refine le_trans (tsum_le_tsum fun s₁ => ?_)
+        (urnStepPMF_ofReal_lyapunovPhi_le ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+          hmean_top hsecond_top u w hw r' hconst)
+      by_cases h0 : urnStepPMF ρ hρpos ν u s₁ = 0
+      · simp only [h0, zero_mul, le_refl]
+      · obtain ⟨hcol, hlt⟩ := urnStepPMF_support hρpos ν u h0
+        have hw' : ∀ i, s₁.1.colors ≤ i → w i = 1 := fun i hi => hw i (le_trans hcol hi)
+        split_ifs with hz
+        · match r' with
+          | 0 =>
+            have hprob : MeasureTheory.IsProbabilityMeasure
+                (urnTrajectoryFrom ρ hρpos ν s₁) := by
+              unfold urnTrajectoryFrom; infer_instance
+            have hcongr : ∫⁻ y, ENNReal.ofReal
+                  (urnPhi ρ κ k1 a t w (T + 1) (urnCons (u, d) y) 1)
+                  ∂(urnTrajectoryFrom ρ hρpos ν s₁)
+                = ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0 (((s₁.1.colors - 1 : ℕ) : ℝ))
+                    (statA w t s₁.1 (fun _ => 0)) (statB w t s₁.1 (fun _ => 0))) := by
+              have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρpos ν s₁),
+                  ENNReal.ofReal (urnPhi ρ κ k1 a t w (T + 1) (urnCons (u, d) y) 1)
+                    = ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0 (((s₁.1.colors - 1 : ℕ) : ℝ))
+                        (statA w t s₁.1 (fun _ => 0)) (statB w t s₁.1 (fun _ => 0))) := by
+                filter_upwards [urnTrajectoryFrom_ae_zero ρ hρpos ν s₁] with y hy0
+                rw [urnPhi_urnCons_one_of_zero (by rw [hy0]; exact hz) ρ κ k1 a t w T, hy0]
+                rfl
+              rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+            rw [hcongr]
+          | (r'' + 1) =>
+            have hcongr : ∫⁻ y, ENNReal.ofReal
+                  (urnPhi ρ κ k1 a t w (T + 1) (urnCons (u, d) y) (r'' + 1 + 1))
+                  ∂(urnTrajectoryFrom ρ hρpos ν s₁)
+                = ∫⁻ y, ENNReal.ofReal (urnPhi ρ κ k1 a t w T y (r'' + 1))
+                    ∂(urnTrajectoryFrom ρ hρpos ν s₁) := by
+              refine lintegral_congr_ae ?_
+              filter_upwards [urnTrajectoryFrom_ae_zero ρ hρpos ν s₁] with y hy0
+              rw [urnPhi_urnCons_of_zero (by rw [hy0]; exact hz) ρ κ k1 a t w (r'' + 1) T
+                (by omega)]
+            rw [hcongr]
+            gcongr
+            exact IH (r'' + 1) s₁.1 s₁.2 w hw'
+        · have hcongr : ∫⁻ y, ENNReal.ofReal
+              (urnPhi ρ κ k1 a t w (T + 1) (urnCons (u, d) y) (r' + 1))
+              ∂(urnTrajectoryFrom ρ hρpos ν s₁)
+              = ∫⁻ y, ENNReal.ofReal
+                  (urnPhi ρ κ k1 a t (Function.update w s₁.2 (t * w s₁.2)) T y (r' + 1))
+                ∂(urnTrajectoryFrom ρ hρpos ν s₁) := by
+            refine lintegral_congr_ae ?_
+            filter_upwards [urnTrajectoryFrom_ae_zero ρ hρpos ν s₁] with y hy0
+            rw [urnPhi_urnCons_of_ne_zero (by rw [hy0]; exact hz) ρ κ k1 a t w r' T, hy0]
+          rw [hcongr]
+          gcongr
+          exact IH (r' + 1) s₁.1 s₁.2 (Function.update w s₁.2 (t * w s₁.2))
+            (weight_invariant_update hcol hlt hw)
+
+
 end EJP.P25_EJP1460
