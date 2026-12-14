@@ -1182,4 +1182,79 @@ theorem summable_pmf_mul_lyapunovDraw {m t ρ κ k1 a c D B : ℝ} (ν : PMF ℕ
   ring
 
 
+set_option maxHeartbeats 1600000 in
+/-- The `ν`-average of the (nonnegative) scaled draw functional is at most
+`ofReal (lyapunovPhi (r+1) c A B)`. This is the `∑' j` form of the one-step drift. -/
+theorem tsum_ofReal_lyapunovDraw_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (u : UrnState) (w : ℕ → ℝ) (hw : ∀ i, u.colors ≤ i → w i = 1) (r : ℕ)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0) :
+    (∑' j : ℕ, ν j * ENNReal.ofReal (ρ ^ (r + 1) *
+        lyapunovDraw t ρ κ k1 a ((u.colors - 1 : ℕ) : ℝ)
+          (statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+          (statB w t u (fun _ => 0)) (j : ℝ)))
+      ≤ ENNReal.ofReal (lyapunovPhi ρ κ k1 a (r + 1) ((u.colors - 1 : ℕ) : ℝ)
+          (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+  classical
+  have hk1n : 0 ≤ k1 := by
+    rw [hk1]
+    have h : 0 < ρ - t ^ 2 := by linarith
+    positivity
+  have hc : 0 ≤ ((u.colors - 1 : ℕ) : ℝ) := by positivity
+  have hB : 0 ≤ statB w t u (fun _ => 0) := statB_nonneg u _
+  set L : ℕ → ℝ := fun j => lyapunovDraw t ρ κ k1 a ((u.colors - 1 : ℕ) : ℝ)
+    (statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+    (statB w t u (fun _ => 0)) (j : ℝ) with hLdef
+  have hLnn : ∀ j : ℕ, 0 ≤ L j := by
+    intro j
+    rw [hLdef]
+    exact lyapunovDraw_nonneg_of_urn hm hρ hρpos ht2 hk1 u w hw j r
+  have hLsum : Summable fun j : ℕ => (ν j).toReal * L j := by
+    rw [hLdef]
+    exact summable_pmf_mul_lyapunovDraw (m := m) (t := t) (ρ := ρ) (κ := κ) (k1 := k1)
+      (a := a) (c := ((u.colors - 1 : ℕ) : ℝ))
+      (D := statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+      (B := statB w t u (fun _ => 0)) ν hm hρ ht1 ht hκ hk1n hmean_top hsecond_top hc hB
+  -- step 1: `ofReal` onto the product
+  have h1 : (∑' j : ℕ, ν j * ENNReal.ofReal (ρ ^ (r + 1) * L j))
+      = ∑' j : ℕ, ENNReal.ofReal ((ν j).toReal * (ρ ^ (r + 1) * L j)) := by
+    refine tsum_congr fun j => ?_
+    conv_lhs => rw [show ν j = ENNReal.ofReal (ν j).toReal from
+      (ENNReal.ofReal_toReal (PMF.apply_ne_top ν j)).symm]
+    rw [← ENNReal.ofReal_mul (by positivity)]
+  -- step 2: `ofReal` of the `ν`-sum
+  have h2 : (∑' j : ℕ, ENNReal.ofReal ((ν j).toReal * (ρ ^ (r + 1) * L j)))
+      = ENNReal.ofReal (∑' j : ℕ, (ν j).toReal * (ρ ^ (r + 1) * L j)) := by
+    refine (ENNReal.ofReal_tsum_of_nonneg (fun j => ?_) (hLsum.mul_left (ρ ^ (r + 1)) |>.congr
+      fun j => by ring)).symm
+    exact mul_nonneg (by positivity) (mul_nonneg (by positivity) (hLnn j))
+  rw [h1, h2]
+  refine ENNReal.ofReal_le_ofReal ?_
+  -- step 3: scale the real drift
+  have hconst' : (∑' j : ℕ, (ν j).toReal * L j)
+      ≤ (statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ)) ^ 2
+        + k1 * statB w t u (fun _ => 0) + (((u.colors - 1 : ℕ) : ℝ) + a) ^ 2 := by
+    rw [hLdef]
+    exact tsum_lyapunovDraw_le (m := m) (m₂ := m₂) (t := t) (ρ := ρ) (κ := κ) (k1 := k1)
+      (a := a) (c := ((u.colors - 1 : ℕ) : ℝ))
+      (D := statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+      (B := statB w t u (fun _ => 0)) ν hm hρ ht1 ht hκ hk1n hmean hsecond hmean_top
+      hsecond_top hc hB hconst
+  have hscaled : (∑' j : ℕ, (ν j).toReal * (ρ ^ (r + 1) * L j))
+      = ρ ^ (r + 1) * (∑' j : ℕ, (ν j).toReal * L j) := by
+    rw [← tsum_mul_left]
+    exact tsum_congr fun j => by ring
+  rw [hscaled, show lyapunovPhi ρ κ k1 a (r + 1) ((u.colors - 1 : ℕ) : ℝ)
+        (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))
+      = ρ ^ (r + 1) * ((statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ)) ^ 2
+        + k1 * statB w t u (fun _ => 0) + (((u.colors - 1 : ℕ) : ℝ) + a) ^ 2) from rfl]
+  exact mul_le_mul_of_nonneg_left hconst' (by positivity)
+
+
 end EJP.P25_EJP1460
