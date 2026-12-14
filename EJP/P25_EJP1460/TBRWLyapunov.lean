@@ -2467,4 +2467,26 @@ theorem entry_tail_le {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
   rw [tsum_mul_left, tsum_pow_shift_geometric hr0 hr1 K]
 
 
+/-- Real-valued form of the `d`-step left-eigenvector identity. -/
+theorem tsum_rho_pow_mul_toReal_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤) (d k : ℕ) :
+    (∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal) = ρ⁻¹ ^ k := by
+  have hpos : (0 : ℝ) ≤ ρ⁻¹ := le_of_lt (inv_pos.mpr hρ)
+  have hterm_ne : ∀ i : ℕ,
+      ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν d i k ≠ ⊤ :=
+    fun i => ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hfin d i k)
+  have h1 : (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν d i k).toReal
+      = ∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal := by
+    rw [ENNReal.tsum_toReal_eq hterm_ne]
+    refine tsum_congr fun i => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg hpos i)]
+  have h2 := tsum_ofReal_mul_urnMatrixPow_eq hρ hν_summ hρν hm_pos hcrit d k
+  rw [h2, ENNReal.toReal_ofReal (pow_nonneg hpos k)] at h1
+  exact h1.symm
+
+
 end EJP.P25_EJP1460
