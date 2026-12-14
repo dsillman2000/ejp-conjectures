@@ -1372,4 +1372,80 @@ theorem urnStepPMF_ofReal_lyapunovPhi_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF �
     hmean_top hsecond_top u w hw r hconst
 
 
+/-- Replace the second component of the trajectory's time-`0` state, leaving everything
+else (including the time-`0` urn state) untouched. -/
+@[expose] def urnResetSecond (x : ℕ → UrnState × ℕ) (d : ℕ) : ℕ → UrnState × ℕ :=
+  fun n => if n = 0 then ((x 0).1, d) else x n
+
+theorem urnResetSecond_fst (x : ℕ → UrnState × ℕ) (d n : ℕ) :
+    (urnResetSecond x d n).1 = (x n).1 := by
+  unfold urnResetSecond
+  split_ifs with h
+  · rw [h]
+  · rfl
+
+theorem urnResetSecond_snd (x : ℕ → UrnState × ℕ) (d : ℕ) {n : ℕ} (hn : n ≠ 0) :
+    (urnResetSecond x d n).2 = (x n).2 := by
+  unfold urnResetSecond
+  simp [hn]
+
+theorem urnZeroCount_urnResetSecond (x : ℕ → UrnState × ℕ) (d n : ℕ) :
+    urnZeroCount (urnResetSecond x d) n = urnZeroCount x n := by
+  unfold urnZeroCount
+  congr 1
+  refine Finset.filter_congr fun m hm => ?_
+  have hm1 : 1 ≤ m := (Finset.mem_Icc.mp hm).1
+  rw [urnResetSecond_snd x d (by omega)]
+
+theorem urnColorCount_urnResetSecond (x : ℕ → UrnState × ℕ) (d n : ℕ) :
+    urnColorCount (urnResetSecond x d) n = urnColorCount x n := by
+  funext i
+  unfold urnColorCount
+  congr 1
+  refine Finset.filter_congr fun m hm => ?_
+  have hm1 : 1 ≤ m := (Finset.mem_Icc.mp hm).1
+  rw [urnResetSecond_snd x d (by omega)]
+
+theorem urnZeroTime_urnResetSecond (x : ℕ → UrnState × ℕ) (d k : ℕ) :
+    urnZeroTime (urnResetSecond x d) k = urnZeroTime x k := by
+  have hfun : urnZeroCount (urnResetSecond x d) = urnZeroCount x := by
+    funext n
+    exact urnZeroCount_urnResetSecond x d n
+  unfold urnZeroTime
+  rw [hfun]
+
+theorem urnTau_urnResetSecond (T : ℕ) (x : ℕ → UrnState × ℕ) (r d : ℕ) :
+    urnTau T (urnResetSecond x d) r = urnTau T x r := by
+  unfold urnTau
+  rw [urnZeroTime_urnResetSecond]
+
+theorem urnRRem_urnResetSecond (T x r d) :
+    urnRRem T (urnResetSecond x d) r = urnRRem T x r := by
+  unfold urnRRem
+  rw [urnTau_urnResetSecond, urnZeroCount_urnResetSecond]
+
+theorem urnStopColors_urnResetSecond (T x r d) :
+    urnStopColors T (urnResetSecond x d) r = urnStopColors T x r := by
+  unfold urnStopColors
+  rw [urnTau_urnResetSecond, urnResetSecond_fst]
+
+theorem urnStopA_urnResetSecond (w : ℕ → ℝ) (t : ℝ) (T x r d) :
+    urnStopA w t T (urnResetSecond x d) r = urnStopA w t T x r := by
+  unfold urnStopA
+  rw [urnTau_urnResetSecond, urnColorCount_urnResetSecond, urnResetSecond_fst]
+
+theorem urnStopB_urnResetSecond (w : ℕ → ℝ) (t : ℝ) (T x r d) :
+    urnStopB w t T (urnResetSecond x d) r = urnStopB w t T x r := by
+  unfold urnStopB
+  rw [urnTau_urnResetSecond, urnColorCount_urnResetSecond, urnResetSecond_fst]
+
+/-- `urnPhi` does not depend on the second component of the time-`0` state. -/
+theorem urnPhi_urnResetSecond (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T : ℕ)
+    (x : ℕ → UrnState × ℕ) (r d : ℕ) :
+    urnPhi ρ κ k1 a t w T (urnResetSecond x d) r = urnPhi ρ κ k1 a t w T x r := by
+  unfold urnPhi
+  rw [urnRRem_urnResetSecond, urnStopColors_urnResetSecond,
+    urnStopA_urnResetSecond, urnStopB_urnResetSecond]
+
+
 end EJP.P25_EJP1460
