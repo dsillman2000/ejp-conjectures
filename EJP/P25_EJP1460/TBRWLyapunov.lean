@@ -2,6 +2,7 @@ module
 
 public import EJP.P25_EJP1460.UrnProcess
 public import EJP.P25_EJP1460.UrnMatrix
+public import Mathlib.Algebra.Order.Chebyshev
 
 /-!
 # 4A-2 Lyapunov statistics on urn states
@@ -2711,5 +2712,15 @@ theorem piKFirstMoment_ge_half {ρ t C c : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
     (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ)))) hρ (⌈c * Real.log d⌉₊) herr_nonneg
   linarith
 
+
+/-- Cauchy-Schwarz reduction for the truncated second moment: the square of the weighted
+count over `K+1` types is at most `(K+1)` times the sum of squares. -/
+theorem sum_sq_le_card_mul_sum_sq {K : ℕ} (a : ℕ → ℝ) :
+    (∑ i ∈ Finset.range (K + 1), a i) ^ 2
+      ≤ ((K + 1 : ℕ) : ℝ) * ∑ i ∈ Finset.range (K + 1), (a i) ^ 2 := by
+  have h : (∑ i ∈ Finset.range (K + 1), a i) ^ 2
+      ≤ ((Finset.range (K + 1)).card : ℝ) * ∑ i ∈ Finset.range (K + 1), (a i) ^ 2 :=
+    sq_sum_le_card_mul_sum_sq
+  simpa [Finset.card_range] using h
 
 end EJP.P25_EJP1460
