@@ -21,6 +21,7 @@ public section
 namespace EJP.P25_EJP1460
 
 open scoped BigOperators ENNReal
+open MeasureTheory
 
 /-- First-moment statistic `∑ w_i t^{d_i}` over the non-root colors. -/
 @[expose] noncomputable def statA (w : ℕ → ℝ) (t : ℝ) (u : UrnState) (d : ℕ → ℕ) : ℝ :=
@@ -1446,6 +1447,40 @@ theorem urnPhi_urnResetSecond (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T : ℕ)
   unfold urnPhi
   rw [urnRRem_urnResetSecond, urnStopColors_urnResetSecond,
     urnStopA_urnResetSecond, urnStopB_urnResetSecond]
+
+
+@[simp] theorem urnColorCount_zero (x : ℕ → UrnState × ℕ) :
+    urnColorCount x 0 = 0 := by
+  funext i
+  unfold urnColorCount
+  simp
+
+/-- When the stopping time is `0`, `urnPhi` is the time-`0` statistic. -/
+theorem urnPhi_of_urnTau_eq_zero {ρ κ k1 a t : ℝ} {w : ℕ → ℝ} {T : ℕ}
+    {x : ℕ → UrnState × ℕ} {r : ℕ} (h : urnTau T x r = 0) :
+    urnPhi ρ κ k1 a t w T x r
+      = lyapunovPhi ρ κ k1 a r (((x 0).1.colors - 1 : ℕ) : ℝ)
+          (statA w t (x 0).1 0) (statB w t (x 0).1 0) := by
+  unfold urnPhi urnRRem urnStopColors urnStopA urnStopB
+  rw [h, urnZeroCount_zero, Nat.sub_zero, urnColorCount_zero]
+
+/-- The `T → ∞`-free base case: if the stopping time is identically `0`, the integral is
+the initial `Φ`. -/
+theorem lintegral_urnPhi_of_urnTau_zero {ρ κ k1 a t : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {w : ℕ → ℝ} {T : ℕ} {u : UrnState} {d : ℕ} {r : ℕ}
+    (h : ∀ x : ℕ → UrnState × ℕ, urnTau T x r = 0) :
+    ∫⁻ x, ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r) ∂(urnTrajectoryFrom ρ hρ ν (u, d))
+      = ENNReal.ofReal (lyapunovPhi ρ κ k1 a r ((u.colors - 1 : ℕ) : ℝ)
+          (statA w t u 0) (statB w t u 0)) := by
+  have hcongr : ∀ᵐ x ∂(urnTrajectoryFrom ρ hρ ν (u, d)),
+      ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)
+        = ENNReal.ofReal (lyapunovPhi ρ κ k1 a r ((u.colors - 1 : ℕ) : ℝ)
+            (statA w t u 0) (statB w t u 0)) := by
+    filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (u, d)] with x hx
+    rw [urnPhi_of_urnTau_eq_zero (h x), hx]
+  have : MeasureTheory.IsProbabilityMeasure (urnTrajectoryFrom ρ hρ ν (u, d)) := by
+    unfold urnTrajectoryFrom; infer_instance
+  rw [lintegral_congr_ae hcongr, lintegral_const, measure_univ, mul_one]
 
 
 end EJP.P25_EJP1460
