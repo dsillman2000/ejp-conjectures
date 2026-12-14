@@ -2560,4 +2560,43 @@ theorem sum_sum_lower {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
   exact Finset.sum_le_sum h1
 
 
+/-- The `π_K`-first moment of the truncated process, in normalised sum form. -/
+@[expose] noncomputable def piKFirstMoment (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d K : ℕ) : ℝ :=
+  (∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k)⁻¹ *
+    ∑ k ∈ Finset.range (K + 1),
+      ∑ i ∈ Finset.range (K + 1), ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal
+
+/-- Lower bound on the `π_K`-first moment by `1` minus the normalised truncation error. -/
+theorem piKFirstMoment_lower {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (d K : ℕ) :
+    1 - ((K + 1 : ℕ) : ℝ) * (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) /
+        (∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k)
+      ≤ piKFirstMoment ρ hρ ν d K := by
+  set Z : ℝ := ∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k with hZdef
+  have hZpos : 0 < Z := by rw [hZdef]; exact piK_denom_pos hρ K
+  have hmain := sum_sum_lower (ρ := ρ) (t := t) (C := C) hν_summ hρν hm_pos hcrit
+    ht0 hC0 htρ hC hfin d K
+  rw [← hZdef] at hmain
+  unfold piKFirstMoment
+  rw [← hZdef]
+  rw [show Z⁻¹ * ∑ k ∈ Finset.range (K + 1),
+      ∑ i ∈ Finset.range (K + 1), ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal
+      = (∑ k ∈ Finset.range (K + 1),
+      ∑ i ∈ Finset.range (K + 1), ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal) / Z from by
+    rw [div_eq_mul_inv, mul_comm]]
+  rw [le_div_iff₀ hZpos]
+  have halg : (1 - ((K + 1 : ℕ) : ℝ) * (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) / Z) * Z
+      = Z - ((K + 1 : ℕ) : ℝ) * (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+    field_simp
+  rw [halg]
+  linarith [hmain]
+
+
 end EJP.P25_EJP1460
