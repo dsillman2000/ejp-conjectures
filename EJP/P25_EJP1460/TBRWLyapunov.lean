@@ -1257,4 +1257,119 @@ theorem tsum_ofReal_lyapunovDraw_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
   exact mul_le_mul_of_nonneg_left hconst' (by positivity)
 
 
+set_option maxHeartbeats 1600000 in
+/-- The one-step drift for `urnStepPMF`: the `ENNReal` average of the next-step Lyapunov
+functional is at most `ofReal (lyapunovPhi (r+1) c A B)`. -/
+theorem urnStepPMF_ofReal_lyapunovPhi_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (u : UrnState) (w : ℕ → ℝ) (hw : ∀ i, u.colors ≤ i → w i = 1) (r : ℕ)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0) :
+    (∑' p : UrnState × ℕ, urnStepPMF ρ hρpos ν u p *
+        ENNReal.ofReal (if p.2 = 0 then
+            lyapunovPhi ρ κ k1 a r (((p.1.colors - 1 : ℕ) : ℝ))
+              (statA w t p.1 (fun _ => 0)) (statB w t p.1 (fun _ => 0))
+          else
+            lyapunovPhi ρ κ k1 a (r + 1) (((p.1.colors - 1 : ℕ) : ℝ))
+              (statA (Function.update w p.2 (t * w p.2)) t p.1 (fun _ => 0))
+              (statB (Function.update w p.2 (t * w p.2)) t p.1 (fun _ => 0))))
+      ≤ ENNReal.ofReal (lyapunovPhi ρ κ k1 a (r + 1) (((u.colors - 1 : ℕ) : ℝ))
+          (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+  classical
+  have hk1n : 0 ≤ k1 := by
+    rw [hk1]
+    have h : 0 < ρ - t ^ 2 := by linarith
+    positivity
+  rw [tsum_urnStepPMF_mul ρ hρpos ν u]
+  have hinner : ∀ j : ℕ,
+      (∑ c : Fin (addColors j u).colors,
+          urnDraw ρ hρpos (addColors j u) c *
+            ENNReal.ofReal (if c.val = 0 then
+                lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA w t (addColors j u) (fun _ => 0))
+                  (statB w t (addColors j u) (fun _ => 0))
+              else
+                lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+                  (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))))
+        = ENNReal.ofReal (ρ ^ (r + 1) *
+            lyapunovDraw t ρ κ k1 a ((u.colors - 1 : ℕ) : ℝ)
+              (statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+              (statB w t u (fun _ => 0)) (j : ℝ)) := by
+    intro j
+    have h1 : (∑ c : Fin (addColors j u).colors,
+          urnDraw ρ hρpos (addColors j u) c *
+            ENNReal.ofReal (if c.val = 0 then
+                lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA w t (addColors j u) (fun _ => 0))
+                  (statB w t (addColors j u) (fun _ => 0))
+              else
+                lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+                  (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))))
+        = ∑ c : Fin (addColors j u).colors,
+            ENNReal.ofReal ((urnDraw ρ hρpos (addColors j u) c).toReal *
+              (if c.val = 0 then
+                lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA w t (addColors j u) (fun _ => 0))
+                  (statB w t (addColors j u) (fun _ => 0))
+              else
+                lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+                  (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0)))) := by
+      refine Finset.sum_congr rfl fun c _ => ?_
+      conv_lhs => rw [show urnDraw ρ hρpos (addColors j u) c =
+        ENNReal.ofReal (urnDraw ρ hρpos (addColors j u) c).toReal from
+        (ENNReal.ofReal_toReal (PMF.apply_ne_top _ _)).symm]
+      rw [← ENNReal.ofReal_mul ENNReal.toReal_nonneg]
+    have h2 : (∑ c : Fin (addColors j u).colors,
+          ENNReal.ofReal ((urnDraw ρ hρpos (addColors j u) c).toReal *
+            (if c.val = 0 then
+                lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA w t (addColors j u) (fun _ => 0))
+                  (statB w t (addColors j u) (fun _ => 0))
+              else
+                lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+                  (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0)))))
+        = ENNReal.ofReal (∑ c : Fin (addColors j u).colors,
+            (urnDraw ρ hρpos (addColors j u) c).toReal *
+              (if c.val = 0 then
+                lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA w t (addColors j u) (fun _ => 0))
+                  (statB w t (addColors j u) (fun _ => 0))
+              else
+                lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                  (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+                  (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0)))) := by
+      refine (ENNReal.ofReal_sum_of_nonneg (fun c _ => ?_)).symm
+      refine mul_nonneg ENNReal.toReal_nonneg ?_
+      split_ifs with hc0
+      · exact lyapunovPhi_nonneg _ _ _ _ hρpos.le hk1n (statB_nonneg _ _)
+      · exact lyapunovPhi_nonneg _ _ _ _ hρpos.le hk1n (statB_nonneg _ _)
+    rw [h1, h2, urnDraw_lyapunovPhi_eq hm hρ hρpos ht2 hk1 u w hw j r]
+  rw [show (∑' j : ℕ, ν j * ∑ c : Fin (addColors j u).colors,
+        urnDraw ρ hρpos (addColors j u) c *
+          ENNReal.ofReal (if c.val = 0 then
+              lyapunovPhi ρ κ k1 a r ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                (statA w t (addColors j u) (fun _ => 0))
+                (statB w t (addColors j u) (fun _ => 0))
+            else
+              lyapunovPhi ρ κ k1 a (r + 1) ((((addColors j u).colors - 1 : ℕ) : ℝ))
+                (statA (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))
+                (statB (Function.update w c.val (t * w c.val)) t (addColors j u) (fun _ => 0))))
+      = ∑' j : ℕ, ν j * ENNReal.ofReal (ρ ^ (r + 1) *
+          lyapunovDraw t ρ κ k1 a ((u.colors - 1 : ℕ) : ℝ)
+            (statA w t u (fun _ => 0) - κ * ((u.colors - 1 : ℕ) : ℝ))
+            (statB w t u (fun _ => 0)) (j : ℝ)) from
+    tsum_congr fun j => by rw [hinner j]]
+  exact tsum_ofReal_lyapunovDraw_le ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+    hmean_top hsecond_top u w hw r hconst
+
+
 end EJP.P25_EJP1460

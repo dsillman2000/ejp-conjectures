@@ -1527,7 +1527,9 @@ lemma urnZeroTime_untopD_urnCons_of_ne_zero {s₀ : UrnState × ℕ} {y : ℕ �
   simp [hcons, ← hn]
   rfl
 
-private lemma tsum_urnStepPMF_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState)
+/-- Splitting a `urnStepPMF` `tsum` into the `ν`-average over `j` and the finite colour
+sum over `Fin (addColors j u).colors`. -/
+theorem tsum_urnStepPMF_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState)
     (F : UrnState × ℕ → ℝ≥0∞) :
     ∑' s₁ : UrnState × ℕ, urnStepPMF ρ hρ ν u s₁ * F s₁ =
       ∑' j : ℕ, ν j *
