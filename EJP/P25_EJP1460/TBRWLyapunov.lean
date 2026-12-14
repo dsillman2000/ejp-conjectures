@@ -2067,4 +2067,90 @@ theorem lyapunovPhi_initialUrn (ρ κ k1 a t : ℝ) (r : ℕ) :
   ring
 
 
+set_option maxHeartbeats 2000000 in
+/-- **4A-2(d): the stopping-time second moment bound.** The weighted first moment squared
+at the `r`-th return to the root has expectation at most
+`2 max(1, κ²) · lyapunovPhi r c A B`. -/
+theorem lintegral_urnWeightedA_sq_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (u : UrnState) (d : ℕ) (w : ℕ → ℝ) (hw : ∀ i, u.colors ≤ i → w i = 1)
+    (r : ℕ) :
+    ∫⁻ x, ENNReal.ofReal ((urnWeightedA w t x r) ^ 2) ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+      ≤ ENNReal.ofReal (2 * max 1 (κ ^ 2) * lyapunovPhi ρ κ k1 a r (((u.colors - 1 : ℕ) : ℝ))
+          (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+  have hk1n : 0 ≤ k1 := by
+    rw [hk1]
+    have h : 0 < ρ - t ^ 2 := by linarith
+    positivity
+  have hsummable : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal :=
+    (summable_pmf_mul_natCast ν hmean_top).congr fun j => mul_comm _ _
+  have hlt : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by
+    have h : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) = m := by
+      rw [tsum_congr fun j => mul_comm ((j : ℕ) : ℝ) (ν j).toReal]
+      exact tsum_pmf_mul_natCast_eq ν hmean
+    rw [h, hρ]
+    linarith
+  have hae := urnTrajectoryFrom_ae_zeroTime_ne_top hρpos hsummable hlt r u d
+  have hc2 : (0 : ℝ) ≤ 2 * max 1 (κ ^ 2) := by
+    nlinarith [le_max_left (1 : ℝ) (κ ^ 2), le_max_right (1 : ℝ) (κ ^ 2)]
+  -- (A) pointwise bound by the limiting bracket
+  have hA : ∫⁻ x, ENNReal.ofReal ((urnWeightedA w t x r) ^ 2)
+        ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+      ≤ ∫⁻ x, ENNReal.ofReal (2 * max 1 (κ ^ 2) * lyapunovPhi ρ κ k1 a 0
+          (urnColorsAtZeroTime x r) (urnWeightedA w t x r) (urnWeightedB w t x r))
+          ∂(urnTrajectoryFrom ρ hρpos ν (u, d)) := by
+    refine lintegral_mono_ae ?_
+    filter_upwards [hae] with x _
+    exact ENNReal.ofReal_le_ofReal (urnWeightedA_sq_le w hk1n ha x r)
+  -- (B) pull the constant out
+  have hB : ∫⁻ x, ENNReal.ofReal (2 * max 1 (κ ^ 2) * lyapunovPhi ρ κ k1 a 0
+          (urnColorsAtZeroTime x r) (urnWeightedA w t x r) (urnWeightedB w t x r))
+          ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+      = ENNReal.ofReal (2 * max 1 (κ ^ 2)) *
+        ∫⁻ x, ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0 (urnColorsAtZeroTime x r)
+          (urnWeightedA w t x r) (urnWeightedB w t x r))
+          ∂(urnTrajectoryFrom ρ hρpos ν (u, d)) := by
+    rw [← lintegral_const_mul' (ENNReal.ofReal (2 * max 1 (κ ^ 2))) _ ENNReal.ofReal_ne_top]
+    refine lintegral_congr fun x => ?_
+    rw [ENNReal.ofReal_mul hc2]
+  -- (C) the remaining integral is the initial lyapunovPhi
+  have hC : ∫⁻ x, ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0 (urnColorsAtZeroTime x r)
+        (urnWeightedA w t x r) (urnWeightedB w t x r))
+        ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+      ≤ ENNReal.ofReal (lyapunovPhi ρ κ k1 a r (((u.colors - 1 : ℕ) : ℝ))
+          (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+    have heq : ∫⁻ x, ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0 (urnColorsAtZeroTime x r)
+          (urnWeightedA w t x r) (urnWeightedB w t x r))
+          ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+        = ∫⁻ x, liminf (fun T : ℕ => ENNReal.ofReal (urnPhi ρ κ k1 a t w T x r)) atTop
+          ∂(urnTrajectoryFrom ρ hρpos ν (u, d)) := by
+      refine lintegral_congr_ae ?_
+      filter_upwards [hae] with x hx
+      rw [liminf_urnPhi_eq ρ κ k1 a t w hx, statA_untopD_eq_urnWeightedA,
+        statB_untopD_eq_urnWeightedB]
+      rfl
+    rw [heq]
+    exact lintegral_liminf_urnPhi_le ν hm hρ hρpos ht1 ht ht2 hκ hk1
+      hmean hsecond hmean_top hsecond_top hconst u d w hw r
+  refine hA.trans ?_
+  rw [hB]
+  calc ENNReal.ofReal (2 * max 1 (κ ^ 2)) *
+        ∫⁻ x, ENNReal.ofReal (lyapunovPhi ρ κ k1 a 0 (urnColorsAtZeroTime x r)
+          (urnWeightedA w t x r) (urnWeightedB w t x r))
+          ∂(urnTrajectoryFrom ρ hρpos ν (u, d))
+      ≤ ENNReal.ofReal (2 * max 1 (κ ^ 2)) *
+        ENNReal.ofReal (lyapunovPhi ρ κ k1 a r (((u.colors - 1 : ℕ) : ℝ))
+          (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by gcongr
+    _ = ENNReal.ofReal (2 * max 1 (κ ^ 2) * lyapunovPhi ρ κ k1 a r
+          (((u.colors - 1 : ℕ) : ℝ)) (statA w t u (fun _ => 0)) (statB w t u (fun _ => 0))) := by
+        rw [ENNReal.ofReal_mul hc2]
+
+
 end EJP.P25_EJP1460
