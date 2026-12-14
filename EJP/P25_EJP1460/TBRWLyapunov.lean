@@ -1483,4 +1483,37 @@ theorem lintegral_urnPhi_of_urnTau_zero {ρ κ k1 a t : ℝ} (hρ : 0 < ρ) (ν 
   rw [lintegral_congr_ae hcongr, lintegral_const, measure_univ, mul_one]
 
 
+/-- Evaluating a trajectory at a measurable, `x`-dependent index preserves measurability. -/
+theorem measurable_apply_of_measurable {τ : (ℕ → UrnState × ℕ) → ℕ} (hτ : Measurable τ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => x (τ x)) := by
+  refine measurable_to_countable' fun p => ?_
+  have hset : {x : ℕ → UrnState × ℕ | x (τ x) = p} =
+      ⋃ n : ℕ, ({x | τ x = n} ∩ {x | x n = p}) := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+    exact ⟨fun h => ⟨τ x, rfl, h⟩, fun ⟨n, hn, hx⟩ => hn ▸ hx⟩
+  change MeasurableSet {x : ℕ → UrnState × ℕ | x (τ x) = p}
+  rw [hset]
+  have hxn : ∀ n : ℕ, MeasurableSet {x : ℕ → UrnState × ℕ | x n = p} := fun n =>
+    (measurable_pi_apply (X := fun _ => UrnState × ℕ) n) (measurableSet_singleton p)
+  exact MeasurableSet.iUnion fun n =>
+    MeasurableSet.inter (hτ (measurableSet_singleton n)) (hxn n)
+
+/-- The colour count at an `x`-dependent index is measurable. -/
+theorem measurable_urnColorCount_apply {τ : (ℕ → UrnState × ℕ) → ℕ} (hτ : Measurable τ)
+    (i : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => urnColorCount x (τ x) i) := by
+  refine measurable_to_countable' fun m => ?_
+  have hset : {x : ℕ → UrnState × ℕ | urnColorCount x (τ x) i = m} =
+      ⋃ n : ℕ, ({x | τ x = n} ∩ {x | urnColorCount x n i = m}) := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+    exact ⟨fun h => ⟨τ x, rfl, h⟩, fun ⟨n, hn, hx⟩ => hn ▸ hx⟩
+  change MeasurableSet {x : ℕ → UrnState × ℕ | urnColorCount x (τ x) i = m}
+  rw [hset]
+  exact MeasurableSet.iUnion fun n =>
+    MeasurableSet.inter (hτ (measurableSet_singleton n))
+      (measurable_urnColorCount n i (measurableSet_singleton m))
+
+
 end EJP.P25_EJP1460
