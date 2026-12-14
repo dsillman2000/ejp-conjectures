@@ -1711,4 +1711,44 @@ theorem measurable_urnPhi (ρ κ k1 a t : ℝ) (w : ℕ → ℝ) (T r : ℕ) :
   exact h1.comp h2
 
 
+/-- The weight invariant is preserved by the non-root branch update. -/
+theorem weight_invariant_update {w : ℕ → ℝ} {u u' : UrnState} {d : ℕ} {t : ℝ}
+    (hcu : u.colors ≤ u'.colors) (hd : d < u'.colors)
+    (hw : ∀ i, u.colors ≤ i → w i = 1) :
+    ∀ i, u'.colors ≤ i → Function.update w d (t * w d) i = 1 := by
+  intro i hi
+  have hdi : i ≠ d := by omega
+  rw [Function.update_of_ne hdi]
+  exact hw i (le_trans hcu hi)
+
+/-- Pointwise support form of `urnStepPMF`: any state of positive mass is obtained by
+adding some `j` colours to `u` and then drawing one of the resulting colours. -/
+theorem urnStepPMF_support {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState)
+    {p : UrnState × ℕ} (hp : urnStepPMF ρ hρ ν u p ≠ 0) :
+    u.colors ≤ p.1.colors ∧ p.2 < p.1.colors := by
+  classical
+  have hex : ∃ j : ℕ, ∃ i : Fin (addColors j u).colors,
+      p = (addColors j u, i.val) := by
+    by_contra hcon
+    push Not at hcon
+    apply hp
+    unfold urnStepPMF
+    rw [PMF.bind_apply]
+    refine tsum_eq_zero_iff.mpr fun j => ?_
+    refine mul_eq_zero.mpr (Or.inr ?_)
+    rw [PMF.map_apply]
+    refine tsum_eq_zero_iff.mpr fun i => ?_
+    split_ifs with h
+    · exact absurd h (hcon j i)
+    · rfl
+  rcases hex with ⟨j, i, rfl⟩
+  exact ⟨by simp [addColors_colors], i.isLt⟩
+
+/-- Consequently `p.1` has at least as many colours as `u` and the drawn colour `p.2` is a
+valid non-root index candidate. -/
+theorem urnStepPMF_support_colors {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState)
+    {p : UrnState × ℕ} (hp : urnStepPMF ρ hρ ν u p ≠ 0) : u.colors ≤ p.1.colors :=
+  (urnStepPMF_support hρ ν u hp).1
+
+
 end EJP.P25_EJP1460
