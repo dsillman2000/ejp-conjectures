@@ -39,7 +39,14 @@ The main objects are:
   `M f s = ∑_{y ∈ s} E[# y children] f y`;
 - `bpStepFunc_le`: iterating the decomposition gives
   `Q_f(s) ≤ (M f s)^2 + ∑_{i ∈ s} Q_f [i]`,
-  the list-level quadratic bound behind the telescoping second moment.
+  the list-level quadratic bound behind the telescoping second moment;
+- `bpRowMass`: the generation mean `A_r(i) = ∑_k urnMatrixPowTrunc r i k`;
+- `bpIncrement`: the one-gen quadratic increment `P_r(i) = E_i[(∑ A_r)^2]`;
+- `bpSecondBound`: the recursive second-moment envelope `B_0 = 1`,
+  `B_{r+1}(i) = ∑_k urnMatrixTrunc i k B_r(k) + P_r(i)`;
+- `lintegral_bpTrajectoryTrunc_length_sq_le`: for every state list `s`,
+  `∫⁻ |Z_r^{(K)}|² ≤ ∑_{i ∈ s} B_r(i) + (∑_{i ∈ s} A_r(i))²`, proved by
+  induction on `r` using the one-step decomposition above.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -408,7 +415,7 @@ theorem list_map_sum_eq_tsum_count (s : List ℕ) (f : ℕ → ℝ≥0∞) :
     · intro k hk
       exact ite_eq_right_iff.mpr fun h => absurd h hk
 
-private lemma urnMatrixPowTrunc_succ_left (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+theorem urnMatrixPowTrunc_succ_left (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
     (n i k : ℕ) :
     urnMatrixPowTrunc ρ hρ ν K (n + 1) i k =
       ∑' j : ℕ, urnMatrixTrunc ρ hρ ν K i j * urnMatrixPowTrunc ρ hρ ν K n j k := by
@@ -727,5 +734,138 @@ theorem bpStepFunc_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
                   add_le_add_left hle _
               _ = (Mi ^ 2 + Qi) + 2 * Mi * Mrest + Mrest ^ 2 + Prest := by ring
         _ = (Mi ^ 2 + 2 * Mi * Mrest + Mrest ^ 2) + (Qi + Prest) := by ring
+
+@[expose] noncomputable def bpRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) (r i : ℕ) :
+    ℝ≥0∞ :=
+  ∑' k : ℕ, urnMatrixPowTrunc ρ hρ ν K r i k
+
+@[expose] noncomputable def bpIncrement (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) (r i : ℕ) :
+    ℝ≥0∞ :=
+  ∑' cs : List ℕ, offspringPMFTrunc ρ hρ ν K i cs *
+    ((cs.map fun k => bpRowMass ρ hρ ν K r k).sum) ^ 2
+
+@[expose] noncomputable def bpSecondBound (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    ℕ → ℕ → ℝ≥0∞
+  | 0, _ => 1
+  | r + 1, i =>
+      (∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k)
+        + bpIncrement ρ hρ ν K r i
+
+theorem bpRowMass_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K r i : ℕ) :
+    bpRowMass ρ hρ ν K (r + 1) i =
+      ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpRowMass ρ hρ ν K r k := by
+  unfold bpRowMass
+  simp_rw [urnMatrixPowTrunc_succ_left]
+  rw [tsum_comm]
+  refine tsum_congr fun j => ?_
+  rw [ENNReal.tsum_mul_left]
+
+theorem bpStepFunc_rowMass_singleton (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K r i : ℕ) :
+    bpStepFunc ρ hρ ν K (fun k => bpRowMass ρ hρ ν K r k) [i] =
+      bpIncrement ρ hρ ν K r i := by
+  rw [bpStepFunc_singleton]
+  rfl
+
+theorem bpStepFunc_rowMass_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K r : ℕ) (s : List ℕ) :
+    bpStepFunc ρ hρ ν K (fun k => bpRowMass ρ hρ ν K r k) s ≤
+      ((s.map fun i => bpRowMass ρ hρ ν K (r + 1) i).sum) ^ 2
+        + (s.map fun i => bpIncrement ρ hρ ν K r i).sum := by
+  have h := bpStepFunc_le ρ hρ ν K (fun k => bpRowMass ρ hρ ν K r k) s
+  refine h.trans (le_of_eq ?_)
+  have h1 : ∀ i, (∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpRowMass ρ hρ ν K r k)
+      = bpRowMass ρ hρ ν K (r + 1) i := fun i => (bpRowMass_succ ρ hρ ν K r i).symm
+  have h2 : ∀ i, bpStepFunc ρ hρ ν K (fun k => bpRowMass ρ hρ ν K r k) [i]
+      = bpIncrement ρ hρ ν K r i := fun i =>
+    bpStepFunc_rowMass_singleton ρ hρ ν K r i
+  simp only [h1, h2]
+
+private lemma list_sum_map_one (s : List ℕ) :
+    (s.map fun _ => (1 : ℝ≥0∞)).sum = (s.length : ℝ≥0∞) := by
+  induction s with
+  | nil => simp
+  | cons a rest ih =>
+      simp only [List.map_cons, List.sum_cons, ih, List.length_cons, Nat.cast_add, Nat.cast_one]
+      exact add_comm _ _
+
+theorem lintegral_bpTrajectoryTrunc_length_sq_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    ∀ (r : ℕ) (s : List ℕ),
+      ∫⁻ Z, ((Z r).length : ℝ≥0∞) ^ 2 ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s)
+        ≤ (s.map fun i => bpSecondBound ρ hρ ν K r i).sum
+            + ((s.map fun i => bpRowMass ρ hρ ν K r i).sum) ^ 2 := by
+  intro r
+  induction r with
+  | zero =>
+    intro s
+    have hae : ∀ᵐ Z ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s),
+        ((Z 0).length : ℝ≥0∞) ^ 2 = ((s.length : ℕ) : ℝ≥0∞) ^ 2 := by
+      filter_upwards [trajFrom_ae_zero (bpStepPMFTrunc ρ hρ ν K) s] with Z hZ
+      rw [hZ]
+    rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+    have hB0 : ∀ i, bpSecondBound ρ hρ ν K 0 i = 1 := fun i => rfl
+    have hA0 : ∀ i, bpRowMass ρ hρ ν K 0 i = 1 := by
+      intro i
+      unfold bpRowMass
+      have hfun : (fun k : ℕ => urnMatrixPowTrunc ρ hρ ν K 0 i k) =
+          fun k => if i = k then 1 else 0 := by
+        funext k
+        rfl
+      rw [hfun, tsum_eq_single i]
+      · simp
+      · intro k hk
+        have hki : ¬ (i = k) := fun h => hk h.symm
+        simp [hki]
+    simp only [hB0, hA0]
+    rw [list_sum_map_one s]
+    exact (le_add_self : (((s.length : ℕ) : ℝ≥0∞) ^ 2) ≤
+      ((s.length : ℕ) : ℝ≥0∞) + (((s.length : ℕ) : ℝ≥0∞) ^ 2))
+  | succ r ih =>
+    intro s
+    have hm : Measurable fun Z : ℕ → List ℕ => ((Z (r + 1)).length : ℝ≥0∞) ^ 2 :=
+      (Measurable.of_discrete (f := fun L : List ℕ => ((L.length : ℕ) : ℝ≥0∞) ^ 2)).comp
+        (measurable_pi_apply (r + 1))
+    rw [lintegral_trajFrom (bpStepPMFTrunc ρ hρ ν K) s hm]
+    have hg : ∀ s₁ : List ℕ,
+        (∫⁻ y, (((mcCons s y) (r + 1)).length : ℝ≥0∞) ^ 2
+            ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s₁))
+          = ∫⁻ y, ((y r).length : ℝ≥0∞) ^ 2
+            ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s₁) := by
+      intro s₁
+      rfl
+    simp_rw [hg]
+    calc (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ *
+          ∫⁻ y, ((y r).length : ℝ≥0∞) ^ 2 ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s₁))
+        ≤ ∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ *
+            ((s₁.map fun i => bpSecondBound ρ hρ ν K r i).sum
+              + ((s₁.map fun i => bpRowMass ρ hρ ν K r i).sum) ^ 2) := by
+          refine tsum_le_tsum fun s₁ => ?_
+          exact mul_le_mul' le_rfl (ih s₁)
+      _ = (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ *
+              (s₁.map fun i => bpSecondBound ρ hρ ν K r i).sum)
+            + (∑' s₁ : List ℕ, bpStepPMFTrunc ρ hρ ν K s s₁ *
+              ((s₁.map fun i => bpRowMass ρ hρ ν K r i).sum) ^ 2) := by
+          rw [← tsum_add]
+          refine tsum_congr fun s₁ => ?_
+          rw [mul_add]
+      _ = (s.map fun i => ∑' k : ℕ,
+              urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k).sum
+            + bpStepFunc ρ hρ ν K (fun k => bpRowMass ρ hρ ν K r k) s := by
+          rw [tsum_step_map_sum ρ hρ ν K s (fun k => bpSecondBound ρ hρ ν K r k)]
+          rfl
+      _ ≤ (s.map fun i => ∑' k : ℕ,
+              urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k).sum
+            + (((s.map fun i => bpRowMass ρ hρ ν K (r + 1) i).sum) ^ 2
+              + (s.map fun i => bpIncrement ρ hρ ν K r i).sum) := by
+          gcongr
+          exact bpStepFunc_rowMass_le ρ hρ ν K r s
+      _ = (s.map fun i => bpSecondBound ρ hρ ν K (r + 1) i).sum
+            + ((s.map fun i => bpRowMass ρ hρ ν K (r + 1) i).sum) ^ 2 := by
+          have hsplit : (s.map fun i => bpSecondBound ρ hρ ν K (r + 1) i).sum
+              = (s.map fun i => ∑' k : ℕ,
+                    urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k).sum
+                  + (s.map fun i => bpIncrement ρ hρ ν K r i).sum := by
+            rw [← List.sum_map_add]
+            rfl
+          rw [hsplit]
+          ring
 
 end EJP.P25_EJP1460
