@@ -2631,4 +2631,14 @@ theorem tendsto_succ_mul_pow_succ {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
   exact h0.comp (tendsto_add_atTop_nat 1)
 
 
+/-- `log d → ∞` along the naturals. -/
+theorem tendsto_log_nat_atTop : Tendsto (fun d : ℕ => Real.log d) atTop atTop :=
+  Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+
+/-- `c · log d → ∞` for `c > 0`. -/
+theorem tendsto_const_mul_log_nat_atTop {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun d : ℕ => c * Real.log d) atTop atTop :=
+  Filter.Tendsto.const_mul_atTop hc tendsto_log_nat_atTop
+
+
 end EJP.P25_EJP1460
