@@ -2365,4 +2365,29 @@ theorem tsum_ofReal_mul_urnMatrixEntry_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF �
   rw [h1, h2]
 
 
+/-- **Iterated left-eigenvector identity.** At criticality, the `ρ^{-i}`-weighted mass of
+the `d`-step expectation matrix is `ρ^{-k}`, for every `d`. -/
+theorem tsum_ofReal_mul_urnMatrixPow_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ (d k : ℕ), (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixPow ρ hρ ν d i k)
+      = ENNReal.ofReal (ρ⁻¹ ^ k) := by
+  intro d
+  induction d with
+  | zero =>
+    intro k
+    exact tsum_ofReal_mul_urnMatrixPow_zero ρ hρ ν k
+  | succ n ih =>
+    intro k
+    simp_rw [urnMatrixPow_succ]
+    simp_rw [← ENNReal.tsum_mul_left]
+    simp_rw [← mul_assoc]
+    rw [tsum_comm]
+    simp_rw [ENNReal.tsum_mul_right]
+    simp_rw [ih]
+    exact tsum_ofReal_mul_urnMatrixEntry_eq hρ hν_summ hρν hm_pos hcrit k
+
+
 end EJP.P25_EJP1460
