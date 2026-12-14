@@ -2330,4 +2330,39 @@ theorem tsum_ofReal_mul_urnMatrixPow_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF �
     rw [ite_eq_right hj, mul_zero]
 
 
+/-- `d = 1` case of the iterated left-eigenvector identity, in `ℝ≥0∞` form:
+`∑_i ofReal(ρ^{-i}) · M_{i,k} = ofReal(ρ^{-k})`.
+
+Finiteness of the sum is obtained for free: its `toReal` is `ρ^{-k} > 0`, so the sum
+cannot be `⊤`. -/
+theorem tsum_ofReal_mul_urnMatrixEntry_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (k : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k)
+      = ENNReal.ofReal (ρ⁻¹ ^ k) := by
+  have hterm_ne : ∀ i, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k ≠ ⊤ :=
+    fun i => ENNReal.mul_ne_top ENNReal.ofReal_ne_top
+      (urnMatrixEntry_ne_top hρ hν_summ hρν i k)
+  have h1 : (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k).toReal
+      = ∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal := by
+    rw [ENNReal.tsum_toReal_eq hterm_ne]
+    refine tsum_congr fun i => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg (by positivity) _)]
+  have h2 : (∑' i : ℕ, ρ⁻¹ ^ i * (urnMatrixEntry ρ hρ ν i k).toReal) = ρ⁻¹ ^ k :=
+    urnMatrix_left_eigenvector_critical hρ hν_summ hm_pos hcrit k
+  have hfin : (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k) ≠ ⊤ := by
+    intro htop
+    have hpos : (0 : ℝ) < ρ⁻¹ ^ k := pow_pos (by positivity) k
+    rw [htop] at h1
+    simp only [ENNReal.toReal_top] at h1
+    rw [← h1] at h2
+    rw [h2] at hpos
+    exact lt_irrefl _ hpos
+  rw [← ENNReal.ofReal_toReal hfin]
+  congr 1
+  rw [h1, h2]
+
+
 end EJP.P25_EJP1460
