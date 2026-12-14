@@ -559,4 +559,134 @@ theorem lyapunovPhi_const_eq_zero {m m₂ t ρ κ k1 : ℝ} (hm : 0 < m) :
   field_simp [hm.ne']
   ring
 
+/-- One-step Lyapunov drift: the `ν`-average of the post-draw value is at most the current
+value, given the scalar drift constant condition `hconst`.
+
+The mean-zero terms `2L(ξ-m)D` and `2c(ξ-m)` cancel in the `ν`-average, using
+`∑ ν(ξ) = 1`, `∑ ν(ξ) ξ = m` and `∑ ν(ξ) ξ² = m₂`. Summability is supplied by
+`lyapunovDraw_lower` and the quadratic upper bound, so no growth estimate is needed. -/
+theorem tsum_lyapunovDraw_le {m m₂ t ρ κ k1 a c D B : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (ht1 : t < 1 + m) (ht : 1 ≤ t)
+    (hκ : κ = m / (1 + m - t)) (hk1 : 0 ≤ k1)
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hc : 0 ≤ c) (hB : 0 ≤ B)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0) :
+    (∑' ξ : ℕ, (ν ξ).toReal * lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ))
+      ≤ D ^ 2 + k1 * B + (c + a) ^ 2 := by
+  classical
+  set R : ℕ → ℝ := fun ξ =>
+      (D ^ 2 + k1 * B + (c + a) ^ 2)
+      + 2 * ((1 - t) / (1 + m - t)) * ((ξ : ℝ) - m) * D
+      + 2 * c * ((ξ : ℝ) - m)
+      + (1 + (1 - κ) ^ 2) * (ξ : ℝ) ^ 2
+      + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * (ξ : ℝ)
+      + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ)
+  have hpoint : ∀ ξ : ℕ, lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ) ≤ R ξ := by
+    intro ξ
+    have h := lyapunovPhi_draw_le (m := m) (t := t) (ρ := ρ) (κ := κ) (k1 := k1)
+      (a := a) (c := c) (A := D + κ * c) (B := B) (ξ := (ξ : ℝ))
+      hm hρ ht1 hκ hc (Nat.cast_nonneg ξ)
+    simp only at h
+    simpa [lyapunovDraw, R] using h
+  have hsum_nu : Summable fun ξ : ℕ => (ν ξ).toReal := summable_pmf_toReal ν
+  have hsum1 : Summable fun ξ : ℕ => (ν ξ).toReal * (ξ : ℝ) :=
+    summable_pmf_mul_natCast ν hmean_top
+  have hsum2 : Summable fun ξ : ℕ => (ν ξ).toReal * (ξ : ℝ) ^ 2 :=
+    summable_pmf_mul_sq ν hsecond_top
+  have hR : Summable fun ξ : ℕ => (ν ξ).toReal * R ξ := by
+    have h := (((hsum_nu.mul_left (D ^ 2 + k1 * B + (c + a) ^ 2)).add
+      (hsum2.mul_left (1 + (1 - κ) ^ 2))).add
+      (hsum1.mul_left (2 * ((1 - t) / (1 + m - t)) * D + 2 * c
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m)))).add
+      (hsum_nu.mul_left (-2 * ((1 - t) / (1 + m - t)) * D * m - 2 * c * m
+        + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ)))
+    refine h.congr fun ξ => ?_
+    simp only [R]
+    ring
+  have hdiff : Summable fun ξ : ℕ =>
+      (ν ξ).toReal * (R ξ - lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ)) := by
+    have hnonneg : ∀ ξ : ℕ, 0 ≤
+        (ν ξ).toReal * (R ξ - lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ)) :=
+      fun ξ => mul_nonneg (by positivity) (by linarith [hpoint ξ])
+    have hb : Summable fun ξ : ℕ =>
+        (ν ξ).toReal * (R ξ + (t - 1) ^ 2 * κ ^ 2) := by
+      have h := hR.add (hsum_nu.mul_left ((t - 1) ^ 2 * κ ^ 2))
+      refine h.congr fun ξ => ?_
+      ring
+    refine Summable.of_nonneg_of_le hnonneg (fun ξ => ?_) hb
+    have hlow := lyapunovDraw_lower (m := m) (t := t) (ρ := ρ) (κ := κ) (k1 := k1)
+      (a := a) (c := c) (D := D) (B := B) (ξ := (ξ : ℝ)) hm hρ ht hk1 hc hB
+      (Nat.cast_nonneg ξ)
+    have hν : 0 ≤ (ν ξ).toReal := by positivity
+    nlinarith [hν, hlow]
+  have hLsum : Summable fun ξ : ℕ =>
+      (ν ξ).toReal * lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ) := by
+    have h := hR.sub hdiff
+    refine h.congr fun ξ => ?_
+    ring
+  have hRval : (∑' ξ : ℕ, (ν ξ).toReal * R ξ)
+      = (D ^ 2 + k1 * B + (c + a) ^ 2)
+        + (1 + (1 - κ) ^ 2) * m₂
+        + (2 * ((1 - t) / (1 + m - t)) * D + 2 * c
+            + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m)) * m
+        + (-2 * ((1 - t) / (1 + m - t)) * D * m - 2 * c * m
+            + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ)) := by
+    set A₂ := 1 + (1 - κ) ^ 2
+    set Aa := 2 * ((1 - t) / (1 + m - t)) * D + 2 * c
+      + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m)
+    set Kq := -2 * ((1 - t) / (1 + m - t)) * D * m - 2 * c * m
+      + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ)
+    have hbase : Summable fun ξ : ℕ => (D ^ 2 + k1 * B + (c + a) ^ 2) * (ν ξ).toReal :=
+      hsum_nu.mul_left _
+    have hsq : Summable fun ξ : ℕ => A₂ * ((ν ξ).toReal * (ξ : ℝ) ^ 2) := hsum2.mul_left _
+    have hlin : Summable fun ξ : ℕ => Aa * ((ν ξ).toReal * (ξ : ℝ)) := hsum1.mul_left _
+    have hcst : Summable fun ξ : ℕ => Kq * (ν ξ).toReal := hsum_nu.mul_left _
+    have hsplit : (∑' ξ : ℕ, (ν ξ).toReal * R ξ)
+        = ∑' ξ : ℕ, (((D ^ 2 + k1 * B + (c + a) ^ 2) * (ν ξ).toReal
+            + A₂ * ((ν ξ).toReal * (ξ : ℝ) ^ 2) + Aa * ((ν ξ).toReal * (ξ : ℝ)))
+            + Kq * (ν ξ).toReal) :=
+      tsum_congr fun ξ => by dsimp only [R, A₂, Aa, Kq]; ring
+    rw [hsplit]
+    rw [Summable.tsum_add ((hbase.add hsq).add hlin) hcst,
+      Summable.tsum_add (hbase.add hsq) hlin, Summable.tsum_add hbase hsq]
+    rw [tsum_mul_left, tsum_mul_left, tsum_mul_left, tsum_mul_left]
+    rw [tsum_pmf_mul_sq_eq ν hsecond, tsum_pmf_mul_natCast_eq ν hmean, tsum_pmf_toReal ν]
+    ring
+  have hmain : (∑' ξ : ℕ, (ν ξ).toReal * lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ))
+      ≤ ∑' ξ : ℕ, (ν ξ).toReal * R ξ :=
+    hLsum.tsum_le_tsum (fun ξ => mul_le_mul_of_nonneg_left (hpoint ξ) (by positivity)) hR
+  rw [hRval] at hmain
+  have hfin : (D ^ 2 + k1 * B + (c + a) ^ 2)
+        + (1 + (1 - κ) ^ 2) * m₂
+        + (2 * ((1 - t) / (1 + m - t)) * D + 2 * c
+            + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m)) * m
+        + (-2 * ((1 - t) / (1 + m - t)) * D * m - 2 * c * m
+            + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ))
+      ≤ D ^ 2 + k1 * B + (c + a) ^ 2 := by
+    linarith [hconst]
+  linarith [hmain, hfin]
+
+/-- One-step Lyapunov drift with the explicit constant `a` that makes the drift vanish. -/
+theorem tsum_lyapunovDraw_le_const {m m₂ t ρ κ k1 : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (ht1 : t < 1 + m) (ht : 1 ≤ t)
+    (hκ : κ = m / (1 + m - t)) (hk1 : 0 ≤ k1)
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (c D B : ℝ) (hc : 0 ≤ c) (hB : 0 ≤ B) :
+    let C := ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t))
+    let a := ((1 + (1 - κ) ^ 2) * m₂ + (k1 + 2 * (t - 1) * κ * (1 - κ) - 2 * m) * m
+      + C + 2 * m * ρ) / (2 * m)
+    (∑' ξ : ℕ, (ν ξ).toReal * lyapunovDraw t ρ κ k1 a c D B (ξ : ℝ))
+      ≤ D ^ 2 + k1 * B + (c + a) ^ 2 := by
+  dsimp only
+  refine tsum_lyapunovDraw_le ν hm hρ ht1 ht hκ hk1 hmean hsecond hmean_top hsecond_top
+    hc hB ?_
+  have h := lyapunovPhi_const_eq_zero (m := m) (m₂ := m₂) (t := t) (ρ := ρ) (κ := κ)
+    (k1 := k1) hm
+  dsimp only at h
+  linarith
+
 end EJP.P25_EJP1460
