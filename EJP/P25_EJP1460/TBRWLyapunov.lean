@@ -22,7 +22,7 @@ public section
 namespace EJP.P25_EJP1460
 
 open scoped BigOperators ENNReal
-open MeasureTheory Filter
+open MeasureTheory Filter Topology
 
 /-- First-moment statistic `∑ w_i t^{d_i}` over the non-root colors. -/
 @[expose] noncomputable def statA (w : ℕ → ℝ) (t : ℝ) (u : UrnState) (d : ℕ → ℕ) : ℝ :=
@@ -2616,6 +2616,19 @@ theorem error_div_le {ρ err : ℝ} (hρ : 0 < ρ) (K : ℕ) (herr : 0 ≤ err) 
   have hZpos : 0 < ∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k := lt_of_lt_of_le one_pos hZ
   rw [div_le_iff₀ hZpos]
   nlinarith
+
+
+/-- `(n+1) r^{n+1} → 0` for `0 ≤ r < 1`; this is what makes the truncation error vanish
+along `K = ⌈C₀ log d⌉`. -/
+theorem tendsto_succ_mul_pow_succ {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    Tendsto (fun n : ℕ => (((n + 1 : ℕ)) : ℝ) * r ^ (n + 1)) atTop (𝓝 0) := by
+  have hnorm : ‖r‖ < 1 := by rwa [Real.norm_eq_abs, abs_of_nonneg hr0]
+  have hs : Summable fun n : ℕ => (n : ℝ) ^ 1 * r ^ n :=
+    summable_pow_mul_geometric_of_norm_lt_one 1 hnorm
+  have h0 : Tendsto (fun n : ℕ => (n : ℝ) * r ^ n) atTop (𝓝 0) := by
+    have := hs.tendsto_atTop_zero
+    simpa using this
+  exact h0.comp (tendsto_add_atTop_nat 1)
 
 
 end EJP.P25_EJP1460
