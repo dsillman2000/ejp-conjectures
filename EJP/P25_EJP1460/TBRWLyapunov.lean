@@ -352,4 +352,23 @@ lemma c_div_add_rho (c ρ : ℝ) (h : ρ + c ≠ 0) :
   field_simp [h]
   ring
 
+lemma c_shift_le {m ρ c a ξ : ℝ} (hm : 0 < m) (hρ : ρ = 1 + 2 * m)
+    (hc : 0 ≤ c) (hξ : 0 ≤ ξ) :
+    ((1 + (c + ξ)) / (ρ + (c + ξ))) * (c + ξ + a) ^ 2 ≤
+      (c + a) ^ 2 + 2 * c * (ξ - m) + ξ ^ 2 + 2 * (a - m) * ξ - 4 * m * a + 2 * m * ρ := by
+  have hden : 0 < ρ + (c + ξ) := by rw [hρ]; linarith
+  have h1 : (1 + (c + ξ)) / (ρ + (c + ξ)) = 1 - 2 * m / (ρ + (c + ξ)) := by
+    rw [hρ]
+    field_simp [hden.ne']
+    ring
+  rw [h1]
+  have h2 : (c + ξ) + 2 * a - ρ ≤ (c + ξ + a) ^ 2 / (ρ + (c + ξ)) := by
+    rw [le_div_iff₀ hden]
+    nlinarith [sq_nonneg (a - ρ)]
+  have h3 : (1 - 2 * m / (ρ + (c + ξ))) * (c + ξ + a) ^ 2 =
+      (c + ξ + a) ^ 2 - 2 * m * ((c + ξ + a) ^ 2 / (ρ + (c + ξ))) := by
+    field_simp [hden.ne']
+  rw [h3]
+  nlinarith
+
 end EJP.P25_EJP1460
