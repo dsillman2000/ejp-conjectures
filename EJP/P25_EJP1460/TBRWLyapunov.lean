@@ -2390,4 +2390,26 @@ theorem tsum_ofReal_mul_urnMatrixPow_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     exact tsum_ofReal_mul_urnMatrixEntry_eq hρ hν_summ hρν hm_pos hcrit k
 
 
+/-- The colour-truncated row sum is bounded by the 4A-1 geometric row estimate: for each
+starting type `i` the mass on the first `K+1` types is at most `C t^i`. -/
+theorem sum_range_toReal_le_rowBound {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤ ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (d i K : ℕ) :
+    (∑ k ∈ Finset.range (K + 1), (urnMatrixPow ρ hρ ν d i k).toReal) ≤ C * t ^ i := by
+  have h1 : (∑ k ∈ Finset.range (K + 1), urnMatrixPow ρ hρ ν d i k)
+      ≤ ENNReal.ofReal (C * t ^ i) :=
+    (sum_le_tsum _).trans (hC d i)
+  have h2 : (∑ k ∈ Finset.range (K + 1), urnMatrixPow ρ hρ ν d i k).toReal
+      = ∑ k ∈ Finset.range (K + 1), (urnMatrixPow ρ hρ ν d i k).toReal :=
+    ENNReal.toReal_sum (fun k _ => hfin d i k)
+  have h3 : (ENNReal.ofReal (C * t ^ i)).toReal = C * t ^ i :=
+    ENNReal.toReal_ofReal (mul_nonneg hC0 (pow_nonneg ht0 i))
+  rw [← h2]
+  calc (∑ k ∈ Finset.range (K + 1), urnMatrixPow ρ hρ ν d i k).toReal
+      ≤ (ENNReal.ofReal (C * t ^ i)).toReal := ENNReal.toReal_mono ENNReal.ofReal_ne_top h1
+    _ = C * t ^ i := h3
+
+
 end EJP.P25_EJP1460
