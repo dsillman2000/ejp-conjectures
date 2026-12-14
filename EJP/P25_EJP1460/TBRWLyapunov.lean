@@ -1574,4 +1574,39 @@ theorem measurable_urnTau (T : ℕ) (r : ℕ) :
   exact (measurable_urnZeroTime_untopD_zero r).min measurable_const
 
 
+/-- The root-draw count at an `x`-dependent index is measurable. -/
+theorem measurable_urnZeroCount_apply {τ : (ℕ → UrnState × ℕ) → ℕ} (hτ : Measurable τ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => urnZeroCount x (τ x)) := by
+  refine measurable_to_countable' fun m => ?_
+  have hset : {x : ℕ → UrnState × ℕ | urnZeroCount x (τ x) = m} =
+      ⋃ n : ℕ, ({x | τ x = n} ∩ {x | urnZeroCount x n = m}) := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+    exact ⟨fun h => ⟨τ x, rfl, h⟩, fun ⟨n, hn, hx⟩ => hn ▸ hx⟩
+  change MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroCount x (τ x) = m}
+  rw [hset]
+  exact MeasurableSet.iUnion fun n =>
+    MeasurableSet.inter (hτ (measurableSet_singleton n))
+      (measurable_urnZeroCount n (measurableSet_singleton m))
+
+/-- The remaining-root-draw count at the stopped time is measurable. -/
+theorem measurable_urnRRem (T r : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => urnRRem T x r) := by
+  have hfun : (fun x : ℕ → UrnState × ℕ => urnRRem T x r)
+      = fun x => r - urnZeroCount x (urnTau T x r) := rfl
+  rw [hfun]
+  exact measurable_const.sub (measurable_urnZeroCount_apply (measurable_urnTau T r))
+
+/-- The stopped non-root colour count, as a real, is measurable. -/
+theorem measurable_urnStopColors (T r : ℕ) :
+    Measurable (fun x : ℕ → UrnState × ℕ => ((urnStopColors T x r : ℕ) : ℝ)) := by
+  have hfun : (fun x : ℕ → UrnState × ℕ => ((urnStopColors T x r : ℕ) : ℝ))
+      = fun x => (((x (urnTau T x r)).1.colors - 1 : ℕ) : ℝ) := rfl
+  rw [hfun]
+  have h1 : Measurable (fun x : ℕ → UrnState × ℕ => (x (urnTau T x r)).1.colors) :=
+    (measurable_from_top (f := fun u : UrnState => u.colors)).comp
+      (measurable_fst.comp (measurable_apply_of_measurable (measurable_urnTau T r)))
+  exact measurable_from_top.comp (h1.sub measurable_const)
+
+
 end EJP.P25_EJP1460
