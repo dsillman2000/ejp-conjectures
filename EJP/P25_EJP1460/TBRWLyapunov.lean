@@ -2196,4 +2196,54 @@ theorem urnMatrixPowTrunc_le_urnMatrixPow (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF �
     exact mul_le_mul' (ih i j) (urnMatrixTrunc_le_urnMatrixEntry ρ hρ ν K j k)
 
 
+/-- The truncated reference measure `π_K` on types `0, …, K`, proportional to the left
+eigenvector `ρ^{-i}` of the urn expectation matrix. -/
+@[expose] noncomputable def piK (ρ : ℝ) (K : ℕ) : ℕ → ℝ :=
+  fun i => if i ≤ K then (ρ⁻¹ : ℝ) ^ i / (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j) else 0
+
+theorem piK_of_le {ρ : ℝ} {K i : ℕ} (hi : i ≤ K) :
+    piK ρ K i = (ρ⁻¹ : ℝ) ^ i / (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j) := by
+  unfold piK
+  rw [ite_eq_left hi]
+
+theorem piK_of_gt {ρ : ℝ} {K i : ℕ} (hi : K < i) : piK ρ K i = 0 := by
+  unfold piK
+  rw [ite_eq_right (by omega)]
+
+theorem piK_nonneg {ρ : ℝ} (hρ : 0 < ρ) (K i : ℕ) : 0 ≤ piK ρ K i := by
+  unfold piK
+  split_ifs with hi
+  · refine div_nonneg (pow_nonneg (inv_nonneg.mpr hρ.le) _) ?_
+    exact Finset.sum_nonneg fun j _ => pow_nonneg (inv_nonneg.mpr hρ.le) _
+  · exact le_refl 0
+
+theorem piK_denom_pos {ρ : ℝ} (hρ : 0 < ρ) (K : ℕ) :
+    0 < ∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j := by
+  refine Finset.sum_pos' (fun j _ => pow_nonneg (inv_nonneg.mpr hρ.le) _) ⟨0, ?_, ?_⟩
+  · exact Finset.mem_range.mpr (by omega)
+  · simp
+
+/-- `π_K` is a probability measure on `{0, …, K}`. -/
+theorem piK_sum {ρ : ℝ} (hρ : 0 < ρ) (K : ℕ) :
+    ∑ i ∈ Finset.range (K + 1), piK ρ K i = 1 := by
+  have hden : (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j) ≠ 0 :=
+    (piK_denom_pos hρ K).ne'
+  have h : ∀ i ∈ Finset.range (K + 1), piK ρ K i =
+      (ρ⁻¹ : ℝ) ^ i / (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j) := by
+    intro i hi
+    exact piK_of_le (by have := Finset.mem_range.mp hi; omega)
+  rw [Finset.sum_congr rfl h, ← Finset.sum_div]
+  exact div_self hden
+
+theorem piK_summable (ρ : ℝ) (K : ℕ) : Summable (piK ρ K) := by
+  refine summable_of_ne_finset_zero (s := Finset.range (K + 1)) ?_
+  intro i hi
+  exact piK_of_gt (by simpa [Finset.mem_range] using hi)
+
+theorem piK_tsum {ρ : ℝ} (hρ : 0 < ρ) (K : ℕ) : (∑' i : ℕ, piK ρ K i) = 1 := by
+  rw [tsum_eq_sum (s := Finset.range (K + 1))
+    (fun i hi => piK_of_gt (by simpa [Finset.mem_range] using hi))]
+  exact piK_sum hρ K
+
+
 end EJP.P25_EJP1460
