@@ -2599,4 +2599,23 @@ theorem piKFirstMoment_lower {ρ t C : ℝ} {ν : PMF ℕ} {hρ : 0 < ρ}
   linarith [hmain]
 
 
+/-- The normaliser `Z_K = ∑_{k≤K} ρ^{-k}` is at least `1` (its `k = 0` term). -/
+theorem one_le_piK_denom {ρ : ℝ} (hρ : 0 < ρ) (K : ℕ) :
+    1 ≤ ∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k := by
+  have hsingle := Finset.single_le_sum
+    (f := fun k : ℕ => (ρ⁻¹ : ℝ) ^ k)
+    (fun k _ => pow_nonneg (inv_nonneg.mpr hρ.le) k)
+    (Finset.mem_range.mpr (by omega : 0 < K + 1))
+  simpa using hsingle
+
+/-- Hence the normalised error threshold is governed by `2`:
+`err/Z_K ≤ err` when `1 ≤ Z_K`. -/
+theorem error_div_le {ρ err : ℝ} (hρ : 0 < ρ) (K : ℕ) (herr : 0 ≤ err) :
+    err / (∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k) ≤ err := by
+  have hZ := one_le_piK_denom hρ K
+  have hZpos : 0 < ∑ k ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ k := lt_of_lt_of_le one_pos hZ
+  rw [div_le_iff₀ hZpos]
+  nlinarith
+
+
 end EJP.P25_EJP1460
