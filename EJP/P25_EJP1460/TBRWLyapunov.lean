@@ -20,7 +20,7 @@ public section
 
 namespace EJP.P25_EJP1460
 
-open scoped BigOperators
+open scoped BigOperators ENNReal
 
 /-- First-moment statistic `∑ w_i t^{d_i}` over the non-root colors. -/
 @[expose] noncomputable def statA (w : ℕ → ℝ) (t : ℝ) (u : UrnState) (d : ℕ → ℕ) : ℝ :=
@@ -465,5 +465,98 @@ lemma lyapunovPhi_draw_le {m t ρ κ k1 a c A B ξ : ℝ}
             + (((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ) := by
           rw [hDexp]
           ring
+
+/-- The scalar value that multiplies `ρ^(r+1)` in the one-step Lyapunov drift. -/
+@[expose] noncomputable def lyapunovDraw (t ρ κ k1 a c D B ξ : ℝ) : ℝ :=
+  ((2 * t - 1 + (c + ξ)) * (D + (1 - κ) * ξ) ^ 2
+      + 2 * (t - 1) * κ * (c + ξ) * (D + (1 - κ) * ξ)) / (ρ + (c + ξ))
+    + k1 * (B + ξ)
+    + ((1 + (c + ξ)) / (ρ + (c + ξ))) * (c + ξ + a) ^ 2
+
+/-- `lyapunovDraw` is bounded below by the constant `-((t-1)κ)^2`, uniformly in `D` and `B`.
+
+Completing the square in `D'` with the true leading coefficient
+`(2t - 1 + c')/(ρ + c')` and using `c'^2 ≤ (ρ + c')(2t - 1 + c')` (valid for `t ≥ 1`,
+`ρ > 0`, `c' ≥ 0`). This is what makes the `ν`-average of `lyapunovDraw` summable. -/
+theorem lyapunovDraw_lower {m t ρ κ k1 a c D B ξ : ℝ}
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (ht : 1 ≤ t)
+    (hk1 : 0 ≤ k1) (hc : 0 ≤ c) (hB : 0 ≤ B) (hξ : 0 ≤ ξ) :
+    -((t - 1) ^ 2 * κ ^ 2) ≤ lyapunovDraw t ρ κ k1 a c D B ξ := by
+  have hρpos : 0 < ρ := by rw [hρ]; linarith
+  have hden : 0 < ρ + (c + ξ) := by positivity
+  have hα : 0 < 2 * t - 1 + (c + ξ) := by linarith
+  have hgap : (c + ξ) ^ 2 ≤ (2 * t - 1 + (c + ξ)) * (ρ + (c + ξ)) := by
+    nlinarith [mul_nonneg hρpos.le (show (0 : ℝ) ≤ 2 * t - 1 by linarith),
+      mul_nonneg (by linarith : (0 : ℝ) ≤ ρ + (c + ξ)) (show (0 : ℝ) ≤ 2 * t - 1 by linarith),
+      mul_nonneg (by linarith : (0 : ℝ) ≤ c + ξ) (show (0 : ℝ) ≤ 2 * t - 1 by linarith)]
+  have hnum : 0 ≤ (2 * t - 1 + (c + ξ)) * (D + (1 - κ) * ξ) ^ 2
+      + 2 * (t - 1) * κ * (c + ξ) * (D + (1 - κ) * ξ)
+      + (t - 1) ^ 2 * κ ^ 2 * (ρ + (c + ξ)) := by
+    have hsq := sq_nonneg ((2 * t - 1 + (c + ξ)) * (D + (1 - κ) * ξ)
+      + (t - 1) * κ * (c + ξ))
+    have hgap2 : 0 ≤ (t - 1) ^ 2 * κ ^ 2 *
+        ((2 * t - 1 + (c + ξ)) * (ρ + (c + ξ)) - (c + ξ) ^ 2) :=
+      mul_nonneg (mul_nonneg (sq_nonneg _) (sq_nonneg _)) (by linarith)
+    nlinarith [hsq, hgap2]
+  have hkey : -((t - 1) ^ 2 * κ ^ 2) ≤
+      ((2 * t - 1 + (c + ξ)) * (D + (1 - κ) * ξ) ^ 2
+        + 2 * (t - 1) * κ * (c + ξ) * (D + (1 - κ) * ξ)) / (ρ + (c + ξ)) := by
+    rw [le_div_iff₀ hden]
+    linarith [hnum]
+  have hkB : 0 ≤ k1 * (B + ξ) := mul_nonneg hk1 (by linarith)
+  have hca : 0 ≤ ((1 + (c + ξ)) / (ρ + (c + ξ))) * (c + ξ + a) ^ 2 := by positivity
+  unfold lyapunovDraw
+  linarith
+
+/-- Finiteness of the mean makes `ξ ↦ ν(ξ) ξ` summable. -/
+theorem summable_pmf_mul_natCast (ν : PMF ℕ) (h : leafMean ν ≠ ⊤) :
+    Summable fun ξ : ℕ => (ν ξ).toReal * (ξ : ℝ) := by
+  have hs : Summable fun ξ : ℕ => (((ξ : ℝ≥0∞) * ν ξ)).toReal := by
+    apply ENNReal.summable_toReal
+    rwa [show (∑' (ξ : ℕ), (ξ : ℝ≥0∞) * ν ξ) = leafMean ν from rfl]
+  exact hs.congr fun ξ => by rw [ENNReal.toReal_mul, ENNReal.toReal_natCast, mul_comm]
+
+/-- Finiteness of the second moment makes `ξ ↦ ν(ξ) ξ^2` summable. -/
+theorem summable_pmf_mul_sq (ν : PMF ℕ) (h : leafSecondMoment ν ≠ ⊤) :
+    Summable fun ξ : ℕ => (ν ξ).toReal * (ξ : ℝ) ^ 2 := by
+  have hs : Summable fun ξ : ℕ => (((ξ : ℝ≥0∞) ^ 2 * ν ξ)).toReal := by
+    apply ENNReal.summable_toReal
+    rwa [show (∑' (ξ : ℕ), (ξ : ℝ≥0∞) ^ 2 * ν ξ) = leafSecondMoment ν from rfl]
+  exact hs.congr fun ξ => by
+    rw [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_natCast, mul_comm]
+
+/-- The real masses of a PMF are summable. -/
+theorem summable_pmf_toReal (ν : PMF ℕ) : Summable fun ξ : ℕ => (ν ξ).toReal := by
+  apply ENNReal.summable_toReal
+  rw [PMF.tsum_coe]
+  exact ENNReal.one_ne_top
+
+/-- The real masses of a PMF sum to one. -/
+theorem tsum_pmf_toReal (ν : PMF ℕ) : ∑' ξ : ℕ, (ν ξ).toReal = 1 := by
+  rw [← ENNReal.tsum_toReal_eq (fun ξ => PMF.apply_ne_top ν ξ), PMF.tsum_coe]
+  simp
+
+/-- The first moment in real `tsum` form. -/
+theorem tsum_pmf_mul_natCast_eq (ν : PMF ℕ) {m : ℝ} (h : (leafMean ν).toReal = m) :
+    ∑' ξ : ℕ, (ν ξ).toReal * (ξ : ℝ) = m := by
+  rw [← h, leafMean_toReal_eq_tsum]
+  exact tsum_congr fun ξ => mul_comm _ _
+
+/-- The second moment in real `tsum` form. -/
+theorem tsum_pmf_mul_sq_eq (ν : PMF ℕ) {m₂ : ℝ} (h : (leafSecondMoment ν).toReal = m₂) :
+    ∑' ξ : ℕ, (ν ξ).toReal * (ξ : ℝ) ^ 2 = m₂ := by
+  rw [← h, leafSecondMoment_toReal_eq_tsum]
+  exact tsum_congr fun ξ => mul_comm _ _
+
+/-- The constant choice of `a` that makes the one-step drift constant vanish exactly. -/
+theorem lyapunovPhi_const_eq_zero {m m₂ t ρ κ k1 : ℝ} (hm : 0 < m) :
+    let C := ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t))
+    let a := ((1 + (1 - κ) ^ 2) * m₂ + (k1 + 2 * (t - 1) * κ * (1 - κ) - 2 * m) * m
+      + C + 2 * m * ρ) / (2 * m)
+    (1 + (1 - κ) ^ 2) * m₂ + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+      + C - 4 * m * a + 2 * m * ρ = 0 := by
+  dsimp only
+  field_simp [hm.ne']
+  ring
 
 end EJP.P25_EJP1460
