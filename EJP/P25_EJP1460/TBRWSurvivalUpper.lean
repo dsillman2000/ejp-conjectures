@@ -5558,6 +5558,803 @@ theorem survReal_le_pow_mul_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
           mul_le_mul_of_nonneg_right (hBD D hD) htkpos.le
     _ = C' * t ^ k * Real.log (D : ℝ) / (D : ℝ) := by ring
 
+/-! ### Milestone 4A-4: type-1 truncated moment and survival lower bounds -/
+
+/-- There is a fixed type cutoff `J0 ≥ 1` beyond which the `π_K * C * t^i` tail is
+at most `1/8`. -/
+lemma exists_piK_tail_bound {ρ t C : ℝ} (hρ : 0 < ρ) (ht1 : 1 ≤ t) (htρ : t < ρ)
+    (hC0 : 0 ≤ C) :
+    ∃ J0 : ℕ, 1 ≤ J0 ∧
+      ENNReal.ofReal (C * ((t / ρ) ^ (J0 + 1) / (1 - t / ρ))) ≤
+        ENNReal.ofReal (1 / 8) := by
+  have ht0 : 0 ≤ t := by linarith
+  have hr0 : 0 ≤ t / ρ := div_nonneg ht0 hρ.le
+  have hr1 : t / ρ < 1 := (div_lt_one hρ).mpr htρ
+  have hdenpos : 0 < 1 - t / ρ := sub_pos.mpr hr1
+  have hlim0 : Tendsto (fun n : ℕ => (t / ρ) ^ n) atTop (𝓝 0) :=
+    tendsto_pow_atTop_nhds_zero_of_lt_one hr0 hr1
+  have hlim : Tendsto (fun n : ℕ => C * ((t / ρ) ^ n / (1 - t / ρ))) atTop (𝓝 0) := by
+    have h := hlim0.const_mul (C / (1 - t / ρ))
+    have hEq : (fun n : ℕ => C * ((t / ρ) ^ n / (1 - t / ρ))) =
+        fun n : ℕ => (C / (1 - t / ρ)) * (t / ρ) ^ n := by
+      funext n
+      field_simp [hdenpos.ne']
+    rw [hEq]
+    simpa using h
+  have hev := hlim.eventually (eventually_le_nhds (by norm_num : (0 : ℝ) < 1 / 8))
+  rw [Filter.eventually_atTop] at hev
+  obtain ⟨N, hN⟩ := hev
+  let J0 := max N 1
+  refine ⟨J0, le_max_right _ _, ?_⟩
+  have hN' := hN J0 (le_max_left _ _)
+  apply ENNReal.ofReal_le_ofReal
+  have hpow_le : (t / ρ) ^ (J0 + 1) ≤ (t / ρ) ^ J0 := by
+    rw [pow_succ]
+    have hnonneg := pow_nonneg hr0 J0
+    nlinarith [hr1, hnonneg]
+  have hfac_nonneg : 0 ≤ C / (1 - t / ρ) := div_nonneg hC0 hdenpos.le
+  calc C * ((t / ρ) ^ (J0 + 1) / (1 - t / ρ))
+      = (C / (1 - t / ρ)) * (t / ρ) ^ (J0 + 1) := by ring
+    _ ≤ (C / (1 - t / ρ)) * (t / ρ) ^ J0 :=
+        mul_le_mul_of_nonneg_left hpow_le hfac_nonneg
+    _ = C * ((t / ρ) ^ J0 / (1 - t / ρ)) := by ring
+    _ ≤ 1 / 8 := hN'
+
+/-- The truncated expectation matrix has zero row for type `0`. -/
+private lemma urnMatrixTrunc_zero_row {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (K k : ℕ) :
+    urnMatrixTrunc ρ hρ ν K 0 k = 0 := by
+  unfold urnMatrixTrunc
+  split_ifs with h
+  · rw [urnMatrixEntry_eq_tsum hρ hν_summ hρν 0 k]
+    simp
+  · rfl
+
+/-- Starting from type `0`, the truncated process has zero expected population in
+every generation `d ≥ 1`. -/
+private lemma bpRowMass_zero_type {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (K : ℕ) {d : ℕ} (hd : 1 ≤ d) :
+    bpRowMass ρ hρ ν K d 0 = 0 := by
+  cases d with
+  | zero => omega
+  | succ r =>
+      rw [bpRowMass_succ]
+      have hzero : ∀ k : ℕ,
+          urnMatrixTrunc ρ hρ ν K 0 k * bpRowMass ρ hρ ν K r k = 0 := by
+        intro k
+        rw [urnMatrixTrunc_zero_row hρ hν_summ hρν K k, zero_mul]
+      simp_rw [hzero]
+      simp
+
+/-- The finite prefix of types `1, …, J` in the `π_K`-weighted first moment is at
+least `1/8` once the tail is small. -/
+private lemma piKWeightedFirstMoment_prefix_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {t C : ℝ} (ht : 1 ≤ t) (htρ : t < ρ) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    {K d J : ℕ} (hJK : J ≤ K) (hJ1 : 1 ≤ J) (hd : 1 ≤ d)
+    (hfirst : ENNReal.ofReal (1 / 4) ≤
+      piKWeightedFirstMoment ρ hρ ν K d)
+    (htail : ENNReal.ofReal (C * ((t / ρ) ^ (J + 1) / (1 - t / ρ))) ≤
+      ENNReal.ofReal (1 / 8)) :
+    ENNReal.ofReal (1 / 8) ≤
+      ∑ i ∈ Finset.Icc 1 J,
+        ENNReal.ofReal (piK ρ K i) * bpRowMass ρ hρ ν K d i := by
+  let term : ℕ → ℝ≥0∞ := fun i =>
+    ENNReal.ofReal (piK ρ K i) * bpRowMass ρ hρ ν K d i
+  have hterm_nn : ∀ i : ℕ, 0 ≤ piK ρ K i := fun i => piK_nonneg hρ K i
+  have hW_eq : piKWeightedFirstMoment ρ hρ ν K d =
+      ∑ i ∈ Finset.range (K + 1), term i := by
+    unfold piKWeightedFirstMoment
+    rw [tsum_eq_sum (s := Finset.range (K + 1))]
+    intro i hi
+    have hgt : K < i := by
+      have := Finset.mem_range.not.mp hi
+      omega
+    rw [piK_of_gt hgt, ENNReal.ofReal_zero, zero_mul]
+  have hsplit_set : Finset.range (K + 1) =
+      Finset.range (J + 1) ∪ Finset.Ico (J + 1) (K + 1) := by
+    ext i
+    simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]
+    omega
+  have hdisj : Disjoint (Finset.range (J + 1)) (Finset.Ico (J + 1) (K + 1)) := by
+    rw [Finset.disjoint_left]
+    intro i hi hj
+    have h1 : i < J + 1 := Finset.mem_range.mp hi
+    have h2 : J + 1 ≤ i := (Finset.mem_Ico.mp hj).1
+    omega
+  have hsum_split : (∑ i ∈ Finset.range (K + 1), term i) =
+      (∑ i ∈ Finset.range (J + 1), term i)
+        + ∑ i ∈ Finset.Ico (J + 1) (K + 1), term i := by
+    rw [hsplit_set, Finset.sum_union hdisj]
+  -- bound tail terms by a geometric sequence
+  have hr0 : 0 ≤ t / ρ := div_nonneg (by linarith) hρ.le
+  have hr1 : t / ρ < 1 := (div_lt_one hρ).mpr htρ
+  have htail_fin_le : (∑ i ∈ Finset.Ico (J + 1) (K + 1), term i) ≤
+      ∑' i : ℕ, if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0 := by
+    have hpt : ∀ i ∈ Finset.Ico (J + 1) (K + 1),
+        term i ≤ if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0 := by
+      intro i hi
+      have hiJ : J < i := by
+        have := (Finset.mem_Ico.mp hi).1; omega
+      rw [ite_eq_left hiJ]
+      have hiK : i ≤ K := by
+        have := (Finset.mem_Ico.mp hi).2; omega
+      have hZ : 1 ≤ ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j := one_le_piK_denom hρ K
+      have hZpos : 0 < ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j := piK_denom_pos hρ K
+      have hpow_nn : 0 ≤ (ρ⁻¹ : ℝ) ^ i := pow_nonneg (inv_nonneg.mpr hρ.le) i
+      have hpi_le : ENNReal.ofReal (piK ρ K i) ≤ ENNReal.ofReal ((ρ⁻¹ : ℝ) ^ i) := by
+        apply ENNReal.ofReal_le_ofReal
+        rw [piK_of_le hiK]
+        rw [div_le_iff₀ hZpos]
+        nlinarith [hpow_nn, hZ]
+      have hrow_le : bpRowMass ρ hρ ν K d i ≤ ENNReal.ofReal (C * t ^ i) := by
+        have h := tsum_urnMatrixPowTrunc_le_rowBound (ρ := ρ) (t := t) (C := C)
+          hρ ν K hC d i
+        simpa [bpRowMass] using h
+      calc term i
+          ≤ ENNReal.ofReal ((ρ⁻¹ : ℝ) ^ i) * ENNReal.ofReal (C * t ^ i) :=
+            mul_le_mul' hpi_le hrow_le
+        _ = ENNReal.ofReal (C * (t / ρ) ^ i) := by
+            rw [← ENNReal.ofReal_mul hpow_nn]
+            congr 1
+            have hpow_div : (ρ⁻¹ : ℝ) ^ i * t ^ i = (t / ρ) ^ i := by
+              rw [← mul_pow]
+              congr 1
+              field_simp [hρ.ne']
+            calc (ρ⁻¹ : ℝ) ^ i * (C * t ^ i)
+                = C * ((ρ⁻¹ : ℝ) ^ i * t ^ i) := by ring
+              _ = C * (t / ρ) ^ i := by rw [hpow_div]
+    calc (∑ i ∈ Finset.Ico (J + 1) (K + 1), term i)
+        ≤ ∑ i ∈ Finset.Ico (J + 1) (K + 1),
+            (if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0) :=
+          Finset.sum_le_sum hpt
+      _ ≤ ∑ i ∈ Finset.range (K + 1),
+            (if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0) := by
+          refine Finset.sum_le_sum_of_subset_of_nonneg ?_ ?_
+          · intro i hi
+            have := (Finset.mem_Ico.mp hi).2
+            exact Finset.mem_range.mpr (by omega)
+          · intro i _ _
+            by_cases h : J < i <;> simp [h]
+      _ ≤ ∑' i : ℕ, if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0 :=
+          sum_le_tsum (Finset.range (K + 1))
+  have htail_geom : (∑' i : ℕ, if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0) ≤
+      ENNReal.ofReal (C * ((t / ρ) ^ (J + 1) / (1 - t / ρ))) := by
+    have hfun : (fun i : ℕ => if J < i then ENNReal.ofReal (C * (t / ρ) ^ i) else 0) =
+        fun i : ℕ => if i ≤ J then (0 : ℝ≥0∞) else ENNReal.ofReal (C * (t / ρ) ^ i) := by
+      funext i
+      by_cases h : i ≤ J
+      · have hnlt : ¬ J < i := by omega
+        simp [h, hnlt]
+      · have hlt : J < i := Nat.lt_of_not_ge h
+        simp [h, hlt]
+    rw [hfun]
+    exact tsum_tail_geometric_le hr0 hr1 hC0 J
+  have htail_fin_le' : (∑ i ∈ Finset.Ico (J + 1) (K + 1), term i) ≤
+      ENNReal.ofReal (1 / 8) :=
+    htail_fin_le.trans (htail_geom.trans htail)
+  have hprefix_lower : ENNReal.ofReal (1 / 8) ≤
+      ∑ i ∈ Finset.range (J + 1), term i := by
+    have hWle : piKWeightedFirstMoment ρ hρ ν K d ≤
+        (∑ i ∈ Finset.range (J + 1), term i) + ENNReal.ofReal (1 / 8) := by
+      rw [hW_eq, hsum_split]
+      exact add_le_add le_rfl htail_fin_le'
+    have hquarter : ENNReal.ofReal (1 / 4) =
+        ENNReal.ofReal (1 / 8) + ENNReal.ofReal (1 / 8) := by
+      rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
+      norm_num
+    have hcomb : ENNReal.ofReal (1 / 8) + ENNReal.ofReal (1 / 8) ≤
+        (∑ i ∈ Finset.range (J + 1), term i) + ENNReal.ofReal (1 / 8) := by
+      rw [← hquarter]
+      exact hfirst.trans hWle
+    exact ENNReal.le_of_add_le_add_right ENNReal.ofReal_ne_top hcomb
+  -- remove the type `0` term
+  have hterm0 : term 0 = 0 := by
+    have hrow0 := bpRowMass_zero_type hρ hν_summ hρν K hd
+    simp [term, hrow0]
+  have hset : Finset.Icc 1 J = (Finset.range (J + 1)).erase 0 := by
+    ext i
+    simp only [Finset.mem_Icc, Finset.mem_erase, Finset.mem_range]
+    omega
+  have hprefix_eq : (∑ i ∈ Finset.range (J + 1), term i) =
+      ∑ i ∈ Finset.Icc 1 J, term i := by
+    have h0 : (0 : ℕ) ∈ Finset.range (J + 1) := Finset.mem_range.mpr (by omega)
+    have hsplit0 := Finset.add_sum_erase (Finset.range (J + 1)) term h0
+    rw [hterm0, zero_add] at hsplit0
+    rw [hset]
+    exact hsplit0.symm
+  simpa [hprefix_eq, term] using hprefix_lower
+
+/-- Explicit value of the type-`1` offspring expectation matrix row into type `i`. -/
+private lemma urnMatrixEntry_one_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i : ℕ) :
+    urnMatrixEntry ρ hρ ν 1 i =
+      ENNReal.ofReal ((ρ / (1 + ρ) ^ (i + 1)) *
+        urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) 1) := by
+  have hY : (urnYLaw ρ hρ 1 1 i).toReal = ρ / (1 + ρ) ^ (i + 1) := by
+    rw [urnYLaw_apply]
+    have h1p_pos : 0 < 1 + ρ := by linarith
+    have hnn : 0 ≤ (Nat.choose (i + (1 - 1)) i : ℝ) *
+        (ρ / (1 + ρ)) ^ (1 - 1 + 1) * (1 - ρ / (1 + ρ)) ^ i := by
+      have hr_nn : 0 ≤ ρ / (1 + ρ) := div_nonneg hρ.le h1p_pos.le
+      have hdiff_nn : 0 ≤ 1 - ρ / (1 + ρ) := by
+        rw [sub_nonneg]
+        exact div_le_one_of_le₀ (by linarith) h1p_pos.le
+      exact mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hr_nn _))
+        (pow_nonneg hdiff_nn _)
+    rw [ENNReal.toReal_ofReal hnn]
+    have hdiff : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by
+      field_simp [h1p_pos.ne']
+      ring
+    simp only [Nat.sub_self, add_zero, Nat.choose_self, Nat.cast_one, one_mul, zero_add,
+      pow_one, hdiff]
+    rw [show (1 + ρ) ^ (i + 1) = (1 + ρ) ^ i * (1 + ρ) by rw [pow_succ]]
+    field_simp [h1p_pos.ne']
+    have hone : (1 / (1 + ρ)) * (1 + ρ) = 1 := by field_simp [h1p_pos.ne']
+    rw [← mul_pow, hone, one_pow]
+  rw [urnMatrixEntry_eq_tsum hρ hν_summ hρν 1 i]
+  simp only [Finset.Icc_self, Finset.sum_singleton]
+  rw [hY]
+
+/-- For every fixed cutoff `J`, all types `1 ≤ i ≤ J` receive a uniformly positive
+fraction of the `ρ^{-i}` left-eigenvector weight from a type-`1` particle. -/
+private lemma exists_urnMatrixTrunc_one_ge_piK {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (J : ℕ) :
+    ∃ c : ℝ, 0 < c ∧ ∀ {K i : ℕ}, 1 ≤ J → J ≤ K → 1 ≤ i → i ≤ J →
+      ENNReal.ofReal c * ENNReal.ofReal (piK ρ K i) ≤
+        urnMatrixTrunc ρ hρ ν K 1 i := by
+  let mean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hmean_eq : mean = ∑' j : ℕ, (j : ℝ) * (ν j).toReal := rfl
+  have hratio_pos : 0 < ρ / (ρ - mean) := div_pos hρ (by linarith)
+  have hdelta_pos : 0 < urnDeltaNMean ρ mean 1 := by
+    unfold urnDeltaNMean
+    simp only [pow_one]
+    exact mul_pos hν_pos hratio_pos
+  let r : ℝ := ρ / (1 + ρ)
+  have hr_nn : 0 ≤ r := div_nonneg hρ.le (by positivity)
+  have hr_le1 : r ≤ 1 := by
+    dsimp only [r]
+    rw [div_le_one (by positivity)]
+    linarith
+  let c : ℝ := urnDeltaNMean ρ mean 1 * r ^ (J + 1)
+  have hr_pos : 0 < r := by
+    dsimp only [r]
+    positivity
+  have hc_pos : 0 < c := mul_pos hdelta_pos (pow_pos hr_pos (J + 1))
+  refine ⟨c, hc_pos, ?_⟩
+  intro K i hJ1 hJK hi1 hiJ
+  have hiK : i ≤ K := le_trans hiJ hJK
+  have hK1 : 1 ≤ K := le_trans hJ1 hJK
+  have hinv_nn : 0 ≤ (ρ⁻¹ : ℝ) ^ i := pow_nonneg (inv_nonneg.mpr hρ.le) i
+  have hZ := one_le_piK_denom hρ K
+  have hZpos := piK_denom_pos hρ K
+  have hpi_le : piK ρ K i ≤ (ρ⁻¹ : ℝ) ^ i := by
+    rw [piK_of_le hiK, div_le_iff₀ hZpos]
+    have hpow_nn := hinv_nn
+    nlinarith
+  have hpow_le : r ^ (J + 1) ≤ r ^ (i + 1) :=
+    pow_le_pow_of_le_one hr_nn hr_le1 (by omega)
+  have hreal_le : c * (ρ⁻¹ : ℝ) ^ i ≤
+      (ρ / (1 + ρ) ^ (i + 1)) * urnDeltaNMean ρ mean 1 := by
+    calc c * (ρ⁻¹ : ℝ) ^ i
+        = ((urnDeltaNMean ρ mean 1 * (ρ⁻¹ : ℝ) ^ i) * r ^ (J + 1)) := by
+            dsimp only [c]; ring
+      _ ≤ ((urnDeltaNMean ρ mean 1 * (ρ⁻¹ : ℝ) ^ i) * r ^ (i + 1)) := by
+            refine mul_le_mul_of_nonneg_left hpow_le
+              (mul_nonneg hdelta_pos.le hinv_nn)
+      _ = (ρ / (1 + ρ) ^ (i + 1)) * urnDeltaNMean ρ mean 1 := by
+            dsimp only [r]
+            rw [div_pow]
+            field_simp [show (1 + ρ) ≠ 0 by positivity, hρ.ne']
+            have hcancel : (ρ⁻¹ : ℝ) ^ i * ρ ^ i = 1 := by
+              rw [← mul_pow]
+              field_simp [hρ.ne']
+              simp
+            calc (1 / ρ : ℝ) ^ i * ρ ^ (i + 1)
+                = ((ρ⁻¹ : ℝ) ^ i * ρ ^ i) * ρ := by
+                    rw [one_div, pow_succ]
+                    ring
+              _ = ρ := by rw [hcancel, one_mul]
+  have hM_eq : urnMatrixEntry ρ hρ ν 1 i =
+      ENNReal.ofReal ((ρ / (1 + ρ) ^ (i + 1)) * urnDeltaNMean ρ mean 1) := by
+    have h := urnMatrixEntry_one_eq hρ hν_summ hρν i
+    simpa [mean] using h
+  have htr : urnMatrixTrunc ρ hρ ν K 1 i = urnMatrixEntry ρ hρ ν 1 i := by
+    unfold urnMatrixTrunc
+    rw [ite_eq_left ⟨hK1, hiK⟩]
+  rw [htr, hM_eq]
+  calc ENNReal.ofReal c * ENNReal.ofReal (piK ρ K i)
+      ≤ ENNReal.ofReal c * ENNReal.ofReal ((ρ⁻¹ : ℝ) ^ i) :=
+        mul_le_mul' le_rfl (ENNReal.ofReal_le_ofReal hpi_le)
+    _ = ENNReal.ofReal (c * (ρ⁻¹ : ℝ) ^ i) :=
+        (ENNReal.ofReal_mul hc_pos.le).symm
+    _ ≤ ENNReal.ofReal ((ρ / (1 + ρ) ^ (i + 1)) * urnDeltaNMean ρ mean 1) :=
+        ENNReal.ofReal_le_ofReal hreal_le
+
+/-- Fixed cutoff form of the type-`1` one-step lower bound: if the prefix on types
+`1, …, J` is at least `1/8`, then generation `d+1` from type `1` has a uniformly
+positive expected population, with a constant independent of `K` and `d`. -/
+private lemma bpRowMass_type_one_lower_const {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (J : ℕ) :
+    ∃ c : ℝ, 0 < c ∧ ∀ {K d : ℕ}, 1 ≤ J → J ≤ K →
+      ENNReal.ofReal (1 / 8) ≤
+        ∑ i ∈ Finset.Icc 1 J,
+          ENNReal.ofReal (piK ρ K i) * bpRowMass ρ hρ ν K d i →
+      ENNReal.ofReal c ≤ bpRowMass ρ hρ ν K (d + 1) 1 := by
+  obtain ⟨c, hcpos, hMge⟩ :=
+    exists_urnMatrixTrunc_one_ge_piK hρ hν_summ hρν hν_pos J
+  refine ⟨c / 8, by positivity, ?_⟩
+  intro K d hJ1 hJK hprefix
+  let A : ℕ → ℝ≥0∞ := fun i =>
+    urnMatrixTrunc ρ hρ ν K 1 i * bpRowMass ρ hρ ν K d i
+  have hsum_bound : ENNReal.ofReal c *
+        (∑ i ∈ Finset.Icc 1 J,
+          ENNReal.ofReal (piK ρ K i) * bpRowMass ρ hρ ν K d i) ≤
+      ∑ i ∈ Finset.Icc 1 J, A i := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_le_sum fun i hi => ?_
+    have hi1 : 1 ≤ i := (Finset.mem_Icc.mp hi).1
+    have hiJ : i ≤ J := (Finset.mem_Icc.mp hi).2
+    have hM := hMge hJ1 hJK hi1 hiJ
+    calc ENNReal.ofReal c *
+          (ENNReal.ofReal (piK ρ K i) * bpRowMass ρ hρ ν K d i)
+        = (ENNReal.ofReal c * ENNReal.ofReal (piK ρ K i)) *
+            bpRowMass ρ hρ ν K d i := (mul_assoc _ _ _).symm
+      _ ≤ urnMatrixTrunc ρ hρ ν K 1 i * bpRowMass ρ hρ ν K d i :=
+          mul_le_mul' hM le_rfl
+  have hbound1 : ENNReal.ofReal c * ENNReal.ofReal (1 / 8) ≤
+      ∑ i ∈ Finset.Icc 1 J, A i :=
+    (mul_le_mul' le_rfl hprefix).trans hsum_bound
+  have hle_tsum : (∑ i ∈ Finset.Icc 1 J, A i) ≤
+      bpRowMass ρ hρ ν K (d + 1) 1 := by
+    rw [bpRowMass_succ]
+    exact sum_le_tsum (Finset.Icc 1 J)
+  have hcombined : ENNReal.ofReal c * ENNReal.ofReal (1 / 8) ≤
+      bpRowMass ρ hρ ν K (d + 1) 1 := hbound1.trans hle_tsum
+  have heq : ENNReal.ofReal c * ENNReal.ofReal (1 / 8) = ENNReal.ofReal (c / 8) := by
+    rw [← ENNReal.ofReal_mul hcpos.le]
+    congr 1
+    ring
+  rwa [heq] at hcombined
+
+/-- Real first moment of the generation-`d` population for a single truncated type. -/
+private lemma integral_length_bpTrajectoryTrunc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K i d : ℕ) :
+    ∫ Z, ((Z d).length : ℝ) ∂(bpTrajectoryTrunc ρ hρ ν K i) =
+      (bpRowMass ρ hρ ν K d i).toReal := by
+  rw [integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun Z : ℕ → List ℕ => Nat.cast_nonneg (Z d).length)
+    (measurable_bpLengthReal d).aestronglyMeasurable]
+  congr 1
+  have hEcongr : (fun Z : ℕ → List ℕ => ENNReal.ofReal (((Z d).length : ℕ) : ℝ)) =
+      fun Z : ℕ → List ℕ => ((Z d).length : ℝ≥0∞) := by
+    funext Z
+    exact ENNReal.ofReal_natCast (Z d).length
+  rw [hEcongr]
+  exact bpTrajectoryTrunc_length ρ hρ ν K i d
+
+/-- `∫⁻ ofReal (length²)` equals `∫⁻ length²` for the single-type truncated almost-sure
+finite-norm integrand. -/
+private lemma lintegral_ofReal_length_sq_bpTrajectoryTrunc (ρ : ℝ) (hρ : 0 < ρ)
+    (ν : PMF ℕ) (K i d : ℕ) :
+    ∫⁻ Z, ENNReal.ofReal ((((Z d).length : ℕ) : ℝ) ^ 2)
+        ∂(bpTrajectoryTrunc ρ hρ ν K i) =
+      ∫⁻ Z, ((Z d).length : ℝ≥0∞) ^ 2 ∂(bpTrajectoryTrunc ρ hρ ν K i) := by
+  refine lintegral_congr fun Z => ?_
+  rw [ENNReal.ofReal_pow (Nat.cast_nonneg (Z d).length), ENNReal.ofReal_natCast]
+
+/-- Integrability of the squared generation population for a single truncated type. -/
+private lemma integrable_length_sq_bpTrajectoryTrunc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K i d : ℕ)
+    (hfin : ∫⁻ Z, ((Z d).length : ℝ≥0∞) ^ 2
+      ∂(bpTrajectoryTrunc ρ hρ ν K i) < ⊤) :
+    Integrable (fun Z : ℕ → List ℕ => ((Z d).length : ℝ) ^ 2)
+      (bpTrajectoryTrunc ρ hρ ν K i) := by
+  refine ⟨(measurable_bpLengthReal_sq d).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun Z : ℕ → List ℕ =>
+    sq_nonneg ((Z d).length : ℝ))]
+  rw [lintegral_ofReal_length_sq_bpTrajectoryTrunc]
+  exact hfin
+
+/-- Real second moment of the generation-`d` population for a single truncated type. -/
+private lemma integral_length_sq_bpTrajectoryTrunc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K i d : ℕ) :
+    ∫ Z, ((Z d).length : ℝ) ^ 2 ∂(bpTrajectoryTrunc ρ hρ ν K i) =
+      (∫⁻ Z, ((Z d).length : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρ ν K i)).toReal := by
+  rw [integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun Z : ℕ → List ℕ => sq_nonneg ((Z d).length : ℝ))
+    (measurable_bpLengthReal_sq d).aestronglyMeasurable]
+  congr 1
+  refine lintegral_congr fun Z => ?_
+  rw [ENNReal.ofReal_pow (Nat.cast_nonneg (Z d).length), ENNReal.ofReal_natCast]
+
+/-- The `π_K` weight of type `1` is bounded below uniformly in `K ≥ 1`. -/
+private lemma piK_one_lower {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {K : ℕ} (hK : 1 ≤ K) :
+    (1 - ρ⁻¹) * ρ⁻¹ ≤ piK ρ K 1 := by
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hZpos : 0 < ∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j := piK_denom_pos hρ K
+  have hgeo : Summable fun j : ℕ => (ρ⁻¹ : ℝ) ^ j :=
+    summable_geometric_of_lt_one hr0 hr1
+  have hZle : (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j) ≤
+      ∑' j : ℕ, (ρ⁻¹ : ℝ) ^ j :=
+    hgeo.sum_le_tsum (Finset.range (K + 1)) (fun j _ => pow_nonneg hr0 j)
+  rw [tsum_geometric_of_lt_one hr0 hr1] at hZle
+  have hinv : 1 - ρ⁻¹ ≤ (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j)⁻¹ := by
+    have ha_pos : 0 < (1 - ρ⁻¹)⁻¹ := inv_pos.mpr (sub_pos.mpr hr1)
+    have h := (one_div_le_one_div ha_pos hZpos).mpr hZle
+    simpa [one_div, inv_inv] using h
+  rw [piK_of_le hK]
+  have hnum : (ρ⁻¹ : ℝ) ^ 1 = ρ⁻¹ := pow_one _
+  rw [hnum]
+  calc (1 - ρ⁻¹) * ρ⁻¹ = ρ⁻¹ * (1 - ρ⁻¹) := by ring
+    _ ≤ ρ⁻¹ * (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j)⁻¹ :=
+        mul_le_mul_of_nonneg_left hinv (inv_nonneg.mpr hρ.le)
+    _ = ρ⁻¹ / (∑ j ∈ Finset.range (K + 1), (ρ⁻¹ : ℝ) ^ j) := by
+        rw [div_eq_mul_inv]
+
+/-- Convert a weighted truncated second-moment upper bound into a single type-`1`
+bound. -/
+private lemma type_one_lintegral_length_sq_le_of_weighted {ρ : ℝ} (hρ : 0 < ρ)
+    (hρ1 : 1 < ρ) (ν : PMF ℕ) {K d : ℕ} (hK : 1 ≤ K)
+    {B : ℝ} (hB : 0 ≤ B)
+    (hW : piKWeightedSecondMoment ρ hρ ν K d ≤ ENNReal.ofReal B) :
+    ∫⁻ Z, ((Z d).length : ℝ≥0∞) ^ 2 ∂(bpTrajectoryTrunc ρ hρ ν K 1) ≤
+      ENNReal.ofReal (B / ((1 - ρ⁻¹) * ρ⁻¹)) := by
+  let L2 : ℝ≥0∞ := ∫⁻ Z, ((Z d).length : ℝ≥0∞) ^ 2
+    ∂(bpTrajectoryTrunc ρ hρ ν K 1)
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hcpi_pos : 0 < (1 - ρ⁻¹) * ρ⁻¹ := mul_pos (sub_pos.mpr hr1) (inv_pos.mpr hρ)
+  have hcpi_ne0 : ENNReal.ofReal ((1 - ρ⁻¹) * ρ⁻¹) ≠ 0 :=
+    (ENNReal.ofReal_pos.mpr hcpi_pos).ne'
+  have hpi_ge := piK_one_lower hρ hρ1 hK
+  have hterm_le : ENNReal.ofReal ((1 - ρ⁻¹) * ρ⁻¹) * L2 ≤
+      piKWeightedSecondMoment ρ hρ ν K d := by
+    have h1 : ENNReal.ofReal ((1 - ρ⁻¹) * ρ⁻¹) * L2 ≤
+        ENNReal.ofReal (piK ρ K 1) * L2 :=
+      mul_le_mul' (ENNReal.ofReal_le_ofReal hpi_ge) le_rfl
+    have h2 : ENNReal.ofReal (piK ρ K 1) * L2 ≤
+        piKWeightedSecondMoment ρ hρ ν K d := by
+      unfold piKWeightedSecondMoment
+      exact le_tsum (fun i : ℕ => ENNReal.ofReal (piK ρ K i) *
+        ∫⁻ Z, ((Z d).length : ℝ≥0∞) ^ 2
+          ∂(bpTrajectoryTrunc ρ hρ ν K i)) 1
+    exact h1.trans h2
+  have hprod_fin : ENNReal.ofReal ((1 - ρ⁻¹) * ρ⁻¹) * L2 ≤ ENNReal.ofReal B :=
+    hterm_le.trans hW
+  have hfinite : L2 ≠ ⊤ := by
+    intro htop
+    have hprod_top : ENNReal.ofReal ((1 - ρ⁻¹) * ρ⁻¹) * L2 = ⊤ := by
+      rw [htop]
+      exact ENNReal.mul_top hcpi_ne0
+    rw [hprod_top] at hprod_fin
+    exact ENNReal.ofReal_ne_top (top_le_iff.mp hprod_fin)
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hprod_fin
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hcpi_pos.le,
+    ENNReal.toReal_ofReal hB] at hto
+  change L2 ≤ ENNReal.ofReal (B / ((1 - ρ⁻¹) * ρ⁻¹))
+  rw [← ENNReal.ofReal_toReal hfinite]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [le_div_iff₀ hcpi_pos]
+  linarith
+
+/-- **Type-1 truncated first moment.** Along the `4A-3` truncation horizon `K = ⌈c log d⌉`,
+there is a fixed `c₁ > 0` such that for all large `d`, the expected truncated generation at
+depth `d + 1`, started from one particle of type `1`, is at least `c₁`. -/
+theorem eventually_type_one_bpRowMass_ge {ρ t C c : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (ht : 1 ≤ t) (htρ : t < ρ) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ c₁ : ℝ, 0 < c₁ ∧ ∀ᶠ d : ℕ in atTop,
+      ENNReal.ofReal c₁ ≤
+        bpRowMass ρ hρ ν (⌈c * Real.log d⌉₊) (d + 1) 1 := by
+  obtain ⟨J0, hJ1, htail⟩ := exists_piK_tail_bound (ρ := ρ) (t := t) (C := C) hρ ht htρ hC0
+  obtain ⟨c₁, hc₁pos, hlower⟩ :=
+    bpRowMass_type_one_lower_const (ρ := ρ) hρ hν_summ hm_pos hρν J0
+  refine ⟨c₁, hc₁pos, ?_⟩
+  have hfirst := piKWeightedFirstMoment_ge_quarter (ρ := ρ) (t := t) (C := C) (c := c)
+    hρ ν ht htρ hC0 hc hclog hC hfin hν_summ hρν hm_pos hcrit
+  have hKt := tendsto_ceil_const_mul_log_atTop hc
+  have hJK : ∀ᶠ d : ℕ in atTop, J0 ≤ ⌈c * Real.log d⌉₊ :=
+    hKt.eventually (eventually_ge_atTop J0)
+  filter_upwards [hfirst, hJK, eventually_ge_atTop (1 : ℕ)] with d hfirst_d hJK_d hd1
+  have hprefix := piKWeightedFirstMoment_prefix_ge (ρ := ρ) hρ hν_summ hρν
+    ht htρ hC0 hC hJK_d hJ1 hd1 hfirst_d htail
+  exact hlower hJ1 hJK_d hprefix
+
+/-- **Type-1 truncated second moment.** Dividing the `π_K`-weighted second-moment bound
+by the uniform lower bound on `π_K(1)` gives an `O(d log d)` bound for the generation-`(d+1)`
+truncated population started from type `1`. -/
+theorem eventually_type_one_second_moment_le {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ C₁ : ℝ, 0 < C₁ ∧ ∀ᶠ d : ℕ in atTop,
+      (∫⁻ Z, ((Z (d + 1)).length : ℝ≥0∞) ^ 2
+          ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log d⌉₊) 1)
+        ≤ ENNReal.ofReal (C₁ * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ))))) ∧
+      (∫ Z, ((Z (d + 1)).length : ℝ) ^ 2
+          ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log d⌉₊) 1)
+        ≤ C₁ * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ)))) := by
+  have hρ1 : 1 < ρ := by rw [hρ]; linarith
+  let Dcoef : ℝ := C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2)
+  let Ecoef : ℝ := C ^ 2 / (1 - t ^ 2 / ρ)
+  let Kc : ℝ := 1 + Ecoef + Dcoef * (c + 2)
+  have hD0 : 0 ≤ Dcoef := by
+    dsimp only [Dcoef]
+    have hmax : 0 ≤ max 1 (κ ^ 2) := le_trans zero_le_one (le_max_left _ _)
+    positivity
+  have hE0 : 0 ≤ Ecoef := by
+    dsimp only [Ecoef]
+    have hratio : t ^ 2 / ρ < 1 := (div_lt_one hρpos).mpr ht2
+    exact div_nonneg (sq_nonneg C) (by linarith)
+  have hc2 : 0 ≤ c + 2 := by linarith
+  have hKc_nonneg : 0 ≤ Kc := by
+    dsimp only [Kc]
+    have hprod : 0 ≤ Dcoef * (c + 2) := mul_nonneg hD0 hc2
+    linarith
+  have hcpi_pos : 0 < (1 - ρ⁻¹) * ρ⁻¹ := by
+    have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+    have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+    exact mul_pos (sub_pos.mpr hr1) (inv_pos.mpr hρpos)
+  let C₁ : ℝ := 3 * Kc / ((1 - ρ⁻¹) * ρ⁻¹)
+  refine ⟨C₁, ?_, ?_⟩
+  · dsimp only [C₁]
+    have hnum : 0 < 3 * Kc := by
+      have h1 : 0 ≤ Kc := hKc_nonneg
+      nlinarith
+    exact div_pos hnum hcpi_pos
+  have hlog1 : ∀ᶠ d : ℕ in atTop, 1 ≤ Real.log (d : ℝ) :=
+    tendsto_log_nat_atTop.eventually (eventually_ge_atTop 1)
+  have hK1ev : ∀ᶠ d : ℕ in atTop, 1 ≤ ⌈c * Real.log d⌉₊ :=
+    (tendsto_ceil_const_mul_log_atTop hc).eventually (eventually_ge_atTop 1)
+  filter_upwards [hlog1, eventually_ge_atTop (1 : ℕ), hK1ev] with d hlogd hd1 hK1
+  set K : ℕ := ⌈c * Real.log d⌉₊ with hKdef
+  have hlogd0 : 0 ≤ Real.log (d : ℝ) := by linarith
+  have hKle_d : ((K + 1 : ℕ) : ℝ) ≤ (c + 2) * Real.log (d : ℝ) := by
+    have hceil : ((K : ℕ) : ℝ) < c * Real.log d + 1 := by
+      rw [hKdef]
+      exact Nat.ceil_lt_add_one (mul_nonneg hc.le hlogd0)
+    have hcs : ((K + 1 : ℕ) : ℝ) = (K : ℝ) + 1 := by push_cast; ring
+    rw [hcs]
+    have hc0 : 0 ≤ c := hc.le
+    have hdiff : (c + 2) * Real.log d - (c * Real.log d + 1 + 1)
+        = 2 * (Real.log d - 1) := by ring
+    have hnn : 0 ≤ 2 * (Real.log d - 1) := by
+      have : 0 ≤ Real.log d - 1 := by linarith
+      positivity
+    linarith
+  have hlog_le : Real.log (d : ℝ) ≤ Real.log (((d + 1 : ℕ) : ℝ)) := by
+    have hdpos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast (by omega : 0 < d)
+    have hle : (d : ℝ) ≤ ((d + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.le_succ d
+    exact Real.log_le_log hdpos hle
+  have hlogD1 : 1 ≤ Real.log (((d + 1 : ℕ) : ℝ)) := le_trans hlogd hlog_le
+  have hKleD : ((K + 1 : ℕ) : ℝ) ≤ (c + 2) * Real.log (((d + 1 : ℕ) : ℝ)) :=
+    hKle_d.trans (mul_le_mul_of_nonneg_left hlog_le hc2)
+  have hmon := piKWeightedSecondMoment_le_dlogd (ρ := ρ) (t := t) (C := C) ν K
+    hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0
+    hC hν_summ hρν hm_pos hcrit (d + 1)
+  have hEnv := second_envelope_bound (d := d + 1) (by omega) hlogD1 hD0 hE0 hc.le
+    (K := K) (hKc := rfl) hKleD
+  have hWle : piKWeightedSecondMoment ρ hρpos ν K (d + 1) ≤
+      ENNReal.ofReal (3 * (Kc * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ))))) :=
+    hmon.trans hEnv
+  have hX_nonneg : 0 ≤ 3 * (Kc * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ)))) := by
+    have hDnonneg : 0 ≤ ((d + 1 : ℕ) : ℝ) := Nat.cast_nonneg _
+    have hlogD_nonneg : 0 ≤ Real.log (((d + 1 : ℕ) : ℝ)) := by linarith
+    positivity
+  have hL2le := type_one_lintegral_length_sq_le_of_weighted hρpos hρ1 ν
+    (K := K) (d := d + 1) hK1 hX_nonneg hWle
+  have hL2_target : ∫⁻ Z, ((Z (d + 1)).length : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν K 1) ≤
+      ENNReal.ofReal (C₁ * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ)))) := by
+    have heq : (3 * (Kc * (((d + 1 : ℕ) : ℝ) *
+        Real.log (((d + 1 : ℕ) : ℝ))))) / ((1 - ρ⁻¹) * ρ⁻¹)
+        = C₁ * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ))) := by
+      dsimp only [C₁]
+      ring
+    rwa [heq] at hL2le
+  refine ⟨hL2_target, ?_⟩
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hL2le
+  have hBdiv_nonneg : 0 ≤ (3 * (Kc * (((d + 1 : ℕ) : ℝ) *
+      Real.log (((d + 1 : ℕ) : ℝ))))) / ((1 - ρ⁻¹) * ρ⁻¹) :=
+    div_nonneg hX_nonneg hcpi_pos.le
+  rw [ENNReal.toReal_ofReal hBdiv_nonneg] at hto
+  show ∫ Z, ((Z (d + 1)).length : ℝ) ^ 2
+      ∂(bpTrajectoryTrunc ρ hρpos ν K 1) ≤ C₁ *
+        (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ)))
+  calc ∫ Z, ((Z (d + 1)).length : ℝ) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν K 1)
+      = (∫⁻ Z, ((Z (d + 1)).length : ℝ≥0∞) ^ 2
+          ∂(bpTrajectoryTrunc ρ hρpos ν K 1)).toReal :=
+        integral_length_sq_bpTrajectoryTrunc ρ hρpos ν K 1 (d + 1)
+    _ ≤ (3 * (Kc * (((d + 1 : ℕ) : ℝ) *
+          Real.log (((d + 1 : ℕ) : ℝ))))) / ((1 - ρ⁻¹) * ρ⁻¹) := hto
+    _ = C₁ * (((d + 1 : ℕ) : ℝ) * Real.log (((d + 1 : ℕ) : ℝ))) := by
+        dsimp only [C₁]
+        ring
+
+/-- Truncated survival probability as a real-measure event. -/
+private lemma survTruncE_eq_measureReal {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K d i : ℕ) :
+    (survTruncE ρ hρ ν K d [i]).toReal =
+      (bpTrajectoryTrunc ρ hρ ν K i).real {Z : ℕ → List ℕ | Z d ≠ []} := by
+  rw [measureReal_def]
+  have hset : {Z : ℕ → List ℕ | Z d ≠ []} =
+      {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    ext Z
+    simp [List.length_eq_zero_iff]
+  have hE : survTruncE ρ hρ ν K d [i] =
+      bpTrajectoryTrunc ρ hρ ν K i {Z : ℕ → List ℕ | Z d ≠ []} := by
+    unfold survTruncE bpTrajectoryTrunc
+    rw [hset, measure_set_length_ne_zero_eq_lint]
+  rw [hE]
+
+/-- **Type-1 survival lower bound.** Combining the type-1 first-moment lower bound with
+the `O(d log d)` second-moment bound and Cauchy–Schwarz gives
+`survReal D 1 ≥ c / (D log D)` eventually for a fixed `c > 0`. -/
+theorem eventually_survReal_type_one_ge {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ c' : ℝ, 0 < c' ∧ ∀ᶠ D : ℕ in atTop,
+      c' / ((D : ℝ) * Real.log (D : ℝ)) ≤ survReal ρ hρpos ν D 1 := by
+  have hρ1 : 1 < ρ := by rw [hρ]; linarith
+  have htρ : t < ρ := by rw [hρ]; linarith
+  obtain ⟨c1, hc1pos, hA⟩ := eventually_type_one_bpRowMass_ge (ρ := ρ) (t := t)
+    (C := C) (c := c) hρpos ν ht htρ hC0 hc hclog hC hfin hν_summ hρν hm_pos hcrit
+  obtain ⟨C1, hC1pos, hB⟩ := eventually_type_one_second_moment_le ν hm hρ hρpos ht1 ht ht2
+    hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0 hc hC hν_summ hρν hm_pos hcrit
+  refine ⟨c1 ^ 2 / C1, by positivity, ?_⟩
+  have hlog1 : ∀ᶠ d : ℕ in atTop, 1 ≤ Real.log (d : ℝ) :=
+    tendsto_log_nat_atTop.eventually (eventually_ge_atTop 1)
+  have hQ : ∀ᶠ d : ℕ in atTop,
+      (c1 ^ 2 / C1) /
+          ((((d + 1 : ℕ) : ℝ)) * Real.log (((d + 1 : ℕ) : ℝ)))
+        ≤ survReal ρ hρpos ν (d + 1) 1 := by
+    filter_upwards [hA, hB, hlog1, eventually_ge_atTop (1 : ℕ)] with d hA_d hB_d hlogd hd1
+    set K : ℕ := ⌈c * Real.log d⌉₊ with hKdef
+    set Xval : ℝ := (((d + 1 : ℕ) : ℝ)) * Real.log (((d + 1 : ℕ) : ℝ)) with hXval
+    let μtr : Measure (ℕ → List ℕ) := bpTrajectoryTrunc ρ hρpos ν K 1
+    have : IsProbabilityMeasure μtr := by
+      constructor
+      dsimp only [μtr]
+      unfold bpTrajectoryTrunc
+      exact measure_univ
+    have hlog_le : Real.log (d : ℝ) ≤ Real.log (((d + 1 : ℕ) : ℝ)) := by
+      have hdpos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast (by omega : 0 < d)
+      have hle : (d : ℝ) ≤ ((d + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.le_succ d
+      exact Real.log_le_log hdpos hle
+    have hlogD1 : 1 ≤ Real.log (((d + 1 : ℕ) : ℝ)) := le_trans hlogd hlog_le
+    have hXpos : 0 < Xval := by
+      dsimp only [Xval]
+      have hDpos : (0 : ℝ) < ((d + 1 : ℕ) : ℝ) := by positivity
+      positivity
+    have hBpos : 0 < C1 * Xval := mul_pos hC1pos hXpos
+    -- lower bound on the single-type first moment
+    have hrow_fin : bpRowMass ρ hρpos ν K (d + 1) 1 ≠ ⊤ := by
+      have hrow := tsum_urnMatrixPowTrunc_le_rowBound (ρ := ρ) (t := t) (C := C)
+        hρpos ν K hC (d + 1) 1
+      exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top (by simpa [bpRowMass] using hrow)
+    have hInt_ge : c1 ≤ ∫ Z, ((Z (d + 1)).length : ℝ) ∂μtr := by
+      have hto := ENNReal.toReal_mono hrow_fin hA_d
+      rw [ENNReal.toReal_ofReal hc1pos.le] at hto
+      rw [show (∫ Z, ((Z (d + 1)).length : ℝ) ∂μtr) =
+          (bpRowMass ρ hρpos ν K (d + 1) 1).toReal by
+        dsimp only [μtr]
+        exact integral_length_bpTrajectoryTrunc ρ hρpos ν K 1 (d + 1)]
+      exact hto
+    -- integrability and Cauchy-Schwarz (Paley-Zygmund)
+    have hL2_bound : ∫⁻ Z, ((Z (d + 1)).length : ℝ≥0∞) ^ 2 ∂μtr ≤
+        ENNReal.ofReal (C1 * Xval) := by
+      have h := hB_d.1
+      simpa [K, Xval, μtr] using h
+    have hIntSq_bound : ∫ Z, ((Z (d + 1)).length : ℝ) ^ 2 ∂μtr ≤ C1 * Xval := by
+      have h := hB_d.2
+      simpa [K, Xval, μtr] using h
+    have hL2_fin : ∫⁻ Z, ((Z (d + 1)).length : ℝ≥0∞) ^ 2 ∂μtr < ⊤ :=
+      lt_of_le_of_lt hL2_bound ENNReal.ofReal_lt_top
+    have hint_sq : Integrable (fun Z : ℕ → List ℕ => ((Z (d + 1)).length : ℝ) ^ 2) μtr := by
+      simpa [μtr] using integrable_length_sq_bpTrajectoryTrunc ρ hρpos ν K 1 (d + 1) hL2_fin
+    have hPZ := sq_integral_le_meas_mul_sq_integral (μ := μtr)
+      (X := fun Z : ℕ → List ℕ => ((Z (d + 1)).length : ℝ))
+      (measurable_bpLengthReal (d + 1)) (fun Z => Nat.cast_nonneg _) hint_sq
+    let P : ℝ := μtr.real {Z : ℕ → List ℕ | 0 < ((Z (d + 1)).length : ℝ)}
+    have hPZ' : (∫ Z, ((Z (d + 1)).length : ℝ) ∂μtr) ^ 2 ≤
+        P * ∫ Z, ((Z (d + 1)).length : ℝ) ^ 2 ∂μtr := by
+      simpa [P] using hPZ
+    have hP_nonneg : 0 ≤ P := measureReal_nonneg
+    have hc1sq : c1 ^ 2 ≤ (∫ Z, ((Z (d + 1)).length : ℝ) ∂μtr) ^ 2 := by
+      have h := mul_self_le_mul_self hc1pos.le hInt_ge
+      simpa [sq] using h
+    have hc1sq_PB : c1 ^ 2 ≤ P * (C1 * Xval) := by
+      calc c1 ^ 2
+          ≤ (∫ Z, ((Z (d + 1)).length : ℝ) ∂μtr) ^ 2 := hc1sq
+        _ ≤ P * ∫ Z, ((Z (d + 1)).length : ℝ) ^ 2 ∂μtr := hPZ'
+        _ ≤ P * (C1 * Xval) := mul_le_mul_of_nonneg_left hIntSq_bound hP_nonneg
+    have hP_ge : c1 ^ 2 / (C1 * Xval) ≤ P := by
+      rw [div_le_iff₀ hBpos]
+      exact hc1sq_PB
+    -- compare truncated survival to full survival
+    have hP_eq : P = (survTruncE ρ hρpos ν K (d + 1) [1]).toReal := by
+      have hset : {Z : ℕ → List ℕ | 0 < ((Z (d + 1)).length : ℝ)} =
+          {Z : ℕ → List ℕ | Z (d + 1) ≠ []} := by
+        ext Z
+        constructor
+        · intro h hzero
+          simp only [Set.mem_ofPred_eq] at h
+          rw [hzero] at h
+          norm_num at h
+        · intro hne
+          have hlenne : (Z (d + 1)).length ≠ 0 := by
+            simpa [List.length_eq_zero_iff] using hne
+          exact_mod_cast Nat.pos_of_ne_zero hlenne
+      dsimp only [P, μtr]
+      rw [hset, ← survTruncE_eq_measureReal hρpos ν K (d + 1) 1]
+    have hP_le_surv : P ≤ survReal ρ hρpos ν (d + 1) 1 := by
+      rw [hP_eq]
+      have hdomE := (surv_trunc_dom_full ρ hρpos ν K (d + 1)).2 [1] [1]
+        (List.Sublist.refl [1])
+      have hto := ENNReal.toReal_mono
+        (survFullE_ne_top ρ hρpos ν (d + 1) [1]) hdomE
+      simpa [survReal] using hto
+    have hfrac_eq : c1 ^ 2 / (C1 * Xval) = (c1 ^ 2 / C1) / Xval := by
+      field_simp [hC1pos.ne', hXpos.ne']
+    rw [← hfrac_eq]
+    exact hP_ge.trans hP_le_surv
+  -- shift `d` to `D = d + 1`
+  rw [Filter.eventually_atTop]
+  obtain ⟨N, hN⟩ := Filter.eventually_atTop.mp hQ
+  refine ⟨N + 1, fun D hD => ?_⟩
+  have hdN : N ≤ D - 1 := by omega
+  have h := hN (D - 1) hdN
+  have hDeq : D - 1 + 1 = D := by omega
+  simpa [hDeq] using h
+
 /-! ### Milestone 4B-2: total-local-time bounds and root-loop-time tail -/
 
 /-- Expected truncated total local time of the branching process up to generation `D`. -/

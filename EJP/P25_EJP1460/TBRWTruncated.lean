@@ -1741,7 +1741,7 @@ theorem tsum_ofReal_piK_mul_urnMatrixEntry_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PM
         (ENNReal.ofReal_mul (inv_nonneg.mpr hZpos.le)).symm
 
 
-private lemma tsum_tail_geometric_le {r C : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1)
+lemma tsum_tail_geometric_le {r C : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1)
     (hC0 : 0 ≤ C) (K : ℕ) :
     (∑' j : ℕ, if j ≤ K then (0 : ℝ≥0∞) else ENNReal.ofReal (C * r ^ j))
       ≤ ENNReal.ofReal (C * (r ^ (K + 1) / (1 - r))) := by
@@ -2259,7 +2259,7 @@ theorem eventually_paleyZygmund_survival {m m₂ t ρ κ k1 a C c : ℝ} (ν : P
   norm_num at hPZ ⊢
   exact hPZ
 
-private lemma second_envelope_bound {d : ℕ} (hd1 : 1 ≤ d) (hlogd : 1 ≤ Real.log d)
+lemma second_envelope_bound {d : ℕ} (hd1 : 1 ≤ d) (hlogd : 1 ≤ Real.log d)
     {D E c Kc : ℝ} (hD0 : 0 ≤ D) (hE0 : 0 ≤ E) (hc0 : 0 ≤ c)
     (hKc : Kc = 1 + E + D * (c + 2))
     (K : ℕ) (hK : ((K + 1 : ℕ) : ℝ) ≤ (c + 2) * Real.log d) :
