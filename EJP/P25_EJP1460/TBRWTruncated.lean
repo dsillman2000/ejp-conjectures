@@ -83,7 +83,13 @@ The main objects are:
   `∑_i w_i u_d(i) ≤ ∑_i w_i v_d(i) + d · ofReal (C (t/ρ)^{K+1}/(1-t/ρ))`,
   where `v_d` is the truncated row mass;
 - `ofReal_piKFirstMoment_le_fullWeighted`: `piKFirstMoment` is below the full
-  weighted row sum, so combining the two gives the killed first moment.
+  weighted row sum, so combining the two gives the killed first moment;
+- `tendsto_d_mul_pow_ceil_log_zero` and `eventually_d_mul_loss_le_quarter`:
+  for `c · log(ρ/t) > 1`, the `d`-fold loss `d · ofReal (C (t/ρ)^{K+1}/(1-t/ρ))`
+  is eventually at most `1/4` for `K = ⌈c log d⌉`;
+- `piKWeightedFirstMoment_ge_quarter`: eventually the killed first moment is
+  at least `1/4`, combining `piKFirstMoment_ge_half`, `piKFullFirstMoment_le`,
+  and `ofReal_piKFirstMoment_le_fullWeighted`.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -2013,5 +2019,140 @@ theorem ofReal_piKFirstMoment_le_fullWeighted {ρ : ℝ} (hρ : 0 < ρ) (ν : PM
     _ ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i :=
         sum_le_tsum (Finset.range (K + 1))
           (f := fun i : ℕ => ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i)
+
+private lemma tendsto_d_mul_pow_ceil_log_zero {r c C : ℝ} (hrpos : 0 < r) (hr1 : r < 1)
+    (hc : 1 < c * Real.log (1 / r)) (hC0 : 0 ≤ C) :
+    Tendsto (fun d : ℕ => (d : ℝ) * (C * (r ^ (⌈c * Real.log d⌉₊ + 1) / (1 - r))))
+      atTop (𝓝 0) := by
+  let δ := c * Real.log (1 / r) - 1
+  have hδ : 0 < δ := by dsimp [δ]; linarith
+  have hlogr : Real.log r = - Real.log (1 / r) := by
+    rw [one_div, Real.log_inv]
+    simp
+  have hden : 0 < 1 - r := by linarith
+  have hbound : ∀ᶠ d : ℕ in atTop,
+      (d : ℝ) * (C * (r ^ (⌈c * Real.log d⌉₊ + 1) / (1 - r)))
+        ≤ C / (1 - r) * Real.exp (-(δ) * Real.log d) := by
+    filter_upwards [eventually_ge_atTop (1 : ℕ)] with d hd
+    have hdpos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast (by omega : 0 < d)
+    have hK : c * Real.log d ≤ ((⌈c * Real.log d⌉₊ + 1 : ℕ) : ℝ) := by
+      have := Nat.le_ceil (c * Real.log d)
+      push_cast
+      linarith
+    have hpow : r ^ (⌈c * Real.log d⌉₊ + 1) ≤ r ^ (c * Real.log d) := by
+      rw [← Real.rpow_natCast r (⌈c * Real.log d⌉₊ + 1)]
+      exact Real.rpow_le_rpow_of_exponent_ge hrpos hr1.le hK
+    have hrpow : r ^ (c * Real.log d) = Real.exp (-(c * Real.log (1 / r)) * Real.log d) := by
+      rw [Real.rpow_def_of_pos hrpos, hlogr]
+      congr 1
+      ring
+    have hfac0 : 0 ≤ (d : ℝ) * (C / (1 - r)) :=
+      mul_nonneg (Nat.cast_nonneg d) (div_nonneg hC0 hden.le)
+    calc (d : ℝ) * (C * (r ^ (⌈c * Real.log d⌉₊ + 1) / (1 - r)))
+        = (d : ℝ) * (C / (1 - r)) * r ^ (⌈c * Real.log d⌉₊ + 1) := by ring
+      _ ≤ (d : ℝ) * (C / (1 - r)) * r ^ (c * Real.log d) :=
+          mul_le_mul_of_nonneg_left hpow hfac0
+      _ = Real.exp (Real.log d) * (C / (1 - r)) *
+            Real.exp (-(c * Real.log (1 / r)) * Real.log d) := by
+          rw [Real.exp_log hdpos, hrpow]
+      _ = (C / (1 - r)) * (Real.exp (Real.log d) *
+            Real.exp (-(c * Real.log (1 / r)) * Real.log d)) := by ring
+      _ = (C / (1 - r)) * Real.exp (Real.log d +
+            -(c * Real.log (1 / r)) * Real.log d) := by
+          rw [Real.exp_add]
+      _ = C / (1 - r) * Real.exp (-(δ) * Real.log d) := by
+          have hexp : Real.log d + -(c * Real.log (1 / r)) * Real.log d
+              = -(δ) * Real.log d := by
+            dsimp [δ]
+            ring
+          rw [hexp]
+  have hzero : Tendsto (fun d : ℕ => C / (1 - r) * Real.exp (-(δ) * Real.log d))
+      atTop (𝓝 0) := by
+    have hneg : Tendsto (fun d : ℕ => -(δ) * Real.log d) atTop atBot :=
+      Filter.Tendsto.neg_mul_atTop (by linarith : -(δ) < 0) tendsto_const_nhds
+        tendsto_log_nat_atTop
+    have h := Real.tendsto_exp_atBot.comp hneg
+    simpa using h.const_mul (C / (1 - r))
+  have hnonneg : ∀ᶠ d : ℕ in atTop,
+      0 ≤ (d : ℝ) * (C * (r ^ (⌈c * Real.log d⌉₊ + 1) / (1 - r))) := by
+    filter_upwards with d
+    exact mul_nonneg (Nat.cast_nonneg d)
+      (mul_nonneg hC0 (div_nonneg (pow_nonneg hrpos.le _) hden.le))
+  exact squeeze_zero' hnonneg hbound hzero
+
+
+theorem eventually_d_mul_loss_le_quarter {ρ t C c : ℝ} (hρ : 0 < ρ)
+    (ht : 1 ≤ t) (htρ : t < ρ) (hC0 : 0 ≤ C) (hclog : 1 < c * Real.log (ρ / t)) :
+    ∀ᶠ d : ℕ in atTop,
+      ((d : ℕ) : ℝ≥0∞) *
+          ENNReal.ofReal (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ)))
+        ≤ ENNReal.ofReal (1 / 4) := by
+  have hrpos : 0 < t / ρ := div_pos (by linarith) hρ
+  have hr1 : t / ρ < 1 := by rw [div_lt_one hρ]; exact htρ
+  have hlog_eq : Real.log (1 / (t / ρ)) = Real.log (ρ / t) := by
+    congr 1
+    field_simp
+  have hclog' : 1 < c * Real.log (1 / (t / ρ)) := by rwa [hlog_eq]
+  have hT := tendsto_d_mul_pow_ceil_log_zero (r := t / ρ) (c := c) (C := C)
+    hrpos hr1 hclog' hC0
+  filter_upwards [hT.eventually (eventually_le_nhds (by norm_num : (0 : ℝ) < 1 / 4))]
+    with d hd
+  have hreal : (d : ℝ) * (C * ((t / ρ) ^ (⌈c * Real.log d⌉₊ + 1) / (1 - t / ρ))) ≤ 1 / 4 := hd
+  have hcast : ((d : ℕ) : ℝ≥0∞) = ENNReal.ofReal (d : ℝ) := by simp
+  rw [hcast, ← ENNReal.ofReal_mul (Nat.cast_nonneg d)]
+  exact ENNReal.ofReal_le_ofReal hreal
+
+theorem piKWeightedFirstMoment_ge_quarter {ρ t C c : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (ht : 1 ≤ t) (htρ : t < ρ) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      ENNReal.ofReal (1 / 4) ≤
+        piKWeightedFirstMoment ρ hρ ν ⌈c * Real.log d⌉₊ d := by
+  have hfullC : ∀ (d i : ℕ),
+      bpFullRowMass ρ hρ ν d i ≤ ENNReal.ofReal (C * t ^ i) := fun d i => hC d i
+  have hfirst := piKFirstMoment_ge_half (ρ := ρ) (t := t) (C := C) (c := c)
+    hν_summ hρν hm_pos hcrit (by linarith) hC0 htρ hc hC hfin
+  have hloss := eventually_d_mul_loss_le_quarter (ρ := ρ) (t := t) (C := C) (c := c)
+    hρ ht htρ hC0 hclog
+  filter_upwards [hfirst, hloss] with d hfd hld
+  set K := ⌈c * Real.log d⌉₊ with hKdef
+  have hInd := piKFullFirstMoment_le (ρ := ρ) (t := t) (C := C) hρ ν K
+    (by linarith) hC0 htρ hfullC hν_summ hρν hm_pos hcrit d
+    (fun i => ENNReal.ofReal (piK ρ K i)) (fun i => le_rfl)
+  have hLow := ofReal_piKFirstMoment_le_fullWeighted hρ ν K d hfin
+  have h1 : ENNReal.ofReal (1 / 2) ≤
+      piKWeightedFirstMoment ρ hρ ν K d +
+        ((d : ℕ) : ℝ≥0∞) *
+          ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+    calc ENNReal.ofReal (1 / 2)
+        ≤ ENNReal.ofReal (piKFirstMoment ρ hρ ν d K) := by
+          apply ENNReal.ofReal_le_ofReal
+          exact hfd
+      _ ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i := hLow
+      _ ≤ piKWeightedFirstMoment ρ hρ ν K d +
+            ((d : ℕ) : ℝ≥0∞) *
+              ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+          simpa [piKWeightedFirstMoment] using hInd
+  have h2 : piKWeightedFirstMoment ρ hρ ν K d +
+        ((d : ℕ) : ℝ≥0∞) *
+          ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ)))
+      ≤ piKWeightedFirstMoment ρ hρ ν K d + ENNReal.ofReal (1 / 4) := by
+    gcongr
+  have h3 : ENNReal.ofReal (1 / 4) + ENNReal.ofReal (1 / 4) ≤
+      piKWeightedFirstMoment ρ hρ ν K d + ENNReal.ofReal (1 / 4) := by
+    have hhalf : ENNReal.ofReal (1 / 4) + ENNReal.ofReal (1 / 4) =
+        ENNReal.ofReal (1 / 2) := by
+      rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
+      norm_num
+    rw [hhalf]
+    exact h1.trans h2
+  exact ENNReal.le_of_add_le_add_right ENNReal.ofReal_ne_top h3
 
 end EJP.P25_EJP1460
