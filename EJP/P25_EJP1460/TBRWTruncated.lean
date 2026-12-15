@@ -100,7 +100,14 @@ The main objects are:
   eventually at most `M · d log d` with `M = 3 (1 + E + D (c+2))`;
 - `eventually_survival_mul_dlogd_ge`: eventually
   `1/(16 M) ≤ P_{π_K}(Z_d^{(K)} ≠ []) · (d log d)`, the explicit
-  `c'/(d log d)` survival lower bound for the truncated process.
+  `c'/(d log d)` survival lower bound for the truncated process;
+- `stepFull_sublist_sum`, `stepMix_sublist_sum`: one-step kernel domination
+  under `List.Sublist` (full-vs-full and truncated-vs-full), by induction on
+  the sublist relation;
+- `survTruncE`, `survFullE`: survival probabilities as lintegrals of the
+  generation-`d` non-emptiness indicator, with one-step Markov recursions;
+- `surv_trunc_dom_full`: simultaneous induction giving
+  `survTruncE K d s₁ ≤ survFullE d s₂` whenever `s₁ <+ s₂`.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -2458,5 +2465,282 @@ theorem eventually_survival_mul_dlogd_ge {m m₂ t ρ κ k1 a C c : ℝ} (ν : P
         + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2))))) = 1 / (16 * M) by rw [hM]]
   rw [hrew]
   exact (div_le_iff₀ hMpos).mpr (by rw [mul_comm]; exact htarget)
+
+private def truncChildMap (K a : ℕ) (cs : List ℕ) : List ℕ :=
+  if a ≤ K then cs.filter (fun y => decide (y ≤ K)) else []
+
+private lemma truncChildMap_sublist (K a : ℕ) (cs : List ℕ) :
+    (truncChildMap K a cs).Sublist cs := by
+  unfold truncChildMap
+  by_cases ha : a ≤ K
+  · rw [ite_eq_left ha]
+    exact List.filter_sublist
+  · rw [ite_eq_right ha]
+    exact List.nil_sublist cs
+
+private lemma offspringPMFTrunc_eq_map (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K a : ℕ) :
+    offspringPMFTrunc ρ hρ ν K a = (offspringPMF ρ hρ ν a).map (truncChildMap K a) := by
+  unfold offspringPMFTrunc
+  by_cases ha : a ≤ K
+  · rw [ite_eq_left ha]
+    exact congrArg (fun f => PMF.map f (offspringPMF ρ hρ ν a))
+      (by funext cs; simp [truncChildMap, ha])
+  · rw [ite_eq_right ha]
+    have hfun : truncChildMap K a = Function.const (List ℕ) [] := by
+      funext cs; simp [truncChildMap, ha]
+    rw [hfun]
+    exact (PMF.map_const (offspringPMF ρ hρ ν a) ([] : List ℕ)).symm
+
+private lemma tsum_bpStepPMF_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (a : ℕ) (rest : List ℕ) (H : List ℕ → ℝ≥0∞) :
+    (∑' s' : List ℕ, bpStepPMF ρ hρ ν (a :: rest) s' * H s')
+      = ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+          ∑' rs : List ℕ, bpStepPMF ρ hρ ν rest rs * H (cs ++ rs) := by
+  have hstep : bpStepPMF ρ hρ ν (a :: rest) =
+      (offspringPMF ρ hρ ν a).bind (fun cs =>
+        (bpStepPMF ρ hρ ν rest).map (fun rs => cs ++ rs)) := rfl
+  rw [hstep, tsum_pmf_bind_mul]
+  refine tsum_congr fun cs => ?_
+  congr 1
+  rw [tsum_pmf_map_mul]
+
+private lemma tsum_bpStepPMFTrunc_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (a : ℕ) (rest : List ℕ) (H : List ℕ → ℝ≥0∞) :
+    (∑' s' : List ℕ, bpStepPMFTrunc ρ hρ ν K (a :: rest) s' * H s')
+      = ∑' cs : List ℕ, offspringPMFTrunc ρ hρ ν K a cs *
+          ∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K rest rs * H (cs ++ rs) := by
+  have hstep : bpStepPMFTrunc ρ hρ ν K (a :: rest) =
+      (offspringPMFTrunc ρ hρ ν K a).bind (fun cs =>
+        (bpStepPMFTrunc ρ hρ ν K rest).map (fun rs => cs ++ rs)) := rfl
+  rw [hstep, tsum_pmf_bind_mul]
+  refine tsum_congr fun cs => ?_
+  congr 1
+  rw [tsum_pmf_map_mul]
+
+
+private lemma stepFull_sublist_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    {G : List ℕ → ℝ≥0∞}
+    (hG : ∀ {s₁ s₂ : List ℕ}, s₁.Sublist s₂ → G s₁ ≤ G s₂) :
+    ∀ (s₁ s₂ : List ℕ), s₁.Sublist s₂ → ∀ (p₁ p₂ : List ℕ), p₁.Sublist p₂ →
+      (∑' rs : List ℕ, bpStepPMF ρ hρ ν s₁ rs * G (p₁ ++ rs))
+        ≤ ∑' rs : List ℕ, bpStepPMF ρ hρ ν s₂ rs * G (p₂ ++ rs) := by
+  intro s₁ s₂ hs
+  refine List.Sublist.rec
+    (motive := fun l₁ l₂ _ => ∀ (p₁ p₂ : List ℕ), p₁.Sublist p₂ →
+      (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₁ rs * G (p₁ ++ rs))
+        ≤ ∑' rs : List ℕ, bpStepPMF ρ hρ ν l₂ rs * G (p₂ ++ rs)) ?_ ?_ ?_ hs
+  · intro p₁ p₂ hp
+    have hL : (∑' rs : List ℕ, bpStepPMF ρ hρ ν [] rs * G (p₁ ++ rs)) = G p₁ := by
+      rw [show bpStepPMF ρ hρ ν [] = PMF.pure [] from rfl, tsum_eq_single []]
+      · simp
+      · intro rs hrs
+        simp [PMF.pure_apply, hrs]
+    have hR : (∑' rs : List ℕ, bpStepPMF ρ hρ ν [] rs * G (p₂ ++ rs)) = G p₂ := by
+      rw [show bpStepPMF ρ hρ ν [] = PMF.pure [] from rfl, tsum_eq_single []]
+      · simp
+      · intro rs hrs
+        simp [PMF.pure_apply, hrs]
+    rw [hL, hR]
+    exact hG hp
+  · intro l₁ l₂ a h ih p₁ p₂ hp
+    have hL_eq : (∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+        (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₁ rs * G (p₁ ++ rs)))
+        = ∑' rs : List ℕ, bpStepPMF ρ hρ ν l₁ rs * G (p₁ ++ rs) := by
+      rw [ENNReal.tsum_mul_right, (offspringPMF ρ hρ ν a).tsum_coe, one_mul]
+    calc (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₁ rs * G (p₁ ++ rs))
+        = ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₁ rs * G (p₁ ++ rs)) := hL_eq.symm
+      _ ≤ ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₂ rs * G ((p₂ ++ cs) ++ rs)) := by
+          refine tsum_le_tsum fun cs => mul_le_mul' le_rfl ?_
+          simpa only [List.append_assoc] using
+            ih p₁ (p₂ ++ cs) (hp.trans (List.sublist_append_left p₂ cs))
+      _ = ∑' rs : List ℕ, bpStepPMF ρ hρ ν (a :: l₂) rs * G (p₂ ++ rs) := by
+          rw [tsum_bpStepPMF_mul ρ hρ ν a l₂ (fun rs => G (p₂ ++ rs))]
+          refine tsum_congr fun cs => congrArg (offspringPMF ρ hρ ν a cs * ·) ?_
+          refine tsum_congr fun rs => ?_
+          rw [List.append_assoc]
+  · intro l₁ l₂ a h ih p₁ p₂ hp
+    calc (∑' rs : List ℕ, bpStepPMF ρ hρ ν (a :: l₁) rs * G (p₁ ++ rs))
+        = ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₁ rs * G ((p₁ ++ cs) ++ rs)) := by
+          rw [tsum_bpStepPMF_mul ρ hρ ν a l₁ (fun rs => G (p₁ ++ rs))]
+          refine tsum_congr fun cs => congrArg (offspringPMF ρ hρ ν a cs * ·) ?_
+          refine tsum_congr fun rs => ?_
+          rw [List.append_assoc]
+      _ ≤ ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₂ rs * G ((p₂ ++ cs) ++ rs)) := by
+          refine tsum_le_tsum fun cs => mul_le_mul' le_rfl ?_
+          exact ih (p₁ ++ cs) (p₂ ++ cs) (hp.append_right cs)
+      _ = ∑' rs : List ℕ, bpStepPMF ρ hρ ν (a :: l₂) rs * G (p₂ ++ rs) := by
+          rw [tsum_bpStepPMF_mul ρ hρ ν a l₂ (fun rs => G (p₂ ++ rs))]
+          refine tsum_congr fun cs => congrArg (offspringPMF ρ hρ ν a cs * ·) ?_
+          refine tsum_congr fun rs => ?_
+          rw [List.append_assoc]
+
+private lemma stepMix_sublist_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    {G : List ℕ → ℝ≥0∞}
+    (hG : ∀ {s₁ s₂ : List ℕ}, s₁.Sublist s₂ → G s₁ ≤ G s₂) :
+    ∀ (s₁ s₂ : List ℕ), s₁.Sublist s₂ → ∀ (p₁ p₂ : List ℕ), p₁.Sublist p₂ →
+      (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K s₁ rs * G (p₁ ++ rs))
+        ≤ ∑' rs : List ℕ, bpStepPMF ρ hρ ν s₂ rs * G (p₂ ++ rs) := by
+  intro s₁ s₂ hs
+  refine List.Sublist.rec
+    (motive := fun l₁ l₂ _ => ∀ (p₁ p₂ : List ℕ), p₁.Sublist p₂ →
+      (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K l₁ rs * G (p₁ ++ rs))
+        ≤ ∑' rs : List ℕ, bpStepPMF ρ hρ ν l₂ rs * G (p₂ ++ rs)) ?_ ?_ ?_ hs
+  · intro p₁ p₂ hp
+    have hL : (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K [] rs * G (p₁ ++ rs)) = G p₁ := by
+      rw [show bpStepPMFTrunc ρ hρ ν K [] = PMF.pure [] from rfl, tsum_eq_single []]
+      · simp
+      · intro rs hrs
+        simp [PMF.pure_apply, hrs]
+    have hR : (∑' rs : List ℕ, bpStepPMF ρ hρ ν [] rs * G (p₂ ++ rs)) = G p₂ := by
+      rw [show bpStepPMF ρ hρ ν [] = PMF.pure [] from rfl, tsum_eq_single []]
+      · simp
+      · intro rs hrs
+        simp [PMF.pure_apply, hrs]
+    rw [hL, hR]
+    exact hG hp
+  · intro l₁ l₂ a h ih p₁ p₂ hp
+    have hL_eq : (∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+        (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K l₁ rs * G (p₁ ++ rs)))
+        = ∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K l₁ rs * G (p₁ ++ rs) := by
+      rw [ENNReal.tsum_mul_right, (offspringPMF ρ hρ ν a).tsum_coe, one_mul]
+    calc (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K l₁ rs * G (p₁ ++ rs))
+        = ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K l₁ rs * G (p₁ ++ rs)) := hL_eq.symm
+      _ ≤ ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₂ rs * G ((p₂ ++ cs) ++ rs)) := by
+          refine tsum_le_tsum fun cs => mul_le_mul' le_rfl ?_
+          simpa only [List.append_assoc] using
+            ih p₁ (p₂ ++ cs) (hp.trans (List.sublist_append_left p₂ cs))
+      _ = ∑' rs : List ℕ, bpStepPMF ρ hρ ν (a :: l₂) rs * G (p₂ ++ rs) := by
+          rw [tsum_bpStepPMF_mul ρ hρ ν a l₂ (fun rs => G (p₂ ++ rs))]
+          refine tsum_congr fun cs => congrArg (offspringPMF ρ hρ ν a cs * ·) ?_
+          refine tsum_congr fun rs => ?_
+          rw [List.append_assoc]
+  · intro l₁ l₂ a h ih p₁ p₂ hp
+    calc (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K (a :: l₁) rs * G (p₁ ++ rs))
+        = ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMFTrunc ρ hρ ν K l₁ rs *
+              G ((p₁ ++ truncChildMap K a cs) ++ rs)) := by
+          rw [tsum_bpStepPMFTrunc_mul ρ hρ ν K a l₁ (fun rs => G (p₁ ++ rs))]
+          simp_rw [offspringPMFTrunc_eq_map]
+          rw [tsum_pmf_map_mul]
+          refine tsum_congr fun cs => congrArg (offspringPMF ρ hρ ν a cs * ·) ?_
+          refine tsum_congr fun rs => ?_
+          rw [List.append_assoc]
+      _ ≤ ∑' cs : List ℕ, offspringPMF ρ hρ ν a cs *
+            (∑' rs : List ℕ, bpStepPMF ρ hρ ν l₂ rs * G ((p₂ ++ cs) ++ rs)) := by
+          refine tsum_le_tsum fun cs => mul_le_mul' le_rfl ?_
+          refine ih (p₁ ++ truncChildMap K a cs) (p₂ ++ cs) ?_
+          exact hp.append (truncChildMap_sublist K a cs)
+      _ = ∑' rs : List ℕ, bpStepPMF ρ hρ ν (a :: l₂) rs * G (p₂ ++ rs) := by
+          rw [tsum_bpStepPMF_mul ρ hρ ν a l₂ (fun rs => G (p₂ ++ rs))]
+          refine tsum_congr fun cs => congrArg (offspringPMF ρ hρ ν a cs * ·) ?_
+          refine tsum_congr fun rs => ?_
+          rw [List.append_assoc]
+
+
+private noncomputable def indLength (d : ℕ) (Z : ℕ → List ℕ) : ℝ≥0∞ :=
+  if (Z d).length ≠ 0 then 1 else 0
+
+private lemma measurable_indLength (d : ℕ) : Measurable (indLength d) := by
+  have h : indLength d =
+      (fun Z : ℕ → List ℕ => if (Z d).length ≠ 0 then (1 : ℝ≥0∞) else 0) := rfl
+  rw [h]
+  exact (Measurable.of_discrete
+    (f := fun L : List ℕ => if L.length ≠ 0 then (1 : ℝ≥0∞) else 0)).comp (measurable_pi_apply d)
+
+private noncomputable def survTruncE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
+    (s : List ℕ) : ℝ≥0∞ :=
+  ∫⁻ Z, indLength d Z ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s)
+
+private noncomputable def survFullE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    (s : List ℕ) : ℝ≥0∞ :=
+  ∫⁻ Z, indLength d Z ∂(trajFrom (bpStepPMF ρ hρ ν) s)
+
+private lemma survTruncE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) (s : List ℕ) :
+    survTruncE ρ hρ ν K 0 s = if s.length ≠ 0 then 1 else 0 := by
+  unfold survTruncE
+  have hae : ∀ᵐ Z ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s),
+      indLength 0 Z = (if s.length ≠ 0 then (1 : ℝ≥0∞) else 0) := by
+    filter_upwards [trajFrom_ae_zero (bpStepPMFTrunc ρ hρ ν K) s] with Z hZ
+    simp [indLength, hZ]
+  rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+
+private lemma survFullE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
+    survFullE ρ hρ ν 0 s = if s.length ≠ 0 then 1 else 0 := by
+  unfold survFullE
+  have hae : ∀ᵐ Z ∂(trajFrom (bpStepPMF ρ hρ ν) s),
+      indLength 0 Z = (if s.length ≠ 0 then (1 : ℝ≥0∞) else 0) := by
+    filter_upwards [trajFrom_ae_zero (bpStepPMF ρ hρ ν) s] with Z hZ
+    simp [indLength, hZ]
+  rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+
+private lemma survTruncE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ) (s : List ℕ) :
+    survTruncE ρ hρ ν K (d + 1) s =
+      ∑' s' : List ℕ, bpStepPMFTrunc ρ hρ ν K s s' * survTruncE ρ hρ ν K d s' := by
+  unfold survTruncE
+  rw [lintegral_trajFrom (bpStepPMFTrunc ρ hρ ν K) s (measurable_indLength (d + 1))]
+  refine tsum_congr fun s' => ?_
+  congr 1
+
+private lemma survFullE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    survFullE ρ hρ ν (d + 1) s =
+      ∑' s' : List ℕ, bpStepPMF ρ hρ ν s s' * survFullE ρ hρ ν d s' := by
+  unfold survFullE
+  rw [lintegral_trajFrom (bpStepPMF ρ hρ ν) s (measurable_indLength (d + 1))]
+  refine tsum_congr fun s' => ?_
+  congr 1
+
+private theorem surv_trunc_dom_full (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    ∀ d : ℕ,
+      (∀ s₁ s₂ : List ℕ, s₁.Sublist s₂ →
+        survFullE ρ hρ ν d s₁ ≤ survFullE ρ hρ ν d s₂)
+      ∧ (∀ s₁ s₂ : List ℕ, s₁.Sublist s₂ →
+        survTruncE ρ hρ ν K d s₁ ≤ survFullE ρ hρ ν d s₂) := by
+  intro d
+  induction d with
+  | zero =>
+      constructor
+      · intro s₁ s₂ hs
+        rw [survFullE_zero, survFullE_zero]
+        by_cases h : s₁.length ≠ 0
+        · have hlen : s₁.length ≤ s₂.length := hs.length_le
+          have h₂ : s₂.length ≠ 0 := by omega
+          simp [h, h₂]
+        · simp [h]
+      · intro s₁ s₂ hs
+        rw [survTruncE_zero, survFullE_zero]
+        by_cases h : s₁.length ≠ 0
+        · have hlen : s₁.length ≤ s₂.length := hs.length_le
+          have h₂ : s₂.length ≠ 0 := by omega
+          simp [h, h₂]
+        · simp [h]
+  | succ d ih =>
+      obtain ⟨ihFull, ihMix⟩ := ih
+      constructor
+      · intro s₁ s₂ hs
+        rw [survFullE_succ, survFullE_succ]
+        have h := stepFull_sublist_sum (ρ := ρ) (hρ := hρ) (ν := ν)
+          (G := survFullE ρ hρ ν d) (fun {s₁ s₂} hs => ihFull s₁ s₂ hs) s₁ s₂ hs [] [] (List.Sublist.refl [])
+        simpa using h
+      · intro s₁ s₂ hs
+        calc survTruncE ρ hρ ν K (d + 1) s₁
+            = ∑' s' : List ℕ,
+                bpStepPMFTrunc ρ hρ ν K s₁ s' * survTruncE ρ hρ ν K d s' :=
+                survTruncE_succ ρ hρ ν K d s₁
+          _ ≤ ∑' s' : List ℕ,
+                bpStepPMFTrunc ρ hρ ν K s₁ s' * survFullE ρ hρ ν d s' := by
+                refine tsum_le_tsum fun s' => mul_le_mul' le_rfl ?_
+                exact ihMix s' s' (List.Sublist.refl s')
+          _ ≤ ∑' s' : List ℕ,
+                bpStepPMF ρ hρ ν s₂ s' * survFullE ρ hρ ν d s' := by
+                have h := stepMix_sublist_sum (ρ := ρ) (hρ := hρ) (ν := ν) K
+                  (G := survFullE ρ hρ ν d) (fun {s₁ s₂} hs => ihFull s₁ s₂ hs) s₁ s₂ hs [] [] (List.Sublist.refl [])
+                simpa using h
+          _ = survFullE ρ hρ ν (d + 1) s₂ := (survFullE_succ ρ hρ ν d s₂).symm
 
 end EJP.P25_EJP1460
