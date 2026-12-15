@@ -61,7 +61,15 @@ The main objects are:
 - `piKWeightedSecondMoment_le` and `piKWeightedSecondMoment_le_dlogd`:
   combining the trajectory second-moment bound at `s = [i]` gives
   `E_{π_K}[|Z_d^{(K)}|²] ≤ 1 + d · (ofReal (C² C₂) · (K+1)) + O(1)`,
-  i.e. `O(d log d)` for `K = ⌈C₀ log d⌉`.
+  i.e. `O(d log d)` for `K = ⌈C₀ log d⌉`;
+- `bpTrajectoryTruncPiK`: the mixture trajectory law with initial type drawn from
+  `π_K`, `Measure.sum (fun i => ofReal (π_K i) • bpTrajectoryTrunc i)`;
+- `lintegral_bpTrajectoryTruncPiK`, `integral_length_bpTrajectoryTruncPiK`,
+  `integral_length_sq_bpTrajectoryTruncPiK`: its lintegrals/integrals are the
+  `π_K`-weighted sums, yielding real Bochner moment formulas;
+- `lintegral_ofReal_length_sq_bpTrajectoryTruncPiK` and
+  `integrable_length_sq_bpTrajectoryTruncPiK`: the squared population is
+  integrable once `piKWeightedSecondMoment < ⊤`, ready for Paley–Zygmund.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -1460,5 +1468,105 @@ theorem piKWeightedSecondMoment_le_dlogd {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF
   have hT := piKWeightedRowMassSq_le (ρ := ρ) (t := t) (C := C) hρpos ν K d
     (by linarith) hC0 ht2 hC
   exact (piKWeightedSecondMoment_le ρ hρpos ν K d).trans (add_le_add hB hT)
+
+@[expose] noncomputable def bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K : ℕ) : Measure (ℕ → List ℕ) :=
+  Measure.sum fun i : ℕ => ENNReal.ofReal (piK ρ K i) • bpTrajectoryTrunc ρ hρ ν K i
+
+instance (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    IsProbabilityMeasure (bpTrajectoryTruncPiK ρ hρ ν K) := by
+  constructor
+  unfold bpTrajectoryTruncPiK
+  rw [Measure.sum_apply _ MeasurableSet.univ]
+  have huniv : ∀ i : ℕ, bpTrajectoryTrunc ρ hρ ν K i Set.univ = 1 := by
+    intro i
+    unfold bpTrajectoryTrunc
+    exact measure_univ
+  have h : ∀ i : ℕ,
+      (ENNReal.ofReal (piK ρ K i) • bpTrajectoryTrunc ρ hρ ν K i) Set.univ
+        = ENNReal.ofReal (piK ρ K i) := by
+    intro i
+    rw [smul_apply, smul_eq_mul, huniv i, mul_one]
+  simp_rw [h]
+  exact tsum_ofReal_piK hρ K
+
+theorem lintegral_bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (f : (ℕ → List ℕ) → ℝ≥0∞) :
+    ∫⁻ Z, f Z ∂(bpTrajectoryTruncPiK ρ hρ ν K) =
+      ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) *
+        ∫⁻ Z, f Z ∂(bpTrajectoryTrunc ρ hρ ν K i) := by
+  unfold bpTrajectoryTruncPiK
+  rw [lintegral_sum_measure]
+  refine tsum_congr fun i => ?_
+  rw [lintegral_smul_measure, smul_eq_mul]
+
+theorem measurable_bpLengthReal (d : ℕ) :
+    Measurable fun Z : ℕ → List ℕ => ((Z d).length : ℝ) :=
+  (Measurable.of_discrete (f := fun L : List ℕ => ((L.length : ℕ) : ℝ))).comp
+    (measurable_pi_apply d)
+
+theorem measurable_bpLengthReal_sq (d : ℕ) :
+    Measurable fun Z : ℕ → List ℕ => ((Z d).length : ℝ) ^ 2 :=
+  (measurable_bpLengthReal d).pow_const 2
+
+/-- The π_K-weighted expected population of the truncated process in `ℝ≥0∞`. -/
+@[expose] noncomputable def piKWeightedFirstMoment (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (d : ℕ) : ℝ≥0∞ :=
+  ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpRowMass ρ hρ ν K d i
+
+theorem integral_length_bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ) :
+    ∫ Z, ((Z d).length : ℝ) ∂(bpTrajectoryTruncPiK ρ hρ ν K) =
+      (piKWeightedFirstMoment ρ hρ ν K d).toReal := by
+  rw [integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun Z : ℕ → List ℕ => (Nat.cast_nonneg (Z d).length : (0 : ℝ) ≤ _))
+    (measurable_bpLengthReal d).aestronglyMeasurable]
+  congr 1
+  unfold piKWeightedFirstMoment
+  rw [lintegral_bpTrajectoryTruncPiK]
+  refine tsum_congr fun i => ?_
+  congr 1
+  have hl : (∫⁻ Z, ENNReal.ofReal (((Z d).length : ℕ) : ℝ)
+      ∂(bpTrajectoryTrunc ρ hρ ν K i)) =
+      ∫⁻ Z, ((Z d).length : ℝ≥0∞) ∂(bpTrajectoryTrunc ρ hρ ν K i) :=
+    lintegral_congr fun Z => ENNReal.ofReal_natCast _
+  rw [hl, bpTrajectoryTrunc_length]
+  rfl
+
+theorem integral_length_sq_bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K d : ℕ) :
+    ∫ Z, ((Z d).length : ℝ) ^ 2 ∂(bpTrajectoryTruncPiK ρ hρ ν K) =
+      (piKWeightedSecondMoment ρ hρ ν K d).toReal := by
+  rw [integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun Z : ℕ → List ℕ => sq_nonneg ((Z d).length : ℝ))
+    (measurable_bpLengthReal_sq d).aestronglyMeasurable]
+  congr 1
+  unfold piKWeightedSecondMoment
+  rw [lintegral_bpTrajectoryTruncPiK]
+  refine tsum_congr fun i => ?_
+  congr 1
+  refine lintegral_congr fun Z => ?_
+  rw [ENNReal.ofReal_pow (Nat.cast_nonneg (Z d).length), ENNReal.ofReal_natCast]
+
+
+theorem lintegral_ofReal_length_sq_bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K d : ℕ) :
+    ∫⁻ Z, ENNReal.ofReal (((Z d).length : ℝ) ^ 2) ∂(bpTrajectoryTruncPiK ρ hρ ν K) =
+      piKWeightedSecondMoment ρ hρ ν K d := by
+  unfold piKWeightedSecondMoment
+  rw [lintegral_bpTrajectoryTruncPiK]
+  refine tsum_congr fun i => ?_
+  congr 1
+  refine lintegral_congr fun Z => ?_
+  rw [ENNReal.ofReal_pow (Nat.cast_nonneg (Z d).length), ENNReal.ofReal_natCast]
+
+theorem integrable_length_sq_bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K d : ℕ) (hfin : piKWeightedSecondMoment ρ hρ ν K d < ⊤) :
+    Integrable (fun Z : ℕ → List ℕ => ((Z d).length : ℝ) ^ 2)
+      (bpTrajectoryTruncPiK ρ hρ ν K) := by
+  refine ⟨(measurable_bpLengthReal_sq d).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun Z : ℕ → List ℕ =>
+    sq_nonneg ((Z d).length : ℝ))]
+  rw [lintegral_ofReal_length_sq_bpTrajectoryTruncPiK]
+  exact hfin
 
 end EJP.P25_EJP1460
