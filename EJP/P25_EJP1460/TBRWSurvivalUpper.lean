@@ -4767,4 +4767,390 @@ lemma measurable_ofReal_newColorSurv (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
   rw [hcomp]
   exact measurable_const.sub hprod_meas
 
+lemma urnTrajectoryFrom_eq_trajFrom' {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (s₀ : UrnState × ℕ) :
+    urnTrajectoryFrom ρ hρ ν s₀ =
+      trajFrom (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) s₀ := by
+  simp only [urnTrajectoryFrom, trajFrom]
+  congr 1
+
+lemma urnTrajectory_eq_trajFrom' {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    urnTrajectory ρ hρ ν =
+      trajFrom (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) (initialUrn, 0) := by
+  unfold urnTrajectory
+  exact urnTrajectoryFrom_eq_trajFrom' hρ ν (initialUrn, 0)
+
+lemma offspringList_eq_of_agree_zeroTime {x y : ℕ → UrnState × ℕ} {m t : ℕ}
+    (h : ∀ k ≤ t, x k = y k) (hx : urnZeroTime x m = (t : WithTop ℕ)) :
+    offspringList x m = offspringList y m := by
+  have hty : urnZeroTime y m = (t : WithTop ℕ) := by
+    have hle : urnZeroTime x m ≤ (t : WithTop ℕ) := le_of_eq hx
+    exact (urnZeroTime_eq_of_agree_of_le (T := t) h hle).symm.trans hx
+  refine List.ext_getElem ?_ ?_
+  · unfold offspringList
+    simp only [List.length_map, List.length_range]
+    unfold urnColorsAtZeroTime
+    rw [hx, hty]
+    have hun : (WithTop.untopD 0 ((t : ℕ) : WithTop ℕ)) = t :=
+      WithTop.untopD_coe 0 t
+    rw [hun, h t le_rfl]
+  · intro r hr1 hr2
+    have hr1' : r < urnColorsAtZeroTime x m := by
+      simpa [offspringList] using hr1
+    have hr2' : r < urnColorsAtZeroTime y m := by
+      simpa [offspringList] using hr2
+    have hAx : (offspringList x m)[r]
+        = urnColorCount x ((urnZeroTime x m).untopD 0) (r + 1) := by
+      simp only [offspringList, urnDrawCountAtZeroTime, List.getElem_map, List.getElem_range]
+    have hAy : (offspringList y m)[r]
+        = urnColorCount y ((urnZeroTime y m).untopD 0) (r + 1) := by
+      simp only [offspringList, urnDrawCountAtZeroTime, List.getElem_map, List.getElem_range]
+    rw [hAx, hAy, hx, hty]
+    have hun : (WithTop.untopD 0 ((t : ℕ) : WithTop ℕ)) = t :=
+      WithTop.untopD_coe 0 t
+    rw [hun]
+    exact urnColorCount_eq_of_agree h (le_refl t)
+
+lemma lintegral_weighted_stopping_urn {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (m : ℕ)
+    {h : (ℕ → UrnState × ℕ) → ℝ≥0∞}
+    (hprefix : ∀ t (x y : ℕ → UrnState × ℕ), (∀ k ≤ t, x k = y k) →
+      urnZeroTime x m = (t : WithTop ℕ) → h x = h y)
+    {g : (ℕ → UrnState × ℕ) → ℝ≥0∞} (hg : Measurable g) :
+    (∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+        h x * g (mcDrop ((urnZeroTime x m).untopD 0) x) else 0)
+        ∂(urnTrajectory ρ hρ ν))
+      = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x ((urnZeroTime x m).untopD 0)))
+          else 0) ∂(urnTrajectory ρ hρ ν) := by
+  let step : UrnState × ℕ → PMF (UrnState × ℕ) := fun p => urnStepPMF ρ hρ ν p.1
+  let s₀ : UrnState × ℕ := (initialUrn, 0)
+  let aat : ∀ t, (Π _ : Finset.Iic t, UrnState × ℕ) → ℝ≥0∞ := fun t f =>
+    if urnZeroTime (extendPrefix f) m = (t : WithTop ℕ) then
+      h (extendPrefix f) else 0
+  have hmeas_aat : ∀ t, Measurable (aat t) := fun t => Measurable.of_discrete
+  have hagree : ∀ (t : ℕ) (x : ℕ → UrnState × ℕ), ∀ k ≤ t,
+      extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) k = x k :=
+    fun t x k hk => extendPrefix_frestrictLe_agree t x hk
+  have haat_eval : ∀ (t : ℕ) (x : ℕ → UrnState × ℕ),
+      aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x)
+        = if urnZeroTime x m = (t : WithTop ℕ) then h x else 0 := by
+    intro t x
+    dsimp only [aat]
+    have hag := hagree t x
+    by_cases hxt : urnZeroTime x m = (t : WithTop ℕ)
+    · have hle : urnZeroTime x m ≤ (t : WithTop ℕ) := le_of_eq hxt
+      have hτeq := urnZeroTime_eq_of_agree_of_le (x := x)
+        (y := extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x))
+        (fun k hk => (hag k hk).symm) hle
+      have hext : urnZeroTime
+          (extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x)) m
+          = (t : WithTop ℕ) := by
+        rw [← hτeq]
+        exact hxt
+      rw [ite_eq_left hxt, ite_eq_left hext]
+      exact (hprefix t x
+        (extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x))
+        (fun k hk => (hag k hk).symm) hxt).symm
+    · have hext : ¬ urnZeroTime
+          (extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x)) m
+          = (t : WithTop ℕ) := by
+        intro he
+        have hle := le_of_eq he
+        have hτeq := urnZeroTime_eq_of_agree_of_le (x := extendPrefix
+          (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x))
+          (y := x) hag hle
+        exact hxt (hτeq.symm.trans he)
+      rw [ite_eq_right hxt, ite_eq_right hext]
+  have hsum_eval : ∀ (q : ℕ → (ℕ → UrnState × ℕ) → ℝ≥0∞)
+      (x : ℕ → UrnState × ℕ),
+      (∑' t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) * q t x)
+        = if urnZeroTime x m ≠ ⊤ then
+            h x * q ((urnZeroTime x m).untopD 0) x else 0 := by
+    intro q x
+    by_cases htop : urnZeroTime x m = ⊤
+    · have hcond : ¬ urnZeroTime x m ≠ ⊤ := by simp [htop]
+      rw [ite_eq_right hcond]
+      have hzero : ∀ t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) * q t x = 0 := by
+        intro t
+        rw [haat_eval t x]
+        have hne : urnZeroTime x m ≠ (t : WithTop ℕ) := by simp [htop]
+        rw [ite_eq_right hne, zero_mul]
+      have : (fun t : ℕ =>
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) * q t x)
+          = fun _ : ℕ => 0 := funext hzero
+      rw [this]
+      simp
+    · obtain ⟨t0, ht0⟩ := WithTop.ne_top_iff_exists.mp htop
+      have hτ : urnZeroTime x m = (t0 : WithTop ℕ) := ht0.symm
+      have hun : (WithTop.untopD 0 ((t0 : ℕ) : WithTop ℕ)) = t0 :=
+        WithTop.untopD_coe 0 t0
+      rw [ite_eq_left htop, hτ, hun]
+      rw [tsum_eq_single t0]
+      · rw [haat_eval t0 x, ite_eq_left hτ]
+      · intro t htne
+        rw [haat_eval t x]
+        have hne : urnZeroTime x m ≠ (t : WithTop ℕ) := by
+          rw [hτ]
+          intro h
+          exact htne (WithTop.coe_inj.mp h).symm
+        rw [ite_eq_right hne, zero_mul]
+  have htraj : urnTrajectory ρ hρ ν = trajFrom step s₀ := urnTrajectory_eq_trajFrom' hρ ν
+  rw [htraj]
+  have hmeas_term : ∀ t : ℕ, Measurable fun x : ℕ → UrnState × ℕ =>
+      aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+        g (mcDrop t x) := by
+    intro t
+    have h1 : Measurable fun x : ℕ → UrnState × ℕ =>
+        aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) :=
+      (hmeas_aat t).comp (Preorder.measurable_frestrictLe t)
+    exact h1.mul (hg.comp (measurable_mcDrop t))
+  calc (∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * g (mcDrop ((urnZeroTime x m).untopD 0) x) else 0)
+          ∂(trajFrom step s₀))
+      = ∫⁻ x, (∑' t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            g (mcDrop t x)) ∂(trajFrom step s₀) := by
+        refine lintegral_congr fun x => ?_
+        exact (hsum_eval (fun t x => g (mcDrop t x)) x).symm
+    _ = ∑' t : ℕ, ∫⁻ x,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            g (mcDrop t x) ∂(trajFrom step s₀) :=
+        lintegral_tsum (fun t => (hmeas_term t).aemeasurable)
+    _ = ∑' t : ℕ, ∫⁻ x,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            (∫⁻ y, g y ∂(trajFrom step (x t))) ∂(trajFrom step s₀) := by
+        refine tsum_congr fun t => ?_
+        have hdet := lintegral_trajFrom_shift_det step t s₀
+          (h := aat t) (hmeas_aat t) hg
+        exact hdet
+    _ = ∑' t : ℕ, ∫⁻ x,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            (∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t))) ∂(trajFrom step s₀) := by
+        refine tsum_congr fun t => ?_
+        refine lintegral_congr fun x => ?_
+        rw [urnTrajectoryFrom_eq_trajFrom' hρ ν (x t)]
+    _ = ∫⁻ x, (∑' t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            (∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t)))) ∂(trajFrom step s₀) := by
+        rw [lintegral_tsum]
+        intro t
+        have h1 : Measurable fun x : ℕ → UrnState × ℕ =>
+            aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) :=
+          (hmeas_aat t).comp (Preorder.measurable_frestrictLe t)
+        have h2 : Measurable fun x : ℕ → UrnState × ℕ =>
+            ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t)) := by
+          have hm : Measurable fun s : UrnState × ℕ =>
+              ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν s) :=
+            fun _ _ => (Set.to_countable _).measurableSet
+          exact hm.comp (measurable_pi_apply t)
+        exact (h1.mul h2).aemeasurable
+    _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x ((urnZeroTime x m).untopD 0)))
+          else 0) ∂(trajFrom step s₀) := by
+        refine lintegral_congr fun x => ?_
+        exact hsum_eval (fun t x =>
+          ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t))) x
+    _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x ((urnZeroTime x m).untopD 0)))
+          else 0) ∂(urnTrajectory ρ hρ ν) := by
+        rw [htraj]
+
+lemma summable_offspringPMF_mul_shortfall {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (d i : ℕ) :
+    Summable fun L : List ℕ =>
+      (offspringPMF ρ hρ ν i L).toReal * survShortfallPoint ρ hρ ν d L := by
+  have hP := summable_offspringPMF_list_sum_surv hρ hν_summ hν_pos hcrit d i
+  refine Summable.of_nonneg_of_le
+    (fun L => mul_nonneg ENNReal.toReal_nonneg (survShortfallPoint_nonneg ρ hρ ν d L))
+    (fun L => ?_) hP
+  refine mul_le_mul_of_nonneg_left ?_ ENNReal.toReal_nonneg
+  rw [survShortfallPoint_eq]
+  have h0 := survListReal_nonneg ρ hρ ν d L
+  linarith
+
+lemma ofReal_survShortfall_eq_lintegral {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (d i : ℕ) :
+    ENNReal.ofReal (survShortfall ρ hρ ν d i)
+      = ∫⁻ x, ENNReal.ofReal
+          (survShortfallPoint ρ hρ ν d (offspringList x i))
+          ∂(urnTrajectory ρ hρ ν) := by
+  have hsumm := summable_offspringPMF_mul_shortfall hρ hν_summ hν_pos hcrit d i
+  unfold survShortfall
+  rw [ENNReal.ofReal_tsum_of_nonneg
+    (fun L => mul_nonneg ENNReal.toReal_nonneg (survShortfallPoint_nonneg ρ hρ ν d L)) hsumm]
+  have hterm : ∀ L : List ℕ,
+      ENNReal.ofReal ((offspringPMF ρ hρ ν i L).toReal * survShortfallPoint ρ hρ ν d L)
+        = offspringPMF ρ hρ ν i L *
+            ENNReal.ofReal (survShortfallPoint ρ hρ ν d L) := by
+    intro L
+    rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+      ENNReal.ofReal_toReal (PMF.apply_ne_top _ _)]
+  simp_rw [hterm]
+  rw [tsum_offspringPMF_mul ρ hρ ν i
+    (fun L => ENNReal.ofReal (survShortfallPoint ρ hρ ν d L))]
+
+lemma lintegral_survListReal_offspringList {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d m : ℕ) :
+    (∫⁻ x, ENNReal.ofReal
+        (survListReal ρ hρ ν d (offspringList x m))
+        ∂(urnTrajectory ρ hρ ν))
+      = ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) := by
+  have hsumm := summable_offspringPMF_list_sum_survListReal ρ hρ ν d m
+  rw [survReal_succ_eq_tsum_survListReal]
+  rw [ENNReal.ofReal_tsum_of_nonneg
+    (fun L => mul_nonneg ENNReal.toReal_nonneg (survListReal_nonneg ρ hρ ν d L)) hsumm]
+  have hterm : ∀ L : List ℕ,
+      ENNReal.ofReal ((offspringPMF ρ hρ ν m L).toReal * survListReal ρ hρ ν d L)
+        = offspringPMF ρ hρ ν m L * ENNReal.ofReal (survListReal ρ hρ ν d L) := by
+    intro L
+    rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+      ENNReal.ofReal_toReal (PMF.apply_ne_top _ _)]
+  simp_rw [hterm]
+  rw [tsum_offspringPMF_mul ρ hρ ν m
+    (fun L => ENNReal.ofReal (survListReal ρ hρ ν d L))]
+
+lemma measurable_ofReal_survListReal_offspringList {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d m : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (survListReal ρ hρ ν d (offspringList x m)) := by
+  have hL : Measurable fun L : List ℕ =>
+      ENNReal.ofReal (survListReal ρ hρ ν d L) := Measurable.of_discrete
+  exact hL.comp (measurable_offspringList m)
+
+theorem survShortfall_2m_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (d m : ℕ) (hm : 1 ≤ m) :
+    (survReal ρ hρ ν (d + 1) m) ^ 2 ≤ survShortfall ρ hρ ν d (2 * m) := by
+  set μ := urnTrajectory ρ hρ ν with hμ
+  set a : (ℕ → UrnState × ℕ) → ℝ := fun x =>
+    survListReal ρ hρ ν d (offspringList x m) with hadef
+  set H : (ℕ → UrnState × ℕ) → ℝ≥0∞ := fun x => ENNReal.ofReal (a x) with hHdef
+  set G : (ℕ → UrnState × ℕ) → ℝ≥0∞ := fun y =>
+    ENNReal.ofReal (newColorSurv ρ hρ ν d m y) with hGdef
+  have hGmeas : Measurable G := measurable_ofReal_newColorSurv ρ hρ ν d m
+  have hprefixH : ∀ t (x y : ℕ → UrnState × ℕ), (∀ k ≤ t, x k = y k) →
+      urnZeroTime x m = (t : WithTop ℕ) → H x = H y := by
+    intro t x y hagree hx
+    have hlist := offspringList_eq_of_agree_zeroTime hagree hx
+    simp only [H, a, hlist]
+  have hHmeas : Measurable H := by
+    exact measurable_ofReal_survListReal_offspringList hρ ν d m
+  have hgood : ∀ᵐ x ∂μ, UrnGood x := urnTrajectory_ae_good hρ hν_summ hρν
+  have hτne : ∀ᵐ x ∂μ, urnZeroTime x m ≠ ⊤ := by
+    filter_upwards [hgood] with x hx
+    exact hx.2.2 m hm
+  have hSM := lintegral_weighted_stopping_urn hρ ν m
+    (h := H) hprefixH (g := G) hGmeas
+  have hcond_ge : ∀ x : ℕ → UrnState × ℕ, urnZeroTime x m ≠ ⊤ →
+      ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)
+        ≤ ∫⁻ y, G y ∂(urnTrajectoryFrom ρ hρ ν
+            (x ((urnZeroTime x m).untopD 0))) := by
+    intro x _
+    set s := x ((urnZeroTime x m).untopD 0)
+    have hcol : s.1.colors = (s.1.colors - 1) + 1 := by
+      have := s.1.one_le
+      omega
+    have h := lintegral_newColorSurv_ge hρ hν_summ hρν d m s.1 s.2
+      (s.1.colors - 1) hcol
+    simpa [G, s] using h
+  have hcond_ge_int :
+      ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) * ∫⁻ x, H x ∂μ
+        ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+            H x * ∫⁻ y, G y ∂(urnTrajectoryFrom ρ hρ ν
+              (x ((urnZeroTime x m).untopD 0))) else 0) ∂μ := by
+    rw [← lintegral_const_mul _ hHmeas]
+    refine lintegral_mono_ae ?_
+    filter_upwards [hτne] with x hx
+    rw [ite_eq_left hx, mul_comm (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m))]
+    exact mul_le_mul' le_rfl (hcond_ge x hx)
+  have hintH : (∫⁻ x, H x ∂μ) = ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) :=
+    lintegral_survListReal_offspringList hρ ν d m
+  have hLHS_ge : (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2
+      ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0) ∂μ := by
+    calc (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2
+        = ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) *
+            ∫⁻ x, H x ∂μ := by rw [hintH, sq]
+      _ = ∫⁻ x, ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) * H x ∂μ := by
+            rw [lintegral_const_mul _ hHmeas]
+      _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+              H x * ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) else 0) ∂μ := by
+            refine lintegral_congr_ae ?_
+            filter_upwards [hτne] with x hx
+            rw [ite_eq_left hx, mul_comm]
+      _ ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+              H x * ∫⁻ y, G y ∂(urnTrajectoryFrom ρ hρ ν
+                (x ((urnZeroTime x m).untopD 0))) else 0) ∂μ := by
+            refine lintegral_mono_ae (Filter.Eventually.of_forall fun x => ?_)
+            by_cases hx : urnZeroTime x m ≠ ⊤
+            · rw [ite_eq_left hx, ite_eq_left hx]
+              exact mul_le_mul' le_rfl (hcond_ge x hx)
+            · rw [ite_eq_right hx, ite_eq_right hx]
+      _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+              H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0) ∂μ := hSM.symm
+  have hpoint_short : ∀ᵐ x ∂μ,
+      (if urnZeroTime x m ≠ ⊤ then
+          H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0)
+        ≤ ENNReal.ofReal
+            (survShortfallPoint ρ hρ ν d (offspringList x (2 * m))) := by
+    filter_upwards [hgood] with x hx
+    have hxne : urnZeroTime x m ≠ ⊤ := hx.2.2 m hm
+    rw [ite_eq_left hxne]
+    have hmono_s : ∀ i j : ℕ, i ≤ j →
+        survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j :=
+      fun i j hij => survReal_mono_type hρ hν_summ hρν d i j hij
+    have hreal := shortfallPoint_offspringList_2m_ge hρ ν d hmono_s hx hm
+    have htail_eq :
+        (fun n : ℕ => x ((urnZeroTime x m).untopD 0 + n))
+          = mcDrop ((urnZeroTime x m).untopD 0) x := by
+      funext n
+      simp [mcDrop, Nat.add_comm]
+    rw [htail_eq] at hreal
+    have ha0 : 0 ≤ a x := by
+      simp only [a]
+      exact survListReal_nonneg ρ hρ ν d _
+    have hb0 : 0 ≤ newColorSurv ρ hρ ν d m
+        (mcDrop ((urnZeroTime x m).untopD 0) x) := newColorSurv_nonneg _ _ _ _ _ _
+    calc H x * G (mcDrop ((urnZeroTime x m).untopD 0) x)
+        = ENNReal.ofReal (a x * newColorSurv ρ hρ ν d m
+              (mcDrop ((urnZeroTime x m).untopD 0) x)) := by
+          simp only [H, G]
+          rw [← ENNReal.ofReal_mul ha0]
+      _ ≤ ENNReal.ofReal
+            (survShortfallPoint ρ hρ ν d (offspringList x (2 * m))) :=
+          ENNReal.ofReal_le_ofReal hreal
+  have hshort_int :
+      (∫⁻ x, ENNReal.ofReal
+          (survShortfallPoint ρ hρ ν d (offspringList x (2 * m)))
+          ∂μ) = ENNReal.ofReal (survShortfall ρ hρ ν d (2 * m)) :=
+    (ofReal_survShortfall_eq_lintegral hρ hν_summ hν_pos hcrit d (2 * m)).symm
+  have hEN : (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2
+      ≤ ENNReal.ofReal (survShortfall ρ hρ ν d (2 * m)) := by
+    calc _ ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+            H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0) ∂μ := hLHS_ge
+      _ ≤ ∫⁻ x, ENNReal.ofReal
+            (survShortfallPoint ρ hρ ν d (offspringList x (2 * m))) ∂μ :=
+          lintegral_mono_ae hpoint_short
+      _ = ENNReal.ofReal (survShortfall ρ hρ ν d (2 * m)) := hshort_int
+  have hsq : ENNReal.ofReal ((survReal ρ hρ ν (d + 1) m) ^ 2)
+      = (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2 := by
+    rw [pow_two, ENNReal.ofReal_mul (survReal_nonneg ρ hρ ν (d + 1) m), pow_two]
+  rw [← hsq] at hEN
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hEN
+  have hnn : 0 ≤ survReal ρ hρ ν (d + 1) m * survReal ρ hρ ν (d + 1) m :=
+    mul_nonneg (survReal_nonneg ρ hρ ν (d + 1) m)
+      (survReal_nonneg ρ hρ ν (d + 1) m)
+  simpa [ENNReal.toReal_ofReal hnn,
+    ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d (2 * m)),
+    pow_two] using hto
+
 end EJP.P25_EJP1460
