@@ -1,6 +1,7 @@
 module
 
 public import EJP.P25_EJP1460.TBRWTruncated
+public import EJP.P25_EJP1460.TBRWCoupling
 public import Mathlib.Algebra.Order.Group.CompleteLattice
 
 public section
@@ -5198,5 +5199,270 @@ theorem survReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     _ = (C / piInf ρ k) * Real.log (N : ℝ) / (N : ℝ) := by
         have hN0 : (N : ℝ) ≠ 0 := by positivity
         field_simp [hN0]
+
+
+/-! ### Milestone 4B-2: total-local-time bounds and root-loop-time tail -/
+
+/-- Expected truncated total local time of the branching process up to generation `D`. -/
+theorem lintegral_bpTrajectory_range_sum_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (k D : ℕ) :
+    ∫⁻ Z, (∑ d ∈ Finset.range D, ((Z d).sum : ℝ≥0∞))
+        ∂(bpTrajectory ρ hρ ν k) ≤
+      ENNReal.ofReal
+        ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+  have hm : ∀ d ∈ Finset.range D,
+      Measurable fun Z : ℕ → List ℕ => ((Z d).sum : ℝ≥0∞) := by
+    intro d _
+    exact (Measurable.of_discrete (f := fun L : List ℕ => (L.sum : ℝ≥0∞))).comp
+      (measurable_pi_apply d)
+  rw [MeasureTheory.lintegral_finsetSum (Finset.range D) hm]
+  set C : ℝ := ρ ^ (k + 1) / (ρ - 1) ^ 2 with hC
+  calc (∑ d ∈ Finset.range D,
+        ∫⁻ Z, ((Z d).sum : ℝ≥0∞) ∂(bpTrajectory ρ hρ ν k))
+      ≤ ∑ _d ∈ Finset.range D, ENNReal.ofReal C := by
+        exact Finset.sum_le_sum fun d _ =>
+          critical_bp_expected_localTime_le hρ hν_summ hν_pos hcrit d k
+    _ = ENNReal.ofReal ((D : ℝ) * C) := by
+        rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+          ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg D)]
+
+
+/-- Finite-horizon total-local-time tail for the branching process, via Markov and the
+critical generation-local-time bound. -/
+theorem bpTrajectory_range_sum_gt_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {k n D : ℕ} (hkn : k < n) :
+    (bpTrajectory ρ hρ ν k).real
+        {Z : ℕ → List ℕ | n < k + 2 * ∑ d ∈ Finset.range D, (Z d).sum}
+      ≤ (2 / ((n - k : ℕ) : ℝ)) *
+          ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+  let μ := bpTrajectory ρ hρ ν k
+  let S : (ℕ → List ℕ) → ℕ := fun Z => ∑ d ∈ Finset.range D, (Z d).sum
+  let ε : ℝ≥0∞ := ENNReal.ofReal (((n - k : ℕ) : ℝ) / 2)
+  have hmS' : Measurable fun Z : ℕ → List ℕ => (S Z : ℝ≥0∞) := by
+    have hEq : (fun Z : ℕ → List ℕ => (S Z : ℝ≥0∞)) =
+        fun Z => ∑ d ∈ Finset.range D, ((Z d).sum : ℝ≥0∞) := by
+      funext Z
+      simp [S, Nat.cast_sum]
+    rw [hEq]
+    exact Finset.measurable_sum _ fun d _ =>
+      (Measurable.of_discrete (f := fun L : List ℕ => (L.sum : ℝ≥0∞))).comp
+        (measurable_pi_apply d)
+  have hε_nonneg : 0 ≤ ((n - k : ℕ) : ℝ) / 2 := by positivity
+  have hε_ne_zero : ε ≠ 0 := by
+    have hnk : (0 : ℝ) < ((n - k : ℕ) : ℝ) := by
+      exact_mod_cast Nat.sub_pos_of_lt hkn
+    unfold ε
+    rw [ne_eq, ENNReal.ofReal_eq_zero]
+    linarith
+  have hε_ne_top : ε ≠ ⊤ := ENNReal.ofReal_ne_top
+  have hsub : {Z : ℕ → List ℕ | n < k + 2 * S Z} ⊆
+      {Z : ℕ → List ℕ | ε ≤ (S Z : ℝ≥0∞)} := by
+    intro Z hZ
+    have hlt : n - k < 2 * S Z := by
+      have hZ' : k + (n - k) < k + 2 * S Z := by
+        rwa [Nat.add_sub_of_le hkn.le]
+      omega
+    have hlt_real : ((n - k : ℕ) : ℝ) / 2 < (S Z : ℝ) := by
+      have hcast : ((n - k : ℕ) : ℝ) < 2 * (S Z : ℝ) := by exact_mod_cast hlt
+      linarith
+    exact (ENNReal.ofReal_le_ofReal hlt_real.le).trans_eq (ENNReal.ofReal_natCast (S Z))
+  have hint : ∫⁻ Z, ((S Z : ℝ≥0∞)) ∂μ ≤
+      ENNReal.ofReal ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+    have hEq : (fun Z : ℕ → List ℕ => (S Z : ℝ≥0∞)) =
+        fun Z => ∑ d ∈ Finset.range D, ((Z d).sum : ℝ≥0∞) := by
+      funext Z
+      simp [S, Nat.cast_sum]
+    change ∫⁻ Z, (S Z : ℝ≥0∞) ∂μ ≤ _
+    calc ∫⁻ Z, (S Z : ℝ≥0∞) ∂μ
+        = ∫⁻ Z, (∑ d ∈ Finset.range D, ((Z d).sum : ℝ≥0∞)) ∂μ := by rw [hEq]
+      _ ≤ ENNReal.ofReal ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) :=
+          lintegral_bpTrajectory_range_sum_le hρ hν_summ hν_pos hcrit k D
+  have hmark : ε * μ {Z : ℕ → List ℕ | ε ≤ (S Z : ℝ≥0∞)} ≤
+      ENNReal.ofReal ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) :=
+    (mul_meas_ge_le_lintegral hmS' ε).trans hint
+  have hmul : ε * μ {Z : ℕ → List ℕ | n < k + 2 * S Z} ≤
+      ENNReal.ofReal ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+    calc ε * μ {Z : ℕ → List ℕ | n < k + 2 * S Z}
+        ≤ ε * μ {Z : ℕ → List ℕ | ε ≤ (S Z : ℝ≥0∞)} :=
+          mul_le_mul' le_rfl (measure_mono hsub)
+      _ ≤ ENNReal.ofReal ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := hmark
+  have hμE_fin : μ {Z : ℕ → List ℕ | n < k + 2 * S Z} ≠ ⊤ := by
+    have hprob : μ Set.univ = 1 := by
+      change (bpTrajectory ρ hρ ν k) Set.univ = 1
+      unfold bpTrajectory
+      exact measure_univ
+    have hle : μ {Z : ℕ → List ℕ | n < k + 2 * S Z} ≤ 1 := by
+      have hle0 : μ {Z : ℕ → List ℕ | n < k + 2 * S Z} ≤ μ Set.univ :=
+        measure_mono (Set.subset_univ _ :
+          {Z : ℕ → List ℕ | n < k + 2 * S Z} ⊆ (Set.univ : Set (ℕ → List ℕ)))
+      simpa [hprob] using hle0
+    exact ne_top_of_le_ne_top ENNReal.one_ne_top hle
+  have hC_nonneg : 0 ≤ ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+    have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+    have hden : 0 < (ρ - 1) ^ 2 := sq_pos_of_pos (by linarith)
+    positivity
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hmul
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hε_nonneg,
+    ENNReal.toReal_ofReal hC_nonneg] at hto
+  have hnkpos : (0 : ℝ) < ((n - k : ℕ) : ℝ) := by
+    exact_mod_cast Nat.sub_pos_of_lt hkn
+  rw [measureReal_def]
+  calc (μ {Z : ℕ → List ℕ | n < k + 2 * S Z}).toReal
+      ≤ ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) / (((n - k : ℕ) : ℝ) / 2) := by
+        rw [le_div_iff₀ (by linarith)]
+        linarith
+    _ = (2 / ((n - k : ℕ) : ℝ)) *
+          ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+        field_simp [hnkpos.ne']
+
+
+/-- If the `k`-th root-loop crossing time is at most `n`, then at least `k` root loops
+occurred by time `n`. -/
+lemma rootLoopCount_ge_of_rootLoopTime_le {x : ℕ → TBRWState} {k n : ℕ}
+    (h : rootLoopTime x k ≤ (n : WithTop ℕ)) : k ≤ rootLoopCount x n := by
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (ne_top_of_le_ne_top WithTop.coe_ne_top h)
+  have hle : t ≤ n := WithTop.coe_le_coe.mp (by rwa [← ht] at h)
+  have hcount := rootLoopCount_rootLoopTime ht.symm
+  rw [← hcount]
+  exact rootLoopCount_mono x hle
+
+/-- Survival probability as a real-measure event for the branching trajectory. -/
+lemma survReal_eq_measureReal {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    survReal ρ hρ ν d i =
+      (bpTrajectory ρ hρ ν i).real {Z : ℕ → List ℕ | Z d ≠ []} := by
+  rw [measureReal_def, survReal]
+  have hset : {Z : ℕ → List ℕ | Z d ≠ []} =
+      {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    ext Z
+    simp [List.length_eq_zero_iff]
+  have hE : survFullE ρ hρ ν d [i] =
+      bpTrajectory ρ hρ ν i {Z : ℕ → List ℕ | Z d ≠ []} := by
+    unfold survFullE bpTrajectory
+    rw [hset, measure_set_length_ne_zero_eq_lint]
+  rw [hE]
+
+/-- **Root-loop-time tail.** At criticality, for `k < n`, the probability that fewer
+than `k` root loops have occurred by time `n` is bounded by the depth-`D` branching
+survival probability plus the Markov bound on the truncated total local time. -/
+theorem tbrwTrajectory_rootLoopCount_lt_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {k n D : ℕ} (hkn : k < n) :
+    (tbrwTrajectory ρ ν {x : ℕ → TBRWState | rootLoopCount x n < k}).toReal
+      ≤ survReal ρ hρ ν D k +
+        (2 / ((n - k : ℕ) : ℝ)) *
+          ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) := by
+  have hmean_lt : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by
+    rw [hcrit]; linarith
+  let μ := urnArrayMeasure ρ hρ ν
+  let μbp := bpTrajectory ρ hρ ν k
+  let S : (List ℕ → ℕ → UrnState × ℕ) → ℕ :=
+    fun U => ∑ d ∈ Finset.range D, (simBP U k d).sum
+  let B1 : Set (List ℕ → ℕ → UrnState × ℕ) := {U | simBP U k D ≠ []}
+  let B2 : Set (List ℕ → ℕ → UrnState × ℕ) := {U | n < k + 2 * S U}
+  let A : Set (List ℕ → ℕ → UrnState × ℕ) :=
+    {U | rootLoopCount (simTBRW U) n < k}
+  let Bad : Set (List ℕ → ℕ → UrnState × ℕ) := {U | ¬ ValidUrnArray U}
+  have hsub : A ⊆ (B1 ∪ B2) ∪ Bad := by
+    intro U hU
+    by_cases hvalid : ValidUrnArray U
+    · by_cases hB1 : U ∈ B1
+      · exact Or.inl (Or.inl hB1)
+      · have hDempty : simBP U k D = [] := by
+          by_contra hne
+          exact hB1 hne
+        have htime := simTBRW_rootLoopTime_le_of_simBP_eq_nil hvalid k D hDempty
+        by_cases hB2 : U ∈ B2
+        · exact Or.inl (Or.inr hB2)
+        · have hB2' : k + 2 * S U ≤ n := not_lt.mp hB2
+          obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp htime.1
+          have ht_untop : (rootLoopTime (simTBRW U) k).untopD 0 = t := by
+            rw [← ht]; rfl
+          have ht_le : t ≤ k + 2 * S U := by
+            rw [← ht_untop]; exact htime.2
+          have hτle : rootLoopTime (simTBRW U) k ≤ (n : WithTop ℕ) := by
+            rw [← ht]
+            exact WithTop.coe_le_coe.mpr (le_trans ht_le hB2')
+          have hge : k ≤ rootLoopCount (simTBRW U) n :=
+            rootLoopCount_ge_of_rootLoopTime_le hτle
+          exact absurd hU (not_lt.mpr hge)
+    · exact Or.inr hvalid
+  have hnull : μ Bad = 0 := by
+    have hae := ae_validUrnArray hρ hν_summ hmean_lt
+    rwa [ae_iff] at hae
+  have hA_le : μ A ≤ μ B1 + μ B2 := by
+    calc μ A ≤ μ ((B1 ∪ B2) ∪ Bad) := measure_mono hsub
+      _ ≤ μ (B1 ∪ B2) + μ Bad := measure_union_le _ _
+      _ = μ (B1 ∪ B2) := by rw [hnull, add_zero]
+      _ ≤ μ B1 + μ B2 := measure_union_le _ _
+  -- measurability of the two branching trajectory events
+  have hmeasS1 : MeasurableSet {Z : ℕ → List ℕ | Z D ≠ []} := by
+    have hset : {Z : ℕ → List ℕ | Z D ≠ []} =
+        {Z : ℕ → List ℕ | (Z D).length ≠ 0} := by
+      ext Z; simp [List.length_eq_zero_iff]
+    rw [hset]
+    exact measurableSet_bpLength_ne_zero D
+  have hmeasG : Measurable fun Z : ℕ → List ℕ => ∑ d ∈ Finset.range D, (Z d).sum := by
+    have hEq : (fun Z : ℕ → List ℕ => ∑ d ∈ Finset.range D, (Z d).sum) =
+        fun Z => (Finset.range D).sum (fun d => (Z d).sum) := rfl
+    rw [hEq]
+    exact Finset.measurable_sum _ fun d _ =>
+      (Measurable.of_discrete (f := fun L : List ℕ => L.sum)).comp
+        (measurable_pi_apply d)
+  have hmeasSet2 : MeasurableSet {m : ℕ | n < k + 2 * m} := by
+    exact MeasurableSet.of_discrete
+  have hmeasS2 : MeasurableSet
+      {Z : ℕ → List ℕ | n < k + 2 * ∑ d ∈ Finset.range D, (Z d).sum} := by
+    change MeasurableSet ((fun Z : ℕ → List ℕ =>
+      ∑ d ∈ Finset.range D, (Z d).sum) ⁻¹' {m : ℕ | n < k + 2 * m})
+    exact hmeasG hmeasSet2
+  have hmap1 : μ B1 = μbp {Z : ℕ → List ℕ | Z D ≠ []} := by
+    change (urnArrayMeasure ρ hρ ν) ((fun U => simBP U k) ⁻¹'
+      {Z : ℕ → List ℕ | Z D ≠ []}) = _
+    rw [← Measure.map_apply (measurable_simBP k) hmeasS1, simBP_law]
+  have hmap2 : μ B2 = μbp
+      {Z : ℕ → List ℕ | n < k + 2 * ∑ d ∈ Finset.range D, (Z d).sum} := by
+    change (urnArrayMeasure ρ hρ ν) ((fun U => simBP U k) ⁻¹'
+      {Z : ℕ → List ℕ | n < k + 2 * ∑ d ∈ Finset.range D, (Z d).sum}) = _
+    rw [← Measure.map_apply (measurable_simBP k) hmeasS2, simBP_law]
+  have hreal1 : (μ B1).toReal = survReal ρ hρ ν D k := by
+    rw [hmap1]
+    change (bpTrajectory ρ hρ ν k {Z : ℕ → List ℕ | Z D ≠ []}).toReal = _
+    rw [← measureReal_def, ← survReal_eq_measureReal hρ ν D k]
+  have hreal2 : (μ B2).toReal = μbp.real
+      {Z : ℕ → List ℕ | n < k + 2 * ∑ d ∈ Finset.range D, (Z d).sum} := by
+    rw [hmap2]
+    rfl
+  -- trajectory pushforward
+  let S3 : Set (ℕ → TBRWState) := {x | rootLoopCount x n < k}
+  have hmeasS3 : MeasurableSet S3 := by
+    exact (measurable_rootLoopCount n)
+      (MeasurableSet.of_discrete (s := {m : ℕ | m < k}))
+  have htraj : tbrwTrajectory ρ ν S3 = μ A := by
+    rw [← simTBRW_law ρ hρ ν]
+    exact Measure.map_apply measurable_simTBRW hmeasS3
+  have hsum_fin : μ B1 + μ B2 ≠ ⊤ :=
+    ENNReal.add_ne_top.mpr ⟨measure_ne_top _ _, measure_ne_top _ _⟩
+  have hto := ENNReal.toReal_mono hsum_fin hA_le
+  calc (tbrwTrajectory ρ ν S3).toReal
+      = (μ A).toReal := by rw [htraj]
+    _ ≤ (μ B1 + μ B2).toReal := hto
+    _ = (μ B1).toReal + (μ B2).toReal := by
+        rw [ENNReal.toReal_add (measure_ne_top _ _) (measure_ne_top _ _)]
+    _ = survReal ρ hρ ν D k + μbp.real
+          {Z : ℕ → List ℕ | n < k + 2 * ∑ d ∈ Finset.range D, (Z d).sum} := by
+        rw [hreal1, hreal2]
+    _ ≤ survReal ρ hρ ν D k +
+          (2 / ((n - k : ℕ) : ℝ)) *
+            ((D : ℝ) * (ρ ^ (k + 1) / (ρ - 1) ^ 2)) :=
+        add_le_add le_rfl
+          (bpTrajectory_range_sum_gt_le (D := D) hρ hν_summ hν_pos hcrit hkn)
 
 end EJP.P25_EJP1460

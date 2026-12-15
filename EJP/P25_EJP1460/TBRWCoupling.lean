@@ -1890,7 +1890,7 @@ private lemma measurableSet_simBPTree_eq (k d : ℕ) (L : List (List ℕ × ℕ)
     rw [hset]
     exact MeasurableSet.iUnion fun L₀ => (ih L₀).inter ((hstep_meas L₀) (measurableSet_singleton L))
 
-private lemma measurable_simBP (k : ℕ) :
+lemma measurable_simBP (k : ℕ) :
     Measurable fun U : List ℕ → ℕ → UrnState × ℕ => simBP U k := by
   refine Measurable.of_eval fun d => ?_
   refine measurable_to_countable' fun ys => ?_
@@ -2546,7 +2546,7 @@ private lemma measurableSet_simData_eq (n : ℕ) (seq : List (ℕ × ℕ)) :
         exact (hm1.sub hm2).prodMk hm3
       exact hm (measurableSet_singleton jd)
 
-private lemma measurable_simTBRW :
+lemma measurable_simTBRW :
     Measurable (simTBRW : (List ℕ → ℕ → UrnState × ℕ) → ℕ → TBRWState) := by
   refine Measurable.of_eval fun n => ?_
   refine measurable_to_countable' fun s => ?_
@@ -4131,7 +4131,7 @@ private lemma measurableSet_rootLoopAt (i : ℕ) :
   exact (measurableSet_eq_fun h1 measurable_const).inter
     (measurableSet_eq_fun h2 measurable_const)
 
-private lemma measurable_rootLoopCount (n : ℕ) :
+lemma measurable_rootLoopCount (n : ℕ) :
     Measurable fun x : ℕ → TBRWState => rootLoopCount x n := by
   have h : (fun x : ℕ → TBRWState => rootLoopCount x n) =
       fun x => ∑ i ∈ Finset.range n, if rootLoopAt x i then (1 : ℕ) else 0 := by
