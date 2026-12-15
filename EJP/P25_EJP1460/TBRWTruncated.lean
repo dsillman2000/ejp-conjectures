@@ -46,7 +46,10 @@ The main objects are:
   `B_{r+1}(i) = ∑_k urnMatrixTrunc i k B_r(k) + P_r(i)`;
 - `lintegral_bpTrajectoryTrunc_length_sq_le`: for every state list `s`,
   `∫⁻ |Z_r^{(K)}|² ≤ ∑_{i ∈ s} B_r(i) + (∑_{i ∈ s} A_r(i))²`, proved by
-  induction on `r` using the one-step decomposition above.
+  induction on `r` using the one-step decomposition above;
+- `offspringPMFTrunc_weighted_sq_le`: the `t^y`-weighted offspring second moment;
+- `bpIncrement_le`: `P_r(i) ≤ ofReal (C² C₂ ρ^i)` using `A_r(y) ≤ C t^y` and the
+  weighted offspring second moment.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -867,5 +870,167 @@ theorem lintegral_bpTrajectoryTrunc_length_sq_le (ρ : ℝ) (hρ : 0 < ρ) (ν :
             rfl
           rw [hsplit]
           ring
+
+private lemma list_sum_map_nonneg (s : List ℕ) {g : ℕ → ℝ} (hg : ∀ y, 0 ≤ g y) :
+    0 ≤ (s.map g).sum := by
+  induction s with
+  | nil => simp
+  | cons a rest ih =>
+      simp only [List.map_cons, List.sum_cons]
+      exact add_nonneg (hg a) ih
+
+private lemma list_sum_pow_filter_le (t : ℝ) (ht : 0 ≤ t) (p : ℕ → Bool) (cs : List ℕ) :
+    ((cs.filter p).map fun y => t ^ y).sum ≤ (cs.map fun y => t ^ y).sum := by
+  induction cs with
+  | nil => simp
+  | cons a rest ih =>
+    rw [List.filter_cons]
+    by_cases ha : p a = true
+    · rw [ite_eq_left ha]
+      simp only [List.map_cons, List.sum_cons]
+      linarith [ih]
+    · rw [ite_eq_right (by simp [ha])]
+      simp only [List.map_cons, List.sum_cons]
+      have h0 : 0 ≤ t ^ a := pow_nonneg ht a
+      linarith [ih]
+
+private lemma list_sum_map_ofReal (s : List ℕ) (g : ℕ → ℝ) (hg : ∀ y, 0 ≤ g y) :
+    (s.map fun y => ENNReal.ofReal (g y)).sum = ENNReal.ofReal ((s.map g).sum) := by
+  induction s with
+  | nil => simp
+  | cons a rest ih =>
+    simp only [List.map_cons, List.sum_cons, ih]
+    rw [ENNReal.ofReal_add (hg a) (list_sum_map_nonneg rest hg)]
+
+private lemma list_sum_map_mono {f g : ℕ → ℝ≥0∞} (h : ∀ y, f y ≤ g y) (cs : List ℕ) :
+    (cs.map f).sum ≤ (cs.map g).sum := by
+  induction cs with
+  | nil => simp
+  | cons a rest ih =>
+    simp only [List.map_cons, List.sum_cons]
+    exact add_le_add (h a) ih
+
+theorem offspringPMFTrunc_weighted_sq_le {m m₂ t ρ κ k1 a : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (K i : ℕ) :
+    (∑' cs : List ℕ, offspringPMFTrunc ρ hρpos ν K i cs *
+        ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2))
+      ≤ ENNReal.ofReal (2 * max 1 (κ ^ 2) * a ^ 2 * ρ ^ i) := by
+  unfold offspringPMFTrunc
+  by_cases hi : i ≤ K
+  · rw [ite_eq_left hi, tsum_pmf_map_mul]
+    have hstep : ∀ cs : List ℕ,
+        offspringPMF ρ hρpos ν i cs *
+          ENNReal.ofReal ((((cs.filter fun y => decide (y ≤ K)).map fun y => t ^ y).sum) ^ 2)
+        ≤ offspringPMF ρ hρpos ν i cs *
+          ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2) := by
+      intro cs
+      refine mul_le_mul' le_rfl ?_
+      have hle := list_sum_pow_filter_le t (by linarith) (fun y => decide (y ≤ K)) cs
+      have h0 : 0 ≤ ((cs.filter fun y => decide (y ≤ K)).map fun y => t ^ y).sum :=
+        list_sum_map_nonneg _ (fun y => pow_nonneg (by linarith : (0 : ℝ) ≤ t) y)
+      refine ENNReal.ofReal_le_ofReal ?_
+      have h := mul_self_le_mul_self h0 hle
+      simpa [sq] using h
+    refine (tsum_le_tsum fun cs => hstep cs).trans ?_
+    exact offspringPMF_weighted_sq_le ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+      hmean_top hsecond_top hconst ha i
+  · rw [ite_eq_right hi]
+    have hzero : (∑' cs : List ℕ, (PMF.pure ([] : List ℕ)) cs *
+        ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2)) = 0 := by
+      rw [tsum_eq_single []]
+      · simp
+      · intro cs hcs
+        simp [PMF.pure_apply, hcs]
+    rw [hzero]
+    exact zero_le
+
+theorem bpIncrement_le {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF ℕ) (K : ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (r i : ℕ) :
+    bpIncrement ρ hρpos ν K r i ≤
+      ENNReal.ofReal (C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * ρ ^ i) := by
+  have ht0 : 0 ≤ t := by linarith
+  have hA : ∀ y : ℕ, bpRowMass ρ hρpos ν K r y ≤ ENNReal.ofReal (C * t ^ y) := by
+    intro y
+    unfold bpRowMass
+    exact tsum_urnMatrixPowTrunc_le_rowBound hρpos ν K hC r y
+  have hsumle : ∀ cs : List ℕ,
+      (cs.map fun k => bpRowMass ρ hρpos ν K r k).sum
+        ≤ ENNReal.ofReal (C * (cs.map fun y => t ^ y).sum) := by
+    intro cs
+    refine (list_sum_map_mono hA cs).trans (le_of_eq ?_)
+    rw [list_sum_map_ofReal cs (fun y => C * t ^ y)
+      (fun y => mul_nonneg hC0 (pow_nonneg ht0 y))]
+    congr 1
+    rw [List.sum_map_mul_left]
+  have hsq : ∀ cs : List ℕ,
+      ((cs.map fun k => bpRowMass ρ hρpos ν K r k).sum) ^ 2
+        ≤ ENNReal.ofReal (C ^ 2) *
+            ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2) := by
+    intro cs
+    have hS : 0 ≤ (cs.map fun y => t ^ y).sum :=
+      list_sum_map_nonneg cs (fun y => pow_nonneg ht0 y)
+    have hCS : 0 ≤ C * (cs.map fun y => t ^ y).sum := mul_nonneg hC0 hS
+    have h0 : (0 : ℝ≥0∞) ≤ (cs.map fun k => bpRowMass ρ hρpos ν K r k).sum := zero_le
+    calc ((cs.map fun k => bpRowMass ρ hρpos ν K r k).sum) ^ 2
+        ≤ (ENNReal.ofReal (C * (cs.map fun y => t ^ y).sum)) ^ 2 := by
+            have h := mul_self_le_mul_self h0 (hsumle cs)
+            simpa [sq] using h
+      _ = ENNReal.ofReal ((C * (cs.map fun y => t ^ y).sum) ^ 2) :=
+            (ENNReal.ofReal_pow hCS 2).symm
+      _ = ENNReal.ofReal (C ^ 2 * ((cs.map fun y => t ^ y).sum) ^ 2) := by
+            rw [mul_pow]
+      _ = ENNReal.ofReal (C ^ 2) *
+            ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2) :=
+            ENNReal.ofReal_mul (sq_nonneg C)
+  have hInc : bpIncrement ρ hρpos ν K r i
+      ≤ ENNReal.ofReal (C ^ 2) *
+          (∑' cs : List ℕ, offspringPMFTrunc ρ hρpos ν K i cs *
+            ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2)) := by
+    unfold bpIncrement
+    calc (∑' cs : List ℕ, offspringPMFTrunc ρ hρpos ν K i cs *
+          ((cs.map fun k => bpRowMass ρ hρpos ν K r k).sum) ^ 2)
+        ≤ ∑' cs : List ℕ, offspringPMFTrunc ρ hρpos ν K i cs *
+            (ENNReal.ofReal (C ^ 2) *
+              ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2)) := by
+            refine tsum_le_tsum fun cs => ?_
+            exact mul_le_mul' le_rfl (hsq cs)
+      _ = ENNReal.ofReal (C ^ 2) *
+            ∑' cs : List ℕ, offspringPMFTrunc ρ hρpos ν K i cs *
+              ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2) := by
+            rw [← ENNReal.tsum_mul_left]
+            refine tsum_congr fun cs => ?_
+            ring
+  refine hInc.trans ?_
+  have hP := offspringPMFTrunc_weighted_sq_le ν (K := K) hm hρ hρpos ht1 ht ht2 hκ hk1
+    hmean hsecond hmean_top hsecond_top hconst ha i
+  have hmul : ENNReal.ofReal (C ^ 2) *
+      (∑' cs : List ℕ, offspringPMFTrunc ρ hρpos ν K i cs *
+        ENNReal.ofReal (((cs.map fun y => t ^ y).sum) ^ 2))
+      ≤ ENNReal.ofReal (C ^ 2) *
+        ENNReal.ofReal (2 * max 1 (κ ^ 2) * a ^ 2 * ρ ^ i) :=
+    mul_le_mul' le_rfl hP
+  refine hmul.trans (le_of_eq ?_)
+  rw [← ENNReal.ofReal_mul (sq_nonneg C)]
+  congr 1
+  ring
 
 end EJP.P25_EJP1460
