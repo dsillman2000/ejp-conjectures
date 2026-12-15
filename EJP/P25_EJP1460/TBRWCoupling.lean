@@ -858,6 +858,20 @@ private lemma simTBRW_rootLoopCount_eq {U : List ℕ → ℕ → UrnState × ℕ
     · have hrl : ¬ rootLoopAt (simTBRW U) n := fun h => hw (hrl_iff.mp h).1
       rw [ite_false' hrl, ite_false' hw, add_zero, add_zero]
 
+/-- On a valid urn array, the number of root loops by time `n` is at most the number
+of zero draws of the root urn in its first `n` steps. -/
+theorem simTBRW_rootLoopCount_le_urnZeroCount
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (n : ℕ) :
+    rootLoopCount (simTBRW U) n ≤ urnZeroCount (U []) n := by
+  rw [simTBRW_rootLoopCount_eq hU n]
+  refine urnZeroCount_mono (U []) ?_
+  have hvis := (simTrace_invariants hU n).2.2.2.2.2.2.1 []
+  rw [hvis]
+  calc ((Finset.range n).filter fun t =>
+        (simTrace U t).addr (simTrace U t).tbrw.2.2.val = []).card
+      ≤ (Finset.range n).card := Finset.card_le_card (Finset.filter_subset _ _)
+    _ = n := Finset.card_range n
+
 private lemma simBPTree_mem_length (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
     ∀ p ∈ simBPTree U k d, p.1.length = d := by
   induction d with
