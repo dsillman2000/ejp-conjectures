@@ -804,4 +804,453 @@ lemma piInf_tail_le {ρ : ℝ} (hρ1 : 1 < ρ) {N K : ℕ} (hN : 2 ≤ N)
     _ = ρ⁻¹ ^ K := mul_one _
     _ ≤ ((N : ℝ) ^ 2)⁻¹ := hNK
 
+
+/-! ### Basic properties of the `π`-weighted survival probability `q d` -/
+
+/-- `π`-weighted survival probability at generation `d`. -/
+noncomputable def piSurvReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) : ℝ :=
+  (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | Z d ≠ []}
+
+lemma piSurvReal_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    0 ≤ piSurvReal ρ hρ ν d := by
+  unfold piSurvReal
+  exact measureReal_nonneg
+
+lemma piSurvReal_le_one {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    piSurvReal ρ hρ ν d ≤ 1 := by
+  unfold piSurvReal
+  rw [measureReal_def]
+  calc (bpTrajectoryPi ρ hρ ν {Z : ℕ → List ℕ | Z d ≠ []}).toReal
+      ≤ (1 : ℝ≥0∞).toReal := ENNReal.toReal_mono ENNReal.one_ne_top (piSurvE_le_one hρ hρ1 ν d)
+    _ = 1 := by simp
+
+lemma survReal_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    survReal ρ hρ ν 0 i = 1 := by
+  unfold survReal
+  rw [survFullE_zero]
+  simp
+
+lemma survReal_succ_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    survReal ρ hρ ν (d + 1) 0 = 0 := by
+  rw [survReal_succ, offspringPMF_zero_eq_pure, tsum_eq_single []]
+  · simp
+  · intro L hL
+    simp [PMF.pure_apply, hL]
+
+lemma piSurvReal_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    piSurvReal ρ hρ ν d = ∑' i : ℕ, piInf ρ i * survReal ρ hρ ν d i := by
+  unfold piSurvReal
+  rw [measureReal_def, piSurvE_eq_tsum hρ ν d,
+    ENNReal.tsum_toReal_eq (fun i =>
+      ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top)]
+  refine tsum_congr fun i => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (piInf_nonneg hρ1 i),
+    ENNReal.toReal_ofReal (survReal_nonneg ρ hρ ν d i)]
+
+lemma piSurvReal_zero {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) :
+    piSurvReal ρ hρ ν 0 = 1 := by
+  rw [piSurvReal_eq_tsum hρ hρ1 ν 0]
+  simp_rw [survReal_zero, mul_one]
+  exact tsum_piInf hρ1
+
+theorem piSurvReal_sub_succ_eq_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1)
+      = ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i :=
+  piSurv_sub_succ_eq_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+
+lemma piSurvReal_succ_le {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    piSurvReal ρ hρ ν (d + 1) ≤ piSurvReal ρ hρ ν d := by
+  have h := piSurvReal_sub_succ_eq_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+  have hnn : 0 ≤ ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i :=
+    tsum_nonneg fun i => mul_nonneg (piInf_nonneg hρ1 i) (survShortfall_nonneg ρ hρ ν d i)
+  linarith
+
+lemma piSurvReal_antitone {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) {a b : ℕ} (hab : a ≤ b) :
+    piSurvReal ρ hρ ν b ≤ piSurvReal ρ hρ ν a := by
+  induction b, hab using Nat.le_induction with
+  | base => exact le_rfl
+  | succ n _ ih =>
+      exact (piSurvReal_succ_le hρ hρ1 hν_summ hν_pos hcrit hρν n).trans ih
+
+lemma summable_piInf_mul_survReal {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    Summable fun i : ℕ => piInf ρ i * survReal ρ hρ ν d i := by
+  refine Summable.of_nonneg_of_le
+    (fun i => mul_nonneg (piInf_nonneg hρ1 i) (survReal_nonneg ρ hρ ν d i)) ?_
+    (summable_piInf hρ1)
+  intro i
+  calc piInf ρ i * survReal ρ hρ ν d i
+      ≤ piInf ρ i * 1 :=
+        mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d i) (piInf_nonneg hρ1 i)
+    _ = piInf ρ i := mul_one _
+
+lemma summable_piInf_mul_survShortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    Summable fun i : ℕ => piInf ρ i * survShortfall ρ hρ ν d i := by
+  have hEN := piSurvE_eq_succ_add_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+  have hDle : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+      ENNReal.ofReal (survShortfall ρ hρ ν d i)) ≤ 1 := by
+    have hle : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+        ENNReal.ofReal (survShortfall ρ hρ ν d i))
+        ≤ (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []} := by
+      rw [hEN]
+      exact le_add_self
+    exact hle.trans (piSurvE_le_one hρ hρ1 ν d)
+  have hDne : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+      ENNReal.ofReal (survShortfall ρ hρ ν d i)) ≠ ⊤ :=
+    ne_top_of_le_ne_top ENNReal.one_ne_top hDle
+  have hsum := ENNReal.summable_toReal hDne
+  refine hsum.congr fun i => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (piInf_nonneg hρ1 i),
+    ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d i)]
+
+
+/-! ### 4B-1c: reciprocal telescoping and `π`-tail -/
+
+lemma antitone_of_succ_le {q : ℕ → ℝ} (hmono : ∀ d, q (d + 1) ≤ q d) :
+    ∀ {a b : ℕ}, a ≤ b → q b ≤ q a := by
+  intro a b hab
+  induction b, hab using Nat.le_induction with
+  | base => exact le_rfl
+  | succ n _ ih => exact (hmono n).trans ih
+
+/-- Reciprocal telescoping: if `q` is a decreasing `[0, 1]`-valued sequence with
+`q 0 = 1` and every step below `N` satisfies the quadratic drop bound
+`q d - q (d+1) ≥ q (d+1)^2 / C` whenever `q (d+1) > 2/N^2`, then
+`q N ≤ max (2/N^2) (2 max(C, 1) / N)`. -/
+lemma real_recip_telescoping {q : ℕ → ℝ} {C : ℝ} {N : ℕ}
+    (hN : 2 ≤ N) (hC : 0 < C) (hq0 : q 0 = 1) (hq_le_one : ∀ d, q d ≤ 1)
+    (hmono : ∀ d, q (d + 1) ≤ q d)
+    (hdrop : ∀ d < N, 2 / (N : ℝ) ^ 2 < q (d + 1) →
+      q d - q (d + 1) ≥ (q (d + 1)) ^ 2 / C) :
+    q N ≤ max (2 / (N : ℝ) ^ 2) (2 * max C 1 / (N : ℝ)) := by
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2pos : (0 : ℝ) < (N : ℝ) ^ 2 := by positivity
+  have hthrpos : (0 : ℝ) < 2 / (N : ℝ) ^ 2 := by positivity
+  by_cases hcase : ∃ d < N, q (d + 1) ≤ 2 / (N : ℝ) ^ 2
+  · obtain ⟨d, hdN, hdle⟩ := hcase
+    have hm := antitone_of_succ_le hmono (show d + 1 ≤ N by omega)
+    exact (hm.trans hdle).trans (le_max_left _ _)
+  · push Not at hcase
+    have hqpos : ∀ d ≤ N, 0 < q d := by
+      intro d hd
+      rcases Nat.eq_zero_or_pos d with h0 | hpos
+      · subst h0
+        rw [hq0]
+        norm_num
+      · obtain ⟨k, hk⟩ : ∃ k, d = k + 1 := ⟨d - 1, by omega⟩
+        rw [hk]
+        exact lt_trans hthrpos (hcase k (by omega))
+    set c : ℝ := 1 / (2 * max C 1) with hc
+    have hMpos : 0 < max C 1 := lt_of_lt_of_le zero_lt_one (le_max_right C 1)
+    have hcpos : 0 < c := by
+      rw [hc]
+      exact one_div_pos.mpr (by positivity)
+    have hstep : ∀ d < N, c ≤ 1 / q (d + 1) - 1 / q d := by
+      intro d hdN
+      have hq1 : 0 < q (d + 1) := hqpos (d + 1) (by omega)
+      have hq0pos : 0 < q d := hqpos d (by omega)
+      have hdropd := hdrop d hdN (hcase d hdN)
+      have hdiff : 1 / q (d + 1) - 1 / q d
+          = (q d - q (d + 1)) / (q d * q (d + 1)) := by
+        field_simp [hq1.ne', hq0pos.ne']
+      rw [hdiff, le_div_iff₀ (mul_pos hq0pos hq1)]
+      by_cases hhalf : q (d + 1) ≤ q d / 2
+      · have hc_le : c ≤ 1 / 2 := by
+          rw [hc]
+          rw [div_le_div_iff₀ (by positivity) (by norm_num : (0 : ℝ) < 2)]
+          have hmax1 : (1 : ℝ) ≤ max C 1 := le_max_right _ _
+          nlinarith
+        calc c * (q d * q (d + 1))
+            = c * q d * q (d + 1) := by ring
+          _ ≤ (1 / 2 * q d) * q (d + 1) := by
+              refine mul_le_mul_of_nonneg_right ?_ hq1.le
+              exact mul_le_mul_of_nonneg_right hc_le hq0pos.le
+          _ ≤ (1 / 2 * q d) * 1 := by
+              refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+              exact hq_le_one (d + 1)
+          _ ≤ q d - q (d + 1) := by linarith
+      · push Not at hhalf
+        have hc_le : c ≤ 1 / (2 * C) := by
+          rw [hc]
+          rw [div_le_div_iff₀ (by positivity) (by positivity)]
+          have hmaxC : C ≤ max C 1 := le_max_left _ _
+          nlinarith
+        calc c * (q d * q (d + 1))
+            ≤ (1 / (2 * C)) * (q d * q (d + 1)) :=
+              mul_le_mul_of_nonneg_right hc_le (by positivity)
+          _ ≤ q (d + 1) ^ 2 / C := by
+              rw [le_div_iff₀ hC]
+              have h2 : q d < 2 * q (d + 1) := by linarith
+              have hmul := mul_lt_mul_of_pos_right h2 hq1
+              field_simp [hC.ne']
+              nlinarith
+          _ ≤ q d - q (d + 1) := hdropd
+    have hsum := Finset.sum_le_sum fun d (hd : d ∈ Finset.range N) => hstep d (Finset.mem_range.mp hd)
+    have hleft : ∑ d ∈ Finset.range N, c = (N : ℝ) * c := by
+      rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    have htel : ∑ d ∈ Finset.range N, (1 / q (d + 1) - 1 / q d)
+        = 1 / q N - 1 / q 0 :=
+      Finset.sum_range_sub (fun d => 1 / q d) N
+    rw [hleft, htel, hq0, one_div_one] at hsum
+    have hNc : 0 < (N : ℝ) * c := mul_pos hNpos hcpos
+    have hinv : (N : ℝ) * c ≤ 1 / q N := by linarith
+    have hqNpos : 0 < q N := hqpos N le_rfl
+    have hmul : q N * ((N : ℝ) * c) ≤ 1 := by
+      have h2 := mul_le_mul_of_nonneg_right hinv hqNpos.le
+      rw [one_div_mul_cancel hqNpos.ne'] at h2
+      linarith
+    have hbound : q N ≤ 2 * max C 1 / (N : ℝ) := by
+      rw [hc] at hmul
+      have hmul2 := mul_le_mul_of_nonneg_right hmul (by positivity : 0 ≤ 2 * max C 1)
+      have hsimp : q N * ((N : ℝ) * (1 / (2 * max C 1))) * (2 * max C 1)
+          = q N * N := by
+        field_simp [hMpos.ne']
+      rw [hsimp, one_mul] at hmul2
+      rw [le_div_iff₀ hNpos]
+      linarith
+    exact hbound.trans (le_max_right _ _)
+
+lemma sum_Icc_one_eq_sum_range (f : ℕ → ℝ) (K : ℕ) :
+    ∑ m ∈ Finset.Icc 1 K, f m = ∑ m ∈ Finset.range K, f (m + 1) := by
+  induction K with
+  | zero => simp
+  | succ K ih =>
+      rw [Finset.sum_Icc_succ_top (by omega : 1 ≤ K + 1), ih, Finset.sum_range_succ]
+
+lemma piSurvReal_succ_eq_sum_add_tail {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ)
+    (ν : PMF ℕ) (d K : ℕ) :
+    piSurvReal ρ hρ ν (d + 1) =
+      (∑ m ∈ Finset.Icc 1 K, piInf ρ m * survReal ρ hρ ν (d + 1) m) +
+        ∑' j : ℕ, piInf ρ (j + (K + 1)) * survReal ρ hρ ν (d + 1) (j + (K + 1)) := by
+  rw [piSurvReal_eq_tsum hρ hρ1 ν (d + 1)]
+  set f : ℕ → ℝ := fun i => piInf ρ i * survReal ρ hρ ν (d + 1) i with hf
+  have hsumm : Summable f := summable_piInf_mul_survReal hρ hρ1 ν (d + 1)
+  have hsplit := hsumm.sum_add_tsum_nat_add (K + 1)
+  rw [← hsplit]
+  congr 1
+  rw [Finset.sum_range_succ']
+  have hf0 : f 0 = 0 := by
+    dsimp only [f]
+    rw [survReal_succ_zero]
+    ring
+  rw [hf0, add_zero]
+  exact (sum_Icc_one_eq_sum_range f K).symm
+
+lemma piSurvReal_tail_le {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d K : ℕ) :
+    (∑' j : ℕ, piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1)))
+      ≤ ρ⁻¹ ^ (K + 1) := by
+  have hsum1 : Summable fun j : ℕ => piInf ρ (j + (K + 1)) := summable_piInf_add hρ1 (K + 1)
+  have hsum2 : Summable fun j : ℕ =>
+      piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1)) := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (piInf_nonneg hρ1 _) (survReal_nonneg ρ hρ ν d _)) ?_ hsum1
+    intro j
+    calc piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1))
+        ≤ piInf ρ (j + (K + 1)) * 1 :=
+          mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d _) (piInf_nonneg hρ1 _)
+      _ = piInf ρ (j + (K + 1)) := mul_one _
+  calc (∑' j : ℕ, piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1)))
+      ≤ ∑' j : ℕ, piInf ρ (j + (K + 1)) := by
+        refine Summable.tsum_le_tsum (fun j => ?_) hsum2 hsum1
+        calc piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1))
+            ≤ piInf ρ (j + (K + 1)) * 1 :=
+              mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d _) (piInf_nonneg hρ1 _)
+          _ = piInf ρ (j + (K + 1)) := mul_one _
+    _ = ρ⁻¹ ^ (K + 1) := tsum_piInf_add hρ1 (K + 1)
+
+
+/-- **Step 4B-1c (main `π`-weighted survival upper bound).** Assuming the epoch-splitting
+shortfall bound `(s (d+1) m)^2 ≤ Δ d (2m)`, the `π`-weighted survival probability decays
+as `O(log N / N)`. -/
+theorem piSurvReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hsplit : ∀ d m : ℕ, 1 ≤ m →
+      (survReal ρ hρ ν (d + 1) m) ^ 2 ≤ survShortfall ρ hρ ν d (2 * m)) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 2 ≤ N →
+      piSurvReal ρ hρ ν N ≤ C * Real.log (N : ℝ) / (N : ℝ) := by
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hrpos : 0 < 1 - ρ⁻¹ := by linarith
+  have hlogρpos : 0 < Real.log ρ := Real.log_pos hρ1
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let B : ℝ := 2 / Real.log ρ + 1 / Real.log 2
+  have hBpos : 0 < B := by
+    dsimp [B]
+    positivity
+  let Cconst : ℝ := 8 * (1 - ρ⁻¹) * B + 2 / Real.log 2
+  have hCpos : 0 < Cconst := by
+    dsimp [Cconst]
+    positivity
+  refine ⟨Cconst, hCpos, fun N hN => ?_⟩
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2pos : (0 : ℝ) < (N : ℝ) ^ 2 := by positivity
+  have hlogNpos : 0 < Real.log (N : ℝ) :=
+    Real.log_pos (by exact_mod_cast (by omega : 1 < N))
+  have hlogNge2 : Real.log 2 ≤ Real.log (N : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hN : (2 : ℝ) ≤ N)
+  set K : ℕ := ⌈2 * Real.log (N : ℝ) / Real.log ρ⌉₊ with hKdef
+  have hKpos : 0 < K := by
+    rw [hKdef]
+    exact Nat.ceil_pos.mpr (by positivity)
+  have hK1 : 1 ≤ K := hKpos
+  have hKle : (K : ℝ) ≤ B * Real.log (N : ℝ) := by
+    have hlt := Nat.ceil_lt_add_one
+      (a := 2 * Real.log (N : ℝ) / Real.log ρ) (by positivity)
+    have hone : (1 : ℝ) ≤ Real.log (N : ℝ) / Real.log 2 := by
+      rw [le_div_iff₀ hlog2pos]
+      simpa using hlogNge2
+    calc (K : ℝ) ≤ 2 * Real.log (N : ℝ) / Real.log ρ + 1 := by
+          rw [hKdef]
+          exact hlt.le
+      _ ≤ 2 * Real.log (N : ℝ) / Real.log ρ + Real.log (N : ℝ) / Real.log 2 := by
+          linarith
+      _ = B * Real.log (N : ℝ) := by
+          dsimp [B]
+          field_simp [hlogρpos.ne', hlog2pos.ne']
+  have htau_rho : ρ⁻¹ ^ (K + 1) ≤ ((N : ℝ) ^ 2)⁻¹ :=
+    piInf_tail_le hρ1 hN (Nat.le_ceil (2 * Real.log (N : ℝ) / Real.log ρ))
+  have hdrop : ∀ d < N, 2 / (N : ℝ) ^ 2 < piSurvReal ρ hρ ν (d + 1) →
+      piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1) ≥
+        (piSurvReal ρ hρ ν (d + 1)) ^ 2 / (4 * (K : ℝ) * (1 - ρ⁻¹)) := by
+    intro d _ hbig
+    set q := piSurvReal ρ hρ ν (d + 1) with hqdef
+    set A := (∑ m ∈ Finset.Icc 1 K, piInf ρ m * survReal ρ hρ ν (d + 1) m)
+      with hAdef
+    set tail := (∑' j : ℕ, piInf ρ (j + (K + 1)) *
+      survReal ρ hρ ν (d + 1) (j + (K + 1))) with htaildef
+    have hq_eq : q = A + tail :=
+      piSurvReal_succ_eq_sum_add_tail hρ hρ1 ν d K
+    have htail_le : tail ≤ 1 / (N : ℝ) ^ 2 := by
+      have h := piSurvReal_tail_le hρ hρ1 ν (d + 1) K
+      have h' : ρ⁻¹ ^ (K + 1) ≤ 1 / (N : ℝ) ^ 2 := by
+        simpa [one_div] using htau_rho
+      exact h.trans h'
+    have hqpos : 0 < q := lt_trans (by positivity : (0 : ℝ) < 2 / (N : ℝ) ^ 2) hbig
+    have hA_ge : q / 2 ≤ A := by
+      have hhalf : (1 / 2) * (2 / (N : ℝ) ^ 2) < (1 / 2) * q :=
+        mul_lt_mul_of_pos_left hbig (by norm_num)
+      have hbig' : 1 / (N : ℝ) ^ 2 < q / 2 := by
+        have e1 : (1 / 2) * (2 / (N : ℝ) ^ 2) = 1 / (N : ℝ) ^ 2 := by ring
+        have e2 : (1 / 2) * q = q / 2 := by ring
+        rwa [e1, e2] at hhalf
+      have htail_lt : tail < q / 2 := lt_of_le_of_lt htail_le hbig'
+      linarith
+    have hcs := cauchy_schwarz_piInf_surv_le (ρ := ρ) hρ1
+      (s := fun d i => survReal ρ hρ ν d i)
+      (Delta := fun d i => survShortfall ρ hρ ν d i)
+      (d := d) (K := K) hK1
+      (fun m => survShortfall_nonneg ρ hρ ν d m)
+      (fun m hm => hsplit d m (Finset.mem_Icc.mp hm).1)
+      (summable_piInf_mul_survShortfall hρ hρ1 hν_summ hν_pos hcrit hρν d)
+    have hdrop_eq := piSurvReal_sub_succ_eq_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+    have hKrpos : 0 < (K : ℝ) * (1 - ρ⁻¹) :=
+      mul_pos (by exact_mod_cast hKpos) hrpos
+    have hcs' : A ^ 2 ≤ ((piSurvReal ρ hρ ν d) - piSurvReal ρ hρ ν (d + 1)) *
+        ((K : ℝ) * (1 - ρ⁻¹)) := by
+      have h := hcs
+      change A ^ 2 ≤ (K : ℝ) * (1 - ρ⁻¹) *
+        ∑' j : ℕ, piInf ρ j * survShortfall ρ hρ ν d j at h
+      rw [← hdrop_eq] at h
+      rw [mul_comm] at h
+      exact h
+    have hstep : A ^ 2 / ((K : ℝ) * (1 - ρ⁻¹)) ≤
+        piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1) := by
+      rw [div_le_iff₀ hKrpos]
+      exact hcs'
+    have hAsq : (q / 2) ^ 2 ≤ A ^ 2 := by
+      have hnn : 0 ≤ q / 2 := by linarith
+      exact pow_le_pow_left₀ hnn hA_ge 2
+    calc (piSurvReal ρ hρ ν (d + 1)) ^ 2 / (4 * (K : ℝ) * (1 - ρ⁻¹))
+        = (q / 2) ^ 2 / ((K : ℝ) * (1 - ρ⁻¹)) := by
+          rw [hqdef]
+          field_simp [hKrpos.ne']
+          ring
+      _ ≤ A ^ 2 / ((K : ℝ) * (1 - ρ⁻¹)) :=
+          div_le_div_of_nonneg_right hAsq hKrpos.le
+      _ ≤ piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1) := hstep
+  have htel := real_recip_telescoping (q := fun d => piSurvReal ρ hρ ν d)
+    (C := 4 * (K : ℝ) * (1 - ρ⁻¹)) hN (by positivity)
+    (piSurvReal_zero hρ hρ1 ν) (piSurvReal_le_one hρ hρ1 ν)
+    (piSurvReal_succ_le hρ hρ1 hν_summ hν_pos hcrit hρν) hdrop
+  -- arithmetic bounds on `Cconst`
+  have hlogN_nonneg : 0 ≤ Real.log (N : ℝ) := hlogNpos.le
+  have h4rB_nonneg : 0 ≤ 4 * (1 - ρ⁻¹) * B := by positivity
+  have hC0_le : 4 * (K : ℝ) * (1 - ρ⁻¹)
+      ≤ (4 * (1 - ρ⁻¹) * B) * Real.log (N : ℝ) := by
+    have h := mul_le_mul_of_nonneg_left hKle (by positivity : 0 ≤ 4 * (1 - ρ⁻¹))
+    calc 4 * (K : ℝ) * (1 - ρ⁻¹)
+        = 4 * (1 - ρ⁻¹) * (K : ℝ) := by ring
+      _ ≤ 4 * (1 - ρ⁻¹) * (B * Real.log (N : ℝ)) := h
+      _ = 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) := by ring
+  have hone_le_invlog : (1 : ℝ) ≤ Real.log (N : ℝ) / Real.log 2 := by
+    rw [le_div_iff₀ hlog2pos]
+    simpa using hlogNge2
+  have hmax_le : max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1
+      ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) + Real.log (N : ℝ) / Real.log 2 := by
+    have h1 : 4 * (K : ℝ) * (1 - ρ⁻¹)
+        ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) +
+            Real.log (N : ℝ) / Real.log 2 := by
+      have hterm_nonneg : 0 ≤ Real.log (N : ℝ) / Real.log 2 :=
+        div_nonneg hlogN_nonneg hlog2pos.le
+      linarith
+    have h2 : (1 : ℝ) ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) +
+        Real.log (N : ℝ) / Real.log 2 := by
+      have hterm_nonneg : 0 ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) := by positivity
+      linarith
+    exact max_le h1 h2
+  have hmax_le' : 2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 ≤ Cconst * Real.log (N : ℝ) := by
+    have h := mul_le_mul_of_nonneg_left hmax_le (by norm_num : (0 : ℝ) ≤ 2)
+    calc 2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1
+        ≤ 2 * (4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) +
+            Real.log (N : ℝ) / Real.log 2) := h
+      _ = Cconst * Real.log (N : ℝ) := by
+        dsimp [Cconst]
+        field_simp
+        ring
+  have hterm1 : 2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 / (N : ℝ)
+      ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) :=
+    div_le_div_of_nonneg_right hmax_le' hNpos.le
+  have hlogN_ge : 2 ≤ Cconst * Real.log (N : ℝ) := by
+    have hC_le : 2 / Real.log 2 ≤ Cconst := by
+      dsimp [Cconst]
+      have hnn : 0 ≤ 8 * (1 - ρ⁻¹) * B := by positivity
+      linarith
+    have hmul := mul_le_mul_of_nonneg_left hlogNge2 (by positivity : 0 ≤ 2 / Real.log 2)
+    have hsimp : 2 / Real.log 2 * Real.log 2 = 2 := by field_simp [hlog2pos.ne']
+    calc (2 : ℝ) = 2 / Real.log 2 * Real.log 2 := hsimp.symm
+      _ ≤ 2 / Real.log 2 * Real.log (N : ℝ) := hmul
+      _ ≤ Cconst * Real.log (N : ℝ) :=
+          mul_le_mul_of_nonneg_right hC_le hlogN_nonneg
+  have hterm2 : 2 / (N : ℝ) ^ 2 ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) := by
+    have hfrac : 2 / (N : ℝ) ^ 2 ≤ 2 / (N : ℝ) := by
+      rw [div_le_div_iff₀ hN2pos hNpos]
+      have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 1 ≤ N)
+      have hsq : (N : ℝ) ≤ (N : ℝ) ^ 2 := by
+        rw [sq]
+        simpa using mul_le_mul_of_nonneg_right hN1 hNpos.le
+      linarith
+    refine hfrac.trans ?_
+    exact div_le_div_of_nonneg_right hlogN_ge hNpos.le
+  calc piSurvReal ρ hρ ν N
+      ≤ max (2 / (N : ℝ) ^ 2) (2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 / (N : ℝ)) := htel
+    _ ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) := max_le hterm2 hterm1
+
 end EJP.P25_EJP1460

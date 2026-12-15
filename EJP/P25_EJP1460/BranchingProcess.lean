@@ -767,7 +767,8 @@ private lemma offspringPMF_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
   rw [hzero] at hsum_pos
   exact lt_irrefl 0 hsum_pos
 
-private lemma offspringPMF_zero_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+/-- A type-`0` particle has no offspring: `offspringPMF 0 = pure []`. -/
+lemma offspringPMF_zero_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
     offspringPMF ρ hρ ν 0 = PMF.pure [] := by
   ext cs
   have hae : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), offspringList x 0 = [] := by
