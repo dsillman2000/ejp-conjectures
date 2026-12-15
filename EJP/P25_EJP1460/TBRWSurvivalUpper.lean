@@ -2543,4 +2543,365 @@ theorem goodT_all {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
             exact h3a' (m + 1) (v ++ List.replicate j 0)
       exact ⟨h1a', h1h', h2a', h2h', h3a', h3h'⟩
 
+
+lemma bddAbove_range_of_forall_le {f : ℕ → ℝ} {C : ℝ} (h : ∀ T, f T ≤ C) :
+    BddAbove (Set.range f) :=
+  ⟨C, by rintro _ ⟨T, rfl⟩; exact h T⟩
+
+lemma mul_ciSup_nonneg {c : ℝ} (hc : 0 ≤ c) {f : ℕ → ℝ}
+    (hfb : BddAbove (Set.range f)) :
+    c * (⨆ T : ℕ, f T) = ⨆ T : ℕ, c * f T := by
+  rcases hc.eq_or_lt with h0 | hpos
+  · subst h0
+    simp
+  · have hcfb : BddAbove (Set.range fun T : ℕ => c * f T) := by
+      rcases hfb with ⟨M, hM⟩
+      refine ⟨c * M, ?_⟩
+      rintro _ ⟨T, rfl⟩
+      exact mul_le_mul_of_nonneg_left (hM ⟨T, rfl⟩) hpos.le
+    refine le_antisymm ?_ ?_
+    · refine le_of_forall_lt fun w hw => ?_
+      have hw' : w < c * (⨆ T : ℕ, f T) := hw
+      have hdiv : w / c < ⨆ T : ℕ, f T := by
+        rw [div_lt_iff₀ hpos]
+        simpa [mul_comm] using hw'
+      obtain ⟨T, hT⟩ := (lt_ciSup_iff hfb).mp hdiv
+      have hwT : w < c * f T := by
+        rw [div_lt_iff₀ hpos] at hT
+        simpa [mul_comm] using hT
+      exact lt_of_lt_of_le hwT (le_ciSup hcfb T)
+    · refine ciSup_le fun T => ?_
+      exact mul_le_mul_of_nonneg_left (le_ciSup hfb T) hpos.le
+
+lemma ciSup_add_monotone {f g : ℕ → ℝ} (hf : Monotone f) (hg : Monotone g)
+    (hfb : BddAbove (Set.range f)) (hgb : BddAbove (Set.range g)) :
+    (⨆ T : ℕ, f T) + (⨆ T : ℕ, g T) = ⨆ T : ℕ, f T + g T := by
+  have hfgb : BddAbove (Set.range fun T : ℕ => f T + g T) := by
+    rcases hfb with ⟨M1, hM1⟩
+    rcases hgb with ⟨M2, hM2⟩
+    refine ⟨M1 + M2, ?_⟩
+    rintro _ ⟨T, rfl⟩
+    exact add_le_add (hM1 ⟨T, rfl⟩) (hM2 ⟨T, rfl⟩)
+  refine le_antisymm ?_ ?_
+  · set A := (⨆ T : ℕ, f T) + (⨆ T : ℕ, g T) with hA
+    refine le_of_forall_lt fun w hw => ?_
+    set ε : ℝ := (A - w) / 2 with hε
+    have hεpos : 0 < ε := by rw [hε]; linarith
+    have h1 : (⨆ T : ℕ, f T) - ε < ⨆ T : ℕ, f T := by linarith
+    obtain ⟨T1, hT1⟩ := (lt_ciSup_iff hfb).mp h1
+    have h2 : (⨆ T : ℕ, g T) - ε < ⨆ T : ℕ, g T := by linarith
+    obtain ⟨T2, hT2⟩ := (lt_ciSup_iff hgb).mp h2
+    let T := max T1 T2
+    have hfT : (⨆ T : ℕ, f T) - ε < f T :=
+      lt_of_lt_of_le hT1 (hf (le_max_left T1 T2))
+    have hgT : (⨆ T : ℕ, g T) - ε < g T :=
+      lt_of_lt_of_le hT2 (hg (le_max_right T1 T2))
+    have hgt : w < f T + g T := by
+      have hwA : w = A - 2 * ε := by rw [hε]; ring
+      rw [hwA, hA]
+      linarith
+    exact lt_of_lt_of_le hgt (le_ciSup hfgb T)
+  · refine ciSup_le fun T => ?_
+    exact add_le_add (le_ciSup hfb T) (le_ciSup hgb T)
+
+lemma ciSup_finset_sum_monotone {ι : Type*} (s : Finset ι) {f : ι → ℕ → ℝ} {C : ι → ℝ}
+    (hmono : ∀ i ∈ s, Monotone (f i))
+    (hbdd : ∀ i ∈ s, ∀ T, f i T ≤ C i) :
+    (∑ i ∈ s, ⨆ T : ℕ, f i T) = ⨆ T : ℕ, ∑ i ∈ s, f i T := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert a s ha ih =>
+      simp only [Finset.sum_insert ha]
+      have hfa := hmono a (Finset.mem_insert_self a s)
+      have hfb : BddAbove (Set.range (f a)) :=
+        bddAbove_range_of_forall_le (hbdd a (Finset.mem_insert_self a s))
+      have hsm : ∀ i ∈ s, Monotone (f i) :=
+        fun i hi => hmono i (Finset.mem_insert_of_mem hi)
+      have hsb : ∀ i ∈ s, ∀ T, f i T ≤ C i :=
+        fun i hi => hbdd i (Finset.mem_insert_of_mem hi)
+      have ih' := ih hsm hsb
+      rw [ih']
+      have hsum_mono : Monotone fun T : ℕ => ∑ i ∈ s, f i T :=
+        fun T U hTU => Finset.sum_le_sum fun i hi => hsm i hi hTU
+      have hsum_bdd : BddAbove (Set.range fun T : ℕ => ∑ i ∈ s, f i T) :=
+        bddAbove_range_of_forall_le
+          (C := ∑ i ∈ s, C i)
+          (fun T => Finset.sum_le_sum fun i hi => hsb i hi T)
+      exact ciSup_add_monotone hfa hsum_mono hfb hsum_bdd
+
+
+@[expose] noncomputable def Ainf (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (m : ℕ) (v : List ℕ) : ℝ :=
+  ⨆ T : ℕ, Afun ρ ν e T m v
+
+@[expose] noncomputable def Hinf (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (m : ℕ) (v : List ℕ) : ℝ :=
+  ⨆ T : ℕ, Hfun ρ ν e T m v
+
+lemma Afun_bddAbove {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    BddAbove (Set.range fun T : ℕ => Afun ρ ν e T m v) :=
+  bddAbove_range_of_forall_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).1.2
+
+lemma Hfun_bddAbove {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    BddAbove (Set.range fun T : ℕ => Hfun ρ ν e T m v) :=
+  bddAbove_range_of_forall_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).2.2
+
+lemma Afun_le_Ainf {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (T m : ℕ) (v : List ℕ) :
+    Afun ρ ν e T m v ≤ Ainf ρ ν e m v :=
+  le_ciSup (Afun_bddAbove hρ he0 he1 m v) T
+
+lemma Hfun_le_Hinf {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (T m : ℕ) (v : List ℕ) :
+    Hfun ρ ν e T m v ≤ Hinf ρ ν e m v :=
+  le_ciSup (Hfun_bddAbove hρ he0 he1 m v) T
+
+lemma Ainf_nonneg {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    0 ≤ Ainf ρ ν e m v :=
+  le_trans (Afun_Hfun_bounds hρ he0 he1 0 m v).1.1 (Afun_le_Ainf hρ he0 he1 0 m v)
+
+lemma Hinf_nonneg {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    0 ≤ Hinf ρ ν e m v :=
+  le_trans (Afun_Hfun_bounds hρ he0 he1 0 m v).2.1 (Hfun_le_Hinf hρ he0 he1 0 m v)
+
+lemma Ainf_le_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    Ainf ρ ν e m v ≤ 1 :=
+  ciSup_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).1.2
+
+lemma Hinf_le_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    Hinf ρ ν e m v ≤ 1 :=
+  ciSup_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).2.2
+
+lemma Ainf_zero {ρ : ℝ} (ν : PMF ℕ) {e : ℕ → ℝ} (v : List ℕ) :
+    Ainf ρ ν e 0 v = (v.map e).prod := by
+  have h : (fun T : ℕ => Afun ρ ν e T 0 v) = fun _ : ℕ => (v.map e).prod := by
+    funext T
+    cases T with
+    | zero => simp
+    | succ T => simp
+  unfold Ainf
+  rw [h]
+  exact ciSup_const
+
+lemma Hinf_zero {ρ : ℝ} (ν : PMF ℕ) {e : ℕ → ℝ} (v : List ℕ) :
+    Hinf ρ ν e 0 v = (v.map e).prod := by
+  have h : (fun T : ℕ => Hfun ρ ν e T 0 v) = fun _ : ℕ => (v.map e).prod := by
+    funext T
+    cases T with
+    | zero => simp
+    | succ T => simp
+  unfold Hinf
+  rw [h]
+  exact ciSup_const
+
+
+lemma Afun_monotone_T {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Monotone fun T : ℕ => Afun ρ ν e T m v :=
+  monotone_nat_of_le_succ fun T => (goodT_all hρ he0 he1 heanti T).1 m v
+
+lemma Hfun_monotone_T {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Monotone fun T : ℕ => Hfun ρ ν e T m v :=
+  monotone_nat_of_le_succ fun T => (goodT_all hρ he0 he1 heanti T).2.1 m v
+
+lemma tsum_le_of_forall_finset_sum_le {f : ℕ → ℝ} {C : ℝ}
+    (hf0 : ∀ j, 0 ≤ f j) (h : ∀ s : Finset ℕ, ∑ j ∈ s, f j ≤ C) :
+    (∑' j : ℕ, f j) ≤ C := by
+  have hsumm : Summable f := summable_of_sum_le hf0 h
+  refine le_of_tendsto' hsumm.hasSum.tendsto_sum_nat (fun n => ?_)
+  exact h (Finset.range n)
+
+lemma Ainf_succ {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e)
+    (m : ℕ) (v : List ℕ) :
+    Ainf ρ ν e (m + 1) v =
+      (ρ / (ρ + (v.length : ℝ))) * Hinf ρ ν e m v +
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)) := by
+  have hDpos : 0 < ρ + (v.length : ℝ) := by
+    have : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+    linarith
+  have hc0 : 0 ≤ ρ / (ρ + (v.length : ℝ)) := div_nonneg hρ.le hDpos.le
+  have hc1 : 0 ≤ 1 / (ρ + (v.length : ℝ)) := one_div_nonneg.mpr hDpos.le
+  refine le_antisymm ?_ ?_
+  · unfold Ainf
+    refine ciSup_le fun T => ?_
+    cases T with
+    | zero =>
+        rw [Afun_zero_succ]
+        have h1 := Hinf_nonneg hρ (ν := ν) he0 he1 m v
+        have h2 : 0 ≤ ∑ r ∈ Finset.range v.length,
+            Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)) :=
+          Finset.sum_nonneg fun r _ => Hinf_nonneg hρ he0 he1 (m + 1) _
+        exact add_nonneg (mul_nonneg hc0 h1) (mul_nonneg hc1 h2)
+    | succ S =>
+        rw [Afun_succ_succ (T := S) (m := m) (v := v)]
+        refine add_le_add ?_ ?_
+        · exact mul_le_mul_of_nonneg_left (Hfun_le_Hinf hρ he0 he1 S m v) hc0
+        · refine mul_le_mul_of_nonneg_left ?_ hc1
+          exact Finset.sum_le_sum fun r _ => Hfun_le_Hinf hρ he0 he1 S (m + 1) _
+  · have hsum_sup :
+        (∑ r ∈ Finset.range v.length,
+          Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)))
+          = ⨆ T : ℕ, ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+      have h := ciSup_finset_sum_monotone (Finset.range v.length)
+        (f := fun r T => Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)))
+        (C := fun _ => (1 : ℝ))
+        (fun r _ => Hfun_monotone_T hρ he0 he1 heanti (m + 1) _)
+        (fun r _ T => (Afun_Hfun_bounds hρ he0 he1 T (m + 1) _).2.2)
+      simpa [Hinf] using h
+    have hsup1 : (ρ / (ρ + (v.length : ℝ))) * Hinf ρ ν e m v
+        = ⨆ T : ℕ, (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v := by
+      have h := mul_ciSup_nonneg (f := fun T : ℕ => Hfun ρ ν e T m v) hc0
+        (Hfun_bddAbove hρ (ν := ν) he0 he1 m v)
+      simpa [Hinf] using h
+    have hsum_bdd : BddAbove (Set.range fun T : ℕ =>
+        ∑ r ∈ Finset.range v.length,
+          Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) := by
+      refine bddAbove_range_of_forall_le (C := (v.length : ℝ)) ?_
+      intro T
+      calc (∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)))
+          ≤ ∑ _r ∈ Finset.range v.length, (1 : ℝ) :=
+            Finset.sum_le_sum fun r _ => (Afun_Hfun_bounds hρ he0 he1 T (m + 1) _).2.2
+        _ = (v.length : ℝ) := by
+            rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
+    have hsup2 : (1 / (ρ + (v.length : ℝ))) *
+        (∑ r ∈ Finset.range v.length,
+          Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)))
+        = ⨆ T : ℕ, (1 / (ρ + (v.length : ℝ))) *
+            ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+      rw [hsum_sup]
+      exact mul_ciSup_nonneg hc1 hsum_bdd
+    have hicoeff : ∀ T : ℕ,
+        (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v +
+          (1 / (ρ + (v.length : ℝ))) *
+            ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))
+        = Afun ρ ν e (T + 1) (m + 1) v := by
+      intro T
+      rw [Afun_succ_succ (T := T) (m := m) (v := v)]
+    have hseq1_mono : Monotone fun T : ℕ =>
+        (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v :=
+      fun T U hTU => mul_le_mul_of_nonneg_left
+        (Hfun_monotone_T hρ he0 he1 heanti m v hTU) hc0
+    have hseq2_mono : Monotone fun T : ℕ =>
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) :=
+      fun T U hTU => mul_le_mul_of_nonneg_left
+        (Finset.sum_le_sum fun r _ =>
+          Hfun_monotone_T hρ he0 he1 heanti (m + 1) _ hTU) hc1
+    have hfb1 : BddAbove (Set.range fun T : ℕ =>
+        (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v) := by
+      rcases Hfun_bddAbove hρ he0 he1 m v with ⟨M, hM⟩
+      refine ⟨(ρ / (ρ + (v.length : ℝ))) * M, ?_⟩
+      rintro _ ⟨T, rfl⟩
+      exact mul_le_mul_of_nonneg_left (hM ⟨T, rfl⟩) hc0
+    have hgb2 : BddAbove (Set.range fun T : ℕ =>
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) := by
+      rcases hsum_bdd with ⟨M, hM⟩
+      refine ⟨(1 / (ρ + (v.length : ℝ))) * M, ?_⟩
+      rintro _ ⟨T, rfl⟩
+      exact mul_le_mul_of_nonneg_left (hM ⟨T, rfl⟩) hc1
+    calc (ρ / (ρ + (v.length : ℝ))) * Hinf ρ ν e m v +
+          (1 / (ρ + (v.length : ℝ))) *
+            ∑ r ∈ Finset.range v.length,
+              Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1))
+        = (⨆ T : ℕ, (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v) +
+            ⨆ T : ℕ, (1 / (ρ + (v.length : ℝ))) *
+              ∑ r ∈ Finset.range v.length,
+                Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+          rw [hsup1, hsup2]
+      _ = ⨆ T : ℕ, ((ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v +
+            (1 / (ρ + (v.length : ℝ))) *
+              ∑ r ∈ Finset.range v.length,
+                Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) :=
+          ciSup_add_monotone hseq1_mono hseq2_mono hfb1 hgb2
+      _ = ⨆ T : ℕ, Afun ρ ν e (T + 1) (m + 1) v := by
+          congr 1
+      _ ≤ Ainf ρ ν e (m + 1) v :=
+          ciSup_le fun T => Afun_le_Ainf hρ he0 he1 (T + 1) (m + 1) v
+
+lemma Hinf_succ {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e)
+    (m : ℕ) (v : List ℕ) :
+    Hinf ρ ν e (m + 1) v =
+      ∑' j : ℕ, (ν j).toReal * Ainf ρ ν e (m + 1) (v ++ List.replicate j 0) := by
+  refine le_antisymm ?_ ?_
+  · unfold Hinf
+    refine ciSup_le fun T => ?_
+    cases T with
+    | zero =>
+        rw [Hfun_zero_succ]
+        exact tsum_nonneg fun j =>
+          mul_nonneg ENNReal.toReal_nonneg (Ainf_nonneg hρ he0 he1 _ _)
+    | succ S =>
+        rw [Hfun_succ_succ (T := S) (m := m) (v := v)]
+        refine tsum_pmf_mul_le
+          (fun j => (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.1)
+          (fun j => Afun_le_Ainf hρ he0 he1 (S + 1) (m + 1) _)
+          (fun j => (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.2)
+          (fun j => Ainf_le_one hρ he0 he1 (m + 1) _)
+  · have hf0 : ∀ j : ℕ, 0 ≤ (ν j).toReal *
+        Ainf ρ ν e (m + 1) (v ++ List.replicate j 0) := fun j =>
+      mul_nonneg ENNReal.toReal_nonneg (Ainf_nonneg hρ he0 he1 _ _)
+    refine tsum_le_of_forall_finset_sum_le hf0 fun s => ?_
+    have hsum_eq : (∑ j ∈ s, (ν j).toReal *
+          Ainf ρ ν e (m + 1) (v ++ List.replicate j 0))
+        = ∑ j ∈ s, ⨆ T : ℕ, (ν j).toReal *
+            Afun ρ ν e T (m + 1) (v ++ List.replicate j 0) := by
+      refine Finset.sum_congr rfl fun j _ => ?_
+      unfold Ainf
+      exact mul_ciSup_nonneg ENNReal.toReal_nonneg
+        (Afun_bddAbove hρ he0 he1 (m + 1) _)
+    rw [hsum_eq]
+    have hsup := ciSup_finset_sum_monotone s
+      (f := fun j T => (ν j).toReal *
+        Afun ρ ν e T (m + 1) (v ++ List.replicate j 0))
+      (C := fun j => (ν j).toReal)
+      (fun j _ => fun T U hTU => mul_le_mul_of_nonneg_left
+        (Afun_monotone_T hρ he0 he1 heanti (m + 1) _ hTU) ENNReal.toReal_nonneg)
+      (fun j _ T => by
+        calc (ν j).toReal * Afun ρ ν e T (m + 1) (v ++ List.replicate j 0)
+            ≤ (ν j).toReal * 1 :=
+              mul_le_mul_of_nonneg_left (Afun_Hfun_bounds hρ he0 he1 T (m + 1) _).1.2
+                ENNReal.toReal_nonneg
+          _ = (ν j).toReal := mul_one _)
+    rw [hsup]
+    refine ciSup_le fun T => ?_
+    cases T with
+    | zero =>
+        simp only [Afun_zero_succ, mul_zero, Finset.sum_const_zero]
+        exact Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v
+    | succ S =>
+        have hsumm : Summable fun j : ℕ =>
+            (ν j).toReal * Afun ρ ν e (S + 1) (m + 1) (v ++ List.replicate j 0) := by
+          refine Summable.of_nonneg_of_le
+            (fun j => mul_nonneg ENNReal.toReal_nonneg
+              (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.1) ?_
+            (summable_pmf_toReal ν)
+          intro j
+          calc (ν j).toReal * Afun ρ ν e (S + 1) (m + 1) (v ++ List.replicate j 0)
+              ≤ (ν j).toReal * 1 :=
+                mul_le_mul_of_nonneg_left
+                  (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.2 ENNReal.toReal_nonneg
+            _ = (ν j).toReal := mul_one _
+        have hfinle := Summable.sum_le_tsum s
+          (fun j _ => mul_nonneg ENNReal.toReal_nonneg
+            (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.1) hsumm
+        rw [← Hfun_succ_succ (T := S) (m := m) (v := v)] at hfinle
+        exact hfinle.trans (Hfun_le_Hinf hρ (ν := ν) he0 he1 (S + 1) (m + 1) v)
+
 end EJP.P25_EJP1460
