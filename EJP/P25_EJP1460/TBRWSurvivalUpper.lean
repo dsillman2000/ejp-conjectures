@@ -5153,4 +5153,50 @@ theorem survShortfall_2m_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d (2 * m)),
     pow_two] using hto
 
+lemma piInf_pos {ρ : ℝ} (hρ1 : 1 < ρ) (k : ℕ) : 0 < piInf ρ k := by
+  have hρpos : 0 < ρ := by linarith
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  unfold piInf
+  exact mul_pos (by linarith) (pow_pos (inv_pos.mpr hρpos) k)
+
+theorem piSurvReal_le_log_div_of_critical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 2 ≤ N →
+      piSurvReal ρ hρ ν N ≤ C * Real.log (N : ℝ) / (N : ℝ) := by
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  exact piSurvReal_le_log_div hρ hρ1 hν_summ hν_pos hcrit hρν
+    (fun d m hm => survShortfall_2m_ge hρ hν_summ hν_pos hcrit hρν d m hm)
+
+theorem survReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (k : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 2 ≤ N →
+      survReal ρ hρ ν N k ≤ C * Real.log (N : ℝ) / (N : ℝ) := by
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  obtain ⟨C, hCpos, hC⟩ := piSurvReal_le_log_div_of_critical hρ hν_summ hν_pos hcrit hρν
+  have hkpos : 0 < piInf ρ k := piInf_pos hρ1 k
+  refine ⟨C / piInf ρ k, div_pos hCpos hkpos, fun N hN => ?_⟩
+  have hq := hC N hN
+  have hsumm := summable_piInf_mul_survReal hρ hρ1 ν N
+  have hnonneg : ∀ i : ℕ, 0 ≤ piInf ρ i * survReal ρ hρ ν N i :=
+    fun i => mul_nonneg (piInf_nonneg hρ1 i) (survReal_nonneg ρ hρ ν N i)
+  have hsingle : piInf ρ k * survReal ρ hρ ν N k ≤ piSurvReal ρ hρ ν N := by
+    rw [show piSurvReal ρ hρ ν N =
+        ∑' i : ℕ, piInf ρ i * survReal ρ hρ ν N i from piSurvReal_eq_tsum hρ hρ1 ν N]
+    simpa using hsumm.sum_le_tsum {k} (fun i _ => hnonneg i)
+  have hmul : piInf ρ k * survReal ρ hρ ν N k ≤
+      C * Real.log (N : ℝ) / (N : ℝ) := hsingle.trans hq
+  calc survReal ρ hρ ν N k
+      ≤ (C * Real.log (N : ℝ) / (N : ℝ)) / piInf ρ k := by
+        rw [le_div_iff₀ hkpos]
+        rwa [mul_comm] at hmul
+    _ = (C / piInf ρ k) * Real.log (N : ℝ) / (N : ℝ) := by
+        have hN0 : (N : ℝ) ≠ 0 := by positivity
+        field_simp [hN0]
+
 end EJP.P25_EJP1460
