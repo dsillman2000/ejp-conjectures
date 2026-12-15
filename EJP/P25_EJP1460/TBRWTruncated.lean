@@ -2653,7 +2653,7 @@ private lemma stepMix_sublist_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : 
           rw [List.append_assoc]
 
 
-noncomputable def indLength (d : ℕ) (Z : ℕ → List ℕ) : ℝ≥0∞ :=
+@[expose] noncomputable def indLength (d : ℕ) (Z : ℕ → List ℕ) : ℝ≥0∞ :=
   if (Z d).length ≠ 0 then 1 else 0
 
 lemma measurable_indLength (d : ℕ) : Measurable (indLength d) := by
@@ -2663,11 +2663,11 @@ lemma measurable_indLength (d : ℕ) : Measurable (indLength d) := by
   exact (Measurable.of_discrete
     (f := fun L : List ℕ => if L.length ≠ 0 then (1 : ℝ≥0∞) else 0)).comp (measurable_pi_apply d)
 
-noncomputable def survTruncE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
+@[expose] noncomputable def survTruncE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
     (s : List ℕ) : ℝ≥0∞ :=
   ∫⁻ Z, indLength d Z ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s)
 
-noncomputable def survFullE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+@[expose] noncomputable def survFullE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
     (s : List ℕ) : ℝ≥0∞ :=
   ∫⁻ Z, indLength d Z ∂(trajFrom (bpStepPMF ρ hρ ν) s)
 
