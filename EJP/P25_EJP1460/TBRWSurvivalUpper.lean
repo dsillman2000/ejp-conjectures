@@ -447,4 +447,206 @@ theorem survReal_succ_add_shortfall {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   rw [hshort_eq, hsub_tsum, hAtsum, hCtsum]
   ring
 
+
+lemma one_sub_prod_le_sum_map (L : List ℕ) {x : ℕ → ℝ}
+    (h0 : ∀ k ∈ L, 0 ≤ x k) (h1 : ∀ k ∈ L, x k ≤ 1) :
+    1 - (L.map fun k => 1 - x k).prod ≤ (L.map x).sum := by
+  induction L with
+  | nil => simp
+  | cons a rest ih =>
+      simp only [List.map_cons, List.prod_cons, List.sum_cons]
+      have ha0 := h0 a (List.mem_cons_self ..)
+      have ha1 := h1 a (List.mem_cons_self ..)
+      have hrest0 : ∀ k ∈ rest, 0 ≤ x k := fun k hk => h0 k (List.mem_cons_of_mem _ hk)
+      have hrest1 : ∀ k ∈ rest, x k ≤ 1 := fun k hk => h1 k (List.mem_cons_of_mem _ hk)
+      have ih' := ih hrest0 hrest1
+      have hrest_nonneg : 0 ≤ (rest.map x).sum := by
+        refine List.sum_nonneg fun y hy => ?_
+        obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hy
+        exact hrest0 k hk
+      have hprod_eq : 1 - (1 - x a) * (rest.map fun k => 1 - x k).prod
+          = x a + (1 - x a) * (1 - (rest.map fun k => 1 - x k).prod) := by ring
+      rw [hprod_eq]
+      have hmul : (1 - x a) * (1 - (rest.map fun k => 1 - x k).prod)
+          ≤ (1 - x a) * (rest.map x).sum :=
+        mul_le_mul_of_nonneg_left ih' (by linarith)
+      have hle : (1 - x a) * (rest.map x).sum ≤ (rest.map x).sum := by
+        have h1xa : 1 - x a ≤ 1 := by linarith
+        have h := mul_le_mul_of_nonneg_right h1xa hrest_nonneg
+        simpa using h
+      linarith
+
+lemma survShortfallPoint_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (L : List ℕ) :
+    0 ≤ survShortfallPoint ρ hρ ν d L := by
+  unfold survShortfallPoint
+  have h := one_sub_prod_le_sum_map L
+    (fun k _ => survReal_nonneg ρ hρ ν d k) (fun k _ => survReal_le_one ρ hρ ν d k)
+  linarith
+
+lemma survShortfall_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    0 ≤ survShortfall ρ hρ ν d i := by
+  unfold survShortfall
+  refine tsum_nonneg fun L => ?_
+  exact mul_nonneg ENNReal.toReal_nonneg (survShortfallPoint_nonneg ρ hρ ν d L)
+
+lemma piSurvE_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+      = ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * ENNReal.ofReal (survReal ρ hρ ν d i) := by
+  have hset : {Z : ℕ → List ℕ | Z d ≠ []} = {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    ext Z
+    simp [List.length_eq_zero_iff]
+  rw [hset, measure_bpTrajectoryPi_length_ne_zero]
+  refine tsum_congr fun i => ?_
+  rw [show survFullE ρ hρ ν d [i] = ENNReal.ofReal (survReal ρ hρ ν d i) from
+    (ENNReal.ofReal_toReal (survFullE_ne_top ρ hρ ν d [i])).symm]
+
+lemma tsum_piInf_mul_urnMatrixEntry {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (k : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * urnMatrixEntry ρ hρ ν i k)
+      = ENNReal.ofReal (piInf ρ k) := by
+  have hr1 : ρ⁻¹ ≤ 1 := inv_le_one_of_one_le₀ hρ1.le
+  have hr0 : 0 ≤ 1 - ρ⁻¹ := by linarith
+  have hop : ∀ i : ℕ, ENNReal.ofReal (piInf ρ i) =
+      ENNReal.ofReal (1 - ρ⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ i) := by
+    intro i
+    unfold piInf
+    rw [ENNReal.ofReal_mul hr0]
+  have hm0 : 0 ≤ ∑' j : ℕ, (j : ℝ) * (ν j).toReal :=
+    tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg j) ENNReal.toReal_nonneg
+  have hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by
+    rw [hcrit]; linarith
+  calc (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * urnMatrixEntry ρ hρ ν i k)
+      = ∑' i : ℕ, ENNReal.ofReal (1 - ρ⁻¹) *
+          (ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k) := by
+        refine tsum_congr fun i => ?_
+        rw [hop i]
+        ring
+    _ = ENNReal.ofReal (1 - ρ⁻¹) *
+          ∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k := by
+        rw [ENNReal.tsum_mul_left]
+    _ = ENNReal.ofReal (1 - ρ⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ k) := by
+        have h := tsum_ofReal_mul_urnMatrixPow_eq hρ hν_summ hρν hν_pos hcrit 1 k
+        simpa [urnMatrixPow_one] using congrArg
+          (fun x => ENNReal.ofReal (1 - ρ⁻¹) * x) h
+    _ = ENNReal.ofReal (piInf ρ k) := by
+        rw [← ENNReal.ofReal_mul hr0]
+        rfl
+
+
+lemma ofReal_survReal_succ_add_shortfall {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d i : ℕ) :
+    ENNReal.ofReal (survReal ρ hρ ν (d + 1) i) +
+        ENNReal.ofReal (survShortfall ρ hρ ν d i)
+      = ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+          ENNReal.ofReal (survReal ρ hρ ν d k) := by
+  have hreal := survReal_succ_add_shortfall hρ hν_summ hν_pos hcrit hρν d i
+  have hM := summable_urnMatrixEntry_toReal hρ hν_summ hν_pos hcrit i
+  have hsumm : Summable fun k : ℕ =>
+      (urnMatrixEntry ρ hρ ν i k).toReal * survReal ρ hρ ν d k := by
+    refine Summable.of_nonneg_of_le (fun k => ?_) (fun k => ?_) hM
+    · exact mul_nonneg ENNReal.toReal_nonneg (survReal_nonneg ρ hρ ν d k)
+    · calc (urnMatrixEntry ρ hρ ν i k).toReal * survReal ρ hρ ν d k
+          ≤ (urnMatrixEntry ρ hρ ν i k).toReal * 1 :=
+            mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d k) ENNReal.toReal_nonneg
+        _ = (urnMatrixEntry ρ hρ ν i k).toReal := mul_one _
+  rw [← ENNReal.ofReal_add (survReal_nonneg ρ hρ ν (d + 1) i)
+    (survShortfall_nonneg ρ hρ ν d i), hreal,
+    ENNReal.ofReal_tsum_of_nonneg
+      (fun k => mul_nonneg ENNReal.toReal_nonneg (survReal_nonneg ρ hρ ν d k)) hsumm]
+  refine tsum_congr fun k => ?_
+  rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+    ENNReal.ofReal_toReal (urnMatrixEntry_ne_top hρ hν_summ hρν i k)]
+
+lemma piSurvE_eq_succ_add_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+      = (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z (d + 1) ≠ []}
+        + ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+            ENNReal.ofReal (survShortfall ρ hρ ν d i) := by
+  have hswap : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+        ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+          ENNReal.ofReal (survReal ρ hρ ν d k))
+      = ∑' k : ℕ, ENNReal.ofReal (piInf ρ k) *
+          ENNReal.ofReal (survReal ρ hρ ν d k) := by
+    calc (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+          ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+            ENNReal.ofReal (survReal ρ hρ ν d k))
+        = ∑' i : ℕ, ∑' k : ℕ, ENNReal.ofReal (piInf ρ i) *
+            (urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (survReal ρ hρ ν d k)) := by
+          refine tsum_congr fun i => ?_
+          rw [ENNReal.tsum_mul_left]
+      _ = ∑' k : ℕ, ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+            (urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (survReal ρ hρ ν d k)) := tsum_comm
+      _ = ∑' k : ℕ, (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * urnMatrixEntry ρ hρ ν i k) *
+            ENNReal.ofReal (survReal ρ hρ ν d k) := by
+          refine tsum_congr fun k => ?_
+          rw [← ENNReal.tsum_mul_right]
+          refine tsum_congr fun i => ?_
+          ring
+      _ = ∑' k : ℕ, ENNReal.ofReal (piInf ρ k) *
+            ENNReal.ofReal (survReal ρ hρ ν d k) := by
+          simp_rw [tsum_piInf_mul_urnMatrixEntry hρ hρ1 hν_summ hν_pos hcrit]
+  rw [piSurvE_eq_tsum hρ ν d, ← hswap]
+  have hper : ∀ i : ℕ, ENNReal.ofReal (piInf ρ i) *
+        (ENNReal.ofReal (survReal ρ hρ ν (d + 1) i) +
+          ENNReal.ofReal (survShortfall ρ hρ ν d i))
+      = ENNReal.ofReal (piInf ρ i) *
+        ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+          ENNReal.ofReal (survReal ρ hρ ν d k) := by
+    intro i
+    rw [ofReal_survReal_succ_add_shortfall hρ hν_summ hν_pos hcrit hρν d i]
+  simp_rw [← hper]
+  simp_rw [mul_add]
+  rw [tsum_add]
+  congr 1
+  rw [piSurvE_eq_tsum hρ ν (d + 1)]
+
+lemma piSurvE_le_one {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []} ≤ 1 := by
+  have hsub : (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+      ≤ (bpTrajectoryPi ρ hρ ν) Set.univ := measure_mono (Set.subset_univ _)
+  rw [bpTrajectoryPi_univ hρ hρ1 ν] at hsub
+  exact hsub
+
+theorem piSurv_sub_succ_eq_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | Z d ≠ []}
+      - (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | Z (d + 1) ≠ []}
+      = ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i := by
+  set Qd := (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+  set Qs := (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z (d + 1) ≠ []}
+  set D := ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+    ENNReal.ofReal (survShortfall ρ hρ ν d i)
+  have hE : Qd = Qs + D := piSurvE_eq_succ_add_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+  have hQdne : Qd ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (piSurvE_le_one hρ hρ1 ν d)
+  have hQsne : Qs ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (piSurvE_le_one hρ hρ1 ν (d + 1))
+  have hDne : D ≠ ⊤ := by
+    have hle : D ≤ Qd := by
+      rw [hE]
+      exact le_add_self
+    exact ne_top_of_le_ne_top hQdne hle
+  have htoReal : Qd.toReal = Qs.toReal + D.toReal := by
+    rw [hE, ENNReal.toReal_add hQsne hDne]
+  have hD_toReal : D.toReal = ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i := by
+    rw [ENNReal.tsum_toReal_eq (fun i =>
+      ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top)]
+    refine tsum_congr fun i => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (piInf_nonneg hρ1 i),
+      ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d i)]
+  rw [measureReal_def, measureReal_def]
+  change Qd.toReal - Qs.toReal = _
+  rw [htoReal, hD_toReal]
+  ring
+
 end EJP.P25_EJP1460
