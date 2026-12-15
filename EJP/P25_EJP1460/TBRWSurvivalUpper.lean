@@ -1493,4 +1493,435 @@ theorem survReal_mono_type {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
       exact ENNReal.ofReal_le_ofReal
         (survListReal_offspringList_mono_of_good hρ ν ih hx hij)
 
+
+/-! ### 4B-1b: pathwise epoch decomposition at the `m`-th zero draw -/
+
+lemma urnZeroCount_add (x : ℕ → UrnState × ℕ) (τ n : ℕ) :
+    urnZeroCount x (τ + n)
+      = urnZeroCount x τ + urnZeroCount (fun k => x (τ + k)) n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [show τ + (n + 1) = (τ + n) + 1 by omega, urnZeroCount_succ, ih]
+      have hsucc := urnZeroCount_succ (fun k => x (τ + k)) n
+      rw [hsucc]
+      have hidx : x ((τ + n) + 1) = x (τ + (n + 1)) := by
+        rw [Nat.add_assoc]
+      rw [hidx]
+      exact Nat.add_assoc _ _ _
+
+lemma urnColorCount_add (x : ℕ → UrnState × ℕ) (τ n i : ℕ) :
+    urnColorCount x (τ + n) i
+      = urnColorCount x τ i + urnColorCount (fun k => x (τ + k)) n i := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [show τ + (n + 1) = (τ + n) + 1 by omega, urnColorCount_succ, ih]
+      have hsucc := urnColorCount_succ (fun k => x (τ + k)) n i
+      rw [hsucc]
+      have hidx : x ((τ + n) + 1) = x (τ + (n + 1)) := by
+        rw [Nat.add_assoc]
+      rw [hidx]
+      exact Nat.add_assoc _ _ _
+
+lemma urnZeroCount_untopD_urnZeroTime (x : ℕ → UrnState × ℕ) {m : ℕ}
+    (h : urnZeroTime x m ≠ ⊤) :
+    urnZeroCount x ((urnZeroTime x m).untopD 0) = m := by
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp h
+  have hspec := (urnZeroTime_eq_coe_iff x).mp ht.symm
+  rw [← ht, WithTop.untopD_coe]
+  exact hspec.1
+
+lemma urnColorCount_untopD_urnZeroTime (x : ℕ → UrnState × ℕ) (k i : ℕ) :
+    urnColorCount x ((urnZeroTime x k).untopD 0) i = urnDrawCountAtZeroTime x k i := rfl
+
+/-- After the first `m` zero draws at time `τ`, the remaining zero-count is that of the
+shifted trajectory. Consequently `τ_{m+r} = τ + τ'_r`. -/
+lemma urnZeroTime_add_shift (x : ℕ → UrnState × ℕ) {m r : ℕ} (hr : 1 ≤ r) {τ : ℕ}
+    (hτ : urnZeroTime x m = (τ : WithTop ℕ))
+    (hfin : urnZeroTime (fun n => x (τ + n)) r ≠ ⊤) :
+    urnZeroTime x (m + r) =
+      (((τ + (urnZeroTime (fun n => x (τ + n)) r).untopD 0 : ℕ)) : WithTop ℕ) := by
+  set y := fun n => x (τ + n)
+  have hcntτ : urnZeroCount x τ = m := by
+    have h := (urnZeroTime_eq_coe_iff x).mp hτ
+    exact h.1
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hyt : urnZeroTime y r = (t : WithTop ℕ) := ht.symm
+  have hspec := (urnZeroTime_eq_coe_iff y).mp hyt
+  have hτ' : (urnZeroTime y r).untopD 0 = t := by rw [hyt]; exact WithTop.untopD_coe 0 t
+  rw [hτ', urnZeroTime_eq_coe_iff]
+  constructor
+  · rw [urnZeroCount_add, hcntτ, hspec.1]
+  · intro k hk hcount
+    by_cases hkτ : k < τ
+    · have hcnt_le : urnZeroCount x k ≤ urnZeroCount x τ := urnZeroCount_mono x hkτ.le
+      have hne : urnZeroCount x k ≠ m := by
+        have hspecx := (urnZeroTime_eq_coe_iff x).mp hτ
+        exact hspecx.2 k hkτ
+      rw [hcntτ] at hcnt_le
+      omega
+    · have hkge : τ ≤ k := le_of_not_gt hkτ
+      obtain ⟨s, hs⟩ := Nat.exists_eq_add_of_le hkge
+      have hs_lt : s < t := by omega
+      have hkcnt : urnZeroCount x k = m + urnZeroCount y s := by
+        rw [hs, urnZeroCount_add, hcntτ]
+      rw [hkcnt] at hcount
+      have hyne : urnZeroCount y s ≠ r := hspec.2 s hs_lt
+      have hyle : urnZeroCount y s ≤ urnZeroCount y t := urnZeroCount_mono y hs_lt.le
+      rw [hspec.1] at hyle
+      omega
+
+lemma urnZeroTime_draw_zero {x : ℕ → UrnState × ℕ} {m t : ℕ} (hm : 1 ≤ m)
+    (ht : urnZeroTime x m = (t : WithTop ℕ)) : (x t).2 = 0 := by
+  have hspec := (urnZeroTime_eq_coe_iff x).mp ht
+  have htpos : 0 < t := by
+    by_contra h0
+    have ht0 : t = 0 := by omega
+    subst ht0
+    rw [urnZeroCount_zero] at hspec
+    omega
+  obtain ⟨t', rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
+  have hprev := hspec.2 t' (by omega)
+  have hle : urnZeroCount x t' ≤ urnZeroCount x (t' + 1) :=
+    urnZeroCount_mono x (by omega)
+  rw [hspec.1] at hle
+  have hsucc := urnZeroCount_succ x t'
+  rw [hspec.1] at hsucc
+  by_contra hne
+  have hz : (if (x (t' + 1)).2 = 0 then 1 else 0) = 0 := by simp [hne]
+  rw [hz, add_zero] at hsucc
+  exact hprev hsucc.symm
+
+lemma urnColorCount_eq_zero_of_ge_colors {x : ℕ → UrnState × ℕ}
+    (hstep : ∀ m, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+      (x (m + 1)).2 < (x (m + 1)).1.colors)
+    {n j : ℕ} (hj : (x n).1.colors ≤ j) : urnColorCount x n j = 0 := by
+  classical
+  unfold urnColorCount
+  rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+  intro m hm
+  simp only [Finset.mem_Icc] at hm
+  obtain ⟨hm1, hmn⟩ := hm
+  obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+  have hcol : (x (m' + 1)).1.colors ≤ (x (m' + 1 + (n - (m' + 1)))).1.colors :=
+    monotone_nat_of_le_succ (fun k => (hstep k).1) (by omega)
+  have hcoln : (x (m' + 1)).1.colors ≤ (x n).1.colors := by
+    have hn : n = m' + 1 + (n - (m' + 1)) := by omega
+    rw [hn]
+    exact hcol
+  have hdraw : (x (m' + 1)).2 < (x (m' + 1)).1.colors := (hstep m').2
+  have : (x (m' + 1)).2 ≠ j := by omega
+  exact this
+
+lemma urnColorsAtZeroTime_mono_of_good {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    {m k : ℕ} (hmk : m ≤ k) :
+    urnColorsAtZeroTime x m ≤ urnColorsAtZeroTime x k := by
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  rcases Nat.eq_zero_or_pos m with hm0 | hmpos
+  · subst hm0
+    rw [urnColorsAtZeroTime_zero_of_init hx0]
+    exact Nat.zero_le _
+  · exact urnColorsAtZeroTime_mono_of_ne_top (fun m => (hstep m).1) hmk le_rfl
+      (hzero k (le_trans hmpos hmk))
+
+lemma offspringList_split_at {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m k : ℕ}
+    (hmk : m ≤ k) :
+    offspringList x k =
+      ((List.range (urnColorsAtZeroTime x m)).map fun r =>
+          urnColorCount x ((urnZeroTime x k).untopD 0) (r + 1)) ++
+      ((List.range (urnColorsAtZeroTime x k - urnColorsAtZeroTime x m)).map fun r =>
+          urnColorCount x ((urnZeroTime x k).untopD 0)
+            (urnColorsAtZeroTime x m + 1 + r)) := by
+  have hN := urnColorsAtZeroTime_mono_of_good hx hmk
+  unfold offspringList urnDrawCountAtZeroTime
+  have hNk : urnColorsAtZeroTime x k
+      = urnColorsAtZeroTime x m + (urnColorsAtZeroTime x k - urnColorsAtZeroTime x m) := by
+    omega
+  conv_lhs => rw [hNk]
+  rw [List.range_add, List.map_append]
+  congr 1
+  rw [List.map_map]
+  refine List.map_congr_left fun r _ => ?_
+  simp only [Function.comp_apply]
+  congr 1
+  omega
+
+lemma urnZeroTime_tail_ne_top {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    {m : ℕ} (hm : 1 ≤ m) :
+    urnZeroTime (fun n => x ((urnZeroTime x m).untopD 0 + n)) m ≠ ⊤ := by
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  have h2m : 1 ≤ 2 * m := by omega
+  have hfin2 := hzero (2 * m) h2m
+  have hmfin := hzero m hm
+  set τ := (urnZeroTime x m).untopD 0 with hτdef
+  set T := (urnZeroTime x (2 * m)).untopD 0 with hTdef
+  have hcntτ : urnZeroCount x τ = m :=
+    urnZeroCount_untopD_urnZeroTime x hmfin
+  have hcntT : urnZeroCount x T = 2 * m :=
+    urnZeroCount_untopD_urnZeroTime x hfin2
+  -- τ ≤ T by monotonicity of zero times
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hmfin
+  obtain ⟨T0, hT0⟩ := WithTop.ne_top_iff_exists.mp hfin2
+  have hle : τ ≤ T := by
+    have hmono := (urnZeroTime_mono_of_ne_top x (show m ≤ 2 * m by omega) hfin2).2
+    have hτ_eq : τ = t := by
+      rw [hτdef, ← ht]
+      exact WithTop.untopD_coe 0 t
+    have hT_eq : T = T0 := by
+      rw [hTdef, ← hT0]
+      exact WithTop.untopD_coe 0 T0
+    omega
+  obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le hle
+  have hcntn : urnZeroCount x (τ + n) = m + urnZeroCount (fun k => x (τ + k)) n := by
+    rw [urnZeroCount_add, hcntτ]
+  have hne : urnZeroCount (fun k => x (τ + k)) n = m := by
+    rw [hn] at hcntT
+    have hEq : m + urnZeroCount (fun k => x (τ + k)) n = 2 * m := by
+      rw [← hcntn]
+      exact hcntT
+    omega
+  -- wait hcntT is about T, hn : T = τ + n? exists_eq_add_of_le hle gives T = τ + n maybe
+  -- derive tail zeroTime ≤ n
+  have hleTail : urnZeroTime (fun k => x (τ + k)) m ≤ (n : WithTop ℕ) :=
+    (urnZeroTime_le_coe_iff _ hm).mpr ⟨n, le_rfl, hne⟩
+  exact ne_top_of_le_ne_top WithTop.coe_ne_top hleTail
+
+
+/-- Product of extinction probabilities `e(k) = extReal d k` over the colors born after time
+`0` up to the `m`-th zero draw of trajectory `y`. New colors are those with index at least
+`(y 0).1.colors`. -/
+noncomputable def newColorProd (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map fun r =>
+    extReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r))).prod
+
+/-- Survival of the new colors present at the `m`-th zero draw of `y`. -/
+noncomputable def newColorSurv (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  1 - newColorProd ρ hρ ν d m y
+
+lemma newColorProd_bounds (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) :
+    0 ≤ newColorProd ρ hρ ν d m y ∧ newColorProd ρ hρ ν d m y ≤ 1 := by
+  have hmap : ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map
+      fun r => extReal ρ hρ ν d
+        (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+      = ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map
+        fun r => 1 - survReal ρ hρ ν d
+          (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r))) := by
+    refine List.map_congr_left fun r _ => ?_
+    exact (one_sub_survReal_eq_extReal ρ hρ ν d _).symm
+  unfold newColorProd
+  rw [List.map_congr_left (l := List.range
+    ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)) (f := fun r => extReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+    (g := fun r => 1 - survReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+    (fun r _ => (one_sub_survReal_eq_extReal ρ hρ ν d _).symm)]
+  exact prod_map_one_sub_bounds
+    (x := fun r => survReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+    (fun r => survReal_nonneg ρ hρ ν d _) (fun r => survReal_le_one ρ hρ ν d _)
+    (List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors))
+
+lemma newColorSurv_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) : 0 ≤ newColorSurv ρ hρ ν d m y := by
+  unfold newColorSurv
+  linarith [(newColorProd_bounds ρ hρ ν d m y).2]
+
+lemma newColorProd_eq_offspringList_of_init {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    {y : ℕ → UrnState × ℕ} (hy0 : y 0 = (initialUrn, 0)) :
+    newColorProd ρ hρ ν d m y =
+      ((offspringList y m).map fun k => extReal ρ hρ ν d k).prod := by
+  unfold newColorProd
+  have hrange : (List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors))
+      = List.range (urnColorsAtZeroTime y m) := by
+    rw [hy0]
+    rfl
+  rw [hrange, hy0]
+  unfold offspringList urnDrawCountAtZeroTime
+  rw [List.map_map]
+  refine congrArg List.prod ?_
+  refine List.map_congr_left fun r _ => ?_
+  simp only [Function.comp_apply]
+  congr 1
+  congr 1
+  change 1 + r = r + 1
+  omega
+
+lemma newColorProd_tail_eq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    newColorProd ρ hρ ν d m
+        (fun n => x ((urnZeroTime x m).untopD 0 + n)) =
+      ((List.range (urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m)).map
+        fun r => extReal ρ hρ ν d
+          (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0)
+            (urnColorsAtZeroTime x m + 1 + r))).prod := by
+  have htailfin0 : urnZeroTime (fun n => x ((urnZeroTime x m).untopD 0 + n)) m ≠ ⊤ :=
+    urnZeroTime_tail_ne_top hx hm
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  set τ := (urnZeroTime x m).untopD 0 with hτdef
+  set y := fun n => x (τ + n) with hydef
+  have htailfin : urnZeroTime y m ≠ ⊤ := htailfin0
+  set τ' := (urnZeroTime y m).untopD 0 with hτ'def
+  have hτm : urnZeroTime x m = (τ : WithTop ℕ) := by
+    have hne := hzero m hm
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hne
+    have hτt : τ = t := by
+      rw [hτdef, ← ht]
+      exact WithTop.untopD_coe 0 t
+    rw [hτt]
+    exact ht.symm
+  have hshift := urnZeroTime_add_shift x hm hτm htailfin
+  have h2m : urnZeroTime x (2 * m) = ((τ + τ' : ℕ) : WithTop ℕ) := by
+    have h := hshift
+    rw [show m + m = 2 * m by omega] at h
+    simpa [hτ'def, y] using h
+  have hT : (urnZeroTime x (2 * m)).untopD 0 = τ + τ' := by
+    rw [h2m]
+    exact WithTop.untopD_coe 0 (τ + τ')
+  have hy0 : (y 0).1.colors = (x τ).1.colors := rfl
+  have hyT : (y τ').1.colors = (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors := by
+    show (x (τ + τ')).1.colors = (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors
+    rw [hT]
+  have hNm : urnColorsAtZeroTime x m = (x τ).1.colors - 1 := rfl
+  have hN2 : urnColorsAtZeroTime x (2 * m)
+      = (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors - 1 := rfl
+  have hrange : (y τ').1.colors - (y 0).1.colors
+      = urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m := by
+    rw [hyT, hy0, hNm, hN2]
+    have hc1 : 1 ≤ (x τ).1.colors := (x τ).1.one_le
+    have hc2 : (x τ).1.colors ≤ (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors := by
+      have hcol := monotone_nat_of_le_succ (fun k => (hstep k).1)
+      have hle : τ ≤ (urnZeroTime x (2 * m)).untopD 0 := by
+        rw [hT]
+        omega
+      exact hcol hle
+    omega
+  unfold newColorProd
+  rw [hrange]
+  refine congrArg List.prod (List.map_congr_left fun r _ => ?_)
+  congr 1
+  set j := urnColorsAtZeroTime x m + 1 + r with hjdef
+  have hcolτ : (x τ).1.colors = urnColorsAtZeroTime x m + 1 := by
+    rw [hNm]
+    have hc1 : 1 ≤ (x τ).1.colors := (x τ).1.one_le
+    omega
+  have hzerobase : urnColorCount x τ j = 0 :=
+    urnColorCount_eq_zero_of_ge_colors hstep (by rw [hcolτ]; omega)
+  have hidx : (y 0).1.colors + r = j := by
+    rw [hy0, hcolτ]
+  rw [hidx]
+  dsimp only [y]
+  rw [hT]
+  rw [urnColorCount_add x τ τ' j, hzerobase, zero_add]
+
+
+lemma prod_newColors_tail_eq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    ((List.range (urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m)).map
+        fun r => 1 - survReal ρ hρ ν d
+          (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0)
+            (urnColorsAtZeroTime x m + 1 + r))).prod
+      = newColorProd ρ hρ ν d m
+          (fun n => x ((urnZeroTime x m).untopD 0 + n)) := by
+  rw [newColorProd_tail_eq hρ ν d hx hm]
+  refine congrArg List.prod ?_
+  refine List.map_congr_left fun r _ => ?_
+  exact one_sub_survReal_eq_extReal ρ hρ ν d _
+
+lemma prod_oldColors_ge_offspring {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    (hmono_s : ∀ i j : ℕ, i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    ((List.range (urnColorsAtZeroTime x m)).map fun r =>
+        1 - survReal ρ hρ ν d
+          (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1))).prod
+      ≤ ((offspringList x m).map fun k => 1 - survReal ρ hρ ν d k).prod := by
+  set C : List ℕ := (List.range (urnColorsAtZeroTime x m)).map fun r =>
+    urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1) with hC
+  have hlenC : (offspringList x m).length ≤ C.length := by
+    simp [C, offspringList]
+  have hleC : ∀ (r : ℕ) (hrA : r < (offspringList x m).length) (hrB : r < C.length),
+      (offspringList x m)[r] ≤ C[r] := by
+    intro r hrA hrB
+    have hA : (offspringList x m)[r]
+        = urnColorCount x ((urnZeroTime x m).untopD 0) (r + 1) := by
+      simp only [offspringList, urnDrawCountAtZeroTime, List.getElem_map, List.getElem_range]
+    have hCget : C[r] = urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1) := by
+      simp only [C, List.getElem_map, List.getElem_range]
+    rw [hA, hCget]
+    have h2mfin := hx.2.2 (2 * m) (by omega)
+    have hτle := (urnZeroTime_mono_of_ne_top x (show m ≤ 2 * m by omega) h2mfin).2
+    exact urnColorCount_mono x (r + 1) hτle
+  have h := prod_map_one_sub_antitone (x := fun k => survReal ρ hρ ν d k)
+    (fun k => survReal_nonneg ρ hρ ν d k) (fun k => survReal_le_one ρ hρ ν d k)
+    hmono_s (offspringList x m) C hlenC hleC
+  simpa [C, List.map_map, Function.comp_def] using h
+
+lemma shortfallPoint_offspringList_2m_ge {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    (hmono_s : ∀ i j : ℕ, i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    survListReal ρ hρ ν d (offspringList x m) *
+      newColorSurv ρ hρ ν d m
+        (fun n => x ((urnZeroTime x m).untopD 0 + n))
+      ≤ survShortfallPoint ρ hρ ν d (offspringList x (2 * m)) := by
+  have hsplit := offspringList_split_at hx (m := m) (k := 2 * m) (by omega)
+  set Nm := urnColorsAtZeroTime x m with hNm
+  set A := (List.range Nm).map fun r =>
+    urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1) with hAdef
+  set B := (List.range (urnColorsAtZeroTime x (2 * m) - Nm)).map fun r =>
+    urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (Nm + 1 + r) with hBdef
+  have hL : offspringList x (2 * m) = A ++ B := hsplit
+  have h0 : ∀ k, 0 ≤ survReal ρ hρ ν d k := fun k => survReal_nonneg ρ hρ ν d k
+  have h1 : ∀ k, survReal ρ hρ ν d k ≤ 1 := fun k => survReal_le_one ρ hρ ν d k
+  have hshort := one_sub_prod_mul_le_shortfall (x := fun k => survReal ρ hρ ν d k) h0 h1 A B
+  have hA_map : (A.map fun k => 1 - survReal ρ hρ ν d k).prod
+      = ((List.range (urnColorsAtZeroTime x m)).map fun r =>
+          1 - survReal ρ hρ ν d
+            (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1))).prod := by
+    rw [hAdef]
+    simp only [List.map_map]
+    rw [hNm]
+    rfl
+  have hB_map : (B.map fun k => 1 - survReal ρ hρ ν d k).prod
+      = ((List.range (urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m)).map fun r =>
+          1 - survReal ρ hρ ν d
+            (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0)
+              (urnColorsAtZeroTime x m + 1 + r))).prod := by
+    rw [hBdef]
+    simp only [List.map_map]
+    rw [hNm]
+    rfl
+  have hA_ge : survListReal ρ hρ ν d (offspringList x m)
+      ≤ 1 - (A.map fun k => 1 - survReal ρ hρ ν d k).prod := by
+    have hp := prod_oldColors_ge_offspring hρ ν d hmono_s hx hm
+    rw [hA_map, ← prod_one_sub_survReal_eq_survListReal ρ hρ ν d (offspringList x m)]
+    linarith
+  have hB_eq : 1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod
+      = newColorSurv ρ hρ ν d m (fun n => x ((urnZeroTime x m).untopD 0 + n)) := by
+    unfold newColorSurv
+    rw [hB_map, ← prod_newColors_tail_eq hρ ν d hx hm]
+  have hA0 : 0 ≤ 1 - (A.map fun k => 1 - survReal ρ hρ ν d k).prod := by
+    have hbounds := prod_map_one_sub_bounds (x := fun k => survReal ρ hρ ν d k) h0 h1 A
+    linarith [hbounds.2]
+  have hB0 : 0 ≤ 1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod := by
+    have hbounds := prod_map_one_sub_bounds (x := fun k => survReal ρ hρ ν d k) h0 h1 B
+    linarith [hbounds.2]
+  have hbase : survListReal ρ hρ ν d (offspringList x m) *
+      (1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod)
+      ≤ (1 - (A.map fun k => 1 - survReal ρ hρ ν d k).prod) *
+        (1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod) := by
+    exact mul_le_mul_of_nonneg_right hA_ge hB0
+  have hrhs : ((A ++ B).map fun k => survReal ρ hρ ν d k).sum -
+      (1 - ((A ++ B).map fun k => 1 - survReal ρ hρ ν d k).prod)
+      = survShortfallPoint ρ hρ ν d (offspringList x (2 * m)) := by
+    rw [← hL]
+    unfold survShortfallPoint
+    rw [prod_one_sub_survReal_eq_survListReal ρ hρ ν d]
+  rw [hB_eq] at hbase hshort
+  rw [← hrhs]
+  exact hbase.trans hshort
+
 end EJP.P25_EJP1460
