@@ -69,7 +69,11 @@ The main objects are:
   `π_K`-weighted sums, yielding real Bochner moment formulas;
 - `lintegral_ofReal_length_sq_bpTrajectoryTruncPiK` and
   `integrable_length_sq_bpTrajectoryTruncPiK`: the squared population is
-  integrable once `piKWeightedSecondMoment < ⊤`, ready for Paley–Zygmund.
+  integrable once `piKWeightedSecondMoment < ⊤`, ready for Paley–Zygmund;
+- `paleyZygmund_bpLength_piK`: for `c ≥ 0`, if the first moment of the mixture
+  population is at least `c`, then
+  `c² ≤ P_{π_K}(Z_d^{(K)} ≠ []) · (E_{π_K}[|Z_d^{(K)}|²])`;
+- `piKWeightedSecondMoment_lt_top`: the weighted second moment is finite.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -1568,5 +1572,59 @@ theorem integrable_length_sq_bpTrajectoryTruncPiK (ρ : ℝ) (hρ : 0 < ρ) (ν 
     sq_nonneg ((Z d).length : ℝ))]
   rw [lintegral_ofReal_length_sq_bpTrajectoryTruncPiK]
   exact hfin
+
+theorem paleyZygmund_bpLength_piK {c : ℝ} (hc : 0 ≤ c)
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
+    (hfirst : c ≤ ∫ Z, ((Z d).length : ℝ) ∂(bpTrajectoryTruncPiK ρ hρ ν K))
+    (hfin : piKWeightedSecondMoment ρ hρ ν K d < ⊤) :
+    c ^ 2 ≤ (bpTrajectoryTruncPiK ρ hρ ν K).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      * (piKWeightedSecondMoment ρ hρ ν K d).toReal := by
+  have hPZ := sq_integral_le_meas_mul_sq_integral
+    (μ := bpTrajectoryTruncPiK ρ hρ ν K)
+    (X := fun Z : ℕ → List ℕ => ((Z d).length : ℝ))
+    (measurable_bpLengthReal d)
+    (fun Z : ℕ → List ℕ => Nat.cast_nonneg (Z d).length)
+    (integrable_length_sq_bpTrajectoryTruncPiK ρ hρ ν K d hfin)
+  rw [integral_length_sq_bpTrajectoryTruncPiK] at hPZ
+  have hset : {Z : ℕ → List ℕ | 0 < ((Z d).length : ℝ)} = {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    ext Z
+    simp only [Set.mem_ofPred_eq]
+    constructor
+    · intro h hzero
+      rw [hzero] at h
+      norm_num at h
+    · intro hne
+      exact_mod_cast Nat.pos_of_ne_zero hne
+  rw [hset] at hPZ
+  have hsq : c ^ 2 ≤ (∫ Z, ((Z d).length : ℝ) ∂(bpTrajectoryTruncPiK ρ hρ ν K)) ^ 2 := by
+    have h := mul_self_le_mul_self hc hfirst
+    simpa [sq] using h
+  exact hsq.trans hPZ
+
+theorem piKWeightedSecondMoment_lt_top {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF ℕ) (K : ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (d : ℕ) :
+    piKWeightedSecondMoment ρ hρpos ν K d < ⊤ := by
+  have h := piKWeightedSecondMoment_le_dlogd ν K hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+    hmean_top hsecond_top hconst ha hC0 hC hν_summ hρν hm_pos hcrit d
+  refine lt_of_le_of_lt h ?_
+  refine ENNReal.add_lt_top.mpr ⟨?_, ENNReal.ofReal_lt_top⟩
+  refine ENNReal.add_lt_top.mpr ⟨by simp, ?_⟩
+  exact ENNReal.mul_lt_top (by simp)
+    (ENNReal.mul_lt_top ENNReal.ofReal_lt_top (by simp))
 
 end EJP.P25_EJP1460
