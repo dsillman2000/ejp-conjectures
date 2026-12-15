@@ -2904,4 +2904,591 @@ lemma Hinf_succ {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
         rw [← Hfun_succ_succ (T := S) (m := m) (v := v)] at hfinle
         exact hfinle.trans (Hfun_le_Hinf hρ (ν := ν) he0 he1 (S + 1) (m + 1) v)
 
+
+lemma Hinf_append_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Hinf ρ ν e m (v ++ [0]) ≤ Hinf ρ ν e m v := by
+  unfold Hinf
+  refine ciSup_le fun T => ?_
+  have h3h := (goodT_all (ν := ν) hρ he0 he1 heanti T).2.2.2.2.2
+  exact le_trans (h3h m v) (Hfun_le_Hinf hρ (ν := ν) he0 he1 T m v)
+
+lemma Ainf_append_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Ainf ρ ν e m (v ++ [0]) ≤ Ainf ρ ν e m v := by
+  unfold Ainf
+  refine ciSup_le fun T => ?_
+  have h3a := (goodT_all (ν := ν) hρ he0 he1 heanti T).2.2.2.2.1
+  exact le_trans (h3a m v) (Afun_le_Ainf hρ (ν := ν) he0 he1 T m v)
+
+lemma Hinf_append_replicate_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ)
+    (j : ℕ) :
+    Hinf ρ ν e m (v ++ List.replicate j 0) ≤ Hinf ρ ν e m v := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      have hrew : v ++ List.replicate (j + 1) 0 = (v ++ List.replicate j 0) ++ [0] := by
+        rw [List.replicate_succ', List.append_assoc]
+      rw [hrew]
+      exact (Hinf_append_zero_le hρ he0 he1 heanti m (v ++ List.replicate j 0)).trans ih
+
+lemma Ainf_append_replicate_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ)
+    (j : ℕ) :
+    Ainf ρ ν e m (v ++ List.replicate j 0) ≤ Ainf ρ ν e m v := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      have hrew : v ++ List.replicate (j + 1) 0 = (v ++ List.replicate j 0) ++ [0] := by
+        rw [List.replicate_succ', List.append_assoc]
+      rw [hrew]
+      exact (Ainf_append_zero_le hρ he0 he1 heanti m (v ++ List.replicate j 0)).trans ih
+
+lemma Ainf_replicate_zero_antitone {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Antitone fun j : ℕ => Ainf ρ ν e m (v ++ List.replicate j 0) := by
+  refine antitone_nat_of_succ_le fun j => ?_
+  have hrew : v ++ List.replicate (j + 1) 0 = (v ++ List.replicate j 0) ++ [0] := by
+    rw [List.replicate_succ', List.append_assoc]
+  rw [hrew]
+  exact Ainf_append_zero_le hρ he0 he1 heanti m (v ++ List.replicate j 0)
+
+@[expose] noncomputable def ahStepOld (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (prev : (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ)) :
+    (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ) :=
+  let Hprev := prev.2
+  let Anew : ℕ → ℕ → List ℕ → ℝ := fun m n v =>
+    match m with
+    | 0 => (v.map e).prod
+    | m + 1 =>
+        (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hprev m n v +
+          (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+            ((∑ r ∈ Finset.range v.length,
+                Hprev (m + 1) n (v.set r (v.getD r 0 + 1))) +
+              (n : ℝ) * Hprev (m + 1) n v)
+  let Hnew : ℕ → ℕ → List ℕ → ℝ := fun m n v =>
+    match m with
+    | 0 => (v.map e).prod
+    | m + 1 =>
+        ∑' j : ℕ, (ν j).toReal * Anew (m + 1) n (v ++ List.replicate j 0)
+  (Anew, Hnew)
+
+@[expose] noncomputable def ahBaseOld (e : ℕ → ℝ) :
+    (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ) :=
+  (fun m _ v => match m with | 0 => (v.map e).prod | _ + 1 => 0,
+   fun m _ v => match m with | 0 => (v.map e).prod | _ + 1 => 0)
+
+@[expose] noncomputable def AHOld (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) :
+    ℕ → (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ)
+  | 0 => ahBaseOld e
+  | T + 1 => ahStepOld ρ ν e (AHOld ρ ν e T)
+
+@[expose] noncomputable def Aold (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) : ℝ :=
+  (AHOld ρ ν e T).1 m n v
+
+@[expose] noncomputable def Hold (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) : ℝ :=
+  (AHOld ρ ν e T).2 m n v
+
+@[simp] lemma Aold_zero_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (n : ℕ) (v : List ℕ) : Aold ρ ν e 0 0 n v = (v.map e).prod := rfl
+
+@[simp] lemma Hold_zero_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (n : ℕ) (v : List ℕ) : Hold ρ ν e 0 0 n v = (v.map e).prod := rfl
+
+@[simp] lemma Aold_zero_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (m n : ℕ) (v : List ℕ) : Aold ρ ν e 0 (m + 1) n v = 0 := rfl
+
+@[simp] lemma Hold_zero_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (m n : ℕ) (v : List ℕ) : Hold ρ ν e 0 (m + 1) n v = 0 := rfl
+
+@[simp] lemma Aold_succ_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T n : ℕ) (v : List ℕ) : Aold ρ ν e (T + 1) 0 n v = (v.map e).prod := rfl
+
+@[simp] lemma Hold_succ_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T n : ℕ) (v : List ℕ) : Hold ρ ν e (T + 1) 0 n v = (v.map e).prod := rfl
+
+lemma Aold_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) :
+    Aold ρ ν e (T + 1) (m + 1) n v =
+      (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hold ρ ν e T m n v +
+        (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+          ((∑ r ∈ Finset.range v.length,
+              Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1))) +
+            (n : ℝ) * Hold ρ ν e T (m + 1) n v) := rfl
+
+lemma Hold_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) :
+    Hold ρ ν e (T + 1) (m + 1) n v =
+      ∑' j : ℕ, (ν j).toReal *
+        Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) := rfl
+
+
+lemma finite_weighted_chebyshev_le (s : Finset ℕ) {a w A : ℕ → ℝ}
+    (ha0 : ∀ j, 0 ≤ a j) (hwmono : Monotone w) (hAanti : Antitone A) :
+    (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j)
+      ≤ (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
+  have hDle : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k)) ≤ 0 := by
+    refine Finset.sum_nonpos fun j _ => Finset.sum_nonpos fun k _ => ?_
+    have hprod : (w j - w k) * (A j - A k) ≤ 0 := by
+      rcases le_total j k with hjk | hkj
+      · exact mul_nonpos_of_nonpos_of_nonneg
+          (by linarith [hwmono hjk]) (by linarith [hAanti hjk])
+      · exact mul_nonpos_of_nonneg_of_nonpos
+          (by linarith [hwmono hkj]) (by linarith [hAanti hkj])
+    have hajk : 0 ≤ a j * a k := mul_nonneg (ha0 j) (ha0 k)
+    calc a j * a k * (w j - w k) * (A j - A k)
+        = (a j * a k) * ((w j - w k) * (A j - A k)) := by ring
+      _ ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hajk hprod
+  have hT1 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+      = (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j) := by
+    rw [mul_comm (∑ j ∈ s, a j) (∑ j ∈ s, a j * w j * A j),
+      Finset.sum_mul_sum s s (fun j => a j * w j * A j) (fun k => a k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hT4 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)
+      = (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j) := by
+    rw [Finset.sum_mul_sum s s (fun j => a j) (fun k => a k * w k * A k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hT2 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
+      = (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
+    rw [Finset.sum_mul_sum s s (fun j => a j * w j) (fun k => a k * A k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hT3 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+      = (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
+    rw [mul_comm (∑ j ∈ s, a j * w j) (∑ j ∈ s, a j * A j),
+      Finset.sum_mul_sum s s (fun j => a j * A j) (fun k => a k * w k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hsum_sub : ∀ (f g : ℕ → ℕ → ℝ),
+      (∑ j ∈ s, ∑ k ∈ s, f j k) - (∑ j ∈ s, ∑ k ∈ s, g j k)
+        = ∑ j ∈ s, ∑ k ∈ s, (f j k - g j k) := by
+    intro f g
+    rw [← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [← Finset.sum_sub_distrib]
+  have hDexpand : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k))
+      = (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+        - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
+        - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+        + (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k) := by
+    symm
+    rw [show (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+          - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
+          - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+          + (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)
+        = ((∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+            - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k))
+          - ((∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+            - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)) by ring]
+    rw [hsum_sub (fun j k => a j * a k * w j * A j)
+          (fun j k => a j * a k * w j * A k),
+        hsum_sub (fun j k => a j * a k * w k * A j)
+          (fun j k => a j * a k * w k * A k),
+        hsum_sub (fun j k => a j * a k * w j * A j - a j * a k * w j * A k)
+          (fun j k => a j * a k * w k * A j - a j * a k * w k * A k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hDeq : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k))
+      = 2 * ((∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j)
+          - (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j)) := by
+    rw [hDexpand, hT1, hT2, hT3, hT4]
+    ring
+  linarith
+
+lemma weighted_chebyshev_le {a w A : ℕ → ℝ}
+    (ha0 : ∀ j, 0 ≤ a j) (ha_summ : Summable a) (ha_one : (∑' j : ℕ, a j) = 1)
+    (hw0 : ∀ j, 0 ≤ w j) (hw1 : ∀ j, w j ≤ 1) (hwmono : Monotone w)
+    (hA0 : ∀ j, 0 ≤ A j) (hA1 : ∀ j, A j ≤ 1) (hAanti : Antitone A) :
+    (∑' j : ℕ, a j * w j * A j) ≤
+      (∑' j : ℕ, a j * w j) * (∑' j : ℕ, a j * A j) := by
+  have haw_summ : Summable fun j : ℕ => a j * w j := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (ha0 j) (hw0 j)) (fun j => ?_) ha_summ
+    calc a j * w j ≤ a j * 1 := mul_le_mul_of_nonneg_left (hw1 j) (ha0 j)
+      _ = a j := mul_one _
+  have hA_summ : Summable fun j : ℕ => a j * A j := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (ha0 j) (hA0 j)) (fun j => ?_) ha_summ
+    calc a j * A j ≤ a j * 1 := mul_le_mul_of_nonneg_left (hA1 j) (ha0 j)
+      _ = a j := mul_one _
+  have hwA_summ : Summable fun j : ℕ => a j * w j * A j := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (mul_nonneg (ha0 j) (hw0 j)) (hA0 j)) (fun j => ?_) ha_summ
+    have hwA_le : w j * A j ≤ 1 := by
+      have h1 : w j * A j ≤ 1 * 1 :=
+        mul_le_mul (hw1 j) (hA1 j) (hA0 j) zero_le_one
+      simpa using h1
+    calc a j * w j * A j = a j * (w j * A j) := by ring
+      _ ≤ a j * 1 := mul_le_mul_of_nonneg_left hwA_le (ha0 j)
+      _ = a j := mul_one _
+  have htend1 : Filter.Tendsto (fun n : ℕ =>
+      (∑ j ∈ Finset.range n, a j) * (∑ j ∈ Finset.range n, a j * w j * A j))
+      Filter.atTop (nhds ((∑' j : ℕ, a j) * (∑' j : ℕ, a j * w j * A j))) :=
+    ha_summ.hasSum.tendsto_sum_nat.mul hwA_summ.hasSum.tendsto_sum_nat
+  have htend2 : Filter.Tendsto (fun n : ℕ =>
+      (∑ j ∈ Finset.range n, a j * w j) * (∑ j ∈ Finset.range n, a j * A j))
+      Filter.atTop (nhds ((∑' j : ℕ, a j * w j) * (∑' j : ℕ, a j * A j))) :=
+    haw_summ.hasSum.tendsto_sum_nat.mul hA_summ.hasSum.tendsto_sum_nat
+  have hlim := le_of_tendsto_of_tendsto htend1 htend2
+    (Filter.Eventually.of_forall fun n =>
+      finite_weighted_chebyshev_le (Finset.range n) ha0 hwmono hAanti)
+  simpa [ha_one] using hlim
+
+
+lemma Aold_Hold_bounds {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) :
+    ∀ T m n v,
+      (0 ≤ Aold ρ ν e T m n v ∧ Aold ρ ν e T m n v ≤ 1) ∧
+      (0 ≤ Hold ρ ν e T m n v ∧ Hold ρ ν e T m n v ≤ 1) := by
+  intro T
+  induction T with
+  | zero =>
+      intro m n v
+      cases m with
+      | zero => constructor <;> simp [prodE_bounds he0 he1 v]
+      | succ m => constructor <;> simp
+  | succ T ih =>
+      have hAb : ∀ m n v,
+          0 ≤ Aold ρ ν e (T + 1) m n v ∧ Aold ρ ν e (T + 1) m n v ≤ 1 := by
+        intro m n v
+        cases m with
+        | zero => exact prodE_bounds he0 he1 v
+        | succ m =>
+            set D : ℝ := ρ + (n : ℝ) + (v.length : ℝ) with hDdef
+            have hDpos : 0 < D := by
+              rw [hDdef]
+              have h1 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+              have h2 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hDne : D ≠ 0 := hDpos.ne'
+            have hDval : D = ρ + (n : ℝ) + (v.length : ℝ) := rfl
+            set S : ℝ := (∑ r ∈ Finset.range v.length,
+              Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1))) +
+              (n : ℝ) * Hold ρ ν e T (m + 1) n v with hSdef
+            have hS0 : 0 ≤ S := by
+              rw [hSdef]
+              refine add_nonneg (Finset.sum_nonneg fun r _ => (ih (m + 1) n _).2.1) ?_
+              exact mul_nonneg (Nat.cast_nonneg _) (ih (m + 1) n v).2.1
+            have hSle : S ≤ (n : ℝ) + (v.length : ℝ) := by
+              rw [hSdef]
+              have hsum : (∑ r ∈ Finset.range v.length,
+                    Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1)))
+                  ≤ (v.length : ℝ) := by
+                calc (∑ r ∈ Finset.range v.length,
+                      Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1)))
+                    ≤ ∑ _r ∈ Finset.range v.length, (1 : ℝ) :=
+                      Finset.sum_le_sum fun r _ => (ih (m + 1) n _).2.2
+                  _ = (v.length : ℝ) := by
+                      rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
+              have hlast : (n : ℝ) * Hold ρ ν e T (m + 1) n v ≤ (n : ℝ) * 1 :=
+                mul_le_mul_of_nonneg_left (ih (m + 1) n v).2.2 (Nat.cast_nonneg _)
+              linarith
+            constructor
+            · rw [Aold_succ_succ]
+              have hc1 : 0 ≤ ρ / D := div_nonneg hρ.le hDpos.le
+              have hc2 : 0 ≤ 1 / D := one_div_nonneg.mpr hDpos.le
+              exact add_nonneg (mul_nonneg hc1 (ih m n v).2.1) (mul_nonneg hc2 hS0)
+            · rw [Aold_succ_succ]
+              have heq : (ρ / D) * Hold ρ ν e T m n v + (1 / D) * S
+                  = (ρ * Hold ρ ν e T m n v + S) / D := by
+                field_simp [hDne]
+              rw [heq, div_le_one hDpos]
+              have hHle : Hold ρ ν e T m n v ≤ 1 := (ih m n v).2.2
+              have hH0 : 0 ≤ Hold ρ ν e T m n v := (ih m n v).2.1
+              have hmul : ρ * Hold ρ ν e T m n v ≤ ρ * 1 :=
+                mul_le_mul_of_nonneg_left hHle hρ.le
+              have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+              have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+              rw [hDval]
+              linarith
+      have hHb : ∀ m n v,
+          0 ≤ Hold ρ ν e (T + 1) m n v ∧ Hold ρ ν e (T + 1) m n v ≤ 1 := by
+        intro m n v
+        cases m with
+        | zero => exact prodE_bounds he0 he1 v
+        | succ m =>
+            rw [Hold_succ_succ]
+            set f : ℕ → ℝ := fun j =>
+              (ν j).toReal *
+                Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) with hf
+            have hf0 : ∀ j, 0 ≤ f j := fun j =>
+              mul_nonneg ENNReal.toReal_nonneg (hAb (m + 1) n _).1
+            have hfle : ∀ j, f j ≤ (ν j).toReal := fun j => by
+              dsimp only [f]
+              calc (ν j).toReal *
+                    Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                  ≤ (ν j).toReal * 1 :=
+                    mul_le_mul_of_nonneg_left (hAb (m + 1) n _).2 ENNReal.toReal_nonneg
+                _ = (ν j).toReal := mul_one _
+            have hsumm : Summable f :=
+              Summable.of_nonneg_of_le hf0 hfle (summable_pmf_toReal ν)
+            constructor
+            · exact tsum_nonneg hf0
+            · calc (∑' j : ℕ, f j) ≤ ∑' j : ℕ, (ν j).toReal :=
+                    Summable.tsum_le_tsum hfle hsumm (summable_pmf_toReal ν)
+                _ = 1 := tsum_pmf_toReal_eq_one ν
+      intro m n v
+      exact ⟨hAb m n v, hHb m n v⟩
+
+
+theorem Hold_Aold_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) :
+    ∀ T : ℕ,
+      (∀ m n v, Hold ρ ν e T m n v ≤ Hinf ρ ν e m v) ∧
+      (∀ m n v,
+        Aold ρ ν e T (m + 1) n v ≤
+          ((ρ + (v.length : ℝ)) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+              Ainf ρ ν e (m + 1) v +
+            ((n : ℝ) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+              Hinf ρ ν e (m + 1) v) := by
+  intro T
+  induction T with
+  | zero =>
+      constructor
+      · intro m n v
+        cases m with
+        | zero =>
+            rw [Hold_zero_zero, Hinf_zero (ρ := ρ) ν (e := e) v]
+        | succ m =>
+            rw [Hold_zero_succ]
+            exact Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v
+      · intro m n v
+        rw [Aold_zero_succ]
+        have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+        have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+        have hDpos : 0 < ρ + (n : ℝ) + (v.length : ℝ) := by linarith
+        have h1 : 0 ≤ (ρ + (v.length : ℝ)) / (ρ + (n : ℝ) + (v.length : ℝ)) :=
+          div_nonneg (by linarith) hDpos.le
+        have h2 : 0 ≤ (n : ℝ) / (ρ + (n : ℝ) + (v.length : ℝ)) :=
+          div_nonneg hn0 hDpos.le
+        exact add_nonneg
+          (mul_nonneg h1 (Ainf_nonneg hρ (ν := ν) he0 he1 (m + 1) v))
+          (mul_nonneg h2 (Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v))
+  | succ T ih =>
+      obtain ⟨ihA, ihB⟩ := ih
+      have hBnew : ∀ m n v,
+          Aold ρ ν e (T + 1) (m + 1) n v ≤
+            ((ρ + (v.length : ℝ)) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                Ainf ρ ν e (m + 1) v +
+              ((n : ℝ) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                Hinf ρ ν e (m + 1) v := by
+        intro m n v
+        have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+        have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+        have hDpos : 0 < ρ + (n : ℝ) + (v.length : ℝ) := by linarith
+        have hD0pos : 0 < ρ + (v.length : ℝ) := by linarith
+        have hraw :
+            (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hold ρ ν e T m n v +
+              (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                ((∑ r ∈ Finset.range v.length,
+                    Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1))) +
+                  (n : ℝ) * Hold ρ ν e T (m + 1) n v)
+            ≤ (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hinf ρ ν e m v +
+              (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                ((∑ r ∈ Finset.range v.length,
+                    Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1))) +
+                  (n : ℝ) * Hinf ρ ν e (m + 1) v) := by
+          refine add_le_add ?_ ?_
+          · exact mul_le_mul_of_nonneg_left (ihA m n v) (div_nonneg hρ.le hDpos.le)
+          · refine mul_le_mul_of_nonneg_left ?_ (one_div_nonneg.mpr hDpos.le)
+            refine add_le_add ?_ ?_
+            · exact Finset.sum_le_sum fun r _ => ihA (m + 1) n _
+            · exact mul_le_mul_of_nonneg_left (ihA (m + 1) n v) hn0
+        rw [Aold_succ_succ]
+        refine hraw.trans (le_of_eq ?_)
+        rw [Ainf_succ hρ he0 he1 heanti m v]
+        field_simp [hDpos.ne', hD0pos.ne']
+        ring
+      have hAnew : ∀ m n v, Hold ρ ν e (T + 1) m n v ≤ Hinf ρ ν e m v := by
+        intro m n v
+        cases m with
+        | zero =>
+            rw [Hold_succ_zero, Hinf_zero (ρ := ρ) ν (e := e) v]
+        | succ m =>
+            rw [Hold_succ_succ]
+            have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+            have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+            have hBpos : 0 < ρ + (v.length : ℝ) := by linarith
+            set B0 : ℝ := ρ + (v.length : ℝ) with hB0def
+            have hB0pos : 0 < B0 := by rw [hB0def]; linarith
+            set w : ℕ → ℝ := fun j =>
+              (ρ + ((v.length : ℝ) + (j : ℝ))) /
+                (ρ + (n : ℝ) + ((v.length : ℝ) + (j : ℝ))) with hwdef
+            set D : ℕ → ℝ := fun j =>
+              ρ + (n : ℝ) + ((v.length : ℝ) + (j : ℝ)) with hDdef
+            have hDpos : ∀ j, 0 < D j := by
+              intro j
+              rw [hDdef]
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hwD : ∀ j, w j = (ρ + ((v.length : ℝ) + (j : ℝ))) / D j := by
+              intro j; rw [hwdef, hDdef]
+            have hw0 : ∀ j, 0 ≤ w j := by
+              intro j
+              rw [hwD j]
+              refine div_nonneg ?_ (hDpos j).le
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hw1 : ∀ j, w j ≤ 1 := by
+              intro j
+              rw [hwD j, div_le_one (hDpos j)]
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              rw [hDdef]
+              linarith
+            have h1mw : ∀ j, 1 - w j = (n : ℝ) / D j := by
+              intro j
+              rw [hwD j, hDdef]
+              have hne : ρ + (n : ℝ) + ((v.length : ℝ) + (j : ℝ)) ≠ 0 := (hDpos j).ne'
+              field_simp [hne]
+              ring
+            have hwmono : Monotone w := by
+              intro j k hjk
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              have hk0 : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg _
+              have hjk' : (j : ℝ) ≤ (k : ℝ) := Nat.cast_le.mpr hjk
+              rw [hwD j, hwD k, div_le_div_iff₀ (hDpos j) (hDpos k)]
+              rw [hDdef]
+              nlinarith [mul_nonneg (sub_nonneg.mpr hjk') hn0, hBpos, hlen0, hj0, hk0]
+            -- pointwise bound after b_new and append-replicate inequality
+            set Aseq : ℕ → ℝ := fun j =>
+              Ainf ρ ν e (m + 1) (v ++ List.replicate j 0) with hAseq
+            set Hv : ℝ := Hinf ρ ν e (m + 1) v with hHv
+            have hpoint : ∀ j : ℕ,
+                Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                  ≤ w j * Aseq j + (1 - w j) * Hv := by
+              intro j
+              have hb := hBnew m n (v ++ List.replicate j 0)
+              have hlenj : (((v ++ List.replicate j 0).length : ℕ) : ℝ)
+                  = (v.length : ℝ) + (j : ℝ) := by
+                simp [List.length_append, Nat.cast_add]
+              rw [hlenj] at hb
+              have hHj : Hinf ρ ν e (m + 1) (v ++ List.replicate j 0) ≤ Hv :=
+                Hinf_append_replicate_zero_le hρ he0 he1 heanti (m + 1) v j
+              have hcoef : 0 ≤ (n : ℝ) / D j := div_nonneg hn0 (hDpos j).le
+              have hstep : w j * Aseq j +
+                    ((n : ℝ) / D j) * Hinf ρ ν e (m + 1) (v ++ List.replicate j 0)
+                  ≤ w j * Aseq j + ((n : ℝ) / D j) * Hv :=
+                add_le_add le_rfl (mul_le_mul_of_nonneg_left hHj hcoef)
+              have hw_eq : w j = (ρ + ((v.length : ℝ) + (j : ℝ))) / D j := hwD j
+              calc Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                  ≤ w j * Aseq j + ((n : ℝ) / D j) *
+                      Hinf ρ ν e (m + 1) (v ++ List.replicate j 0) := by
+                    rw [hw_eq, hDdef]
+                    exact hb
+                _ ≤ w j * Aseq j + ((n : ℝ) / D j) * Hv := hstep
+                _ = w j * Aseq j + (1 - w j) * Hv := by rw [h1mw j]
+            -- summability and tsum comparison
+            have hsumm_left : Summable fun j : ℕ =>
+                (ν j).toReal * Aold ρ ν e (T + 1) (m + 1) n
+                  (v ++ List.replicate j 0) := by
+              refine Summable.of_nonneg_of_le
+                (fun j => mul_nonneg ENNReal.toReal_nonneg
+                  (Aold_Hold_bounds hρ he0 he1 (T + 1) (m + 1) n _).1.1) ?_
+                (summable_pmf_toReal ν)
+              intro j
+              calc (ν j).toReal * Aold ρ ν e (T + 1) (m + 1) n
+                    (v ++ List.replicate j 0)
+                  ≤ (ν j).toReal * 1 :=
+                    mul_le_mul_of_nonneg_left
+                      (Aold_Hold_bounds hρ he0 he1 (T + 1) (m + 1) n _).1.2
+                      ENNReal.toReal_nonneg
+                _ = (ν j).toReal := mul_one _
+            have hAseq_bounds : ∀ j, 0 ≤ Aseq j ∧ Aseq j ≤ 1 := fun j =>
+              ⟨Ainf_nonneg hρ (ν := ν) he0 he1 (m + 1) _, Ainf_le_one hρ (ν := ν) he0 he1 (m + 1) _⟩
+            have hHv_bounds : 0 ≤ Hv ∧ Hv ≤ 1 :=
+              ⟨Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v,
+                Hinf_le_one hρ (ν := ν) he0 he1 (m + 1) v⟩
+            have hsumm_right : Summable fun j : ℕ =>
+                (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv) := by
+              refine Summable.of_nonneg_of_le
+                (fun j => mul_nonneg ENNReal.toReal_nonneg ?_) ?_
+                (summable_pmf_toReal ν)
+              · have h1mw0 : 0 ≤ 1 - w j := by
+                  rw [h1mw j]; exact div_nonneg hn0 (hDpos j).le
+                exact add_nonneg (mul_nonneg (hw0 j) (hAseq_bounds j).1)
+                  (mul_nonneg h1mw0 hHv_bounds.1)
+              · intro j
+                have h1mw0 : 0 ≤ 1 - w j := by
+                  rw [h1mw j]; exact div_nonneg hn0 (hDpos j).le
+                have h1mw_le : 1 - w j ≤ 1 := by linarith [hw0 j]
+                have hb : w j * Aseq j + (1 - w j) * Hv ≤ 1 := by
+                  have hterm1 : w j * Aseq j ≤ w j := by
+                    calc w j * Aseq j ≤ w j * 1 :=
+                          mul_le_mul_of_nonneg_left (hAseq_bounds j).2 (hw0 j)
+                      _ = w j := mul_one _
+                  have hterm2 : (1 - w j) * Hv ≤ 1 - w j := by
+                    calc (1 - w j) * Hv ≤ (1 - w j) * 1 :=
+                          mul_le_mul_of_nonneg_left hHv_bounds.2 h1mw0
+                      _ = 1 - w j := mul_one _
+                  linarith
+                calc (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv)
+                    ≤ (ν j).toReal * 1 :=
+                      mul_le_mul_of_nonneg_left hb ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+            have hle_tsum : (∑' j : ℕ, (ν j).toReal *
+                  Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0))
+                ≤ ∑' j : ℕ, (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv) := by
+              refine Summable.tsum_le_tsum (fun j => ?_) hsumm_left hsumm_right
+              exact mul_le_mul_of_nonneg_left (hpoint j) ENNReal.toReal_nonneg
+            -- show the RHS tsum is <= Hv
+            have hTsum_le : (∑' j : ℕ, (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv))
+                ≤ Hv := by
+              have hsumm1 : Summable fun j : ℕ => (ν j).toReal * w j * Aseq j := by
+                refine Summable.of_nonneg_of_le
+                  (fun j => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (hw0 j))
+                    (hAseq_bounds j).1) ?_ (summable_pmf_toReal ν)
+                intro j
+                have := mul_le_mul (hw1 j) (hAseq_bounds j).2 (hAseq_bounds j).1 zero_le_one
+                have hb : w j * Aseq j ≤ 1 := by simpa using this
+                calc (ν j).toReal * w j * Aseq j = (ν j).toReal * (w j * Aseq j) := by ring
+                  _ ≤ (ν j).toReal * 1 := mul_le_mul_of_nonneg_left hb ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+              have hsumm1mw : Summable fun j : ℕ => (ν j).toReal * (1 - w j) := by
+                refine Summable.of_nonneg_of_le
+                  (fun j => mul_nonneg ENNReal.toReal_nonneg (by
+                    rw [h1mw j]; exact div_nonneg hn0 (hDpos j).le)) ?_
+                  (summable_pmf_toReal ν)
+                intro j
+                have h1mw_le : 1 - w j ≤ 1 := by linarith [hw0 j]
+                calc (ν j).toReal * (1 - w j) ≤ (ν j).toReal * 1 :=
+                      mul_le_mul_of_nonneg_left h1mw_le ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+              have hsumm_aw : Summable fun j : ℕ => (ν j).toReal * w j := by
+                refine Summable.of_nonneg_of_le
+                  (fun j => mul_nonneg ENNReal.toReal_nonneg (hw0 j)) ?_
+                  (summable_pmf_toReal ν)
+                intro j
+                calc (ν j).toReal * w j ≤ (ν j).toReal * 1 :=
+                      mul_le_mul_of_nonneg_left (hw1 j) ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+              have hsplit : ∀ j : ℕ,
+                  (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv)
+                    = (ν j).toReal * w j * Aseq j +
+                      ((ν j).toReal * (1 - w j)) * Hv := fun j => by ring
+              simp_rw [hsplit]
+              rw [hsumm1.tsum_add (hsumm1mw.mul_right Hv)]
+              have htsum2 : (∑' j : ℕ, (ν j).toReal * (1 - w j) * Hv)
+                  = (1 - ∑' j : ℕ, (ν j).toReal * w j) * Hv := by
+                rw [tsum_mul_right]
+                congr 1
+                have hsplit2 : (fun j : ℕ => (ν j).toReal * (1 - w j))
+                    = fun j : ℕ => (ν j).toReal - (ν j).toReal * w j := by
+                  funext j; ring
+                rw [hsplit2]
+                rw [summable_pmf_toReal ν |>.tsum_sub hsumm_aw, tsum_pmf_toReal_eq_one ν]
+              rw [htsum2]
+              have hHv_eq : Hv = ∑' j : ℕ, (ν j).toReal * Aseq j := by
+                rw [hHv, Hinf_succ hρ he0 he1 heanti m v]
+              have hCheb := weighted_chebyshev_le
+                (a := fun j => (ν j).toReal) (w := w) (A := Aseq)
+                (fun j => ENNReal.toReal_nonneg)
+                (summable_pmf_toReal ν) (tsum_pmf_toReal_eq_one ν)
+                hw0 hw1 hwmono
+                (fun j => (hAseq_bounds j).1) (fun j => (hAseq_bounds j).2)
+                (Ainf_replicate_zero_antitone hρ he0 he1 heanti (m + 1) v)
+              rw [← hHv_eq] at hCheb
+              nlinarith [hCheb]
+            exact hle_tsum.trans hTsum_le
+      exact ⟨hAnew, hBnew⟩
+
 end EJP.P25_EJP1460
