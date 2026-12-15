@@ -95,7 +95,12 @@ The main objects are:
   `bpTrajectoryTruncPiK` is at least `1/4`;
 - `eventually_paleyZygmund_survival`: eventually
   `1/16 ≤ P_{π_K}(Z_d^{(K)} ≠ []) · E_{π_K}[|Z_d^{(K)}|²]` for `K = ⌈c log d⌉`
-  and `c · log(ρ/t) > 1`.
+  and `c · log(ρ/t) > 1`;
+- `eventually_secondMoment_toReal_le`: the real weighted second moment is
+  eventually at most `M · d log d` with `M = 3 (1 + E + D (c+2))`;
+- `eventually_survival_mul_dlogd_ge`: eventually
+  `1/(16 M) ≤ P_{π_K}(Z_d^{(K)} ≠ []) · (d log d)`, the explicit
+  `c'/(d log d)` survival lower bound for the truncated process.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -2236,5 +2241,222 @@ theorem eventually_paleyZygmund_survival {m m₂ t ρ κ k1 a C c : ℝ} (ν : P
     ρ hρpos ν ⌈c * Real.log d⌉₊ d hfirst h2fin
   norm_num at hPZ ⊢
   exact hPZ
+
+private lemma second_envelope_bound {d : ℕ} (hd1 : 1 ≤ d) (hlogd : 1 ≤ Real.log d)
+    {D E c Kc : ℝ} (hD0 : 0 ≤ D) (hE0 : 0 ≤ E) (hc0 : 0 ≤ c)
+    (hKc : Kc = 1 + E + D * (c + 2))
+    (K : ℕ) (hK : ((K + 1 : ℕ) : ℝ) ≤ (c + 2) * Real.log d) :
+    (1 + ((d : ℕ) : ℝ≥0∞) *
+        (ENNReal.ofReal D * ((K + 1 : ℕ) : ℝ≥0∞))
+        + ENNReal.ofReal E)
+      ≤ ENNReal.ofReal (3 * (Kc * ((d : ℝ) * Real.log d))) := by
+  have hd0 : (0 : ℝ) ≤ (d : ℝ) := Nat.cast_nonneg d
+  have hlogd0 : 0 ≤ Real.log d := by linarith
+  have hdlog : 1 ≤ (d : ℝ) * Real.log d := by
+    have hd1' : (1 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd1
+    nlinarith [mul_le_mul hd1' hlogd (by norm_num) hd0]
+  have hKc0 : 0 ≤ Kc := by
+    rw [hKc]
+    have hc2 : 0 ≤ c + 2 := by linarith
+    have hprod : 0 ≤ D * (c + 2) := mul_nonneg hD0 hc2
+    linarith
+  have hKc1 : 1 ≤ Kc := by
+    rw [hKc]
+    have hc2 : 0 ≤ c + 2 := by linarith
+    have hprod : 0 ≤ D * (c + 2) := mul_nonneg hD0 hc2
+    linarith
+  have hdlog0 : 0 ≤ (d : ℝ) * Real.log d := by linarith
+  have hterm1 : (1 : ℝ≥0∞) ≤ ENNReal.ofReal (Kc * ((d : ℝ) * Real.log d)) := by
+    rw [← ENNReal.ofReal_one]
+    apply ENNReal.ofReal_le_ofReal
+    calc (1 : ℝ) = 1 * 1 := by ring
+      _ ≤ Kc * ((d : ℝ) * Real.log d) :=
+          mul_le_mul hKc1 hdlog (by norm_num) hKc0
+  have hterm2 : ((d : ℕ) : ℝ≥0∞) *
+      (ENNReal.ofReal D * ((K + 1 : ℕ) : ℝ≥0∞))
+      ≤ ENNReal.ofReal (Kc * ((d : ℝ) * Real.log d)) := by
+    have hcastd : ((d : ℕ) : ℝ≥0∞) = ENNReal.ofReal (d : ℝ) := by
+      exact (ENNReal.ofReal_natCast d).symm
+    have hcastK : ((K + 1 : ℕ) : ℝ≥0∞) = ENNReal.ofReal ((K + 1 : ℕ) : ℝ) := by
+      exact (ENNReal.ofReal_natCast (K + 1)).symm
+    rw [hcastd, hcastK, ← ENNReal.ofReal_mul hD0, ← ENNReal.ofReal_mul hd0]
+    apply ENNReal.ofReal_le_ofReal
+    have h1 : (d : ℝ) * (D * ((K + 1 : ℕ) : ℝ))
+        ≤ (d : ℝ) * (D * ((c + 2) * Real.log d)) := by
+      have hDle : D * ((K + 1 : ℕ) : ℝ) ≤ D * ((c + 2) * Real.log d) :=
+        mul_le_mul_of_nonneg_left hK hD0
+      exact mul_le_mul_of_nonneg_left hDle hd0
+    calc (d : ℝ) * (D * ((K + 1 : ℕ) : ℝ))
+        ≤ (d : ℝ) * (D * ((c + 2) * Real.log d)) := h1
+      _ = (D * (c + 2)) * ((d : ℝ) * Real.log d) := by ring
+      _ ≤ Kc * ((d : ℝ) * Real.log d) := by
+          refine mul_le_mul_of_nonneg_right ?_ hdlog0
+          rw [hKc]
+          have hE1 : 0 ≤ 1 + E := by linarith
+          linarith
+  have hterm3 : ENNReal.ofReal E ≤ ENNReal.ofReal (Kc * ((d : ℝ) * Real.log d)) := by
+    apply ENNReal.ofReal_le_ofReal
+    calc E ≤ Kc := by
+          rw [hKc]
+          have hc2 : 0 ≤ c + 2 := by linarith
+          have hprod : 0 ≤ D * (c + 2) := mul_nonneg hD0 hc2
+          linarith
+      _ = Kc * 1 := by ring
+      _ ≤ Kc * ((d : ℝ) * Real.log d) := mul_le_mul_of_nonneg_left hdlog hKc0
+  have hsum := add_le_add (add_le_add hterm1 hterm2) hterm3
+  refine hsum.trans (le_of_eq ?_)
+  have hX : 0 ≤ Kc * ((d : ℝ) * Real.log d) := mul_nonneg hKc0 hdlog0
+  rw [← ENNReal.ofReal_add hX hX]
+  rw [← ENNReal.ofReal_add (by linarith [hX]) hX]
+  congr 1
+  ring
+
+theorem eventually_secondMoment_toReal_le {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      (piKWeightedSecondMoment ρ hρpos ν ⌈c * Real.log d⌉₊ d).toReal
+        ≤ (3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+            + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2)))
+          * ((d : ℝ) * Real.log d) := by
+  set D : ℝ := C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) with hD
+  set E : ℝ := C ^ 2 / (1 - t ^ 2 / ρ) with hE
+  set Kc : ℝ := 1 + E + D * (c + 2) with hKc
+  have hD0 : 0 ≤ D := by
+    rw [hD]
+    have hmax : 0 ≤ max 1 (κ ^ 2) := le_trans zero_le_one (le_max_left _ _)
+    positivity
+  have hE0 : 0 ≤ E := by
+    rw [hE]
+    have hratio : t ^ 2 / ρ < 1 := (div_lt_one hρpos).mpr ht2
+    exact div_nonneg (sq_nonneg C) (by linarith)
+  have hKc0 : 0 ≤ Kc := by
+    rw [hKc]
+    have hc2 : 0 ≤ c + 2 := by linarith
+    have hprod : 0 ≤ D * (c + 2) := mul_nonneg hD0 hc2
+    linarith
+  have hlog1 : ∀ᶠ d : ℕ in atTop, 1 ≤ Real.log d :=
+    tendsto_log_nat_atTop.eventually (eventually_ge_atTop 1)
+  filter_upwards [hlog1, eventually_ge_atTop (1 : ℕ)] with d hlogd hd1
+  set K := ⌈c * Real.log d⌉₊ with hKdef
+  have hlogd0 : 0 ≤ Real.log d := by linarith
+  have hKle : ((K + 1 : ℕ) : ℝ) ≤ (c + 2) * Real.log d := by
+    have hceil : ((K : ℕ) : ℝ) < c * Real.log d + 1 := by
+      rw [hKdef]
+      exact Nat.ceil_lt_add_one (mul_nonneg (le_of_lt hc) hlogd0)
+    have hcs : ((K + 1 : ℕ) : ℝ) = (K : ℝ) + 1 := by push_cast; ring
+    rw [hcs]
+    have hc0 : 0 ≤ c := le_of_lt hc
+    have hdiff : (c + 2) * Real.log d - (c * Real.log d + 1 + 1)
+        = 2 * (Real.log d - 1) := by ring
+    have hnn : 0 ≤ 2 * (Real.log d - 1) := by
+      have : 0 ≤ Real.log d - 1 := by linarith
+      positivity
+    linarith
+  have hmon := piKWeightedSecondMoment_le_dlogd (ρ := ρ) (t := t) (C := C) ν K
+    hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0
+    hC hν_summ hρν hm_pos hcrit d
+  have hEnv := second_envelope_bound (d := d) hd1 hlogd hD0 hE0 (le_of_lt hc)
+    (K := K) (hKc := hKc) hKle
+  have hRle' : piKWeightedSecondMoment ρ hρpos ν K d
+      ≤ ENNReal.ofReal (3 * (Kc * ((d : ℝ) * Real.log d))) := hmon.trans hEnv
+  have hlogd0' : 0 ≤ Real.log d := by linarith
+  have hA0 : 0 ≤ 3 * (Kc * ((d : ℝ) * Real.log d)) :=
+    mul_nonneg (by norm_num)
+      (mul_nonneg hKc0 (mul_nonneg (Nat.cast_nonneg d) hlogd0'))
+  calc (piKWeightedSecondMoment ρ hρpos ν K d).toReal
+      ≤ (ENNReal.ofReal (3 * (Kc * ((d : ℝ) * Real.log d)))).toReal :=
+        ENNReal.toReal_mono ENNReal.ofReal_ne_top hRle'
+    _ = 3 * (Kc * ((d : ℝ) * Real.log d)) := ENNReal.toReal_ofReal hA0
+    _ = (3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+          + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2)))
+          * ((d : ℝ) * Real.log d) := by
+        rw [hKc, hE, hD]
+        ring
+
+
+theorem eventually_survival_mul_dlogd_ge {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (htρ : t < ρ) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      (1 / (16 * (3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+          + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2))))) ≤
+        (bpTrajectoryTruncPiK ρ hρpos ν ⌈c * Real.log d⌉₊).real
+            {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+          * ((d : ℝ) * Real.log d) := by
+  set M : ℝ := 3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+      + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2)) with hM
+  have hmax : 0 ≤ max 1 (κ ^ 2) := le_trans zero_le_one (le_max_left _ _)
+  have hden : 0 ≤ 1 - t ^ 2 / ρ := by
+    have hratio : t ^ 2 / ρ < 1 := (div_lt_one hρpos).mpr ht2
+    linarith
+  have hbracket : 1 ≤ 1 + C ^ 2 / (1 - t ^ 2 / ρ)
+      + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2) := by
+    have h1 : 0 ≤ C ^ 2 / (1 - t ^ 2 / ρ) :=
+      div_nonneg (sq_nonneg C) hden
+    have h2 : 0 ≤ C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2) := by
+      have ha2 : 0 ≤ a ^ 2 := sq_nonneg a
+      have hc2 : 0 ≤ c + 2 := by linarith
+      positivity
+    linarith
+  have hMpos : 0 < M := by
+    rw [hM]
+    have : 0 < 1 + C ^ 2 / (1 - t ^ 2 / ρ)
+        + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2) := by linarith
+    linarith
+  filter_upwards [eventually_paleyZygmund_survival (ρ := ρ) (t := t) (C := C) (c := c)
+      ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0
+      htρ hc hclog hC hfin hν_summ hρν hm_pos hcrit,
+    eventually_secondMoment_toReal_le (ρ := ρ) (t := t) (C := C) (c := c)
+      ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0
+      hc hC hν_summ hρν hm_pos hcrit] with d hPZ hS
+  set K := ⌈c * Real.log d⌉₊ with hKdef
+  have hP0 : 0 ≤ (bpTrajectoryTruncPiK ρ hρpos ν K).real
+      {Z : ℕ → List ℕ | (Z d).length ≠ 0} := measureReal_nonneg
+  have h2 := mul_le_mul_of_nonneg_left hS hP0
+  have hcomb : (1 / 16 : ℝ) ≤
+      (bpTrajectoryTruncPiK ρ hρpos ν K).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+        * (M * ((d : ℝ) * Real.log d)) := hPZ.trans h2
+  have htarget : (1 / 16 : ℝ) ≤
+      M * ((bpTrajectoryTruncPiK ρ hρpos ν K).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+        * ((d : ℝ) * Real.log d)) := by
+    calc (1 / 16 : ℝ) ≤
+        (bpTrajectoryTruncPiK ρ hρpos ν K).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+          * (M * ((d : ℝ) * Real.log d)) := hcomb
+      _ = M * ((bpTrajectoryTruncPiK ρ hρpos ν K).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+          * ((d : ℝ) * Real.log d)) := by ring
+  have hrew : (1 / (16 * M)) = (1 / 16) / M := by field_simp
+  rw [show (1 / (16 * (3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+        + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2))))) = 1 / (16 * M) by rw [hM]]
+  rw [hrew]
+  exact (div_le_iff₀ hMpos).mpr (by rw [mul_comm]; exact htarget)
 
 end EJP.P25_EJP1460
