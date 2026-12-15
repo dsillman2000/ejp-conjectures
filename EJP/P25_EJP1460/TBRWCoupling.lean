@@ -4318,5 +4318,184 @@ theorem tbrwTrajectory_ae_rootLoopCount_unbounded_of_ge {ρ : ℝ} (hρ : 0 < ρ
   obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp (hx k)
   exact ⟨t, rootLoopCount_rootLoopTime ht.symm⟩
 
+/-! ### Root-urn stopping index `K(M)` for the Question 1.5 bridge -/
+
+/-- The root urn coordinate is independent of all other coordinates in `urnArrayMeasure`. -/
+theorem urnArrayMeasure_map_split_root {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    (urnArrayMeasure ρ hρ ν).map
+      (fun U : List ℕ → ℕ → UrnState × ℕ =>
+        (U [], (fun w : {w : List ℕ // w ≠ []} => U w.1))) =
+      (urnTrajectory ρ hρ ν).prod
+        (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν) := by
+  simpa [urnArrayMeasure] using infinitePi_splitAt (urnTrajectory ρ hρ ν) ([] : List ℕ)
+
+/-- Number of children with positive draw count in `offspringList x k`. -/
+@[expose] noncomputable def urnPosCount (x : ℕ → UrnState × ℕ) (k : ℕ) : ℕ :=
+  ((offspringList x k).filter fun y => 1 ≤ y).length
+
+/-- First zero-time index at which at least `M` positive-draw children have appeared
+(fallback `0` if no such index exists). -/
+@[expose] noncomputable def urnStopIndex (x : ℕ → UrnState × ℕ) (M : ℕ) : ℕ := by
+  classical
+  exact if h : ∃ k : ℕ, M ≤ urnPosCount x k then Nat.find h else 0
+
+/-- Root-urn positive child count. -/
+@[expose] noncomputable def rootPosCount (U : List ℕ → ℕ → UrnState × ℕ) (k : ℕ) : ℕ :=
+  urnPosCount (U []) k
+
+/-- Root-urn stopping index `K(M)`: depends only on `U []`. -/
+@[expose] noncomputable def rootStopIndex (U : List ℕ → ℕ → UrnState × ℕ) (M : ℕ) : ℕ :=
+  urnStopIndex (U []) M
+
+lemma measurable_urnPosCount (k : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => urnPosCount x k := by
+  unfold urnPosCount
+  exact (Measurable.of_discrete
+    (f := fun L : List ℕ => ((L.filter fun y => 1 ≤ y).length))).comp
+      (measurable_offspringList k)
+
+private lemma urnStopIndex_zero_iff (x : ℕ → UrnState × ℕ) (M : ℕ) :
+    urnStopIndex x M = 0 ↔
+      (¬ ∃ k : ℕ, M ≤ urnPosCount x k) ∨ M ≤ urnPosCount x 0 := by
+  classical
+  unfold urnStopIndex
+  by_cases hEx : ∃ k : ℕ, M ≤ urnPosCount x k
+  · rw [dite_true' hEx]
+    constructor
+    · intro hzero
+      right
+      have hspec := Nat.find_spec hEx
+      rw [hzero] at hspec
+      exact hspec
+    · rintro (hnot | h0)
+      · exact absurd hEx hnot
+      · have hle := Nat.find_min' hEx h0
+        omega
+  · rw [dite_false' hEx]
+    constructor
+    · intro _; exact Or.inl hEx
+    · intro _; rfl
+
+private lemma urnStopIndex_succ_iff (x : ℕ → UrnState × ℕ) (M k : ℕ) :
+    urnStopIndex x M = k + 1 ↔
+      M ≤ urnPosCount x (k + 1) ∧ ∀ j : Fin (k + 1), urnPosCount x j.1 < M := by
+  classical
+  unfold urnStopIndex
+  by_cases hEx : ∃ j : ℕ, M ≤ urnPosCount x j
+  · rw [dite_true' hEx]
+    constructor
+    · intro hfind
+      constructor
+      · have hspec := Nat.find_spec hEx
+        rwa [hfind] at hspec
+      · intro j
+        have hjlt : j.1 < Nat.find hEx := by omega
+        exact not_le.mp (Nat.find_min hEx hjlt)
+    · rintro ⟨hP, hmin⟩
+      refine le_antisymm (Nat.find_min' hEx hP) ?_
+      by_contra hlt
+      push Not at hlt
+      have hPfind := Nat.find_spec hEx
+      have hnot := hmin ⟨Nat.find hEx, hlt⟩
+      exact (not_le.mpr hnot) hPfind
+  · rw [dite_false' hEx]
+    constructor
+    · intro h; omega
+    · rintro ⟨hP, _⟩
+      exact absurd ⟨k + 1, hP⟩ hEx
+
+lemma measurable_urnStopIndex (M : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => urnStopIndex x M := by
+  classical
+  refine measurable_to_countable' fun k => ?_
+  have hP : ∀ j : ℕ, MeasurableSet {x : ℕ → UrnState × ℕ | M ≤ urnPosCount x j} :=
+    fun j => (measurable_urnPosCount j)
+      (MeasurableSet.of_discrete (s := {n : ℕ | M ≤ n}))
+  have hLt : ∀ j : ℕ, MeasurableSet {x : ℕ → UrnState × ℕ | urnPosCount x j < M} :=
+    fun j => (measurable_urnPosCount j)
+      (MeasurableSet.of_discrete (s := {n : ℕ | n < M}))
+  cases k with
+  | zero =>
+      have hset : {x : ℕ → UrnState × ℕ | urnStopIndex x M = 0} =
+          {x | M ≤ urnPosCount x 0} ∪ ⋂ j : ℕ, {x | urnPosCount x j < M} := by
+        ext x
+        change urnStopIndex x M = 0 ↔
+          x ∈ {x : ℕ → UrnState × ℕ | M ≤ urnPosCount x 0} ∪
+            ⋂ j : ℕ, {x : ℕ → UrnState × ℕ | urnPosCount x j < M}
+        rw [urnStopIndex_zero_iff]
+        simp only [Set.mem_union, Set.mem_ofPred_eq, Set.mem_iInter]
+        constructor
+        · rintro (hnot | h0)
+          · right
+            intro j
+            by_contra hle
+            exact hnot ⟨j, le_of_not_gt hle⟩
+          · exact Or.inl h0
+        · rintro (h0 | hall)
+          · exact Or.inr h0
+          · left
+            rintro ⟨j, hj⟩
+            exact not_le.mpr (hall j) hj
+      change MeasurableSet {x : ℕ → UrnState × ℕ | urnStopIndex x M = 0}
+      rw [hset]
+      exact (hP 0).union (MeasurableSet.iInter fun j => hLt j)
+  | succ k =>
+      have hset : {x : ℕ → UrnState × ℕ | urnStopIndex x M = k + 1} =
+          {x | M ≤ urnPosCount x (k + 1)} ∩
+            ⋂ j : Fin (k + 1), {x | urnPosCount x j.1 < M} := by
+        ext x
+        change urnStopIndex x M = k + 1 ↔
+          x ∈ {x : ℕ → UrnState × ℕ | M ≤ urnPosCount x (k + 1)} ∩
+            ⋂ j : Fin (k + 1), {x : ℕ → UrnState × ℕ | urnPosCount x j.1 < M}
+        rw [urnStopIndex_succ_iff]
+        simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, Set.mem_iInter]
+      change MeasurableSet {x : ℕ → UrnState × ℕ | urnStopIndex x M = k + 1}
+      rw [hset]
+      exact (hP (k + 1)).inter (MeasurableSet.iInter fun j => hLt j.1)
+
+lemma measurable_rootStopIndex (M : ℕ) :
+    Measurable fun U : List ℕ → ℕ → UrnState × ℕ => rootStopIndex U M :=
+  (measurable_urnStopIndex M).comp (measurable_pi_apply ([] : List ℕ))
+
+lemma urnStopIndex_spec {x : ℕ → UrnState × ℕ} {M : ℕ}
+    (h : ∃ k : ℕ, M ≤ urnPosCount x k) :
+    M ≤ urnPosCount x (urnStopIndex x M) := by
+  classical
+  unfold urnStopIndex
+  rw [dite_true' h]
+  exact Nat.find_spec h
+
+lemma urnStopIndex_le_of {x : ℕ → UrnState × ℕ} {M k : ℕ}
+    (h : M ≤ urnPosCount x k) :
+    urnStopIndex x M ≤ k := by
+  classical
+  have hex : ∃ j : ℕ, M ≤ urnPosCount x j := ⟨k, h⟩
+  unfold urnStopIndex
+  rw [dite_true' hex]
+  exact Nat.find_min' hex h
+
+lemma urnStopIndex_eq_zero_of_not_exists {x : ℕ → UrnState × ℕ} {M : ℕ}
+    (h : ¬ ∃ k : ℕ, M ≤ urnPosCount x k) :
+    urnStopIndex x M = 0 := by
+  classical
+  unfold urnStopIndex
+  rw [dite_false' h]
+
+lemma rootStopIndex_congr {U V : List ℕ → ℕ → UrnState × ℕ} {M : ℕ}
+    (h : U [] = V []) :
+    rootStopIndex U M = rootStopIndex V M := by
+  change urnStopIndex (U []) M = urnStopIndex (V []) M
+  rw [h]
+
+lemma rootStopIndex_spec {U : List ℕ → ℕ → UrnState × ℕ} {M : ℕ}
+    (h : ∃ k : ℕ, M ≤ rootPosCount U k) :
+    M ≤ rootPosCount U (rootStopIndex U M) :=
+  urnStopIndex_spec h
+
+lemma rootStopIndex_le_of {U : List ℕ → ℕ → UrnState × ℕ} {M k : ℕ}
+    (h : M ≤ rootPosCount U k) :
+    rootStopIndex U M ≤ k :=
+  urnStopIndex_le_of h
+
 end EJP.P25_EJP1460
 
