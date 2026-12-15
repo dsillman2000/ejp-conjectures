@@ -1253,4 +1253,244 @@ theorem piSurvReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PM
       ≤ max (2 / (N : ℝ) ^ 2) (2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 / (N : ℝ)) := htel
     _ ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) := max_le hterm2 hterm1
 
+
+/-! ### 4B-1b: pure list inequality, monotonicity of `s d` in type, and epoch domination -/
+
+lemma prod_map_one_sub_bounds (x : ℕ → ℝ) (h0 : ∀ k, 0 ≤ x k) (h1 : ∀ k, x k ≤ 1) :
+    ∀ L : List ℕ,
+      0 ≤ (L.map fun k => 1 - x k).prod ∧ (L.map fun k => 1 - x k).prod ≤ 1 := by
+  intro L
+  induction L with
+  | nil => simp
+  | cons a rest ih =>
+      obtain ⟨ih0, ih1⟩ := ih
+      simp only [List.map_cons, List.prod_cons]
+      constructor
+      · exact mul_nonneg (by linarith [h1 a]) ih0
+      · have hfa : 1 - x a ≤ 1 := by linarith [h0 a]
+        calc (1 - x a) * (rest.map fun k => 1 - x k).prod
+            ≤ 1 * 1 :=
+              mul_le_mul hfa ih1 ih0 zero_le_one
+          _ = 1 := one_mul 1
+
+/-- If `A` is pointwise dominated by a prefix of `B`, then the product of `1 - x ·`
+over `B` is at most the product over `A`, for monotone `x` with values in `[0, 1]`. -/
+lemma prod_map_one_sub_antitone {x : ℕ → ℝ} (h0 : ∀ k, 0 ≤ x k) (h1 : ∀ k, x k ≤ 1)
+    (hmono : Monotone x) :
+    ∀ (A B : List ℕ), A.length ≤ B.length →
+      (∀ (r : ℕ) (hrA : r < A.length) (hrB : r < B.length), A[r] ≤ B[r]) →
+      (B.map fun k => 1 - x k).prod ≤ (A.map fun k => 1 - x k).prod := by
+  intro A
+  induction A with
+  | nil =>
+      intro B _ _
+      simpa using (prod_map_one_sub_bounds x h0 h1 B).2
+  | cons a as ih =>
+      intro B hlen hle
+      cases B with
+      | nil => simp at hlen
+      | cons b bs =>
+          simp only [List.length_cons] at hlen
+          have hab : a ≤ b := by
+            have := hle 0 (by simp) (by simp)
+            simpa using this
+          have hfx : 1 - x b ≤ 1 - x a := by linarith [hmono hab]
+          have hnonneg : 0 ≤ (bs.map fun k => 1 - x k).prod :=
+            (prod_map_one_sub_bounds x h0 h1 bs).1
+          have hrec : (bs.map fun k => 1 - x k).prod
+              ≤ (as.map fun k => 1 - x k).prod := by
+            refine ih bs (by omega) ?_
+            intro r hrA hrB
+            have := hle (r + 1) (by simp; omega) (by simp; omega)
+            simpa using this
+          simp only [List.map_cons, List.prod_cons]
+          calc (1 - x b) * (bs.map fun k => 1 - x k).prod
+              ≤ (1 - x a) * (bs.map fun k => 1 - x k).prod :=
+                mul_le_mul_of_nonneg_right hfx hnonneg
+            _ ≤ (1 - x a) * (as.map fun k => 1 - x k).prod :=
+                mul_le_mul_of_nonneg_left hrec (by linarith [h1 a])
+
+/-- List shortfall inequality: for two concatenated sublists `A ++ B`, the shortfall is at
+least the product of the two union-bound surpluses. -/
+lemma one_sub_prod_mul_le_shortfall {x : ℕ → ℝ} (h0 : ∀ k, 0 ≤ x k) (h1 : ∀ k, x k ≤ 1)
+    (A B : List ℕ) :
+    (1 - (A.map fun k => 1 - x k).prod) * (1 - (B.map fun k => 1 - x k).prod)
+      ≤ ((A ++ B).map x).sum - (1 - ((A ++ B).map fun k => 1 - x k).prod) := by
+  have hA := one_sub_prod_le_sum_map A (fun k _ => h0 k) (fun k _ => h1 k)
+  have hB := one_sub_prod_le_sum_map B (fun k _ => h0 k) (fun k _ => h1 k)
+  set pA := (A.map fun k => 1 - x k).prod
+  set pB := (B.map fun k => 1 - x k).prod
+  set a := 1 - pA
+  set b := 1 - pB
+  have hprod : ((A ++ B).map fun k => 1 - x k).prod = pA * pB := by
+    simp [pA, pB, List.map_append, List.prod_append]
+  have hsum : ((A ++ B).map x).sum = (A.map x).sum + (B.map x).sum := by
+    simp [List.map_append, List.sum_append]
+  have hpa : (A.map x).sum = a + ((A.map x).sum - a) := by ring
+  have hpb : (B.map x).sum = b + ((B.map x).sum - b) := by ring
+  have hA0 : 0 ≤ (A.map x).sum - a := by linarith
+  have hB0 : 0 ≤ (B.map x).sum - b := by linarith
+  rw [hprod, hsum]
+  have hexpand : 1 - pA * pB = a + b - a * b := by dsimp [a, b]; ring
+  rw [hexpand]
+  nlinarith
+
+/-- `urnColorCount` is monotone in the time horizon. -/
+lemma urnColorCount_mono (x : ℕ → UrnState × ℕ) (i : ℕ) :
+    Monotone fun n => urnColorCount x n i := by
+  classical
+  intro n m hnm
+  unfold urnColorCount
+  exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.Icc_subset_Icc_right hnm))
+
+/-- A.e. properties of `urnTrajectory` used for monotonicity of the survival probability:
+the initial state, monotone colors, and finite zero times. -/
+def UrnGood (x : ℕ → UrnState × ℕ) : Prop :=
+  x 0 = (initialUrn, 0) ∧
+  (∀ m, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+    (x (m + 1)).2 < (x (m + 1)).1.colors) ∧
+  (∀ k, 1 ≤ k → urnZeroTime x k ≠ ⊤)
+
+lemma urnTrajectory_ae_good {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ᵐ x ∂(urnTrajectory ρ hρ ν), UrnGood x := by
+  have h0 : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), x 0 = (initialUrn, 0) :=
+    urnTrajectory_ae_zero ρ hρ ν
+  have hstep : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), ∀ m,
+      (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+      (x (m + 1)).2 < (x (m + 1)).1.colors :=
+    urnTrajectory_ae_step ρ hρ ν
+  have hzero : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), ∀ k : ℕ, 1 ≤ k → urnZeroTime x k ≠ ⊤ := by
+    have hper : ∀ k : ℕ, ∀ᵐ x ∂(urnTrajectory ρ hρ ν), 1 ≤ k → urnZeroTime x k ≠ ⊤ := by
+      intro k
+      by_cases hk : 1 ≤ k
+      · filter_upwards [urnTrajectoryFrom_ae_zeroTime_ne_top hρ hν_summ hρν k initialUrn 0]
+          with x hx
+        exact fun _ => hx
+      · exact Filter.Eventually.of_forall fun _ h => absurd h hk
+    exact ae_all_iff.mpr hper
+  filter_upwards [h0, hstep, hzero] with x hx0 hxs hxz
+  exact ⟨hx0, hxs, hxz⟩
+
+/-- `offspringList` is pointwise dominated (on the same prefix) by `offspringList` at a
+larger type, for a good urn trajectory. -/
+lemma offspringList_dominated_of_good {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    {i j : ℕ} (hij : i ≤ j) :
+    (offspringList x i).length ≤ (offspringList x j).length ∧
+      (∀ (r : ℕ) (hrA : r < (offspringList x i).length)
+        (hrB : r < (offspringList x j).length),
+        (offspringList x i)[r] ≤ (offspringList x j)[r]) := by
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  have hN : urnColorsAtZeroTime x i ≤ urnColorsAtZeroTime x j := by
+    rcases Nat.eq_zero_or_pos i with hi0 | hipos
+    · subst hi0
+      rw [urnColorsAtZeroTime_zero_of_init hx0]
+      exact Nat.zero_le _
+    · exact urnColorsAtZeroTime_mono_of_ne_top (fun m => (hstep m).1) hij le_rfl
+        (hzero j (by omega))
+  constructor
+  · unfold offspringList
+    simp only [List.length_map, List.length_range]
+    exact hN
+  · intro r hrA hrB
+    have hrNi : r < urnColorsAtZeroTime x i := by
+      simpa [offspringList] using hrA
+    have hrNj : r < urnColorsAtZeroTime x j := by
+      simp only [offspringList, List.length_map, List.length_range] at hrB
+      exact hrB
+    have hA_eq : (offspringList x i)[r] = urnDrawCountAtZeroTime x i (r + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    have hB_eq : (offspringList x j)[r] = urnDrawCountAtZeroTime x j (r + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    rw [hA_eq, hB_eq]
+    have hi_pos : 1 ≤ i := by
+      rcases Nat.eq_zero_or_pos i with h0 | hpos
+      · subst h0
+        rw [urnColorsAtZeroTime_zero_of_init hx0] at hrNi
+        omega
+      · omega
+    have hj1 : 1 ≤ j := le_trans hi_pos hij
+    have ht := urnZeroTime_mono_of_ne_top x hij (hzero j hj1)
+    unfold urnDrawCountAtZeroTime
+    exact urnColorCount_mono x (r + 1) ht.2
+
+lemma survListReal_offspringList_mono_of_good {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {d : ℕ} (hmono : ∀ i j : ℕ, i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {i j : ℕ} (hij : i ≤ j) :
+    survListReal ρ hρ ν d (offspringList x i)
+      ≤ survListReal ρ hρ ν d (offspringList x j) := by
+  obtain ⟨hlen, hle⟩ := offspringList_dominated_of_good hx hij
+  rw [← prod_one_sub_survReal_eq_survListReal ρ hρ ν d (offspringList x i),
+    ← prod_one_sub_survReal_eq_survListReal ρ hρ ν d (offspringList x j)]
+  have hprod := prod_map_one_sub_antitone
+    (x := fun k => survReal ρ hρ ν d k)
+    (fun k => survReal_nonneg ρ hρ ν d k)
+    (fun k => survReal_le_one ρ hρ ν d k) hmono
+    (offspringList x i) (offspringList x j) hlen hle
+  linarith
+
+/-- Integrating any function of the offspring list against the offspring law equals
+integrating against `urnTrajectory`. -/
+lemma tsum_offspringPMF_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ)
+    (F : List ℕ → ℝ≥0∞) :
+    (∑' L : List ℕ, offspringPMF ρ hρ ν i L * F L) =
+      ∫⁻ x, F (offspringList x i) ∂(urnTrajectory ρ hρ ν) := by
+  have hm_map : IsProbabilityMeasure
+      ((urnTrajectory ρ hρ ν).map (fun x => offspringList x i)) :=
+    ⟨by
+      rw [Measure.map_apply (measurable_offspringList i) MeasurableSet.univ]
+      unfold urnTrajectory urnTrajectoryFrom
+      simp⟩
+  have h1 : (∑' L : List ℕ, offspringPMF ρ hρ ν i L * F L) =
+      ∫⁻ L, F L ∂((urnTrajectory ρ hρ ν).map (fun x => offspringList x i)) := by
+    rw [lintegral_countable']
+    refine tsum_congr fun L => ?_
+    unfold offspringPMF
+    rw [Measure.toPMF_apply _ L, mul_comm]
+  rw [h1, lintegral_map (Measurable.of_discrete (f := F)) (measurable_offspringList i)]
+
+lemma survFullE_succ_singleton_eq_lintegral (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d i : ℕ) :
+    survFullE ρ hρ ν (d + 1) [i] =
+      ∫⁻ x, ENNReal.ofReal (survListReal ρ hρ ν d (offspringList x i))
+        ∂(urnTrajectory ρ hρ ν) := by
+  rw [survFullE_succ, bpStepPMF_singleton]
+  have hF : ∀ L : List ℕ, survFullE ρ hρ ν d L = ENNReal.ofReal (survListReal ρ hρ ν d L) := by
+    intro L
+    unfold survListReal
+    exact (ENNReal.ofReal_toReal (survFullE_ne_top ρ hρ ν d L)).symm
+  simp_rw [hF]
+  exact tsum_offspringPMF_mul ρ hρ ν i _
+
+lemma ofReal_survReal_succ_eq_lintegral (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d i : ℕ) :
+    ENNReal.ofReal (survReal ρ hρ ν (d + 1) i) =
+      ∫⁻ x, ENNReal.ofReal (survListReal ρ hρ ν d (offspringList x i))
+        ∂(urnTrajectory ρ hρ ν) := by
+  unfold survReal
+  rw [ENNReal.ofReal_toReal (survFullE_ne_top ρ hρ ν (d + 1) [i])]
+  exact survFullE_succ_singleton_eq_lintegral ρ hρ ν d i
+
+/-- **Step 4B-1b (type monotonicity).** The one-particle survival probability `s d i` is
+nondecreasing in the type `i`. -/
+theorem survReal_mono_type {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ (d i j : ℕ), i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j := by
+  intro d
+  induction d with
+  | zero =>
+      intro i j _
+      simp [survReal_zero]
+  | succ d ih =>
+      intro i j hij
+      rw [← ENNReal.ofReal_le_ofReal_iff (survReal_nonneg ρ hρ ν (d + 1) j)]
+      rw [ofReal_survReal_succ_eq_lintegral ρ hρ ν d i,
+        ofReal_survReal_succ_eq_lintegral ρ hρ ν d j]
+      refine MeasureTheory.lintegral_mono_ae ?_
+      filter_upwards [urnTrajectory_ae_good hρ hν_summ hρν] with x hx
+      exact ENNReal.ofReal_le_ofReal
+        (survListReal_offspringList_mono_of_good hρ ν ih hx hij)
+
 end EJP.P25_EJP1460
