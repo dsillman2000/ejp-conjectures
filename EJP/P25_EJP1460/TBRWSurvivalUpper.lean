@@ -728,4 +728,80 @@ lemma cauchy_schwarz_piInf_surv_le {ρ : ℝ} (hρ1 : 1 < ρ)
         mul_le_mul_of_nonneg_left hsqle (Nat.cast_nonneg K)
     _ = (K : ℝ) * (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by ring
 
+
+lemma summable_piInf {ρ : ℝ} (hρ1 : 1 < ρ) : Summable fun i : ℕ => piInf ρ i := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have h := (summable_geometric_of_lt_one hr0 hr1).mul_left (1 - ρ⁻¹)
+  simpa [piInf] using h
+
+lemma summable_piInf_add {ρ : ℝ} (hρ1 : 1 < ρ) (k : ℕ) :
+    Summable fun j : ℕ => piInf ρ (j + k) := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have h := (summable_geometric_of_lt_one hr0 hr1).mul_left
+    ((1 - ρ⁻¹) * ρ⁻¹ ^ k)
+  refine h.congr fun j => ?_
+  unfold piInf
+  rw [pow_add]
+  ring
+
+lemma tsum_piInf_add {ρ : ℝ} (hρ1 : 1 < ρ) (k : ℕ) :
+    (∑' j : ℕ, piInf ρ (j + k)) = ρ⁻¹ ^ k := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hne : (1 - ρ⁻¹) ≠ 0 := by linarith
+  calc (∑' j : ℕ, piInf ρ (j + k))
+      = ∑' j : ℕ, ((1 - ρ⁻¹) * ρ⁻¹ ^ k) * ρ⁻¹ ^ j := by
+        refine tsum_congr fun j => ?_
+        unfold piInf
+        rw [pow_add]
+        ring
+    _ = ((1 - ρ⁻¹) * ρ⁻¹ ^ k) * ∑' j : ℕ, ρ⁻¹ ^ j := by
+        rw [tsum_mul_left]
+    _ = ((1 - ρ⁻¹) * ρ⁻¹ ^ k) * (1 - ρ⁻¹)⁻¹ := by
+        rw [tsum_geometric_of_lt_one hr0 hr1]
+    _ = ρ⁻¹ ^ k := by
+        field_simp [hne]
+
+lemma piInf_tail_le {ρ : ℝ} (hρ1 : 1 < ρ) {N K : ℕ} (hN : 2 ≤ N)
+    (hK : 2 * Real.log (N : ℝ) / Real.log ρ ≤ (K : ℝ)) :
+    ρ⁻¹ ^ (K + 1) ≤ ((N : ℝ) ^ 2)⁻¹ := by
+  have hρpos : 0 < ρ := by linarith
+  have hlogρpos : 0 < Real.log ρ := Real.log_pos hρ1
+  have hNge2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hNpos : (0 : ℝ) < (N : ℝ) := by linarith
+  have hlogNpos : 0 < Real.log (N : ℝ) := Real.log_pos (by linarith)
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  -- show N^2 ≤ ρ^K
+  have hρKge : (N : ℝ) ^ 2 ≤ ρ ^ K := by
+    have hlog_le : Real.log ((N : ℝ) ^ 2) ≤ Real.log (ρ ^ K) := by
+      have hxlog : (2 * Real.log (N : ℝ) / Real.log ρ) * Real.log ρ
+          = 2 * Real.log (N : ℝ) := by field_simp [hlogρpos.ne']
+      have hmul : (2 * Real.log (N : ℝ) / Real.log ρ) * Real.log ρ
+          ≤ (K : ℝ) * Real.log ρ :=
+        mul_le_mul_of_nonneg_right hK hlogρpos.le
+      rw [hxlog] at hmul
+      have hlogN2 : Real.log ((N : ℝ) ^ 2) = 2 * Real.log (N : ℝ) := by
+        rw [Real.log_pow]; push_cast; ring
+      have hlogρK : Real.log (ρ ^ K) = (K : ℝ) * Real.log ρ := Real.log_pow ρ K
+      rw [hlogN2, hlogρK]
+      exact hmul
+    have hexp := Real.exp_le_exp.mpr hlog_le
+    rwa [Real.exp_log (by positivity), Real.exp_log (pow_pos hρpos K)] at hexp
+  have hrpowK : ρ⁻¹ ^ K = (ρ ^ K)⁻¹ := inv_pow ρ K
+  have hNK : ρ⁻¹ ^ K ≤ ((N : ℝ) ^ 2)⁻¹ := by
+    rw [hrpowK]
+    exact inv_anti₀ (by positivity : (0 : ℝ) < (N : ℝ) ^ 2) hρKge
+  calc ρ⁻¹ ^ (K + 1) = ρ⁻¹ ^ K * ρ⁻¹ := by rw [pow_succ]
+    _ ≤ ρ⁻¹ ^ K * 1 := by
+        refine mul_le_mul_of_nonneg_left ?_ (pow_nonneg hr0 K)
+        linarith
+    _ = ρ⁻¹ ^ K := mul_one _
+    _ ≤ ((N : ℝ) ^ 2)⁻¹ := hNK
+
 end EJP.P25_EJP1460
