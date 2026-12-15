@@ -3491,4 +3491,442 @@ theorem Hold_Aold_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
             exact hle_tsum.trans hTsum_le
       exact ⟨hAnew, hBnew⟩
 
+
+@[expose] noncomputable def trackedVec (n : ℕ) (v : List ℕ) (y : ℕ → UrnState × ℕ)
+    (t : ℕ) : List ℕ :=
+  (List.range ((y t).1.colors - (n + 1))).map fun r =>
+    v.getD r 0 + urnColorCount y t (n + 1 + r)
+
+@[expose] noncomputable def truncPayoff (e : ℕ → ℝ) (T m n : ℕ) (v : List ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  if urnZeroTime y m ≤ (T : WithTop ℕ) then
+    ((trackedVec n v y ((urnZeroTime y m).untopD 0)).map e).prod
+  else 0
+
+lemma trackedVec_length (n : ℕ) (v : List ℕ) (y : ℕ → UrnState × ℕ) (t : ℕ) :
+    (trackedVec n v y t).length = (y t).1.colors - (n + 1) := by
+  unfold trackedVec
+  simp only [List.length_map, List.length_range]
+
+lemma trackedVec_getElem (n : ℕ) (v : List ℕ) (y : ℕ → UrnState × ℕ) (t r : ℕ)
+    (hr : r < (trackedVec n v y t).length) :
+    (trackedVec n v y t)[r] = v.getD r 0 + urnColorCount y t (n + 1 + r) := by
+  unfold trackedVec at hr ⊢
+  simp only [List.length_map, List.length_range] at hr
+  simp only [List.getElem_map, List.getElem_range]
+
+lemma trackedVec_zero_of_init {n : ℕ} {v : List ℕ} {y : ℕ → UrnState × ℕ} {u : UrnState}
+    (hy0 : y 0 = (u, 0)) (hcolors : u.colors = n + 1 + v.length) :
+    trackedVec n v y 0 = v := by
+  have hcol : (y 0).1.colors = n + 1 + v.length := by rw [hy0]; exact hcolors
+  refine List.ext_getElem ?_ ?_
+  · rw [trackedVec_length, hcol]
+    omega
+  · intro r hr1 hr2
+    rw [trackedVec_getElem n v y 0 r hr1]
+    have hr : r < v.length := by
+      rw [trackedVec_length, hcol] at hr1
+      omega
+    have hcnt : urnColorCount y 0 (n + 1 + r) = 0 := by
+      unfold urnColorCount
+      simp
+    rw [hcnt, add_zero, List.getD_eq_getElem_of_lt hr]
+
+lemma List.getD_append_replicate_zero {v : List ℕ} (j r : ℕ) :
+    (v ++ List.replicate j 0).getD r 0 = v.getD r 0 := by
+  by_cases hr : r < v.length
+  · have hr' : r < (v ++ List.replicate j 0).length := by
+      have : (v ++ List.replicate j 0).length = v.length + j := by simp
+      omega
+    rw [List.getD_eq_getElem_of_lt hr, List.getD_eq_getElem_of_lt hr',
+      List.getElem_append]
+    simp [hr]
+  · have hle : v.length ≤ r := le_of_not_gt hr
+    have hv0 : v.getD r 0 = 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hle]
+      rfl
+    have hw0 : (v ++ List.replicate j 0).getD r 0 = 0 := by
+      by_cases hr' : r < (v ++ List.replicate j 0).length
+      · rw [List.getD_eq_getElem_of_lt hr', List.getElem_append]
+        simp only [hr, ↓reduceDIte]
+        rw [List.getElem_replicate]
+      · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (le_of_not_gt hr')]
+        rfl
+    rw [hw0, hv0]
+
+
+lemma List.getD_set_eq (w : List ℕ) {r0 : ℕ} (hr0 : r0 < w.length) (a r : ℕ) :
+    (w.set r0 a).getD r 0 = if r = r0 then a else w.getD r 0 := by
+  by_cases hr : r < w.length
+  · have hlt : r < (w.set r0 a).length := by simpa [List.length_set] using hr
+    rw [List.getD_eq_getElem_of_lt hlt, List.getD_eq_getElem_of_lt hr, List.getElem_set]
+    by_cases h : r0 = r
+    · subst h; simp
+    · have h' : ¬ r = r0 := fun hh => h hh.symm
+      simp [h, h']
+  · have hne : r ≠ r0 := by omega
+    have hge : w.length ≤ r := le_of_not_gt hr
+    have h1 : (w.set r0 a).getD r 0 = 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa [List.length_set] using hge)]
+      rfl
+    have h2 : w.getD r 0 = 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hge]
+      rfl
+    rw [h1, h2]
+    simp [hne]
+
+lemma trackedVec_cons_old {n j : ℕ} {v : List ℕ} {s₀ : UrnState × ℕ}
+    {z : ℕ → UrnState × ℕ} {t : ℕ} (hdraw : (z 0).2 ≤ n) :
+    trackedVec n v (urnCons s₀ z) (t + 1)
+      = trackedVec n (v ++ List.replicate j 0) z t := by
+  refine List.ext_getElem ?_ ?_
+  · unfold trackedVec
+    simp only [List.length_map, List.length_range]
+    rfl
+  · intro r hr1 hr2
+    rw [trackedVec_getElem n v (urnCons s₀ z) (t + 1) r hr1]
+    rw [trackedVec_getElem n (v ++ List.replicate j 0) z t r hr2]
+    rw [urnColorCount_urnCons]
+    have hzero : (if (z 0).2 = n + 1 + r then (1 : ℕ) else 0) = 0 := by
+      have hne : (z 0).2 ≠ n + 1 + r := by omega
+      simp [hne]
+    rw [hzero, zero_add, List.getD_append_replicate_zero]
+
+lemma trackedVec_cons_tracked {n j : ℕ} {v : List ℕ} {s₀ : UrnState × ℕ}
+    {z : ℕ → UrnState × ℕ} {t : ℕ}
+    (hcol : (z 0).1.colors = n + 1 + (v ++ List.replicate j 0).length)
+    (hclt : (z 0).2 < (z 0).1.colors) (hc : n + 1 ≤ (z 0).2) :
+    trackedVec n v (urnCons s₀ z) (t + 1)
+      = trackedVec n
+          ((v ++ List.replicate j 0).set ((z 0).2 - (n + 1))
+            (((v ++ List.replicate j 0).getD ((z 0).2 - (n + 1)) 0) + 1)) z t := by
+  set w : List ℕ := v ++ List.replicate j 0 with hw
+  set r0 : ℕ := (z 0).2 - (n + 1) with hr0def
+  have hr0lt : r0 < w.length := by
+    have hc' : (z 0).2 = n + 1 + r0 := by
+      rw [hr0def]
+      omega
+    have h1 : (z 0).2 < n + 1 + w.length := by
+      calc (z 0).2 < (z 0).1.colors := hclt
+        _ = n + 1 + w.length := hcol
+    omega
+  refine List.ext_getElem ?_ ?_
+  · unfold trackedVec
+    simp only [List.length_map, List.length_range]
+    rfl
+  · intro r hr1 hr2
+    rw [trackedVec_getElem n v (urnCons s₀ z) (t + 1) r hr1]
+    rw [trackedVec_getElem n (w.set r0 (w.getD r0 0 + 1)) z t r hr2]
+    rw [urnColorCount_urnCons]
+    have hwv : w.getD r 0 = v.getD r 0 := by
+      rw [hw]
+      exact List.getD_append_replicate_zero j r
+    have hset : (w.set r0 (w.getD r0 0 + 1)).getD r 0
+        = if r = r0 then w.getD r0 0 + 1 else w.getD r 0 :=
+      List.getD_set_eq w hr0lt (w.getD r0 0 + 1) r
+    rw [hset]
+    by_cases hreq : r = r0
+    · subst r
+      have hc_eq : (z 0).2 = n + 1 + r0 := by
+        rw [hr0def]
+        omega
+      have hind : (if (z 0).2 = n + 1 + r0 then (1 : ℕ) else 0) = 1 := by
+        simp [hc_eq]
+      rw [hind, hwv]
+      simp
+      omega
+    · have hne : (z 0).2 ≠ n + 1 + r := by
+        intro hEq
+        apply hreq
+        rw [hr0def, hEq]
+        omega
+      have hind : (if (z 0).2 = n + 1 + r then (1 : ℕ) else 0) = 0 := by
+        simp [hne]
+      rw [hind, zero_add, hwv]
+      simp [hreq]
+
+
+lemma truncPayoff_zero_of_init {e : ℕ → ℝ} {T n : ℕ} {v : List ℕ}
+    {y : ℕ → UrnState × ℕ} {u : UrnState}
+    (hy0 : y 0 = (u, 0)) (hcolors : u.colors = n + 1 + v.length) :
+    truncPayoff e T 0 n v y = (v.map e).prod := by
+  unfold truncPayoff
+  have hle : urnZeroTime y 0 ≤ (T : WithTop ℕ) := by
+    rw [urnZeroTime_zero]
+    exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+  rw [ite_eq_left hle]
+  have hτ : (urnZeroTime y 0).untopD 0 = 0 := by
+    rw [urnZeroTime_zero]
+    rfl
+  rw [hτ, trackedVec_zero_of_init hy0 hcolors]
+
+lemma truncPayoff_T_zero_succ {e : ℕ → ℝ} {m n : ℕ} {v : List ℕ}
+    {y : ℕ → UrnState × ℕ} : truncPayoff e 0 (m + 1) n v y = 0 := by
+  unfold truncPayoff
+  rw [ite_eq_right]
+  intro hle
+  obtain ⟨k, hk, hcnt⟩ := (urnZeroTime_le_coe_iff y (by omega : 1 ≤ m + 1)).mp hle
+  have hk0 : k = 0 := by omega
+  subst hk0
+  rw [urnZeroCount_zero] at hcnt
+  omega
+
+lemma truncPayoff_cons_zero {e : ℕ → ℝ} {T m n j : ℕ} {v : List ℕ}
+    {s₀ : UrnState × ℕ} {z : ℕ → UrnState × ℕ} (hz : (z 0).2 = 0) :
+    truncPayoff e (T + 1) (m + 1) n v (urnCons s₀ z)
+      = truncPayoff e T m n (v ++ List.replicate j 0) z := by
+  by_cases hm : m = 0
+  · subst hm
+    have hτ : urnZeroTime (urnCons s₀ z) 1 = ((1 : ℕ) : WithTop ℕ) :=
+      urnZeroTime_urnCons_one_of_zero (s₀ := s₀) (y := z) hz
+    have hcons :
+        trackedVec n v (urnCons s₀ z) 1
+          = trackedVec n (v ++ List.replicate j 0) z 0 := by
+      have h0 : (z 0).2 ≤ n := by omega
+      exact trackedVec_cons_old (j := j) h0
+    unfold truncPayoff
+    have hhead : urnZeroTime (urnCons s₀ z) 1 ≤ ((T + 1 : ℕ) : WithTop ℕ) := by
+      rw [hτ]
+      exact WithTop.coe_le_coe.mpr (show (1 : ℕ) ≤ T + 1 by omega)
+    have htail0 : urnZeroTime z 0 ≤ (T : WithTop ℕ) := by
+      rw [urnZeroTime_zero]
+      exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+    rw [ite_eq_left hhead, ite_eq_left htail0]
+    rw [hτ]
+    have h1 : (WithTop.untopD 0 (((1 : ℕ) : WithTop ℕ))) = (1 : ℕ) :=
+      WithTop.untopD_coe 0 1
+    rw [h1, hcons]
+    have hzero : (urnZeroTime z 0).untopD 0 = 0 := by
+      rw [urnZeroTime_zero]
+      exact WithTop.untopD_coe 0 0
+    rw [hzero]
+  · have hm1 : 1 ≤ m := Nat.one_le_iff_ne_zero.mpr hm
+    have hiff : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ)
+        ↔ urnZeroTime z m ≤ (T : WithTop ℕ) :=
+      urnZeroTime_urnCons_of_zero (s₀ := s₀) (y := z) hz hm1 T
+    by_cases htail : urnZeroTime z m ≤ (T : WithTop ℕ)
+    · have hhead : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+        hiff.mpr htail
+      have hfin : urnZeroTime z m ≠ ⊤ :=
+        ne_top_of_le_ne_top WithTop.coe_ne_top htail
+      have hspec := urnZeroTime_untopD_urnCons_of_zero
+        (s₀ := s₀) (y := z) hz hm1 hfin
+      unfold truncPayoff
+      rw [ite_eq_left hhead, ite_eq_left htail, hspec]
+      have hdraw : (z 0).2 ≤ n := by omega
+      rw [show (urnZeroTime z m).untopD 0 + 1 = (fun t => t + 1) ((urnZeroTime z m).untopD 0) from rfl]
+      rw [trackedVec_cons_old (j := j) hdraw]
+    · have hhead : ¬ urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+        fun h => htail (hiff.mp h)
+      unfold truncPayoff
+      rw [ite_eq_right hhead, ite_eq_right htail]
+
+lemma truncPayoff_cons_old {e : ℕ → ℝ} {T m n j : ℕ} {v : List ℕ}
+    {s₀ : UrnState × ℕ} {z : ℕ → UrnState × ℕ}
+    (hne : (z 0).2 ≠ 0) (hle : (z 0).2 ≤ n) :
+    truncPayoff e (T + 1) (m + 1) n v (urnCons s₀ z)
+      = truncPayoff e T (m + 1) n (v ++ List.replicate j 0) z := by
+  have hr : 1 ≤ m + 1 := Nat.succ_le_succ (Nat.zero_le m)
+  have hiff : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ)
+      ↔ urnZeroTime z (m + 1) ≤ (T : WithTop ℕ) :=
+    urnZeroTime_urnCons_of_ne_zero (s₀ := s₀) (y := z) hne hr T
+  by_cases htail : urnZeroTime z (m + 1) ≤ (T : WithTop ℕ)
+  · have hhead : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      hiff.mpr htail
+    have hfin : urnZeroTime z (m + 1) ≠ ⊤ :=
+      ne_top_of_le_ne_top WithTop.coe_ne_top htail
+    have hspec := urnZeroTime_untopD_urnCons_of_ne_zero
+      (s₀ := s₀) (y := z) hne hr hfin
+    unfold truncPayoff
+    rw [ite_eq_left hhead, ite_eq_left htail, hspec]
+    have hdraw : (z 0).2 ≤ n := hle
+    rw [show (urnZeroTime z (m + 1)).untopD 0 + 1
+        = (fun t => t + 1) ((urnZeroTime z (m + 1)).untopD 0) from rfl]
+    rw [trackedVec_cons_old (j := j) hdraw]
+  · have hhead : ¬ urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      fun h => htail (hiff.mp h)
+    unfold truncPayoff
+    rw [ite_eq_right hhead, ite_eq_right htail]
+
+lemma truncPayoff_cons_tracked {e : ℕ → ℝ} {T m n j : ℕ} {v : List ℕ}
+    {s₀ : UrnState × ℕ} {z : ℕ → UrnState × ℕ}
+    (hcol : (z 0).1.colors = n + 1 + (v ++ List.replicate j 0).length)
+    (hclt : (z 0).2 < (z 0).1.colors) (hc : n + 1 ≤ (z 0).2) :
+    truncPayoff e (T + 1) (m + 1) n v (urnCons s₀ z)
+      = truncPayoff e T (m + 1) n
+          ((v ++ List.replicate j 0).set ((z 0).2 - (n + 1))
+            (((v ++ List.replicate j 0).getD ((z 0).2 - (n + 1)) 0) + 1)) z := by
+  have hne : (z 0).2 ≠ 0 := by omega
+  have hr : 1 ≤ m + 1 := Nat.succ_le_succ (Nat.zero_le m)
+  have hiff : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ)
+      ↔ urnZeroTime z (m + 1) ≤ (T : WithTop ℕ) :=
+    urnZeroTime_urnCons_of_ne_zero (s₀ := s₀) (y := z) hne hr T
+  by_cases htail : urnZeroTime z (m + 1) ≤ (T : WithTop ℕ)
+  · have hhead : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      hiff.mpr htail
+    have hfin : urnZeroTime z (m + 1) ≠ ⊤ :=
+      ne_top_of_le_ne_top WithTop.coe_ne_top htail
+    have hspec := urnZeroTime_untopD_urnCons_of_ne_zero
+      (s₀ := s₀) (y := z) hne hr hfin
+    unfold truncPayoff
+    rw [ite_eq_left hhead, ite_eq_left htail, hspec]
+    rw [show (urnZeroTime z (m + 1)).untopD 0 + 1
+        = (fun t => t + 1) ((urnZeroTime z (m + 1)).untopD 0) from rfl]
+    rw [trackedVec_cons_tracked (n := n) (j := j) (v := v) hcol hclt hc]
+  · have hhead : ¬ urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      fun h => htail (hiff.mp h)
+    unfold truncPayoff
+    rw [ite_eq_right hhead, ite_eq_right htail]
+
+
+lemma urnZeroCount_eq_of_agree {x y : ℕ → UrnState × ℕ} {N : ℕ}
+    (h : ∀ n ≤ N, x n = y n) {n : ℕ} (hn : n ≤ N) :
+    urnZeroCount x n = urnZeroCount y n := by
+  classical
+  unfold urnZeroCount
+  congr 1
+  ext m
+  simp only [Finset.mem_filter]
+  constructor
+  · rintro ⟨hm, hz⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [← h m hmN]
+    exact hz
+  · rintro ⟨hm, hz⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [h m hmN]
+    exact hz
+
+lemma urnColorCount_eq_of_agree {x y : ℕ → UrnState × ℕ} {N : ℕ}
+    (h : ∀ n ≤ N, x n = y n) {n i : ℕ} (hn : n ≤ N) :
+    urnColorCount x n i = urnColorCount y n i := by
+  classical
+  unfold urnColorCount
+  congr 1
+  ext m
+  simp only [Finset.mem_filter]
+  constructor
+  · rintro ⟨hm, hd⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [← h m hmN]
+    exact hd
+  · rintro ⟨hm, hd⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [h m hmN]
+    exact hd
+
+lemma urnZeroTime_eq_of_agree_of_le {x y : ℕ → UrnState × ℕ} {T m : ℕ}
+    (h : ∀ n ≤ T, x n = y n)
+    (hx : urnZeroTime x m ≤ (T : WithTop ℕ)) :
+    urnZeroTime x m = urnZeroTime y m := by
+  by_cases hm : m = 0
+  · subst hm
+    rw [urnZeroTime_zero, urnZeroTime_zero]
+  · have hm1 : 1 ≤ m := Nat.one_le_iff_ne_zero.mpr hm
+    have hne : urnZeroTime x m ≠ ⊤ := ne_top_of_le_ne_top WithTop.coe_ne_top hx
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hne
+    have htx : urnZeroTime x m = (t : WithTop ℕ) := ht.symm
+    have htxle : t ≤ T := by
+      have := WithTop.coe_le_coe.mp (htx ▸ hx)
+      exact this
+    have hspecx := (urnZeroTime_eq_coe_iff x).mp htx
+    have hcounty : urnZeroCount y t = m := by
+      rw [← urnZeroCount_eq_of_agree h htxle]
+      exact hspecx.1
+    have hminy : ∀ k < t, urnZeroCount y k ≠ m := by
+      intro k hk hc
+      have hcountx : urnZeroCount x k = m := by
+        rw [urnZeroCount_eq_of_agree h (le_trans (le_of_lt hk) htxle)]
+        exact hc
+      exact hspecx.2 k hk hcountx
+    exact htx.trans ((urnZeroTime_eq_coe_iff y).mpr ⟨hcounty, hminy⟩).symm
+
+lemma trackedVec_eq_of_agree {x y : ℕ → UrnState × ℕ} {T : ℕ}
+    (h : ∀ n ≤ T, x n = y n) {t : ℕ} (ht : t ≤ T) (n : ℕ) (v : List ℕ) :
+    trackedVec n v x t = trackedVec n v y t := by
+  unfold trackedVec
+  rw [h t ht]
+  refine List.map_congr_left fun r _ => ?_
+  congr 1
+  exact urnColorCount_eq_of_agree h ht
+
+lemma truncPayoff_eq_of_agree {e : ℕ → ℝ} {T m n : ℕ} {v : List ℕ}
+    {x y : ℕ → UrnState × ℕ} (h : ∀ k ≤ T, x k = y k) :
+    truncPayoff e T m n v x = truncPayoff e T m n v y := by
+  unfold truncPayoff
+  by_cases hm : m = 0
+  · subst hm
+    have hx : urnZeroTime x 0 ≤ (T : WithTop ℕ) := by
+      rw [urnZeroTime_zero]
+      exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+    have hy : urnZeroTime y 0 ≤ (T : WithTop ℕ) := by
+      rw [urnZeroTime_zero]
+      exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+    rw [ite_eq_left hx, ite_eq_left hy]
+    have hx0 : (urnZeroTime x 0).untopD 0 = 0 := by
+      rw [urnZeroTime_zero]
+      exact WithTop.untopD_coe 0 0
+    have hy0 : (urnZeroTime y 0).untopD 0 = 0 := by
+      rw [urnZeroTime_zero]
+      exact WithTop.untopD_coe 0 0
+    rw [hx0, hy0]
+    exact congrArg (fun L => (L.map e).prod) (trackedVec_eq_of_agree h (Nat.zero_le T) n v)
+  · have hm1 : 1 ≤ m := Nat.one_le_iff_ne_zero.mpr hm
+    by_cases hx : urnZeroTime x m ≤ (T : WithTop ℕ)
+    · have hτ := urnZeroTime_eq_of_agree_of_le h hx
+      have hy : urnZeroTime y m ≤ (T : WithTop ℕ) := hτ ▸ hx
+      rw [ite_eq_left hx, ite_eq_left hy]
+      have htx : (urnZeroTime x m).untopD 0 = (urnZeroTime y m).untopD 0 := by rw [hτ]
+      have hle : (urnZeroTime y m).untopD 0 ≤ T := by
+        have hne := ne_top_of_le_ne_top WithTop.coe_ne_top hy
+        obtain ⟨s, hs⟩ := WithTop.ne_top_iff_exists.mp hne
+        have hsy : urnZeroTime y m = (s : WithTop ℕ) := hs.symm
+        have hsle : s ≤ T := by
+          have h' := hy
+          rw [hsy] at h'
+          exact WithTop.coe_le_coe.mp h'
+        have hun : (urnZeroTime y m).untopD 0 = s := by
+          rw [hsy]
+          exact WithTop.untopD_coe 0 s
+        omega
+      rw [htx]
+      exact congrArg (fun L => (L.map e).prod)
+        (trackedVec_eq_of_agree h hle n v)
+    · have hy : ¬ urnZeroTime y m ≤ (T : WithTop ℕ) := by
+        intro hy
+        have hτ := urnZeroTime_eq_of_agree_of_le (fun k hk => (h k hk).symm) hy
+        exact hx (hτ ▸ hy)
+      rw [ite_eq_right hx, ite_eq_right hy]
+
+noncomputable def extendPrefix {T : ℕ}
+    (f : (Π _ : Finset.Iic T, UrnState × ℕ)) : ℕ → UrnState × ℕ :=
+  fun n => if h : n ≤ T then f ⟨n, Finset.mem_Iic.mpr h⟩ else (initialUrn, 0)
+
+lemma extendPrefix_frestrictLe_agree (T : ℕ) (y : ℕ → UrnState × ℕ) {n : ℕ} (hn : n ≤ T) :
+    extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T y) n = y n := by
+  unfold extendPrefix
+  simp [hn]
+
+lemma measurable_ofReal_truncPayoff (e : ℕ → ℝ) (T m n : ℕ) (v : List ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ => ENNReal.ofReal (truncPayoff e T m n v y) := by
+  let g : (Π _ : Finset.Iic T, UrnState × ℕ) → ℝ≥0∞ := fun f =>
+    ENNReal.ofReal (truncPayoff e T m n v (extendPrefix f))
+  have hg : Measurable g := Measurable.of_discrete
+  have hcomp : (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (truncPayoff e T m n v y))
+      = g ∘ Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T := by
+    funext y
+    dsimp only [g, Function.comp_apply]
+    congr 1
+    symm
+    refine truncPayoff_eq_of_agree (e := e) (T := T) (m := m) (n := n) (v := v) ?_
+    intro k hk
+    exact extendPrefix_frestrictLe_agree T y hk
+  rw [hcomp]
+  exact hg.comp (Preorder.measurable_frestrictLe T)
+
 end EJP.P25_EJP1460
