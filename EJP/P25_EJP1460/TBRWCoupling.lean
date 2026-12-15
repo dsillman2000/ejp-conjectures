@@ -1007,6 +1007,395 @@ private lemma exists_rootLoopCount_eq_of_le (x : ℕ → TBRWState) (B k : ℕ)
       have heq : rootLoopCount x (B + 1) = k := by omega
       exact ⟨B + 1, le_rfl, heq⟩
 
+private lemma urnZeroTime_untopD_spec
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (w : List ℕ) (c : ℕ) :
+    urnZeroCount (U w) ((urnZeroTime (U w) c).untopD 0) = c ∧
+      (∀ m < (urnZeroTime (U w) c).untopD 0, urnZeroCount (U w) m ≠ c) := by
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp ((hU w).2.2 c)
+  have huntop : (urnZeroTime (U w) c).untopD 0 = t := by rw [← ht]; rfl
+  rw [huntop]
+  exact (urnZeroTime_eq_coe_iff (U w)).mp ht.symm
+
+private lemma simTBRW_rootLoop_visits_bound
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (k : ℕ) :
+    ∀ n : ℕ, rootLoopCount (simTBRW U) n < k →
+      (simTrace U n).visits [] < (urnZeroTime (U []) k).untopD 0 ∧
+      ∀ d : ℕ,
+        (∀ p ∈ simBPTree U k d,
+          (simTrace U n).visits p.1 ≤ (urnZeroTime (U p.1) p.2).untopD 0) ∧
+        (∀ w : List ℕ, w.length = d → w ∉ (simBPTree U k d).map Prod.fst →
+          (simTrace U n).visits w = 0) := by
+  have hzt_spec := urnZeroTime_untopD_spec hU
+  intro n hn
+  have hroot_lt : (simTrace U n).visits [] < (urnZeroTime (U []) k).untopD 0 := by
+    rw [simTBRW_rootLoopCount_eq hU n] at hn
+    by_contra hge
+    push Not at hge
+    have hle : k ≤ urnZeroCount (U []) ((simTrace U n).visits []) := by
+      rw [← (hzt_spec [] k).1]
+      exact urnZeroCount_mono (U []) hge
+    omega
+  refine ⟨hroot_lt, fun d => ?_⟩
+  induction d with
+  | zero =>
+    refine ⟨fun p hp => ?_, fun w hlen hnot => ?_⟩
+    · simp [simBPTree] at hp
+      rw [hp]
+      exact hroot_lt.le
+    · exfalso; apply hnot
+      have : w = [] := List.length_eq_zero_iff.mp hlen
+      subst this
+      simp [simBPTree]
+  | succ d ih =>
+    rcases ih with ⟨ih_in, ih_out⟩
+    have hent_le : ∀ w' type' m, (w', type') ∈ simBPTree U k d →
+        m < urnColorsAtZeroTime (U w') type' →
+        simEntries U (w' ++ [m + 1]) n ≤ urnDrawCountAtZeroTime (U w') type' (m + 1) := by
+      intro w' type' m hmem hm
+      have hvis_le := ih_in (w', type') hmem
+      have h1 := simEntries_le_urnColorCount hU w' m n
+      have h2 : urnColorCount (U w') ((simTrace U n).visits w') (m + 1) ≤
+          urnColorCount (U w') ((urnZeroTime (U w') type').untopD 0) (m + 1) := by
+        unfold urnColorCount
+        exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.Icc_subset_Icc_right hvis_le))
+      exact h1.trans h2
+    have hzero_out : ∀ w : List ℕ, w.length = d + 1 →
+        w ∉ (simBPTree U k (d + 1)).map Prod.fst → (simTrace U n).visits w = 0 := by
+      intro w hlen hnot
+      have hw_ne : w ≠ [] := by intro h; subst h; simp at hlen
+      have hdrop_len : w.dropLast.length = d := by simp [hlen]
+      by_contra hvis0
+      have hvis_pos : 0 < (simTrace U n).visits w := Nat.pos_of_ne_zero hvis0
+      have hent_pos : 0 < simEntries U w n := by
+        have hvis_eq := (simTrace_invariants hU n).2.2.2.2.2.2.1 w
+        rw [hvis_eq, Finset.card_pos] at hvis_pos
+        rcases hvis_pos with ⟨t, ht⟩
+        rw [Finset.mem_filter, Finset.mem_range] at ht
+        have hsub_t := (simReturns_le_simEntries hU hw_ne t).2 (by
+          rw [ht.2])
+        have hmono_ent : simEntries U w t ≤ simEntries U w n := by
+          unfold simEntries
+          exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1.le))
+        omega
+      unfold simEntries at hent_pos
+      rw [Finset.card_pos] at hent_pos
+      rcases hent_pos with ⟨t, ht⟩
+      rw [Finset.mem_filter, Finset.mem_range] at ht
+      have hw_drop_in : w.dropLast ∈ (simBPTree U k d).map Prod.fst := by
+        by_contra hnot_drop
+        have hvis_t : (simTrace U t).visits w.dropLast = 0 := by
+          have hle_t : (simTrace U t).visits w.dropLast ≤ (simTrace U n).visits w.dropLast := by
+            rw [(simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast,
+              (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
+            exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1.le))
+          have h0 := ih_out w.dropLast hdrop_len hnot_drop
+          omega
+        have hvis_t1 : (simTrace U (t + 1)).visits w.dropLast = 1 := by
+          have := (simTrace_invariants hU (t + 1)).2.2.2.2.2.2.1 w.dropLast
+          rw [this, Finset.range_add_one, Finset.filter_insert, ite_true' ht.2.1]
+          have hmem : t ∉ (Finset.range t).filter fun t' =>
+              (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast := by simp
+          rw [Finset.card_insert_of_notMem hmem]
+          have h0 : ((Finset.range t).filter fun t' =>
+              (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast).card = 0 := by
+            rw [← (simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast]
+            have hle_t : (simTrace U t).visits w.dropLast ≤ (simTrace U n).visits w.dropLast := by
+              rw [(simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast,
+                (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
+              exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1.le))
+            have h0' := ih_out w.dropLast hdrop_len hnot_drop
+            omega
+          rw [h0]
+        have hle_n : (simTrace U (t + 1)).visits w.dropLast ≤ (simTrace U n).visits w.dropLast := by
+          rw [(simTrace_invariants hU (t + 1)).2.2.2.2.2.2.1 w.dropLast,
+            (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
+          exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1))
+        have h0' := ih_out w.dropLast hdrop_len hnot_drop
+        omega
+      rw [List.mem_map] at hw_drop_in
+      rcases hw_drop_in with ⟨⟨w', type'⟩, hmem_d, hw'_eq⟩
+      dsimp only at hw'_eq
+      rw [hw'_eq] at hmem_d
+      have hlast : ∃ m < urnColorsAtZeroTime (U w.dropLast) type', w = w.dropLast ++ [m + 1] := by
+        have hstep_addr := simTrace_step_addr hU t
+        dsimp only at hstep_addr
+        rw [ht.2.1, ht.2.2] at hstep_addr
+        rcases hstep_addr with ⟨_, heq_drop⟩ | ⟨hd_ne0, heq_app⟩
+        · exfalso
+          have hlen_le : w.length ≤ w.dropLast.dropLast.length := by rw [← heq_drop]
+          simp only [List.length_dropLast, hlen] at hlen_le
+          omega
+        · set c_t := (simTrace U t).visits w.dropLast + 1
+          set draw_t := (U w.dropLast c_t).2
+          have hdraw_lt : draw_t < (U w.dropLast c_t).1.colors :=
+            ((hU w.dropLast).2.1 ((simTrace U t).visits w.dropLast)).2
+          have hvis_le_t : (simTrace U t).visits w.dropLast + 1 ≤
+              (simTrace U n).visits w.dropLast := by
+            rw [(simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast,
+              (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
+            have hss : insert t ((Finset.range t).filter fun t' =>
+                  (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast) ⊆
+                (Finset.range n).filter fun t' =>
+                  (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast := by
+              intro x hx
+              rw [Finset.mem_insert, Finset.mem_filter, Finset.mem_range] at hx
+              rw [Finset.mem_filter, Finset.mem_range]
+              rcases hx with rfl | ⟨hx1, hx2⟩
+              · exact ⟨ht.1, ht.2.1⟩
+              · exact ⟨hx1.trans ht.1, hx2⟩
+            have hmem : t ∉ (Finset.range t).filter fun t' =>
+                (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast := by simp
+            rw [← Finset.card_insert_of_notMem hmem]
+            exact Finset.card_le_card hss
+          have hvis_le_zt : c_t ≤ (urnZeroTime (U w.dropLast) type').untopD 0 :=
+            hvis_le_t.trans (ih_in (w.dropLast, type') hmem_d)
+          have hcol_mono : ∀ ⦃a b : ℕ⦄, a ≤ b →
+              (U w.dropLast a).1.colors ≤ (U w.dropLast b).1.colors := by
+            intro a b hab
+            induction hab with
+            | refl => exact le_rfl
+            | step _ ih => exact ih.trans ((hU w.dropLast).2.1 _).1
+          have hcol_le : (U w.dropLast c_t).1.colors ≤
+              (U w.dropLast ((urnZeroTime (U w.dropLast) type').untopD 0)).1.colors :=
+            hcol_mono hvis_le_zt
+          have hcolors_eq : urnColorsAtZeroTime (U w.dropLast) type' =
+              (U w.dropLast ((urnZeroTime (U w.dropLast) type').untopD 0)).1.colors - 1 := by
+            simp [urnColorsAtZeroTime]
+          refine ⟨draw_t - 1, by omega, ?_⟩
+          rw [Nat.sub_add_cancel (Nat.pos_of_ne_zero hd_ne0)]
+          exact heq_app
+      rcases hlast with ⟨m, hm_lt, hm_eq⟩
+      apply hnot
+      rw [List.mem_map]
+      refine ⟨(w.dropLast ++ [m + 1], urnDrawCountAtZeroTime (U w.dropLast) type' (m + 1)), ?_,
+        hm_eq.symm⟩
+      rw [simBPTree, List.mem_flatMap]
+      refine ⟨(w.dropLast, type'), hmem_d, ?_⟩
+      rw [List.mem_map]
+      exact ⟨m, List.mem_range.mpr hm_lt, rfl⟩
+    refine ⟨fun p hp => ?_, hzero_out⟩
+    rcases p with ⟨w, type⟩
+    rw [simBPTree, List.mem_flatMap] at hp
+    rcases hp with ⟨⟨w', type'⟩, hmem_d, hp'⟩
+    simp only [List.mem_map, List.mem_range] at hp'
+    rcases hp' with ⟨m, hm_lt, heq⟩
+    cases heq
+    have hent := hent_le w' type' m hmem_d hm_lt
+    by_contra hvis_gt
+    push Not at hvis_gt
+    dsimp only at hvis_gt
+    have h_occ : ∃ t < n,
+        (simTrace U t).addr (simTrace U t).tbrw.2.2.val = w' ++ [m + 1] ∧
+        (simTrace U t).visits (w' ++ [m + 1]) = (urnZeroTime (U (w' ++ [m + 1]))
+          (urnDrawCountAtZeroTime (U w') type' (m + 1))).untopD 0 := by
+      clear hzero_out hent hn hroot_lt ih_in ih_out hent_le
+      induction n with
+      | zero =>
+        simp [simTrace, simInit] at hvis_gt
+      | succ n' ihn' =>
+        by_cases hgt' : (urnZeroTime (U (w' ++ [m + 1]))
+            (urnDrawCountAtZeroTime (U w') type' (m + 1))).untopD 0 < (simTrace U n').visits (w' ++ [m + 1])
+        · obtain ⟨t, ht_lt, ht_addr, ht_vis⟩ := ihn' hgt'
+          exact ⟨t, Nat.lt_succ_of_lt ht_lt, ht_addr, ht_vis⟩
+        · have hvis_step : (simTrace U (n' + 1)).visits (w' ++ [m + 1]) =
+              (simTrace U n').visits (w' ++ [m + 1]) +
+                if (simTrace U n').addr (simTrace U n').tbrw.2.2.val = w' ++ [m + 1] then 1 else 0 := by
+            dsimp [simTrace, simStep]
+            by_cases hw : w' ++ [m + 1] = (simTrace U n').addr (simTrace U n').tbrw.2.2.val
+            · simp only [ite_true' hw, ite_true' hw.symm]
+              rw [hw]
+            · simp only [ite_false' hw, ite_false' (Ne.symm hw), add_zero]
+          have hle' : (simTrace U n').visits (w' ++ [m + 1]) ≤
+              (urnZeroTime (U (w' ++ [m + 1]))
+                (urnDrawCountAtZeroTime (U w') type' (m + 1))).untopD 0 := by omega
+          have heq_addr : (simTrace U n').addr (simTrace U n').tbrw.2.2.val = w' ++ [m + 1] := by
+            by_contra hne
+            rw [ite_false' hne, add_zero] at hvis_step
+            omega
+          rw [ite_true' heq_addr] at hvis_step
+          exact ⟨n', Nat.lt_succ_self n', heq_addr, by omega⟩
+    rcases h_occ with ⟨t, ht_lt, ht_addr, ht_vis⟩
+    have hret_t := (simTrace_invariants hU t).2.2.2.2.2.2.2 (w' ++ [m + 1]) (by simp)
+    rw [ht_vis, (hzt_spec (w' ++ [m + 1]) _).1] at hret_t
+    have hsub_t := (simReturns_le_simEntries hU (by simp : w' ++ [m + 1] ≠ []) t).2 (by
+      rw [ht_addr])
+    have hmono_ent : simEntries U (w' ++ [m + 1]) t ≤ simEntries U (w' ++ [m + 1]) n := by
+      unfold simEntries
+      exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht_lt.le))
+    omega
+
+/-- Under a valid urn array, every non-root vertex has an address of the form
+`w ++ [m + 1]`. -/
+private lemma simTrace_addr_nonroot_append (U : List ℕ → ℕ → UrnState × ℕ) :
+    ∀ n : ℕ, ∀ u : ℕ, u < (simTrace U n).tbrw.1 + 1 → u ≠ 0 →
+      ∃ w : List ℕ, ∃ m : ℕ, (simTrace U n).addr u = w ++ [m + 1] := by
+  intro n
+  induction n with
+  | zero =>
+    intro u hu hu0
+    simp [simTrace, simInit, initialState] at hu
+    omega
+  | succ n ih =>
+    intro u hu hu0
+    by_cases huold : u < (simTrace U n).tbrw.1 + 1
+    · have haddr : (simTrace U (n + 1)).addr u = (simTrace U n).addr u := by
+        dsimp [simTrace, simStep]
+        exact ite_true' huold
+      rw [haddr]
+      exact ih u huold hu0
+    · refine ⟨(simTrace U n).addr (simTrace U n).tbrw.2.2.val,
+        ((simTrace U n).children ((simTrace U n).addr (simTrace U n).tbrw.2.2.val)).length +
+          (u - ((simTrace U n).tbrw.1 + 1)), ?_⟩
+      dsimp [simTrace, simStep]
+      exact ite_false' huold
+
+/-- Under a valid urn array, the depth of every vertex equals the length of its
+Ulam–Harris address. -/
+private lemma depthAux_eq_addr_length {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) (n : ℕ) :
+    ∀ u : Fin ((simTrace U n).tbrw.1 + 1),
+      depthAux (simTrace U n).tbrw.2.1 u = ((simTrace U n).addr u.val).length := by
+  rcases simTrace_invariants hU n with
+    ⟨hinj, hpar, hroot, hchlen, hchspec, haddr_bd, hvis, hret⟩
+  intro u
+  suffices H : ∀ m (hm : m < (simTrace U n).tbrw.1 + 1),
+      depthAux (simTrace U n).tbrw.2.1 ⟨m, hm⟩ =
+        ((simTrace U n).addr m).length from H u.val u.isLt
+  intro m
+  induction m using Nat.strong_induction_on with
+  | ind m ih =>
+    intro hm
+    by_cases hm0 : m = 0
+    · subst m
+      simp [hroot]
+    · let T := (simTrace U n).tbrw.2.1
+      let u : Fin ((simTrace U n).tbrw.1 + 1) := ⟨m, hm⟩
+      have hne : u ≠ 0 := fun h => hm0 (congrArg Fin.val h)
+      have hne' : (⟨m, hm⟩ : Fin ((simTrace U n).tbrw.1 + 1)) ≠ 0 := hne
+      have hp_fin : T.parent u < u := T.parent_lt u (Fin.pos_iff_ne_zero.mpr hne)
+      have hp_lt : (T.parent u).val < m := by
+        rw [Fin.lt_def] at hp_fin
+        simpa [u] using hp_fin
+      have haddr_ne : (simTrace U n).addr m ≠ [] := by
+        intro hempty
+        have h0 : (simTrace U n).addr 0 = [] := hroot
+        have heq := hinj m hm 0 (by omega) (by simp [hempty, h0])
+        exact hm0 heq
+      have hdrop_len : ((simTrace U n).addr m).dropLast.length + 1 =
+          ((simTrace U n).addr m).length := by
+        have hpos : 0 < ((simTrace U n).addr m).length := by
+          cases h : (simTrace U n).addr m with
+          | nil => exact (haddr_ne h).elim
+          | cons a l => simp
+        rw [List.length_dropLast]
+        omega
+      have hpar_val : (simTrace U n).addr (T.parent u).val =
+          ((simTrace U n).addr m).dropLast := hpar u hne
+      have hdp := ih (T.parent u).val hp_lt (T.parent u).isLt
+      rw [depthAux.eq_def]
+      simp only [hne', ↓reduceDIte]
+      rw [hdp, hpar_val, hdrop_len]
+
+/-- Every vertex present at a time with fewer than `k` root loops occurs in the
+corresponding generation of the coupled branching tree `simBPTree U k`. -/
+private lemma simTBRW_vertices_mem_simBPTree
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (k n : ℕ)
+    (hn : rootLoopCount (simTBRW U) n < k) :
+    ∀ u : Fin ((simTrace U n).tbrw.1 + 1),
+      (simTrace U n).addr u.val ∈
+        (simBPTree U k ((simTrace U n).addr u.val).length).map Prod.fst := by
+  intro u
+  rcases simTrace_invariants hU n with
+    ⟨hinj, hpar, hroot, hchlen, hchspec, haddr_bd, hvis, hret⟩
+  have hbound := simTBRW_rootLoop_visits_bound hU k n hn
+  by_cases hu0 : u.val = 0
+  · have hu : u = 0 := Fin.ext (by simpa using hu0)
+    subst hu
+    simp [simBPTree, hroot]
+  · obtain ⟨w, m, hw⟩ := simTrace_addr_nonroot_append U n u.val u.isLt hu0
+    have hm_lt : m < ((simTrace U n).children w).length :=
+      haddr_bd u.val u.isLt w m hw
+    have hlen_pos : 0 < ((simTrace U n).children w).length := by omega
+    have hvis_pos : 0 < (simTrace U n).visits w := by
+      by_contra hnot
+      have hv0 : (simTrace U n).visits w = 0 := Nat.eq_zero_of_not_pos hnot
+      have hlen0 : ((simTrace U n).children w).length = 0 := by
+        rw [hchlen w, hv0]
+        have hvalid0 := (hU w).1
+        simp [hvalid0, initialUrn]
+      omega
+    have hw_mem : w ∈ (simBPTree U k w.length).map Prod.fst := by
+      by_contra hnot
+      have hzero := (hbound.2 w.length).2 w rfl hnot
+      omega
+    rw [List.mem_map] at hw_mem
+    rcases hw_mem with ⟨⟨w', type⟩, hmem, hweq⟩
+    dsimp only at hweq
+    subst w'
+    rw [hw]
+    have hlen : (w ++ [m + 1]).length = w.length + 1 := by simp
+    rw [hlen]
+    rw [simBPTree]
+    rw [List.mem_map]
+    refine ⟨(w ++ [m + 1], urnDrawCountAtZeroTime (U w) type (m + 1)), ?_, rfl⟩
+    rw [List.mem_flatMap]
+    refine ⟨(w, type), hmem, ?_⟩
+    have hvis_le : (simTrace U n).visits w ≤ (urnZeroTime (U w) type).untopD 0 :=
+      (hbound.2 w.length).1 (w, type) hmem
+    have hmono : ∀ a b : ℕ, a ≤ b →
+        (U w a).1.colors ≤ (U w b).1.colors := by
+      intro a b hab
+      induction hab with
+      | refl => exact le_rfl
+      | step _ ih => exact ih.trans ((hU w).2.1 _).1
+    have hch_le : ((simTrace U n).children w).length ≤ urnColorsAtZeroTime (U w) type := by
+      rw [hchlen w]
+      unfold urnColorsAtZeroTime
+      exact Nat.sub_le_sub_right (hmono _ _ hvis_le) 1
+    have hm_col : m < urnColorsAtZeroTime (U w) type := by omega
+    rw [List.mem_map]
+    exact ⟨m, List.mem_range.mpr hm_col, rfl⟩
+
+/-- **Pathwise height bound from branching-process extinction.** If the coupled
+branching process started at type `k` is extinct by generation `D`, then before the
+`k`-th root-loop crossing the TBRW tree has height `< D` (and the walker depth is
+`< D`). -/
+theorem simTBRW_height_lt_of_simBP_eq_nil
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) {k D n : ℕ}
+    (hD : simBP U k D = []) (hn : rootLoopCount (simTBRW U) n < k) :
+    treeHeight (simTBRW U n) < D ∧ walkerDepth (simTBRW U n) < D := by
+  have htree_nil : simBPTree U k D = [] := by
+    unfold simBP at hD
+    exact List.map_eq_nil_iff.mp hD
+  have hDpos : 0 < D := by
+    rcases Nat.eq_zero_or_pos D with hD0 | h
+    · subst hD0
+      simp [simBP, simBPTree] at hD
+    · exact h
+  have hmem := simTBRW_vertices_mem_simBPTree hU k n hn
+  have haddr_lt : ∀ u : Fin ((simTrace U n).tbrw.1 + 1),
+      ((simTrace U n).addr u.val).length < D := by
+    intro u
+    by_contra hge
+    push Not at hge
+    have hnil : simBPTree U k ((simTrace U n).addr u.val).length = [] :=
+      simBPTree_eq_nil_of_le U k D htree_nil _ hge
+    have hmem_u := hmem u
+    rw [hnil] at hmem_u
+    simp at hmem_u
+  have hdepth_lt : ∀ u : Fin ((simTrace U n).tbrw.1 + 1),
+      depthAux (simTrace U n).tbrw.2.1 u < D := by
+    intro u
+    rw [depthAux_eq_addr_length hU n u]
+    exact haddr_lt u
+  constructor
+  · unfold simTBRW treeHeight
+    have hle : (Finset.univ : Finset (Fin ((simTrace U n).tbrw.1 + 1))).sup
+        (depthAux (simTrace U n).tbrw.2.1) ≤ D - 1 := by
+      exact Finset.sup_le fun u _ => Nat.le_sub_one_of_lt (hdepth_lt u)
+    omega
+  · simpa [simTBRW, walkerDepth] using hdepth_lt (simTrace U n).tbrw.2.2
+
 /-- Core pathwise coupling bound: on a valid urn array `U`, if `simBP U k D = []`
 for some depth `D`, then `rootLoopTime (simTBRW U) k < ⊤` and its time is bounded by
 `k + 2 * ∑ d ∈ Finset.range D, (simBP U k d).sum`. -/
@@ -1019,218 +1408,8 @@ theorem simTBRW_rootLoopTime_le_of_simBP_eq_nil
   have htree_nil : simBPTree U k D = [] := by
     unfold simBP at hD
     exact List.map_eq_nil_iff.mp hD
-  have hzt_spec : ∀ w c,
-      urnZeroCount (U w) ((urnZeroTime (U w) c).untopD 0) = c ∧
-      (∀ m < (urnZeroTime (U w) c).untopD 0, urnZeroCount (U w) m ≠ c) := by
-    intro w c
-    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp ((hU w).2.2 c)
-    have huntop : (urnZeroTime (U w) c).untopD 0 = t := by rw [← ht]; rfl
-    rw [huntop]
-    exact (urnZeroTime_eq_coe_iff (U w)).mp ht.symm
-  have hbound : ∀ n : ℕ, rootLoopCount (simTBRW U) n < k →
-      (simTrace U n).visits [] < (urnZeroTime (U []) k).untopD 0 ∧
-      ∀ d : ℕ,
-        (∀ p ∈ simBPTree U k d,
-          (simTrace U n).visits p.1 ≤ (urnZeroTime (U p.1) p.2).untopD 0) ∧
-        (∀ w : List ℕ, w.length = d → w ∉ (simBPTree U k d).map Prod.fst →
-          (simTrace U n).visits w = 0) := by
-    intro n hn
-    have hroot_lt : (simTrace U n).visits [] < (urnZeroTime (U []) k).untopD 0 := by
-      rw [simTBRW_rootLoopCount_eq hU n] at hn
-      by_contra hge
-      push Not at hge
-      have hle : k ≤ urnZeroCount (U []) ((simTrace U n).visits []) := by
-        rw [← (hzt_spec [] k).1]
-        exact urnZeroCount_mono (U []) hge
-      omega
-    refine ⟨hroot_lt, fun d => ?_⟩
-    induction d with
-    | zero =>
-      refine ⟨fun p hp => ?_, fun w hlen hnot => ?_⟩
-      · simp [simBPTree] at hp
-        rw [hp]
-        exact hroot_lt.le
-      · exfalso; apply hnot
-        have : w = [] := List.length_eq_zero_iff.mp hlen
-        subst this
-        simp [simBPTree]
-    | succ d ih =>
-      rcases ih with ⟨ih_in, ih_out⟩
-      have hent_le : ∀ w' type' m, (w', type') ∈ simBPTree U k d →
-          m < urnColorsAtZeroTime (U w') type' →
-          simEntries U (w' ++ [m + 1]) n ≤ urnDrawCountAtZeroTime (U w') type' (m + 1) := by
-        intro w' type' m hmem hm
-        have hvis_le := ih_in (w', type') hmem
-        have h1 := simEntries_le_urnColorCount hU w' m n
-        have h2 : urnColorCount (U w') ((simTrace U n).visits w') (m + 1) ≤
-            urnColorCount (U w') ((urnZeroTime (U w') type').untopD 0) (m + 1) := by
-          unfold urnColorCount
-          exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.Icc_subset_Icc_right hvis_le))
-        exact h1.trans h2
-      have hzero_out : ∀ w : List ℕ, w.length = d + 1 →
-          w ∉ (simBPTree U k (d + 1)).map Prod.fst → (simTrace U n).visits w = 0 := by
-        intro w hlen hnot
-        have hw_ne : w ≠ [] := by intro h; subst h; simp at hlen
-        have hdrop_len : w.dropLast.length = d := by simp [hlen]
-        by_contra hvis0
-        have hvis_pos : 0 < (simTrace U n).visits w := Nat.pos_of_ne_zero hvis0
-        have hent_pos : 0 < simEntries U w n := by
-          have hvis_eq := (simTrace_invariants hU n).2.2.2.2.2.2.1 w
-          rw [hvis_eq, Finset.card_pos] at hvis_pos
-          rcases hvis_pos with ⟨t, ht⟩
-          rw [Finset.mem_filter, Finset.mem_range] at ht
-          have hsub_t := (simReturns_le_simEntries hU hw_ne t).2 (by
-            rw [ht.2])
-          have hmono_ent : simEntries U w t ≤ simEntries U w n := by
-            unfold simEntries
-            exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1.le))
-          omega
-        unfold simEntries at hent_pos
-        rw [Finset.card_pos] at hent_pos
-        rcases hent_pos with ⟨t, ht⟩
-        rw [Finset.mem_filter, Finset.mem_range] at ht
-        have hw_drop_in : w.dropLast ∈ (simBPTree U k d).map Prod.fst := by
-          by_contra hnot_drop
-          have hvis_t : (simTrace U t).visits w.dropLast = 0 := by
-            have hle_t : (simTrace U t).visits w.dropLast ≤ (simTrace U n).visits w.dropLast := by
-              rw [(simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast,
-                (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
-              exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1.le))
-            have h0 := ih_out w.dropLast hdrop_len hnot_drop
-            omega
-          have hvis_t1 : (simTrace U (t + 1)).visits w.dropLast = 1 := by
-            have := (simTrace_invariants hU (t + 1)).2.2.2.2.2.2.1 w.dropLast
-            rw [this, Finset.range_add_one, Finset.filter_insert, ite_true' ht.2.1]
-            have hmem : t ∉ (Finset.range t).filter fun t' =>
-                (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast := by simp
-            rw [Finset.card_insert_of_notMem hmem]
-            have h0 : ((Finset.range t).filter fun t' =>
-                (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast).card = 0 := by
-              rw [← (simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast]
-              have hle_t : (simTrace U t).visits w.dropLast ≤ (simTrace U n).visits w.dropLast := by
-                rw [(simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast,
-                  (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
-                exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1.le))
-              have h0' := ih_out w.dropLast hdrop_len hnot_drop
-              omega
-            rw [h0]
-          have hle_n : (simTrace U (t + 1)).visits w.dropLast ≤ (simTrace U n).visits w.dropLast := by
-            rw [(simTrace_invariants hU (t + 1)).2.2.2.2.2.2.1 w.dropLast,
-              (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
-            exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht.1))
-          have h0' := ih_out w.dropLast hdrop_len hnot_drop
-          omega
-        rw [List.mem_map] at hw_drop_in
-        rcases hw_drop_in with ⟨⟨w', type'⟩, hmem_d, hw'_eq⟩
-        dsimp only at hw'_eq
-        rw [hw'_eq] at hmem_d
-        have hlast : ∃ m < urnColorsAtZeroTime (U w.dropLast) type', w = w.dropLast ++ [m + 1] := by
-          have hstep_addr := simTrace_step_addr hU t
-          dsimp only at hstep_addr
-          rw [ht.2.1, ht.2.2] at hstep_addr
-          rcases hstep_addr with ⟨_, heq_drop⟩ | ⟨hd_ne0, heq_app⟩
-          · exfalso
-            have hlen_le : w.length ≤ w.dropLast.dropLast.length := by rw [← heq_drop]
-            simp only [List.length_dropLast, hlen] at hlen_le
-            omega
-          · set c_t := (simTrace U t).visits w.dropLast + 1
-            set draw_t := (U w.dropLast c_t).2
-            have hdraw_lt : draw_t < (U w.dropLast c_t).1.colors :=
-              ((hU w.dropLast).2.1 ((simTrace U t).visits w.dropLast)).2
-            have hvis_le_t : (simTrace U t).visits w.dropLast + 1 ≤
-                (simTrace U n).visits w.dropLast := by
-              rw [(simTrace_invariants hU t).2.2.2.2.2.2.1 w.dropLast,
-                (simTrace_invariants hU n).2.2.2.2.2.2.1 w.dropLast]
-              have hss : insert t ((Finset.range t).filter fun t' =>
-                    (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast) ⊆
-                  (Finset.range n).filter fun t' =>
-                    (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast := by
-                intro x hx
-                rw [Finset.mem_insert, Finset.mem_filter, Finset.mem_range] at hx
-                rw [Finset.mem_filter, Finset.mem_range]
-                rcases hx with rfl | ⟨hx1, hx2⟩
-                · exact ⟨ht.1, ht.2.1⟩
-                · exact ⟨hx1.trans ht.1, hx2⟩
-              have hmem : t ∉ (Finset.range t).filter fun t' =>
-                  (simTrace U t').addr (simTrace U t').tbrw.2.2.val = w.dropLast := by simp
-              rw [← Finset.card_insert_of_notMem hmem]
-              exact Finset.card_le_card hss
-            have hvis_le_zt : c_t ≤ (urnZeroTime (U w.dropLast) type').untopD 0 :=
-              hvis_le_t.trans (ih_in (w.dropLast, type') hmem_d)
-            have hcol_mono : ∀ ⦃a b : ℕ⦄, a ≤ b →
-                (U w.dropLast a).1.colors ≤ (U w.dropLast b).1.colors := by
-              intro a b hab
-              induction hab with
-              | refl => exact le_rfl
-              | step _ ih => exact ih.trans ((hU w.dropLast).2.1 _).1
-            have hcol_le : (U w.dropLast c_t).1.colors ≤
-                (U w.dropLast ((urnZeroTime (U w.dropLast) type').untopD 0)).1.colors :=
-              hcol_mono hvis_le_zt
-            have hcolors_eq : urnColorsAtZeroTime (U w.dropLast) type' =
-                (U w.dropLast ((urnZeroTime (U w.dropLast) type').untopD 0)).1.colors - 1 := by
-              simp [urnColorsAtZeroTime]
-            refine ⟨draw_t - 1, by omega, ?_⟩
-            rw [Nat.sub_add_cancel (Nat.pos_of_ne_zero hd_ne0)]
-            exact heq_app
-        rcases hlast with ⟨m, hm_lt, hm_eq⟩
-        apply hnot
-        rw [List.mem_map]
-        refine ⟨(w.dropLast ++ [m + 1], urnDrawCountAtZeroTime (U w.dropLast) type' (m + 1)), ?_,
-          hm_eq.symm⟩
-        rw [simBPTree, List.mem_flatMap]
-        refine ⟨(w.dropLast, type'), hmem_d, ?_⟩
-        rw [List.mem_map]
-        exact ⟨m, List.mem_range.mpr hm_lt, rfl⟩
-      refine ⟨fun p hp => ?_, hzero_out⟩
-      rcases p with ⟨w, type⟩
-      rw [simBPTree, List.mem_flatMap] at hp
-      rcases hp with ⟨⟨w', type'⟩, hmem_d, hp'⟩
-      simp only [List.mem_map, List.mem_range] at hp'
-      rcases hp' with ⟨m, hm_lt, heq⟩
-      cases heq
-      have hent := hent_le w' type' m hmem_d hm_lt
-      by_contra hvis_gt
-      push Not at hvis_gt
-      dsimp only at hvis_gt
-      have h_occ : ∃ t < n,
-          (simTrace U t).addr (simTrace U t).tbrw.2.2.val = w' ++ [m + 1] ∧
-          (simTrace U t).visits (w' ++ [m + 1]) = (urnZeroTime (U (w' ++ [m + 1]))
-            (urnDrawCountAtZeroTime (U w') type' (m + 1))).untopD 0 := by
-        clear hzero_out hent hn hroot_lt ih_in ih_out hent_le
-        induction n with
-        | zero =>
-          simp [simTrace, simInit] at hvis_gt
-        | succ n' ihn' =>
-          by_cases hgt' : (urnZeroTime (U (w' ++ [m + 1]))
-              (urnDrawCountAtZeroTime (U w') type' (m + 1))).untopD 0 < (simTrace U n').visits (w' ++ [m + 1])
-          · obtain ⟨t, ht_lt, ht_addr, ht_vis⟩ := ihn' hgt'
-            exact ⟨t, Nat.lt_succ_of_lt ht_lt, ht_addr, ht_vis⟩
-          · have hvis_step : (simTrace U (n' + 1)).visits (w' ++ [m + 1]) =
-                (simTrace U n').visits (w' ++ [m + 1]) +
-                  if (simTrace U n').addr (simTrace U n').tbrw.2.2.val = w' ++ [m + 1] then 1 else 0 := by
-              dsimp [simTrace, simStep]
-              by_cases hw : w' ++ [m + 1] = (simTrace U n').addr (simTrace U n').tbrw.2.2.val
-              · simp only [ite_true' hw, ite_true' hw.symm]
-                rw [hw]
-              · simp only [ite_false' hw, ite_false' (Ne.symm hw), add_zero]
-            have hle' : (simTrace U n').visits (w' ++ [m + 1]) ≤
-                (urnZeroTime (U (w' ++ [m + 1]))
-                  (urnDrawCountAtZeroTime (U w') type' (m + 1))).untopD 0 := by omega
-            have heq_addr : (simTrace U n').addr (simTrace U n').tbrw.2.2.val = w' ++ [m + 1] := by
-              by_contra hne
-              rw [ite_false' hne, add_zero] at hvis_step
-              omega
-            rw [ite_true' heq_addr] at hvis_step
-            exact ⟨n', Nat.lt_succ_self n', heq_addr, by omega⟩
-      rcases h_occ with ⟨t, ht_lt, ht_addr, ht_vis⟩
-      have hret_t := (simTrace_invariants hU t).2.2.2.2.2.2.2 (w' ++ [m + 1]) (by simp)
-      rw [ht_vis, (hzt_spec (w' ++ [m + 1]) _).1] at hret_t
-      have hsub_t := (simReturns_le_simEntries hU (by simp : w' ++ [m + 1] ≠ []) t).2 (by
-        rw [ht_addr])
-      have hmono_ent : simEntries U (w' ++ [m + 1]) t ≤ simEntries U (w' ++ [m + 1]) n := by
-        unfold simEntries
-        exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.range_mono ht_lt.le))
-      omega
+  have hzt_spec := urnZeroTime_untopD_spec hU
+  have hbound := simTBRW_rootLoop_visits_bound hU k
   set B := k + 2 * ∑ d ∈ Finset.range D, (simBP U k d).sum
   have hsum_zt :
       ∑ d ∈ Finset.range D, ((simBPTree U k d).map fun p => (urnZeroTime (U p.1) p.2).untopD 0).sum ≤
