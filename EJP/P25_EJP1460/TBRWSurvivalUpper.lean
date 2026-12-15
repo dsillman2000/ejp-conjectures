@@ -4562,23 +4562,23 @@ lemma lintegral_newColorProdE_le_Hinf {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
 lemma lintegral_newColorSurv_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
-    (d m : ℕ) (u : UrnState) (n : ℕ) (hcolors : u.colors = n + 1) :
+    (d m : ℕ) (u : UrnState) (δ n : ℕ) (hcolors : u.colors = n + 1) :
     ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)
       ≤ ∫⁻ y, ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
-          ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) := by
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
   set e : ℕ → ℝ := fun k => extReal ρ hρ ν d k with hedef
   have he0 : ∀ k, 0 ≤ e k := fun k => extReal_nonneg ρ hρ ν d k
   have he1 : ∀ k, e k ≤ 1 := fun k => extReal_le_one ρ hρ ν d k
   have heanti : Antitone e := extReal_antitone hρ hν_summ hρν d
   have hprod_le : (∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
-        ∂(urnTrajectoryFrom ρ hρ ν (u, 0)))
+        ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
       ≤ ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
     refine (lintegral_newColorProdE_le_Hinf hρ he0 he1 heanti hν_summ hρν hcolors).trans ?_
     rw [Hinf_extReal_fresh hρ hν_summ hρν d m]
-  have hprob : IsProbabilityMeasure (urnTrajectoryFrom ρ hρ ν (u, 0)) := by
+  have hprob : IsProbabilityMeasure (urnTrajectoryFrom ρ hρ ν (u, δ)) := by
     unfold urnTrajectoryFrom
     infer_instance
-  have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, 0)),
+  have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, δ)),
       ENNReal.ofReal (newColorProdE e m y)
         = ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
     filter_upwards with y
@@ -4587,11 +4587,11 @@ lemma lintegral_newColorSurv_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
       (⨆ T : ℕ, ENNReal.ofReal (truncPayoff e T m n [] y)) :=
     Measurable.iSup fun T => measurable_ofReal_truncPayoff e T m n []
   have hAEM_prod : AEMeasurable (fun y : ℕ → UrnState × ℕ =>
-      ENNReal.ofReal (newColorProdE e m y)) (urnTrajectoryFrom ρ hρ ν (u, 0)) :=
+      ENNReal.ofReal (newColorProdE e m y)) (urnTrajectoryFrom ρ hρ ν (u, δ)) :=
     hmeas_sup.aemeasurable.congr
       (ae_ofReal_newColorProdE_eq_iSup_truncPayoff hρ he0 hν_summ hρν hcolors)
   have hAEM_prodOld : AEMeasurable (fun y : ℕ → UrnState × ℕ =>
-      ENNReal.ofReal (newColorProd ρ hρ ν d m y)) (urnTrajectoryFrom ρ hρ ν (u, 0)) :=
+      ENNReal.ofReal (newColorProd ρ hρ ν d m y)) (urnTrajectoryFrom ρ hρ ν (u, δ)) :=
     hAEM_prod.congr hae
   have hcomp : ∀ y : ℕ → UrnState × ℕ,
       ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
@@ -4604,38 +4604,38 @@ lemma lintegral_newColorSurv_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
       ENNReal.ofReal (newColorProd ρ hρ ν d m y) ≤ 1 := fun y =>
     ENNReal.ofReal_le_one.mpr (newColorProd_bounds ρ hρ ν d m y).2
   have hfin_int : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-      ∂(urnTrajectoryFrom ρ hρ ν (u, 0))) ≠ ⊤ := by
+      ∂(urnTrajectoryFrom ρ hρ ν (u, δ))) ≠ ⊤ := by
     have hle : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-        ∂(urnTrajectoryFrom ρ hρ ν (u, 0)))
-        ≤ ∫⁻ _, (1 : ℝ≥0∞) ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) :=
+        ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+        ≤ ∫⁻ _, (1 : ℝ≥0∞) ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) :=
       lintegral_mono_ae (Filter.Eventually.of_forall hle_one)
     rw [lintegral_one, measure_univ] at hle
     exact ne_top_of_le_ne_top ENNReal.one_ne_top hle
   have hint_eq : (∫⁻ y, ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
-      ∂(urnTrajectoryFrom ρ hρ ν (u, 0)))
+      ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
       = 1 - ∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-          ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) := by
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
     calc (∫⁻ y, ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
-          ∂(urnTrajectoryFrom ρ hρ ν (u, 0)))
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
         = ∫⁻ y, ((1 : ℝ≥0∞) - ENNReal.ofReal (newColorProd ρ hρ ν d m y))
-            ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) := by
+            ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
           refine lintegral_congr_ae (Filter.Eventually.of_forall fun y => hcomp y)
-      _ = (∫⁻ _, (1 : ℝ≥0∞) ∂(urnTrajectoryFrom ρ hρ ν (u, 0))) -
+      _ = (∫⁻ _, (1 : ℝ≥0∞) ∂(urnTrajectoryFrom ρ hρ ν (u, δ))) -
             ∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-              ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) :=
+              ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) :=
           lintegral_sub' hAEM_prodOld hfin_int
             (Filter.Eventually.of_forall hle_one)
       _ = 1 - ∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-              ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) := by
+              ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
           rw [lintegral_one, measure_univ]
   rw [hint_eq]
   have hprodOld_le : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-      ∂(urnTrajectoryFrom ρ hρ ν (u, 0)))
+      ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
       ≤ ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
     have hcongr : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
-        ∂(urnTrajectoryFrom ρ hρ ν (u, 0)))
+        ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
         = ∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
-          ∂(urnTrajectoryFrom ρ hρ ν (u, 0)) := by
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
       refine lintegral_congr_ae ?_
       filter_upwards [hae] with y hy
       exact hy.symm
@@ -4648,5 +4648,123 @@ lemma lintegral_newColorSurv_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
       ENNReal.ofReal_one]
   rw [hsurv_ofReal]
   exact tsub_le_tsub_left hprodOld_le 1
+
+lemma measurable_ofReal_truncPayoff_var (e : ℕ → ℝ) (T m : ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y) := by
+  let g : (Π _ : Finset.Iic T, UrnState × ℕ) → ℝ≥0∞ := fun f =>
+    ENNReal.ofReal (truncPayoff e T m
+      (((extendPrefix f) 0).1.colors - 1) [] (extendPrefix f))
+  have hg : Measurable g := Measurable.of_discrete
+  have hcomp : (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (truncPayoff e T m ((y 0).1.colors - 1) [] y))
+      = g ∘ Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T := by
+    funext y
+    dsimp only [g, Function.comp_apply]
+    let y' : ℕ → UrnState × ℕ :=
+      extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T y)
+    have hagree : ∀ k ≤ T, y k = y' k := fun k hk =>
+      (extendPrefix_frestrictLe_agree T y hk).symm
+    have hn : (y' 0).1.colors - 1 = (y 0).1.colors - 1 := by
+      have h0 := hagree 0 (Nat.zero_le T)
+      rw [← h0]
+    congr 1
+    rw [hn]
+    exact truncPayoff_eq_of_agree (e := e) (T := T) (m := m)
+      (n := (y 0).1.colors - 1) (v := []) hagree
+  rw [hcomp]
+  exact hg.comp (Preorder.measurable_frestrictLe T)
+
+lemma ofReal_newColorProdE_eq_ite {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (m : ℕ) :
+    ∀ y : ℕ → UrnState × ℕ,
+      ENNReal.ofReal (newColorProdE e m y)
+        = if urnZeroTime y m = ⊤ then 1
+          else ⨆ T : ℕ, ENNReal.ofReal
+            (truncPayoff e T m ((y 0).1.colors - 1) [] y) := by
+  intro y
+  by_cases htop : urnZeroTime y m = ⊤
+  · rw [ite_eq_left htop]
+    unfold newColorProdE
+    rw [htop]
+    have hτ : (WithTop.untopD 0 (⊤ : WithTop ℕ)) = 0 := rfl
+    simp [hτ]
+  · rw [ite_eq_right htop]
+    set u : UrnState := (y 0).1 with hudef
+    set n : ℕ := u.colors - 1 with hndef
+    have hcolors : u.colors = n + 1 := by
+      have := u.one_le
+      omega
+    have hy0 : (y 0).1 = u := rfl
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp htop
+    have hτ : urnZeroTime y m = (t : WithTop ℕ) := ht.symm
+    have hn : (y 0).1.colors - 1 = n := rfl
+    refine le_antisymm ?_ ?_
+    · have heq := truncPayoff_eq_newColorProdE_of_init
+        (e := e) (T := t) (m := m) (n := n) (u := u) hy0 hcolors
+      have hFt : ENNReal.ofReal (truncPayoff e t m n [] y)
+          = ENNReal.ofReal (newColorProdE e m y) := by
+        rw [heq, ite_eq_left (by rw [hτ])]
+      rw [← hFt]
+      exact le_iSup (fun T => ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y)) t
+    · refine iSup_le fun T => ?_
+      have heq := truncPayoff_eq_newColorProdE_of_init
+        (e := e) (T := T) (m := m) (n := n) (u := u) hy0 hcolors
+      show ENNReal.ofReal (truncPayoff e T m n [] y) ≤ _
+      rw [heq]
+      by_cases hT : urnZeroTime y m ≤ (T : WithTop ℕ)
+      · rw [ite_eq_left hT]
+      · rw [ite_eq_right hT]
+        exact ENNReal.ofReal_le_ofReal (newColorProdE_nonneg he0 m y)
+
+lemma measurable_ofReal_newColorProdE {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (m : ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorProdE e m y) := by
+  have hsup : Measurable fun y : ℕ → UrnState × ℕ =>
+      (⨆ T : ℕ, ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y)) :=
+    Measurable.iSup fun T => measurable_ofReal_truncPayoff_var e T m
+  have hG : Measurable fun y : ℕ → UrnState × ℕ =>
+      if urnZeroTime y m = ⊤ then (1 : ℝ≥0∞)
+      else ⨆ T : ℕ, ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y) :=
+    Measurable.ite (measurableSet_urnZeroTime_eq_top m) measurable_const hsup
+  have heq : (fun y : ℕ → UrnState × ℕ => ENNReal.ofReal (newColorProdE e m y))
+      = fun y : ℕ → UrnState × ℕ =>
+          if urnZeroTime y m = ⊤ then (1 : ℝ≥0∞)
+          else ⨆ T : ℕ, ENNReal.ofReal
+            (truncPayoff e T m ((y 0).1.colors - 1) [] y) := by
+    funext y
+    exact ofReal_newColorProdE_eq_ite he0 m y
+  rw [heq]
+  exact hG
+
+lemma measurable_ofReal_newColorSurv (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d m : ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorSurv ρ hρ ν d m y) := by
+  set e : ℕ → ℝ := fun k => extReal ρ hρ ν d k with hedef
+  have he0 : ∀ k, 0 ≤ e k := fun k => extReal_nonneg ρ hρ ν d k
+  have hprod_meas : Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
+    have heq : (fun y : ℕ → UrnState × ℕ =>
+        ENNReal.ofReal (newColorProd ρ hρ ν d m y))
+        = fun y : ℕ → UrnState × ℕ =>
+          ENNReal.ofReal (newColorProdE e m y) := by
+      funext y
+      rw [newColorProd_eq_newColorProdE ρ hρ ν d m y]
+    rw [heq]
+    exact measurable_ofReal_newColorProdE he0 m
+  have hcomp : (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorSurv ρ hρ ν d m y))
+      = fun y : ℕ → UrnState × ℕ =>
+          (1 : ℝ≥0∞) - ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
+    funext y
+    unfold newColorSurv
+    rw [ENNReal.ofReal_sub 1 (newColorProd_bounds ρ hρ ν d m y).1,
+      ENNReal.ofReal_one]
+  rw [hcomp]
+  exact measurable_const.sub hprod_meas
 
 end EJP.P25_EJP1460
