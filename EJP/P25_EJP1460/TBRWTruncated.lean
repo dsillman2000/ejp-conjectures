@@ -89,7 +89,13 @@ The main objects are:
   is eventually at most `1/4` for `K = ⌈c log d⌉`;
 - `piKWeightedFirstMoment_ge_quarter`: eventually the killed first moment is
   at least `1/4`, combining `piKFirstMoment_ge_half`, `piKFullFirstMoment_le`,
-  and `ofReal_piKFirstMoment_le_fullWeighted`.
+  and `ofReal_piKFirstMoment_le_fullWeighted`;
+- `piKWeightedFirstMoment_lt_top`: the weighted first moment is finite;
+- `eventually_quarter_le_integral_length`: eventually the real first moment on
+  `bpTrajectoryTruncPiK` is at least `1/4`;
+- `eventually_paleyZygmund_survival`: eventually
+  `1/16 ≤ P_{π_K}(Z_d^{(K)} ≠ []) · E_{π_K}[|Z_d^{(K)}|²]` for `K = ⌈c log d⌉`
+  and `c · log(ρ/t) > 1`.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -2154,5 +2160,81 @@ theorem piKWeightedFirstMoment_ge_quarter {ρ t C c : ℝ} (hρ : 0 < ρ) (ν : 
     rw [hhalf]
     exact h1.trans h2
   exact ENNReal.le_of_add_le_add_right ENNReal.ofReal_ne_top h3
+
+theorem piKWeightedFirstMoment_lt_top {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
+    (ht : 1 ≤ t) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i)) :
+    piKWeightedFirstMoment ρ hρ ν K d < ⊤ := by
+  have hfullC : ∀ (d i : ℕ), bpFullRowMass ρ hρ ν d i ≤ ENNReal.ofReal (C * t ^ i) :=
+    fun d i => hC d i
+  calc piKWeightedFirstMoment ρ hρ ν K d
+      ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * ENNReal.ofReal (C * t ^ K) := by
+        refine tsum_le_tsum fun i => ?_
+        by_cases hi : i ≤ K
+        · refine mul_le_mul' le_rfl ?_
+          have hrow := tsum_urnMatrixPowTrunc_le_rowBound hρ ν K hfullC d i
+          calc bpRowMass ρ hρ ν K d i ≤ ENNReal.ofReal (C * t ^ i) := hrow
+            _ ≤ ENNReal.ofReal (C * t ^ K) := by
+                apply ENNReal.ofReal_le_ofReal
+                exact mul_le_mul_of_nonneg_left (pow_le_pow_right₀ ht hi) hC0
+        · rw [piK_of_gt (by omega), ENNReal.ofReal_zero, zero_mul, zero_mul]
+    _ = ENNReal.ofReal (C * t ^ K) := by
+        rw [ENNReal.tsum_mul_right, tsum_ofReal_piK hρ K, one_mul]
+    _ < ⊤ := ENNReal.ofReal_lt_top
+
+theorem eventually_quarter_le_integral_length {ρ t C c : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (ht : 1 ≤ t) (htρ : t < ρ) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρ ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      (1 / 4 : ℝ) ≤
+        ∫ Z, ((Z d).length : ℝ) ∂(bpTrajectoryTruncPiK ρ hρ ν ⌈c * Real.log d⌉₊) := by
+  filter_upwards [piKWeightedFirstMoment_ge_quarter (ρ := ρ) (t := t) (C := C) (c := c)
+    hρ ν ht htρ hC0 hc hclog hC hfin hν_summ hρν hm_pos hcrit] with d hd
+  rw [integral_length_bpTrajectoryTruncPiK]
+  have htop := piKWeightedFirstMoment_lt_top hρ ν ⌈c * Real.log d⌉₊ d ht hC0 hC
+  have h := ENNReal.toReal_mono (ne_of_lt htop) hd
+  rwa [ENNReal.toReal_ofReal (by norm_num : (0 : ℝ) ≤ 1 / 4)] at h
+
+
+theorem eventually_paleyZygmund_survival {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (htρ : t < ρ) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      (1 / 16 : ℝ) ≤
+        (bpTrajectoryTruncPiK ρ hρpos ν ⌈c * Real.log d⌉₊).real
+            {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+          * (piKWeightedSecondMoment ρ hρpos ν ⌈c * Real.log d⌉₊ d).toReal := by
+  filter_upwards [eventually_quarter_le_integral_length (ρ := ρ) (t := t) (C := C) (c := c)
+    hρpos ν ht htρ hC0 hc hclog hC hfin hν_summ hρν hm_pos hcrit] with d hfirst
+  have h2fin := piKWeightedSecondMoment_lt_top (ρ := ρ) (t := t) (C := C) ν
+    ⌈c * Real.log d⌉₊ hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top
+    hconst ha hC0 hC hν_summ hρν hm_pos hcrit d
+  have hPZ := paleyZygmund_bpLength_piK (c := 1 / 4) (by norm_num)
+    ρ hρpos ν ⌈c * Real.log d⌉₊ d hfirst h2fin
+  norm_num at hPZ ⊢
+  exact hPZ
 
 end EJP.P25_EJP1460
