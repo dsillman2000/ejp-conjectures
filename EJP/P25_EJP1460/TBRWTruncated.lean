@@ -49,7 +49,13 @@ The main objects are:
   induction on `r` using the one-step decomposition above;
 - `offspringPMFTrunc_weighted_sq_le`: the `t^y`-weighted offspring second moment;
 - `bpIncrement_le`: `P_r(i) ≤ ofReal (C² C₂ ρ^i)` using `A_r(y) ≤ C t^y` and the
-  weighted offspring second moment.
+  weighted offspring second moment;
+- `tsum_ofReal_piK_mul_urnMatrixTrunc_le`: the partial left-eigenvector bound
+  `∑'_i π_K(i) urnMatrixTrunc i k ≤ π_K(k)`;
+- `piKWeightedBound`, `piKWeightedIncrement`: the `π_K`-weighted sums of `B_r` and `P_r`;
+- `piKWeightedBound_succ_le`: telescoping recurrence
+  `S_{r+1} ≤ S_r + I_r` via the partial eigenvector bound;
+- `piKWeightedBound_le`: `S_r ≤ 1 + r · (ofReal (C² C₂) · (K+1))` for all `r`.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -1032,5 +1038,271 @@ theorem bpIncrement_le {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF ℕ) (K : ℕ)
   rw [← ENNReal.ofReal_mul (sq_nonneg C)]
   congr 1
   ring
+
+private lemma ofReal_piK_eq {ρ : ℝ} (hρ : 0 < ρ) (K i : ℕ) :
+    ENNReal.ofReal (piK ρ K i) =
+      if i ≤ K then
+        ENNReal.ofReal ((∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j)⁻¹) *
+          ENNReal.ofReal (ρ⁻¹ ^ i)
+      else 0 := by
+  by_cases hi : i ≤ K
+  · rw [ite_eq_left hi, piK_of_le hi]
+    rw [div_eq_mul_inv, ENNReal.ofReal_mul (pow_nonneg (inv_nonneg.mpr hρ.le) i), mul_comm]
+  · rw [ite_eq_right hi, piK_of_gt (by omega)]
+    simp
+
+theorem tsum_ofReal_piK_mul_urnMatrixTrunc_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (K k : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixTrunc ρ hρ ν K i k)
+      ≤ ENNReal.ofReal (piK ρ K k) := by
+  set Z := ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j with hZdef
+  have hZpos : 0 < Z := by rw [hZdef]; exact piK_denom_pos hρ K
+  have hZpow : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ i := fun i =>
+    pow_nonneg (inv_nonneg.mpr hρ.le) i
+  by_cases hk : k ≤ K
+  · have hterm : ∀ i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixTrunc ρ hρ ν K i k =
+        ENNReal.ofReal (Z⁻¹) *
+          (if i ≤ K then ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k else 0) := by
+      intro i
+      by_cases hi : i ≤ K
+      · rw [piK_of_le hi, ite_eq_left hi]
+        unfold urnMatrixTrunc
+        rw [ite_eq_left (show i ≤ K ∧ k ≤ K from ⟨hi, hk⟩)]
+        have hZeq : (∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j) = Z := hZdef.symm
+        rw [hZeq, div_eq_mul_inv, ENNReal.ofReal_mul (pow_nonneg (inv_nonneg.mpr hρ.le) i)]
+        ring
+      · rw [piK_of_gt (by omega), ite_eq_right hi]
+        unfold urnMatrixTrunc
+        rw [ite_eq_right (show ¬ (i ≤ K ∧ k ≤ K) from fun h => hi h.1)]
+        simp
+    simp_rw [hterm]
+    rw [ENNReal.tsum_mul_left]
+    have hfin : (∑' i : ℕ,
+          if i ≤ K then ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k else 0)
+        = ∑ i ∈ Finset.range (K + 1),
+            ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k := by
+      rw [tsum_eq_sum (s := Finset.range (K + 1))]
+      · refine Finset.sum_congr rfl fun i hi => ?_
+        have hiK : i ≤ K := by
+          have := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
+          exact this
+        rw [ite_eq_left hiK]
+      · intro i hi
+        have hgt : K < i := by
+          have := Finset.mem_range.not.mp hi
+          omega
+        have hnot : ¬ i ≤ K := by omega
+        rw [ite_eq_right hnot]
+    rw [hfin]
+    have hle : (∑ i ∈ Finset.range (K + 1),
+          ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k)
+        ≤ ENNReal.ofReal (ρ⁻¹ ^ k) := by
+      have h1 := sum_le_tsum (Finset.range (K + 1))
+        (f := fun i : ℕ => ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k)
+      have heig : (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k)
+          = ENNReal.ofReal (ρ⁻¹ ^ k) := by
+        have h := tsum_ofReal_mul_urnMatrixPow_eq hρ hν_summ hρν hm_pos hcrit 1 k
+        simpa [urnMatrixPow_one] using h
+      rw [heig] at h1
+      exact h1
+    calc ENNReal.ofReal (Z⁻¹) *
+          (∑ i ∈ Finset.range (K + 1),
+            ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k)
+        ≤ ENNReal.ofReal (Z⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ k) :=
+          mul_le_mul' le_rfl hle
+      _ = ENNReal.ofReal (piK ρ K k) := by
+          rw [piK_of_le hk, div_eq_mul_inv, ENNReal.ofReal_mul (hZpow k), mul_comm]
+  · have hzero : ∀ i : ℕ, urnMatrixTrunc ρ hρ ν K i k = 0 := by
+      intro i
+      unfold urnMatrixTrunc
+      rw [ite_eq_right (show ¬ (i ≤ K ∧ k ≤ K) from fun h => hk h.2)]
+    simp_rw [hzero, mul_zero, tsum_zero]
+    rw [piK_of_gt (by omega), ENNReal.ofReal_zero]
+
+
+@[expose] noncomputable def piKWeightedBound (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (r : ℕ) : ℝ≥0∞ :=
+  ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpSecondBound ρ hρ ν K r i
+
+@[expose] noncomputable def piKWeightedIncrement (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (r : ℕ) : ℝ≥0∞ :=
+  ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpIncrement ρ hρ ν K r i
+
+theorem piKWeightedBound_succ_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (K r : ℕ) :
+    piKWeightedBound ρ hρ ν K (r + 1) ≤
+      piKWeightedBound ρ hρ ν K r + piKWeightedIncrement ρ hρ ν K r := by
+  unfold piKWeightedBound piKWeightedIncrement
+  have hstep : ∀ i : ℕ, bpSecondBound ρ hρ ν K (r + 1) i =
+      (∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k)
+        + bpIncrement ρ hρ ν K r i := fun i => rfl
+  simp_rw [hstep]
+  have hdist : ∀ i : ℕ, ENNReal.ofReal (piK ρ K i) *
+      ((∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k)
+        + bpIncrement ρ hρ ν K r i)
+      = ENNReal.ofReal (piK ρ K i) *
+          (∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k)
+        + ENNReal.ofReal (piK ρ K i) * bpIncrement ρ hρ ν K r i := fun i => mul_add _ _ _
+  simp_rw [hdist]
+  rw [tsum_add]
+  refine add_le_add ?_ le_rfl
+  calc (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) *
+        ∑' k : ℕ, urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k)
+      = ∑' i : ℕ, ∑' k : ℕ,
+          ENNReal.ofReal (piK ρ K i) *
+            (urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k) := by
+        refine tsum_congr fun i => ?_
+        rw [ENNReal.tsum_mul_left]
+    _ = ∑' k : ℕ, ∑' i : ℕ,
+          ENNReal.ofReal (piK ρ K i) *
+            (urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k) := tsum_comm
+    _ = ∑' k : ℕ, (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixTrunc ρ hρ ν K i k)
+          * bpSecondBound ρ hρ ν K r k := by
+        refine tsum_congr fun k => ?_
+        have hrw : ∀ i : ℕ,
+            ENNReal.ofReal (piK ρ K i) *
+              (urnMatrixTrunc ρ hρ ν K i k * bpSecondBound ρ hρ ν K r k)
+            = (ENNReal.ofReal (piK ρ K i) * urnMatrixTrunc ρ hρ ν K i k)
+              * bpSecondBound ρ hρ ν K r k := fun i => by ring
+        simp_rw [hrw]
+        rw [ENNReal.tsum_mul_right]
+    _ ≤ ∑' k : ℕ, ENNReal.ofReal (piK ρ K k) * bpSecondBound ρ hρ ν K r k := by
+        refine tsum_le_tsum fun k => ?_
+        exact mul_le_mul' (tsum_ofReal_piK_mul_urnMatrixTrunc_le hρ hν_summ hρν hm_pos hcrit K k)
+          le_rfl
+    _ = piKWeightedBound ρ hρ ν K r := rfl
+
+
+theorem tsum_ofReal_piK {ρ : ℝ} (hρ : 0 < ρ) (K : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (piK ρ K i)) = 1 := by
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun i => piK_nonneg hρ K i) (piK_summable ρ K),
+    piK_tsum hρ K]
+  simp
+
+theorem piKWeightedBound_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    piKWeightedBound ρ hρ ν K 0 = 1 := by
+  unfold piKWeightedBound
+  change (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * 1) = 1
+  simp_rw [mul_one]
+  exact tsum_ofReal_piK hρ K
+
+theorem piKWeightedIncrement_le {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF ℕ) (K : ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (r : ℕ) :
+    piKWeightedIncrement ρ hρpos ν K r ≤
+      ENNReal.ofReal (C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2)) * ((K + 1 : ℕ) : ℝ≥0∞) := by
+  unfold piKWeightedIncrement
+  set D := C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) with hD
+  have hD0 : 0 ≤ D := by
+    rw [hD]
+    have hmax : 0 ≤ max 1 (κ ^ 2) := le_trans zero_le_one (le_max_left _ _)
+    positivity
+  have hstep : ∀ i : ℕ, ENNReal.ofReal (piK ρ K i) * bpIncrement ρ hρpos ν K r i ≤
+      ENNReal.ofReal (piK ρ K i) * ENNReal.ofReal (D * ρ ^ i) := by
+    intro i
+    refine mul_le_mul' le_rfl ?_
+    have h := bpIncrement_le (ρ := ρ) ν K hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+      hmean_top hsecond_top hconst ha hC0 hC r i
+    simpa [hD] using h
+  refine (tsum_le_tsum hstep).trans ?_
+  set Z := ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j with hZdef
+  have hZpos : 0 < Z := by rw [hZdef]; exact piK_denom_pos hρpos K
+  have hZ1 : 1 ≤ Z := by rw [hZdef]; exact one_le_piK_denom hρpos K
+  have hterm : ∀ i : ℕ, ENNReal.ofReal (piK ρ K i) * ENNReal.ofReal (D * ρ ^ i) =
+      if i ≤ K then ENNReal.ofReal (D * Z⁻¹) else 0 := by
+    intro i
+    by_cases hi : i ≤ K
+    · rw [ite_eq_left hi, ← ENNReal.ofReal_mul (piK_nonneg hρpos K i)]
+      congr 1
+      rw [piK_of_le hi]
+      have hZeq : (∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j) = Z := hZdef.symm
+      rw [hZeq, div_eq_mul_inv]
+      have hcancel : (1 / ρ : ℝ) ^ i * ρ ^ i = 1 := by
+        rw [one_div, inv_pow, inv_mul_cancel₀ (pow_ne_zero i hρpos.ne')]
+      field_simp [hZpos.ne', pow_ne_zero i hρpos.ne']
+      rw [hD]
+      calc (1 / ρ : ℝ) ^ i * (C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2)) * ρ ^ i
+          = (C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2)) * ((1 / ρ : ℝ) ^ i * ρ ^ i) := by ring
+        _ = C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) := by rw [hcancel, mul_one]
+    · rw [ite_eq_right hi, piK_of_gt (by omega), ENNReal.ofReal_zero, zero_mul]
+  simp_rw [hterm]
+  rw [tsum_eq_sum (s := Finset.range (K + 1))]
+  · have hsum_eq : (∑ b ∈ Finset.range (K + 1),
+        if b ≤ K then ENNReal.ofReal (D * Z⁻¹) else 0)
+        = ∑ _b ∈ Finset.range (K + 1), ENNReal.ofReal (D * Z⁻¹) := by
+      refine Finset.sum_congr rfl fun b hb => ?_
+      have hbK : b ≤ K := by
+        have := Finset.mem_range.mp hb
+        omega
+      rw [ite_eq_left hbK]
+    rw [hsum_eq, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    calc ((K + 1 : ℕ) : ℝ≥0∞) * ENNReal.ofReal (D * Z⁻¹)
+        ≤ ((K + 1 : ℕ) : ℝ≥0∞) * ENNReal.ofReal D := by
+          refine mul_le_mul' le_rfl ?_
+          apply ENNReal.ofReal_le_ofReal
+          have hZi : Z⁻¹ ≤ 1 := inv_le_one_of_one_le₀ hZ1
+          calc D * Z⁻¹ ≤ D * 1 := mul_le_mul_of_nonneg_left hZi hD0
+            _ = D := mul_one D
+      _ = ENNReal.ofReal D * ((K + 1 : ℕ) : ℝ≥0∞) := by rw [mul_comm]
+  · intro i hi
+    have hnot : ¬ i ≤ K := by
+      have := Finset.mem_range.not.mp hi
+      omega
+    rw [ite_eq_right hnot]
+
+theorem piKWeightedBound_le {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF ℕ) (K : ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (r : ℕ) :
+    piKWeightedBound ρ hρpos ν K r ≤
+      1 + ((r : ℕ) : ℝ≥0∞) *
+        (ENNReal.ofReal (C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2)) * ((K + 1 : ℕ) : ℝ≥0∞)) := by
+  set M := ENNReal.ofReal (C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2)) * ((K + 1 : ℕ) : ℝ≥0∞)
+  induction r with
+  | zero =>
+      rw [piKWeightedBound_zero]
+      simp
+  | succ r ih =>
+      have hstep := piKWeightedBound_succ_le hρpos hν_summ hρν hm_pos hcrit K r
+      have hI := piKWeightedIncrement_le ν K hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond
+        hmean_top hsecond_top hconst ha hC0 hC r
+      refine hstep.trans ?_
+      change piKWeightedBound ρ hρpos ν K r + piKWeightedIncrement ρ hρpos ν K r ≤
+        1 + ((r + 1 : ℕ) : ℝ≥0∞) * M
+      calc piKWeightedBound ρ hρpos ν K r + piKWeightedIncrement ρ hρpos ν K r
+          ≤ (1 + ((r : ℕ) : ℝ≥0∞) * M) + M := add_le_add ih hI
+        _ = 1 + ((r + 1 : ℕ) : ℝ≥0∞) * M := by
+            push_cast
+            ring
 
 end EJP.P25_EJP1460
