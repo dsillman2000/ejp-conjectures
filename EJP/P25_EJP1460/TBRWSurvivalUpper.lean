@@ -8389,4 +8389,20 @@ theorem urnTrajectory_ae_urnPosCount_unbounded {ρ : ℝ} (hρ : 0 < ρ) {ν : P
     exact ae_all_iff.mpr hper
   exact urnTrajectory_ae_urnPosCount_unbounded_aux hρ hν0 hstep_all hzero_all
 
+
+/-- Along an independent urn array, the root urn has unbounded positive-draw children
+almost surely, so `rootStopIndex U M` exists for every `M` almost surely. -/
+theorem urnArrayMeasure_ae_rootPosCount_unbounded {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν0 : ν 0 < 1)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ᵐ U ∂(urnArrayMeasure ρ hρ ν), ∀ M : ℕ, ∃ k : ℕ, M ≤ rootPosCount U k := by
+  have hmap : (urnArrayMeasure ρ hρ ν).map (fun U : List ℕ → ℕ → UrnState × ℕ => U []) =
+      urnTrajectory ρ hρ ν := by
+    unfold urnArrayMeasure
+    exact Measure.infinitePi_map_eval (fun _ : List ℕ => urnTrajectory ρ hρ ν) []
+  have hroot := urnTrajectory_ae_urnPosCount_unbounded hρ hν0 hν_summ hρν
+  rw [← hmap] at hroot
+  exact ae_of_ae_map (measurable_pi_apply ([] : List ℕ)).aemeasurable hroot
+
 end EJP.P25_EJP1460
