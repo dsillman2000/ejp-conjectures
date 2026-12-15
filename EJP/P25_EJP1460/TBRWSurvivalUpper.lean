@@ -2,6 +2,8 @@ module
 
 public import EJP.P25_EJP1460.TBRWTruncated
 public import EJP.P25_EJP1460.TBRWCoupling
+public import Mathlib.Probability.Moments.Variance
+public import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.Algebra.Order.Group.CompleteLattice
 
 public section
@@ -6870,6 +6872,210 @@ theorem eventually_type_one_bpVolume_first_moment_ge {ρ t C c : ℝ} (hρpos : 
       _ ≤ ∑ r ∈ Finset.range D, (bpRowMass ρ hρpos ν K r 1).toReal := hsum_le_range
   calc (c1 / 2) * (D : ℝ) = (D : ℝ) / 2 * c1 := by ring
     _ ≤ ∑ r ∈ Finset.range D, (bpRowMass ρ hρpos ν K r 1).toReal := hmul_ge
+
+/-! ### Milestone 4C-1: finite-product Chebyshev bound -/
+
+/-- **I.i.d. Chebyshev lower-tail bound.** For `M` independent copies of the type-`1`
+truncated process, if the single-copy truncated volume has mean at least `c D` and second
+moment at most `C D³ log D`, then the sum is at least `c M D / 2` except with probability
+at most `4 C D log D / (c² M)`. -/
+private lemma chebyshev_iid_bpVolume {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {K D M : ℕ} (hM : 0 < M) (hD : 0 < D) {c C : ℝ} (hc : 0 < c)
+    (hmean : c * (D : ℝ) ≤
+      ∫ Z, (((bpVolume D Z : ℕ) : ℝ))
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1))
+    (hmem : MemLp (fun Z : ℕ → List ℕ => (((bpVolume D Z : ℕ) : ℝ))) 2
+      (bpTrajectoryTrunc ρ hρ ν K 1))
+    (hsq : (∫ Z, ((((bpVolume D Z : ℕ) : ℝ)) ^ 2)
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1)) ≤ C * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) :
+    (Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρ ν K 1)).real
+      {ω : Fin M → (ℕ → List ℕ) |
+        (∑ j : Fin M, (((bpVolume D (ω j) : ℕ) : ℝ))) ≤
+          (c * (M : ℝ) * (D : ℝ)) / 2}
+      ≤ 4 * C * (D : ℝ) * Real.log (D : ℝ) / (c ^ 2 * (M : ℝ)) := by
+  let μ1 : Measure (ℕ → List ℕ) := bpTrajectoryTrunc ρ hρ ν K 1
+  let Ω := Fin M → (ℕ → List ℕ)
+  let μM : Measure Ω := Measure.pi (fun _ : Fin M => μ1)
+  let V : (ℕ → List ℕ) → ℝ := fun Z => (((bpVolume D Z : ℕ) : ℝ))
+  let X : Ω → ℝ := fun ω => ∑ j : Fin M, V (ω j)
+  have hμ1_prob : IsProbabilityMeasure μ1 := by
+    constructor
+    dsimp only [μ1]
+    unfold bpTrajectoryTrunc
+    exact measure_univ
+  have : IsProbabilityMeasure μ1 := hμ1_prob
+  have hVint : Integrable V μ1 := hmem.integrable (by norm_num)
+  have hcoord_int : ∀ j : Fin M, Integrable (fun ω : Ω => V (ω j)) μM := by
+    intro j
+    exact MeasureTheory.integrable_comp_eval (μ := fun _ : Fin M => μ1) (i := j) hVint
+  have hmean_pi : (∫ ω, X ω ∂μM) = (M : ℝ) * (∫ Z, V Z ∂μ1) := by
+    change ∫ ω : Ω, (∑ j : Fin M, V (ω j)) ∂μM = (M : ℝ) * ∫ Z, V Z ∂μ1
+    rw [show (fun ω : Ω => ∑ j : Fin M, V (ω j)) =
+        fun ω => ∑ j ∈ (Finset.univ : Finset (Fin M)), V (ω j) by
+      funext ω; simp]
+    rw [MeasureTheory.integral_finsetSum (Finset.univ)]
+    · have hsingle : ∀ j : Fin M,
+          (∫ ω : Ω, V (ω j) ∂μM) = ∫ Z, V Z ∂μ1 := fun j =>
+        MeasureTheory.integral_comp_eval (μ := fun _ : Fin M => μ1) (i := j)
+          (measurable_bpVolumeReal D).aestronglyMeasurable
+      simp_rw [hsingle]
+      rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    · exact fun j _ => hcoord_int j
+  have hXint_ge : (M : ℝ) * (c * (D : ℝ)) ≤ ∫ ω, X ω ∂μM := by
+    rw [hmean_pi]
+    exact mul_le_mul_of_nonneg_left hmean (Nat.cast_nonneg M)
+  have hMposR : (0 : ℝ) < (M : ℝ) := by exact_mod_cast hM
+  have hDposR : (0 : ℝ) < (D : ℝ) := by exact_mod_cast hD
+  have hMP_eval : ∀ j : Fin M,
+      MeasurePreserving (fun ω : Ω => ω j) μM μ1 := fun j =>
+    measurePreserving_eval (fun _ : Fin M => μ1) j
+  have hMemLp_coord : ∀ j : Fin M, MemLp (fun ω : Ω => V (ω j)) 2 μM := fun j =>
+    hmem.comp_measurePreserving (hMP_eval j)
+  have hVar_sum : ProbabilityTheory.variance X μM =
+      (M : ℝ) * ProbabilityTheory.variance V μ1 := by
+    have h := ProbabilityTheory.variance_sum_pi (μ := fun _ : Fin M => μ1)
+      (X := fun _ => V) (fun _ => hmem)
+    have heq : X = (∑ i : Fin M, fun ω : Ω => V (ω i)) := by
+      funext ω
+      simp [X, Finset.sum_apply]
+    rw [heq]
+    dsimp only [μM]
+    simpa [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] using h
+  have hVar_single_le : ProbabilityTheory.variance V μ1 ≤
+      ∫ Z, (V Z) ^ 2 ∂μ1 :=
+    ProbabilityTheory.variance_le_expectation_sq (μ := μ1) (X := V)
+      (measurable_bpVolumeReal D).aestronglyMeasurable
+  have hVar_le : ProbabilityTheory.variance X μM ≤
+      (M : ℝ) * (C * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) := by
+    calc ProbabilityTheory.variance X μM
+        = (M : ℝ) * ProbabilityTheory.variance V μ1 := hVar_sum
+      _ ≤ (M : ℝ) * (∫ Z, (V Z) ^ 2 ∂μ1) :=
+          mul_le_mul_of_nonneg_left hVar_single_le (Nat.cast_nonneg M)
+      _ ≤ (M : ℝ) * (C * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) :=
+          mul_le_mul_of_nonneg_left (by simpa [V, μ1] using hsq) (Nat.cast_nonneg M)
+  have memLp_sum_finset : ∀ s : Finset (Fin M),
+      MemLp (fun ω : Ω => ∑ j ∈ s, V (ω j)) 2 μM := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty =>
+        simp
+    | insert a s ha ih =>
+        have heq : (fun ω : Ω => ∑ j ∈ insert a s, V (ω j)) =
+            fun ω => V (ω a) + ∑ j ∈ s, V (ω j) := by
+          funext ω
+          rw [Finset.sum_insert ha]
+        rw [heq]
+        exact (hMemLp_coord a).add ih
+  have hXmem : MemLp X 2 μM := by
+    have h := memLp_sum_finset Finset.univ
+    simpa [X, Finset.sum_apply] using h
+  let t : ℝ := c * (M : ℝ) * (D : ℝ) / 2
+  have htpos : 0 < t := by
+    dsimp only [t]
+    positivity
+  have hsub : {ω : Ω | X ω ≤ t} ⊆
+      {ω : Ω | t ≤ |X ω - ∫ ω, X ω ∂μM|} := by
+    intro ω hω
+    simp only [Set.mem_ofPred_eq] at hω ⊢
+    have hω' : X ω ≤ c * (M : ℝ) * (D : ℝ) / 2 := by simpa [t] using hω
+    have hmean_ge : c * (M : ℝ) * (D : ℝ) ≤ ∫ ω, X ω ∂μM := by
+      have := hXint_ge
+      have hEq : (M : ℝ) * (c * (D : ℝ)) = c * (M : ℝ) * (D : ℝ) := by ring
+      linarith
+    have hle : t ≤ (∫ ω, X ω ∂μM) - X ω := by
+      have ht_eq : t = c * (M : ℝ) * (D : ℝ) / 2 := rfl
+      linarith
+    have hnonneg : 0 ≤ (∫ ω, X ω ∂μM) - X ω := le_trans htpos.le hle
+    have hsub_eq : X ω - ∫ ω, X ω ∂μM = -((∫ ω, X ω ∂μM) - X ω) := by ring
+    rw [hsub_eq, abs_neg, abs_of_nonneg hnonneg]
+    exact hle
+  have hcheb := ProbabilityTheory.meas_ge_le_variance_div_sq (μ := μM) hXmem (c := t) htpos
+  have hreal_le : μM.real {ω : Ω | X ω ≤ t} ≤
+      ProbabilityTheory.variance X μM / t ^ 2 := by
+    calc μM.real {ω : Ω | X ω ≤ t}
+        ≤ μM.real {ω : Ω | t ≤ |X ω - ∫ ω, X ω ∂μM|} := by
+          rw [measureReal_def, measureReal_def]
+          exact ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono hsub)
+      _ = (μM {ω : Ω | t ≤ |X ω - ∫ ω, X ω ∂μM|}).toReal := rfl
+      _ ≤ (ENNReal.ofReal (ProbabilityTheory.variance X μM / t ^ 2)).toReal :=
+          ENNReal.toReal_mono ENNReal.ofReal_ne_top hcheb
+      _ = ProbabilityTheory.variance X μM / t ^ 2 :=
+          ENNReal.toReal_ofReal (div_nonneg (ProbabilityTheory.variance_nonneg X μM)
+            (sq_nonneg t))
+  refine hreal_le.trans ?_
+  have hdiv : ProbabilityTheory.variance X μM / t ^ 2 ≤
+      ((M : ℝ) * (C * ((D : ℝ) ^ 3 * Real.log (D : ℝ)))) / t ^ 2 :=
+    div_le_div_of_nonneg_right hVar_le (sq_nonneg t)
+  refine hdiv.trans_eq ?_
+  dsimp only [t]
+  field_simp [hc.ne', hMposR.ne', hDposR.ne']
+  ring
+
+/-- Finite second moment of `bpVolume` from a finite `ℝ≥0∞` lintegral of its square. -/
+private lemma memLp_bpVolume_two_of_lintegral_lt {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {K D : ℕ}
+    (hfin : ∫⁻ Z, (((bpVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1) < ⊤) :
+    MemLp (fun Z : ℕ → List ℕ => (((bpVolume D Z : ℕ) : ℝ))) 2
+      (bpTrajectoryTrunc ρ hρ ν K 1) := by
+  rw [memLp_two_iff_integrable_sq (measurable_bpVolumeReal D).aestronglyMeasurable]
+  refine ⟨(measurable_bpVolumeSqReal D).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun Z : ℕ → List ℕ =>
+    sq_nonneg (((bpVolume D Z : ℕ) : ℝ)))]
+  have hcongr : (fun Z : ℕ → List ℕ => ENNReal.ofReal
+        ((((bpVolume D Z : ℕ) : ℝ)) ^ 2)) =
+      fun Z : ℕ → List ℕ => (((bpVolume D Z : ℕ)) : ℝ≥0∞) ^ 2 := by
+    funext Z
+    rw [ENNReal.ofReal_pow (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+  rw [hcongr]
+  exact hfin
+
+/-- **Instantiated i.i.d. Chebyshev bound** for the type-1 truncated branching process
+at truncation `K = ⌈c log D⌉`, uniform in `M ≥ 1`. -/
+theorem eventually_chebyshev_iid_bpVolume {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ c₀ C₀ : ℝ, 0 < c₀ ∧ 0 < C₀ ∧ ∀ᶠ D : ℕ in atTop, ∀ {M : ℕ}, 0 < M →
+      (Measure.pi
+          (fun _ : Fin M =>
+            bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)).real
+        {ω : Fin M → (ℕ → List ℕ) |
+          (∑ j : Fin M, (((bpVolume D (ω j) : ℕ) : ℝ))) ≤
+            (c₀ * (M : ℝ) * (D : ℝ)) / 2}
+        ≤ 4 * C₀ * (D : ℝ) * Real.log (D : ℝ) / (c₀ ^ 2 * (M : ℝ)) := by
+  have htρ : t < ρ := by rw [hρ]; linarith
+  obtain ⟨c₀, hc₀pos, hMeanEv⟩ := eventually_type_one_bpVolume_first_moment_ge
+    (ρ := ρ) (t := t) (C := C) (c := c) hρpos ν ht htρ hC0 hc hclog hC hfin hν_summ
+    hρν hm_pos hcrit
+  obtain ⟨C₀, hC₀pos, hSqEv⟩ := eventually_type_one_bpVolume_sq_le ν hm hρ hρpos ht1 ht ht2
+    hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0 hc hC hν_summ hρν hm_pos hcrit
+  refine ⟨c₀, C₀, hc₀pos, hC₀pos, ?_⟩
+  filter_upwards [hMeanEv, hSqEv, eventually_ge_atTop (1 : ℕ)] with D hMeanD hSqD hD1
+  intro M hM
+  have hDpos : 0 < D := by omega
+  have hsq : (∫ Z, ((((bpVolume D Z : ℕ) : ℝ)) ^ 2)
+      ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)) ≤
+      C₀ * ((D : ℝ) ^ 3 * Real.log (D : ℝ)) := hSqD.2
+  have hL2_fin : ∫⁻ Z, (((bpVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) < ⊤ :=
+    lt_of_le_of_lt hSqD.1 ENNReal.ofReal_lt_top
+  have hmem := memLp_bpVolume_two_of_lintegral_lt hρpos ν hL2_fin
+  exact chebyshev_iid_bpVolume hρpos ν hM hDpos hc₀pos hMeanD hmem hsq
 
 /-! ### Milestone 4B-2: total-local-time bounds and root-loop-time tail -/
 
