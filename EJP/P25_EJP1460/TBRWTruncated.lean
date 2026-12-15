@@ -73,7 +73,17 @@ The main objects are:
 - `paleyZygmund_bpLength_piK`: for `c ≥ 0`, if the first moment of the mixture
   population is at least `c`, then
   `c² ≤ P_{π_K}(Z_d^{(K)} ≠ []) · (E_{π_K}[|Z_d^{(K)}|²])`;
-- `piKWeightedSecondMoment_lt_top`: the weighted second moment is finite.
+- `piKWeightedSecondMoment_lt_top`: the weighted second moment is finite;
+- `bpFullRowMass`, `bpFullRowMass_succ_left`: the full-matrix generation mean
+  `u_d(i) = ∑_k M^d_{i,k}` and its left-step recurrence;
+- `tsum_ofReal_piK_mul_urnMatrixEntry_le`: the partial left-eigenvector bound
+  `∑_i π_K(i) M_{i,j} ≤ Z_K⁻¹ ρ^{-j}`;
+- `piKFullFirstMoment_le`: the subtraction-free `ℝ≥0∞` induction showing, for
+  every `w ≤ π_K`,
+  `∑_i w_i u_d(i) ≤ ∑_i w_i v_d(i) + d · ofReal (C (t/ρ)^{K+1}/(1-t/ρ))`,
+  where `v_d` is the truncated row mass;
+- `ofReal_piKFirstMoment_le_fullWeighted`: `piKFirstMoment` is below the full
+  weighted row sum, so combining the two gives the killed first moment.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -1057,7 +1067,7 @@ theorem bpIncrement_le {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF ℕ) (K : ℕ)
   congr 1
   ring
 
-private lemma ofReal_piK_eq {ρ : ℝ} (hρ : 0 < ρ) (K i : ℕ) :
+theorem ofReal_piK_eq {ρ : ℝ} (hρ : 0 < ρ) (K i : ℕ) :
     ENNReal.ofReal (piK ρ K i) =
       if i ≤ K then
         ENNReal.ofReal ((∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j)⁻¹) *
@@ -1626,5 +1636,382 @@ theorem piKWeightedSecondMoment_lt_top {m m₂ t ρ κ k1 a C : ℝ} (ν : PMF �
   refine ENNReal.add_lt_top.mpr ⟨by simp, ?_⟩
   exact ENNReal.mul_lt_top (by simp)
     (ENNReal.mul_lt_top ENNReal.ofReal_lt_top (by simp))
+
+@[expose] noncomputable def bpFullRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ≥0∞ :=
+  ∑' k : ℕ, urnMatrixPow ρ hρ ν d i k
+
+theorem bpFullRowMass_succ_left (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    bpFullRowMass ρ hρ ν (d + 1) i =
+      ∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * bpFullRowMass ρ hρ ν d j := by
+  unfold bpFullRowMass
+  simp_rw [urnMatrixPow_left_step]
+  rw [tsum_comm]
+  refine tsum_congr fun j => ?_
+  rw [ENNReal.tsum_mul_left]
+
+theorem tsum_ofReal_piK_mul_urnMatrixEntry_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (K j : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixEntry ρ hρ ν i j)
+      ≤ ENNReal.ofReal (((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹) * ρ⁻¹ ^ j) := by
+  set Z := ∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l with hZdef
+  have hZpos : 0 < Z := by rw [hZdef]; exact piK_denom_pos hρ K
+  have hZpow : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ i := fun i =>
+    pow_nonneg (inv_nonneg.mpr hρ.le) i
+  have hterm : ∀ i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixEntry ρ hρ ν i j =
+      ENNReal.ofReal (Z⁻¹) *
+        (if i ≤ K then ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j else 0) := by
+    intro i
+    by_cases hi : i ≤ K
+    · rw [piK_of_le hi, ite_eq_left hi]
+      have hZeq : (∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l) = Z := hZdef.symm
+      rw [hZeq, div_eq_mul_inv, ENNReal.ofReal_mul (hZpow i)]
+      ring
+    · rw [piK_of_gt (by omega), ite_eq_right hi]
+      simp
+  simp_rw [hterm, ENNReal.tsum_mul_left]
+  have hfin : (∑' i : ℕ,
+        if i ≤ K then ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j else 0)
+      = ∑ i ∈ Finset.range (K + 1),
+          ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j := by
+    rw [tsum_eq_sum (s := Finset.range (K + 1))]
+    · refine Finset.sum_congr rfl fun i hi => ?_
+      have hiK : i ≤ K := by
+        have := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
+        exact this
+      rw [ite_eq_left hiK]
+    · intro i hi
+      have hnot : ¬ i ≤ K := by
+        have := Finset.mem_range.not.mp hi
+        omega
+      rw [ite_eq_right hnot]
+  rw [hfin]
+  have hle : (∑ i ∈ Finset.range (K + 1),
+        ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j)
+      ≤ ENNReal.ofReal (ρ⁻¹ ^ j) := by
+    have h1 := sum_le_tsum (Finset.range (K + 1))
+      (f := fun i : ℕ => ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j)
+    have heig : (∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j)
+        = ENNReal.ofReal (ρ⁻¹ ^ j) := by
+      have h := tsum_ofReal_mul_urnMatrixPow_eq hρ hν_summ hρν hm_pos hcrit 1 j
+      simpa [urnMatrixPow_one] using h
+    rw [heig] at h1
+    exact h1
+  calc ENNReal.ofReal (Z⁻¹) *
+        (∑ i ∈ Finset.range (K + 1),
+          ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i j)
+      ≤ ENNReal.ofReal (Z⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ j) := mul_le_mul' le_rfl hle
+    _ = ENNReal.ofReal (Z⁻¹ * ρ⁻¹ ^ j) :=
+        (ENNReal.ofReal_mul (inv_nonneg.mpr hZpos.le)).symm
+
+
+private lemma tsum_tail_geometric_le {r C : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1)
+    (hC0 : 0 ≤ C) (K : ℕ) :
+    (∑' j : ℕ, if j ≤ K then (0 : ℝ≥0∞) else ENNReal.ofReal (C * r ^ j))
+      ≤ ENNReal.ofReal (C * (r ^ (K + 1) / (1 - r))) := by
+  let f : ℕ → ℝ := fun j => if j ≤ K then 0 else C * r ^ j
+  have hfnn : ∀ j : ℕ, 0 ≤ f j := by
+    intro j
+    by_cases h : j ≤ K
+    · simp [f, h]
+    · simp only [f, ite_eq_right h]
+      exact mul_nonneg hC0 (pow_nonneg hr0 j)
+  have hsumm : Summable f := by
+    have hgeo : Summable fun j : ℕ => C * r ^ j :=
+      (summable_geometric_of_lt_one hr0 hr1).mul_left C
+    refine Summable.of_nonneg_of_le hfnn (fun j => ?_) hgeo
+    by_cases h : j ≤ K
+    · simp [f, h, mul_nonneg hC0 (pow_nonneg hr0 j)]
+    · simp [f, h]
+  have hpoint : ∀ j : ℕ,
+      (if j ≤ K then (0 : ℝ≥0∞) else ENNReal.ofReal (C * r ^ j)) = ENNReal.ofReal (f j) := by
+    intro j
+    by_cases h : j ≤ K
+    · simp [f, h]
+    · simp [f, h]
+  simp_rw [hpoint]
+  rw [← ENNReal.ofReal_tsum_of_nonneg hfnn hsumm]
+  apply ENNReal.ofReal_le_ofReal
+  have hdecomp := hsumm.sum_add_tsum_nat_add (K + 1)
+  have hprefix : (∑ i ∈ Finset.range (K + 1), f i) = 0 := by
+    refine Finset.sum_eq_zero fun i hi => ?_
+    have hiK : i ≤ K := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
+    simp [f, hiK]
+  have hshift : (∑' i : ℕ, f (i + (K + 1))) = C * (∑' i : ℕ, r ^ (i + K + 1)) := by
+    rw [← tsum_mul_left]
+    refine tsum_congr fun i => ?_
+    have hnot : ¬ (i + K + 1 ≤ K) := by omega
+    have heq : i + (K + 1) = i + K + 1 := by omega
+    rw [heq]
+    simp [f, hnot]
+  rw [← hdecomp, hprefix, zero_add, hshift, tsum_pow_shift_geometric hr0 hr1 K]
+
+theorem piKFullFirstMoment_le {ρ t C : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (ht0 : 0 ≤ t) (hC0 : 0 ≤ C) (htρ : t < ρ)
+    (hC : ∀ (d i : ℕ), bpFullRowMass ρ hρ ν d i ≤ ENNReal.ofReal (C * t ^ i))
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (d : ℕ) :
+    ∀ w : ℕ → ℝ≥0∞, (∀ i, w i ≤ ENNReal.ofReal (piK ρ K i)) →
+      (∑' i : ℕ, w i * bpFullRowMass ρ hρ ν d i) ≤
+        (∑' i : ℕ, w i * bpRowMass ρ hρ ν K d i)
+          + ((d : ℕ) : ℝ≥0∞) *
+              ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+  induction d with
+  | zero =>
+    intro w hw
+    have hu0 : ∀ i : ℕ, bpFullRowMass ρ hρ ν 0 i = 1 := by
+      intro i
+      unfold bpFullRowMass
+      have hfun : (fun k : ℕ => urnMatrixPow ρ hρ ν 0 i k) =
+          fun k => if i = k then 1 else 0 := rfl
+      rw [hfun, tsum_eq_single i]
+      · simp
+      · intro k hk
+        simp [Ne.symm hk]
+    have hv0 : ∀ i : ℕ, bpRowMass ρ hρ ν K 0 i = 1 := by
+      intro i
+      unfold bpRowMass
+      have hfun : (fun k : ℕ => urnMatrixPowTrunc ρ hρ ν K 0 i k) =
+          fun k => if i = k then 1 else 0 := rfl
+      rw [hfun, tsum_eq_single i]
+      · simp
+      · intro k hk
+        simp [Ne.symm hk]
+    simp only [hu0, hv0, mul_one, Nat.cast_zero, zero_mul, add_zero]
+    exact le_rfl
+  | succ d ih =>
+    intro w hw
+    set w' : ℕ → ℝ≥0∞ := fun j => ∑' i : ℕ, w i * urnMatrixTrunc ρ hρ ν K i j with hw'def
+    have hwzero : ∀ i : ℕ, ¬ i ≤ K → w i = 0 := by
+      intro i hi
+      have hle := hw i
+      have hp : ENNReal.ofReal (piK ρ K i) = 0 := by
+        rw [piK_of_gt (by omega), ENNReal.ofReal_zero]
+      rw [hp] at hle
+      exact le_antisymm hle zero_le
+    have hw' : ∀ j : ℕ, w' j ≤ ENNReal.ofReal (piK ρ K j) := by
+      intro j
+      calc w' j = ∑' i : ℕ, w i * urnMatrixTrunc ρ hρ ν K i j := rfl
+        _ ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixTrunc ρ hρ ν K i j := by
+            refine tsum_le_tsum fun i => ?_
+            exact mul_le_mul' (hw i) le_rfl
+        _ ≤ ENNReal.ofReal (piK ρ K j) :=
+            tsum_ofReal_piK_mul_urnMatrixTrunc_le hρ hν_summ hρν hm_pos hcrit K j
+    set A : ℕ → ℝ≥0∞ := fun j => ∑' i : ℕ, w i * urnMatrixEntry ρ hρ ν i j with hAdef
+    have hAsplit : ∀ j : ℕ, A j = w' j + (if j ≤ K then 0 else A j) := by
+      intro j
+      by_cases hj : j ≤ K
+      · rw [ite_eq_left hj, add_zero]
+        simp only [hAdef, hw'def]
+        refine tsum_congr fun i => ?_
+        by_cases hi : i ≤ K
+        · unfold urnMatrixTrunc
+          rw [ite_eq_left ⟨hi, hj⟩]
+        · rw [hwzero i hi, zero_mul, zero_mul]
+      · have hw'j0 : w' j = 0 := by
+          simp only [hw'def]
+          have hzero : ∀ i : ℕ, urnMatrixTrunc ρ hρ ν K i j = 0 := by
+            intro i
+            unfold urnMatrixTrunc
+            rw [ite_eq_right (by simp [hj])]
+          simp_rw [hzero, mul_zero]
+          simp
+        rw [ite_eq_right hj, hw'j0, zero_add]
+    have hL : (∑' i : ℕ, w i * bpFullRowMass ρ hρ ν (d + 1) i)
+        = ∑' j : ℕ, A j * bpFullRowMass ρ hρ ν d j := by
+      calc (∑' i : ℕ, w i * bpFullRowMass ρ hρ ν (d + 1) i)
+          = ∑' i : ℕ, ∑' j : ℕ,
+              w i * (urnMatrixEntry ρ hρ ν i j * bpFullRowMass ρ hρ ν d j) := by
+              refine tsum_congr fun i => ?_
+              rw [bpFullRowMass_succ_left, ENNReal.tsum_mul_left]
+        _ = ∑' j : ℕ, ∑' i : ℕ,
+              w i * (urnMatrixEntry ρ hρ ν i j * bpFullRowMass ρ hρ ν d j) := tsum_comm
+        _ = ∑' j : ℕ, A j * bpFullRowMass ρ hρ ν d j := by
+              refine tsum_congr fun j => ?_
+              simp only [hAdef]
+              simp_rw [show ∀ i : ℕ,
+                  w i * (urnMatrixEntry ρ hρ ν i j * bpFullRowMass ρ hρ ν d j)
+                    = (w i * urnMatrixEntry ρ hρ ν i j) * bpFullRowMass ρ hρ ν d j
+                  from fun i => by ring]
+              rw [ENNReal.tsum_mul_right]
+    rw [hL]
+    have hsplit : (∑' j : ℕ, A j * bpFullRowMass ρ hρ ν d j)
+        = (∑' j : ℕ, w' j * bpFullRowMass ρ hρ ν d j)
+          + ∑' j : ℕ, (if j ≤ K then (0 : ℝ≥0∞) else A j) *
+              bpFullRowMass ρ hρ ν d j := by
+      have hAsum : (∑' j : ℕ, A j * bpFullRowMass ρ hρ ν d j)
+          = ∑' j : ℕ, (w' j + (if j ≤ K then (0 : ℝ≥0∞) else A j)) *
+              bpFullRowMass ρ hρ ν d j := by
+        refine tsum_congr fun j => ?_
+        exact congrArg (fun x : ℝ≥0∞ => x * bpFullRowMass ρ hρ ν d j) (hAsplit j)
+      rw [hAsum, ← tsum_add]
+      refine tsum_congr fun j => ?_
+      rw [add_mul]
+    rw [hsplit]
+    have hterm1 : (∑' j : ℕ, w' j * bpRowMass ρ hρ ν K d j)
+        = ∑' i : ℕ, w i * bpRowMass ρ hρ ν K (d + 1) i := by
+      calc (∑' j : ℕ, (∑' i : ℕ, w i * urnMatrixTrunc ρ hρ ν K i j) *
+            bpRowMass ρ hρ ν K d j)
+          = ∑' j : ℕ, ∑' i : ℕ,
+              w i * (urnMatrixTrunc ρ hρ ν K i j * bpRowMass ρ hρ ν K d j) := by
+              refine tsum_congr fun j => ?_
+              rw [← ENNReal.tsum_mul_right]
+              refine tsum_congr fun i => ?_
+              ring
+        _ = ∑' i : ℕ, ∑' j : ℕ,
+              w i * (urnMatrixTrunc ρ hρ ν K i j * bpRowMass ρ hρ ν K d j) := tsum_comm
+        _ = ∑' i : ℕ, w i * bpRowMass ρ hρ ν K (d + 1) i := by
+              refine tsum_congr fun i => ?_
+              rw [bpRowMass_succ, ENNReal.tsum_mul_left]
+    have hIH := ih w' hw'
+    have htail : (∑' j : ℕ, (if j ≤ K then (0 : ℝ≥0∞) else A j) *
+        bpFullRowMass ρ hρ ν d j)
+        ≤ ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+      have hAj : ∀ j : ℕ, A j ≤ ENNReal.ofReal
+          (((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹) * ρ⁻¹ ^ j) := by
+        intro j
+        calc A j = ∑' i : ℕ, w i * urnMatrixEntry ρ hρ ν i j := rfl
+          _ ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * urnMatrixEntry ρ hρ ν i j := by
+              refine tsum_le_tsum fun i => ?_
+              exact mul_le_mul' (hw i) le_rfl
+          _ ≤ _ := tsum_ofReal_piK_mul_urnMatrixEntry_le hρ hν_summ hρν hm_pos hcrit K j
+      have hbound : ∀ j : ℕ,
+          (if j ≤ K then (0 : ℝ≥0∞) else A j) * bpFullRowMass ρ hρ ν d j
+            ≤ if j ≤ K then 0 else ENNReal.ofReal (C * (t / ρ) ^ j) := by
+        intro j
+        by_cases hj : j ≤ K
+        · simp [hj]
+        · simp only [ite_eq_right hj]
+          have hZ1 : 1 ≤ ∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l :=
+            one_le_piK_denom hρ K
+          have hZinv1 : (∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹ ≤ 1 :=
+            inv_le_one_of_one_le₀ hZ1
+          have hZinv0 : 0 ≤ (∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹ :=
+            inv_nonneg.mpr (piK_denom_pos hρ K).le
+          have hpowρ : 0 ≤ ρ⁻¹ ^ j := pow_nonneg (inv_nonneg.mpr hρ.le) j
+          have hpowt : 0 ≤ t ^ j := pow_nonneg ht0 j
+          have hrpow : 0 ≤ (t / ρ) ^ j :=
+            pow_nonneg (div_nonneg ht0 hρ.le) j
+          have hpowinv : ρ⁻¹ ^ j * t ^ j = (t / ρ) ^ j := by
+            rw [← mul_pow, div_eq_mul_inv, mul_comm ρ⁻¹ t]
+          calc A j * bpFullRowMass ρ hρ ν d j
+              ≤ ENNReal.ofReal
+                    (((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹) * ρ⁻¹ ^ j) *
+                  ENNReal.ofReal (C * t ^ j) := mul_le_mul' (hAj j) (hC d j)
+            _ = ENNReal.ofReal
+                    ((((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹) * ρ⁻¹ ^ j)
+                      * (C * t ^ j)) :=
+                (ENNReal.ofReal_mul (mul_nonneg hZinv0 hpowρ)).symm
+            _ ≤ ENNReal.ofReal (C * (t / ρ) ^ j) := by
+                apply ENNReal.ofReal_le_ofReal
+                have halg : (((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹) * ρ⁻¹ ^ j)
+                    * (C * t ^ j)
+                    = ((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹)
+                        * C * (t / ρ) ^ j := by
+                  rw [← hpowinv]
+                  ring
+                rw [halg]
+                calc ((∑ l ∈ Finset.range (K + 1), ρ⁻¹ ^ l)⁻¹) * C * (t / ρ) ^ j
+                    ≤ 1 * C * (t / ρ) ^ j := by
+                      refine mul_le_mul_of_nonneg_right ?_ hrpow
+                      exact mul_le_mul_of_nonneg_right hZinv1 hC0
+                  _ = C * (t / ρ) ^ j := by ring
+      refine (tsum_le_tsum hbound).trans ?_
+      exact tsum_tail_geometric_le (div_nonneg ht0 hρ.le)
+        (by rw [div_lt_one hρ]; exact htρ) hC0 K
+    calc (∑' j : ℕ, w' j * bpFullRowMass ρ hρ ν d j)
+          + (∑' j : ℕ, (if j ≤ K then (0 : ℝ≥0∞) else A j) *
+              bpFullRowMass ρ hρ ν d j)
+        ≤ ((∑' j : ℕ, w' j * bpRowMass ρ hρ ν K d j) +
+              ((d : ℕ) : ℝ≥0∞) *
+                ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))))
+            + ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+          exact add_le_add hIH htail
+      _ = (∑' i : ℕ, w i * bpRowMass ρ hρ ν K (d + 1) i)
+            + ((d + 1 : ℕ) : ℝ≥0∞) *
+                ENNReal.ofReal (C * ((t / ρ) ^ (K + 1) / (1 - t / ρ))) := by
+          rw [hterm1]
+          push_cast
+          ring
+
+
+theorem ofReal_piKFirstMoment_le_fullWeighted {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤) :
+    ENNReal.ofReal (piKFirstMoment ρ hρ ν d K) ≤
+      ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i := by
+  set Z : ℝ := ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j with hZdef
+  have hZpos : 0 < Z := by rw [hZdef]; exact piK_denom_pos hρ K
+  have hZinv : 0 ≤ Z⁻¹ := inv_nonneg.mpr hZpos.le
+  have hpow0 : ∀ i : ℕ, 0 ≤ ρ⁻¹ ^ i := fun i =>
+    pow_nonneg (inv_nonneg.mpr hρ.le) i
+  have hterm : ∀ k i : ℕ, k ∈ Finset.range (K + 1) → i ∈ Finset.range (K + 1) →
+      ENNReal.ofReal (Z⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal)
+        = ENNReal.ofReal (piK ρ K i) * urnMatrixPow ρ hρ ν d i k := by
+    intro k i hk hi
+    have hiK : i ≤ K := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
+    rw [← ENNReal.ofReal_mul hZinv]
+    have hmul : Z⁻¹ * (ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal)
+        = piK ρ K i * (urnMatrixPow ρ hρ ν d i k).toReal := by
+      rw [piK_of_le hiK]
+      have hZeq : (∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j) = Z := hZdef.symm
+      rw [hZeq, div_eq_mul_inv]
+      ring
+    rw [hmul, ENNReal.ofReal_mul (piK_nonneg hρ K i),
+      ENNReal.ofReal_toReal (hfin d i k)]
+  have hrewrite : ENNReal.ofReal (piKFirstMoment ρ hρ ν d K) =
+      ∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+        ENNReal.ofReal (piK ρ K i) * urnMatrixPow ρ hρ ν d i k := by
+    unfold piKFirstMoment
+    rw [ENNReal.ofReal_mul hZinv]
+    have hsum2 : ENNReal.ofReal (∑ k ∈ Finset.range (K + 1),
+        ∑ i ∈ Finset.range (K + 1), ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal)
+        = ∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+            ENNReal.ofReal (ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal) := by
+      rw [ENNReal.ofReal_sum_of_nonneg (fun k _ => Finset.sum_nonneg fun i _ =>
+        mul_nonneg (hpow0 i) ENNReal.toReal_nonneg)]
+      refine Finset.sum_congr rfl fun k _ => ?_
+      rw [ENNReal.ofReal_sum_of_nonneg (fun i _ => mul_nonneg (hpow0 i) ENNReal.toReal_nonneg)]
+    rw [hsum2]
+    calc ENNReal.ofReal (Z⁻¹) *
+          (∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+            ENNReal.ofReal (ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal))
+        = ∑ k ∈ Finset.range (K + 1), ENNReal.ofReal (Z⁻¹) *
+            (∑ i ∈ Finset.range (K + 1),
+              ENNReal.ofReal (ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal)) := by
+          rw [Finset.mul_sum]
+      _ = ∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+            ENNReal.ofReal (Z⁻¹) *
+              ENNReal.ofReal (ρ⁻¹ ^ i * (urnMatrixPow ρ hρ ν d i k).toReal) := by
+          refine Finset.sum_congr rfl fun k _ => ?_
+          rw [Finset.mul_sum]
+      _ = ∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+            ENNReal.ofReal (piK ρ K i) * urnMatrixPow ρ hρ ν d i k := by
+          refine Finset.sum_congr rfl fun k hk => Finset.sum_congr rfl fun i hi => ?_
+          exact hterm k i hk hi
+  rw [hrewrite]
+  calc (∑ k ∈ Finset.range (K + 1), ∑ i ∈ Finset.range (K + 1),
+        ENNReal.ofReal (piK ρ K i) * urnMatrixPow ρ hρ ν d i k)
+      = ∑ i ∈ Finset.range (K + 1), ∑ k ∈ Finset.range (K + 1),
+          ENNReal.ofReal (piK ρ K i) * urnMatrixPow ρ hρ ν d i k := Finset.sum_comm
+    _ ≤ ∑ i ∈ Finset.range (K + 1),
+          ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i := by
+        refine Finset.sum_le_sum fun i _ => ?_
+        calc (∑ k ∈ Finset.range (K + 1),
+              ENNReal.ofReal (piK ρ K i) * urnMatrixPow ρ hρ ν d i k)
+            = ENNReal.ofReal (piK ρ K i) *
+                ∑ k ∈ Finset.range (K + 1), urnMatrixPow ρ hρ ν d i k := by
+              rw [Finset.mul_sum]
+          _ ≤ ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i := by
+              refine mul_le_mul' le_rfl ?_
+              exact sum_le_tsum (Finset.range (K + 1))
+                (f := fun k : ℕ => urnMatrixPow ρ hρ ν d i k)
+    _ ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i :=
+        sum_le_tsum (Finset.range (K + 1))
+          (f := fun i : ℕ => ENNReal.ofReal (piK ρ K i) * bpFullRowMass ρ hρ ν d i)
 
 end EJP.P25_EJP1460
