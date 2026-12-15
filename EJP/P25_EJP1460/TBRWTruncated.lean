@@ -107,7 +107,17 @@ The main objects are:
 - `survTruncE`, `survFullE`: survival probabilities as lintegrals of the
   generation-`d` non-emptiness indicator, with one-step Markov recursions;
 - `surv_trunc_dom_full`: simultaneous induction giving
-  `survTruncE K d s₁ ≤ survFullE d s₂` whenever `s₁ <+ s₂`.
+  `survTruncE K d s₁ ≤ survFullE d s₂` whenever `s₁ <+ s₂`;
+- `piInf`, `bpTrajectoryPi`: the normalised full left-eigenvector mixture
+  with weights `(1 - ρ⁻¹) ρ^{-i}` and its mixture trajectory law;
+- `measure_bpTrajectoryTruncPiK_length_ne_zero`,
+  `measure_bpTrajectoryPi_length_ne_zero`: event measures as weighted sums of
+  survival probabilities;
+- `eventual_factor_ge_half`, `measureReal_trunc_le_two_mul_pi`: for
+  `K = ⌈c log d⌉` eventually `P_{π_K}(trunc) ≤ 2 P_π(full)`;
+- `eventually_full_survival_mul_dlogd_ge` and
+  `eventually_full_survival_nonempty_mul_dlogd_ge`: the full-process survival
+  bound `c'/(d log d)` for `P_π(Z_d ≠ [])`, closing Milestone 4A-3.
 -/
 
 /-- Sum of a function over `offspringList x i` as a Finset sum over the colour range. -/
@@ -2643,25 +2653,25 @@ private lemma stepMix_sublist_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : 
           rw [List.append_assoc]
 
 
-private noncomputable def indLength (d : ℕ) (Z : ℕ → List ℕ) : ℝ≥0∞ :=
+noncomputable def indLength (d : ℕ) (Z : ℕ → List ℕ) : ℝ≥0∞ :=
   if (Z d).length ≠ 0 then 1 else 0
 
-private lemma measurable_indLength (d : ℕ) : Measurable (indLength d) := by
+lemma measurable_indLength (d : ℕ) : Measurable (indLength d) := by
   have h : indLength d =
       (fun Z : ℕ → List ℕ => if (Z d).length ≠ 0 then (1 : ℝ≥0∞) else 0) := rfl
   rw [h]
   exact (Measurable.of_discrete
     (f := fun L : List ℕ => if L.length ≠ 0 then (1 : ℝ≥0∞) else 0)).comp (measurable_pi_apply d)
 
-private noncomputable def survTruncE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
+noncomputable def survTruncE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ)
     (s : List ℕ) : ℝ≥0∞ :=
   ∫⁻ Z, indLength d Z ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s)
 
-private noncomputable def survFullE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+noncomputable def survFullE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
     (s : List ℕ) : ℝ≥0∞ :=
   ∫⁻ Z, indLength d Z ∂(trajFrom (bpStepPMF ρ hρ ν) s)
 
-private lemma survTruncE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) (s : List ℕ) :
+lemma survTruncE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) (s : List ℕ) :
     survTruncE ρ hρ ν K 0 s = if s.length ≠ 0 then 1 else 0 := by
   unfold survTruncE
   have hae : ∀ᵐ Z ∂(trajFrom (bpStepPMFTrunc ρ hρ ν K) s),
@@ -2670,7 +2680,7 @@ private lemma survTruncE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
     simp [indLength, hZ]
   rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
 
-private lemma survFullE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
+lemma survFullE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
     survFullE ρ hρ ν 0 s = if s.length ≠ 0 then 1 else 0 := by
   unfold survFullE
   have hae : ∀ᵐ Z ∂(trajFrom (bpStepPMF ρ hρ ν) s),
@@ -2679,7 +2689,7 @@ private lemma survFullE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List 
     simp [indLength, hZ]
   rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
 
-private lemma survTruncE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ) (s : List ℕ) :
+lemma survTruncE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : ℕ) (s : List ℕ) :
     survTruncE ρ hρ ν K (d + 1) s =
       ∑' s' : List ℕ, bpStepPMFTrunc ρ hρ ν K s s' * survTruncE ρ hρ ν K d s' := by
   unfold survTruncE
@@ -2687,7 +2697,7 @@ private lemma survTruncE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K d : �
   refine tsum_congr fun s' => ?_
   congr 1
 
-private lemma survFullE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+lemma survFullE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
     survFullE ρ hρ ν (d + 1) s =
       ∑' s' : List ℕ, bpStepPMF ρ hρ ν s s' * survFullE ρ hρ ν d s' := by
   unfold survFullE
@@ -2695,7 +2705,7 @@ private lemma survFullE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) 
   refine tsum_congr fun s' => ?_
   congr 1
 
-private theorem surv_trunc_dom_full (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+theorem surv_trunc_dom_full (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
     ∀ d : ℕ,
       (∀ s₁ s₂ : List ℕ, s₁.Sublist s₂ →
         survFullE ρ hρ ν d s₁ ≤ survFullE ρ hρ ν d s₂)
@@ -2742,5 +2752,298 @@ private theorem surv_trunc_dom_full (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K 
                   (G := survFullE ρ hρ ν d) (fun {s₁ s₂} hs => ihFull s₁ s₂ hs) s₁ s₂ hs [] [] (List.Sublist.refl [])
                 simpa using h
           _ = survFullE ρ hρ ν (d + 1) s₂ := (survFullE_succ ρ hρ ν d s₂).symm
+
+@[expose] noncomputable def piInf (ρ : ℝ) (i : ℕ) : ℝ :=
+  (1 - ρ⁻¹) * ρ⁻¹ ^ i
+
+theorem piInf_nonneg {ρ : ℝ} (hρ1 : 1 < ρ) (i : ℕ) : 0 ≤ piInf ρ i := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  exact mul_nonneg (by linarith) (pow_nonneg hr0 i)
+
+theorem tsum_piInf {ρ : ℝ} (hρ1 : 1 < ρ) : (∑' i : ℕ, piInf ρ i) = 1 := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hne : (1 - ρ⁻¹) ≠ 0 := by linarith
+  calc (∑' i : ℕ, piInf ρ i) = (1 - ρ⁻¹) * (∑' i : ℕ, ρ⁻¹ ^ i) := by
+        unfold piInf
+        rw [tsum_mul_left]
+    _ = (1 - ρ⁻¹) * (1 - ρ⁻¹)⁻¹ := by rw [tsum_geometric_of_lt_one hr0 hr1]
+    _ = 1 := mul_inv_cancel₀ hne
+
+@[expose] noncomputable def bpTrajectoryPi (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    Measure (ℕ → List ℕ) :=
+  Measure.sum fun i : ℕ => ENNReal.ofReal (piInf ρ i) • bpTrajectory ρ hρ ν i
+
+theorem bpTrajectoryPi_univ {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) :
+    (bpTrajectoryPi ρ hρ ν) Set.univ = 1 := by
+  unfold bpTrajectoryPi
+  rw [Measure.sum_apply _ MeasurableSet.univ]
+  have huniv : ∀ i : ℕ, bpTrajectory ρ hρ ν i Set.univ = 1 := by
+    intro i
+    unfold bpTrajectory
+    exact measure_univ
+  have h : ∀ i : ℕ, (ENNReal.ofReal (piInf ρ i) • bpTrajectory ρ hρ ν i) Set.univ
+      = ENNReal.ofReal (piInf ρ i) := by
+    intro i
+    rw [smul_apply, smul_eq_mul, huniv i, mul_one]
+  simp_rw [h]
+  have hnn : ∀ i : ℕ, 0 ≤ piInf ρ i := fun i => piInf_nonneg hρ1 i
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hsumm : Summable fun i : ℕ => piInf ρ i := by
+    simpa [piInf] using (summable_geometric_of_lt_one hr0 hr1).mul_left (1 - ρ⁻¹)
+  rw [← ENNReal.ofReal_tsum_of_nonneg hnn hsumm, tsum_piInf hρ1]
+  simp
+
+lemma measurableSet_bpLength_ne_zero (d : ℕ) :
+    MeasurableSet {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+  have hm : Measurable fun Z : ℕ → List ℕ => (Z d).length :=
+    (Measurable.of_discrete (f := fun L : List ℕ => L.length)).comp
+      (measurable_pi_apply d)
+  have hset : {Z : ℕ → List ℕ | (Z d).length ≠ 0} =
+      (fun Z : ℕ → List ℕ => (Z d).length) ⁻¹' ({n : ℕ | n ≠ 0}) := rfl
+  rw [hset]
+  apply hm
+  rw [show ({n : ℕ | n ≠ 0} : Set ℕ) = ({0} : Set ℕ)ᶜ by ext n; simp]
+  exact (measurableSet_singleton (0 : ℕ)).compl
+
+lemma measure_set_length_ne_zero_eq_lint (μ : Measure (ℕ → List ℕ)) (d : ℕ) :
+    μ {Z : ℕ → List ℕ | (Z d).length ≠ 0} = ∫⁻ Z, indLength d Z ∂μ := by
+  have hind : indLength d =
+      ({Z : ℕ → List ℕ | (Z d).length ≠ 0}).indicator (fun _ => (1 : ℝ≥0∞)) := by
+    funext Z
+    by_cases h : Z d = []
+    · have hlen : indLength d Z = 0 := by simp [indLength, h]
+      rw [hlen, Set.indicator_apply]
+      simp [h]
+    · have hlen : indLength d Z = 1 := by simp [indLength, h]
+      rw [hlen, Set.indicator_apply]
+      simp [h]
+  rw [hind]
+  exact (lintegral_indicator_one (measurableSet_bpLength_ne_zero d)).symm
+
+theorem measure_bpTrajectoryTruncPiK_length_ne_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K d : ℕ) :
+    (bpTrajectoryTruncPiK ρ hρ ν K) {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      = ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * survTruncE ρ hρ ν K d [i] := by
+  unfold bpTrajectoryTruncPiK
+  rw [Measure.sum_apply _ (measurableSet_bpLength_ne_zero d)]
+  refine tsum_congr fun i => ?_
+  rw [smul_apply, smul_eq_mul]
+  congr 1
+  rw [measure_set_length_ne_zero_eq_lint]
+  rfl
+
+theorem measure_bpTrajectoryPi_length_ne_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      = ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * survFullE ρ hρ ν d [i] := by
+  unfold bpTrajectoryPi
+  rw [Measure.sum_apply _ (measurableSet_bpLength_ne_zero d)]
+  refine tsum_congr fun i => ?_
+  rw [smul_apply, smul_eq_mul]
+  congr 1
+  rw [measure_set_length_ne_zero_eq_lint]
+  rfl
+
+
+theorem eventual_factor_ge_half {ρ c : ℝ} (hρ1 : 1 < ρ) (hc : 0 < c) :
+    ∀ᶠ d : ℕ in atTop,
+      (1 / 2 : ℝ) ≤
+        (1 - ρ⁻¹) * ∑ j ∈ Finset.range (⌈c * Real.log d⌉₊ + 1), ρ⁻¹ ^ j := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hpowlim : Tendsto (fun n : ℕ => ρ⁻¹ ^ n) atTop (𝓝 0) :=
+    tendsto_pow_atTop_nhds_zero_of_lt_one hr0 hr1
+  have hKlim : Tendsto (fun d : ℕ => ⌈c * Real.log d⌉₊ + 1) atTop atTop :=
+    tendsto_atTop_mono (fun d : ℕ => Nat.le_succ _) (tendsto_ceil_const_mul_log_atTop hc)
+  have hpowT := hpowlim.comp hKlim
+  filter_upwards [hpowT.eventually (eventually_le_nhds (by norm_num : (0 : ℝ) < 1 / 2))]
+    with d hd
+  have hd' : ρ⁻¹ ^ (⌈c * Real.log d⌉₊ + 1) ≤ 1 / 2 := hd
+  have hgeom : (1 - ρ⁻¹) * ∑ j ∈ Finset.range (⌈c * Real.log d⌉₊ + 1), ρ⁻¹ ^ j
+      = 1 - ρ⁻¹ ^ (⌈c * Real.log d⌉₊ + 1) := by
+    have h := geom_sum_mul ρ⁻¹ (⌈c * Real.log d⌉₊ + 1)
+    calc (1 - ρ⁻¹) * ∑ j ∈ Finset.range (⌈c * Real.log d⌉₊ + 1), ρ⁻¹ ^ j
+        = -(∑ j ∈ Finset.range (⌈c * Real.log d⌉₊ + 1), ρ⁻¹ ^ j) * (ρ⁻¹ - 1) := by ring
+      _ = -((∑ j ∈ Finset.range (⌈c * Real.log d⌉₊ + 1), ρ⁻¹ ^ j) * (ρ⁻¹ - 1)) := by ring
+      _ = -(ρ⁻¹ ^ (⌈c * Real.log d⌉₊ + 1) - 1) := by rw [h]
+      _ = 1 - ρ⁻¹ ^ (⌈c * Real.log d⌉₊ + 1) := by ring
+  linarith
+
+theorem measureReal_trunc_le_two_mul_pi {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ)
+    (K d : ℕ)
+    (hcK : (1 / 2 : ℝ) ≤
+      (1 - ρ⁻¹) * ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j) :
+    (bpTrajectoryTruncPiK ρ hρ ν K).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      ≤ 2 * (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+  set ZK : ℝ := ∑ j ∈ Finset.range (K + 1), ρ⁻¹ ^ j with hZK
+  have hZKpos : 0 < ZK := by rw [hZK]; exact piK_denom_pos hρ K
+  set cK : ℝ := (1 - ρ⁻¹) * ZK with hcKdef
+  have hcKpos : 0 < cK := lt_of_lt_of_le (by norm_num) hcK
+  have hpi_le : ∀ i : ℕ, ENNReal.ofReal (piK ρ K i) ≤
+      (2 : ℝ≥0∞) * ENNReal.ofReal (piInf ρ i) := by
+    intro i
+    have hreal : piK ρ K i ≤ 2 * piInf ρ i := by
+      by_cases hi : i ≤ K
+      · have hpi_eq : piInf ρ i = cK * piK ρ K i := by
+          unfold piInf
+          rw [piK_of_le hi]
+          dsimp [cK]
+          rw [← hZK]
+          field_simp [hZKpos.ne']
+        calc piK ρ K i = 1 * piK ρ K i := (one_mul _).symm
+          _ ≤ (2 * cK) * piK ρ K i := by
+              refine mul_le_mul_of_nonneg_right ?_ (piK_nonneg hρ K i)
+              linarith
+          _ = 2 * (cK * piK ρ K i) := by ring
+          _ = 2 * piInf ρ i := by rw [hpi_eq]
+      · rw [piK_of_gt (by omega)]
+        have hnn : 0 ≤ piInf ρ i := piInf_nonneg hρ1 i
+        linarith
+    calc ENNReal.ofReal (piK ρ K i)
+        ≤ ENNReal.ofReal (2 * piInf ρ i) := ENNReal.ofReal_le_ofReal hreal
+      _ = (2 : ℝ≥0∞) * ENNReal.ofReal (piInf ρ i) := by
+          rw [ENNReal.ofReal_mul (by norm_num)]
+          norm_num
+  have hstep1 : (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * survTruncE ρ hρ ν K d [i])
+      ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * survFullE ρ hρ ν d [i] := by
+    refine tsum_le_tsum fun i => mul_le_mul' le_rfl ?_
+    exact (surv_trunc_dom_full ρ hρ ν K d).2 [i] [i] (List.Sublist.refl [i])
+  have hTle2 : (bpTrajectoryTruncPiK ρ hρ ν K) {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      ≤ 2 * (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    rw [measure_bpTrajectoryTruncPiK_length_ne_zero,
+      measure_bpTrajectoryPi_length_ne_zero]
+    calc (∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * survTruncE ρ hρ ν K d [i])
+        ≤ ∑' i : ℕ, ENNReal.ofReal (piK ρ K i) * survFullE ρ hρ ν d [i] := hstep1
+      _ ≤ ∑' i : ℕ, ((2 : ℝ≥0∞) * ENNReal.ofReal (piInf ρ i)) *
+            survFullE ρ hρ ν d [i] := by
+          refine tsum_le_tsum fun i => ?_
+          exact mul_le_mul' (hpi_le i) le_rfl
+      _ = 2 * ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * survFullE ρ hρ ν d [i] := by
+          rw [← ENNReal.tsum_mul_left]
+          refine tsum_congr fun i => ?_
+          rw [mul_assoc]
+  have hFle1 : (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | (Z d).length ≠ 0} ≤ 1 := by
+    have hsub : (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+        ≤ (bpTrajectoryPi ρ hρ ν) Set.univ := measure_mono (Set.subset_univ _)
+    rw [bpTrajectoryPi_univ hρ hρ1 ν] at hsub
+    exact hsub
+  have h2Fne : (2 : ℝ≥0∞) * (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      ≠ ⊤ := by
+    exact ENNReal.mul_ne_top (by norm_num)
+      (ne_top_of_le_ne_top ENNReal.one_ne_top hFle1)
+  have hreal := ENNReal.toReal_mono h2Fne hTle2
+  rw [measureReal_def, measureReal_def]
+  simpa [ENNReal.toReal_mul] using hreal
+
+
+theorem eventually_full_survival_mul_dlogd_ge {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (htρ : t < ρ) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      (1 / (32 * (3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+          + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2))))) ≤
+        (bpTrajectoryPi ρ hρpos ν).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+          * ((d : ℝ) * Real.log d) := by
+  have hρ1 : 1 < ρ := by rw [hρ]; linarith
+  set M : ℝ := 3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+      + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2)) with hM
+  have hden : 0 ≤ 1 - t ^ 2 / ρ := by
+    have hratio : t ^ 2 / ρ < 1 := (div_lt_one hρpos).mpr ht2
+    linarith
+  have hbracket : 1 ≤ 1 + C ^ 2 / (1 - t ^ 2 / ρ)
+      + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2) := by
+    have h1 : 0 ≤ C ^ 2 / (1 - t ^ 2 / ρ) := div_nonneg (sq_nonneg C) hden
+    have h2 : 0 ≤ C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2) := by
+      have ha2 : 0 ≤ a ^ 2 := sq_nonneg a
+      have hc2 : 0 ≤ c + 2 := by linarith
+      positivity
+    linarith
+  have hMpos : 0 < M := by rw [hM]; linarith
+  filter_upwards [eventually_survival_mul_dlogd_ge (ρ := ρ) (t := t) (C := C) (c := c)
+      ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0
+      htρ hc hclog hC hfin hν_summ hρν hm_pos hcrit,
+    eventual_factor_ge_half (ρ := ρ) (c := c) hρ1 hc,
+    eventually_ge_atTop (1 : ℕ)] with d hTrunc hFactor hd1
+  set K := ⌈c * Real.log d⌉₊ with hKdef
+  have hcomp : (bpTrajectoryTruncPiK ρ hρpos ν K).real
+      {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+      ≤ 2 * (bpTrajectoryPi ρ hρpos ν).real {Z : ℕ → List ℕ | (Z d).length ≠ 0} :=
+    measureReal_trunc_le_two_mul_pi hρpos hρ1 ν K d hFactor
+  have hd1' : (1 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd1
+  have hlogd : 0 ≤ Real.log d := Real.log_nonneg hd1'
+  have hdlog0 : 0 ≤ (d : ℝ) * Real.log d := mul_nonneg (Nat.cast_nonneg d) hlogd
+  have hstep := mul_le_mul_of_nonneg_right hcomp hdlog0
+  have h2 : (1 / (16 * M)) ≤
+      2 * ((bpTrajectoryPi ρ hρpos ν).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+        * ((d : ℝ) * Real.log d)) := by
+    calc (1 / (16 * M))
+        ≤ (bpTrajectoryTruncPiK ρ hρpos ν K).real
+            {Z : ℕ → List ℕ | (Z d).length ≠ 0} * ((d : ℝ) * Real.log d) := hTrunc
+      _ ≤ (2 * (bpTrajectoryPi ρ hρpos ν).real
+            {Z : ℕ → List ℕ | (Z d).length ≠ 0}) * ((d : ℝ) * Real.log d) := hstep
+      _ = 2 * ((bpTrajectoryPi ρ hρpos ν).real
+            {Z : ℕ → List ℕ | (Z d).length ≠ 0} * ((d : ℝ) * Real.log d)) := by ring
+  have h3 : (1 / (16 * M)) / 2 ≤
+      (bpTrajectoryPi ρ hρpos ν).real {Z : ℕ → List ℕ | (Z d).length ≠ 0}
+        * ((d : ℝ) * Real.log d) :=
+    (div_le_iff₀ (by norm_num : (0 : ℝ) < 2)).mpr (by linarith)
+  have heq : (1 / (16 * M)) / 2 = 1 / (32 * M) := by
+    field_simp [hMpos.ne']
+    ring
+  rw [heq] at h3
+  exact h3
+
+
+theorem eventually_full_survival_nonempty_mul_dlogd_ge {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (htρ : t < ρ) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∀ᶠ d : ℕ in atTop,
+      (1 / (32 * (3 * (1 + C ^ 2 / (1 - t ^ 2 / ρ)
+          + C ^ 2 * (2 * max 1 (κ ^ 2) * a ^ 2) * (c + 2))))) ≤
+        (bpTrajectoryPi ρ hρpos ν).real {Z : ℕ → List ℕ | Z d ≠ []}
+          * ((d : ℝ) * Real.log d) := by
+  filter_upwards [eventually_full_survival_mul_dlogd_ge (ρ := ρ) (t := t) (C := C) (c := c)
+      ν hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0
+      htρ hc hclog hC hfin hν_summ hρν hm_pos hcrit] with d hd
+  have hset : {Z : ℕ → List ℕ | Z d ≠ []} =
+      {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    ext Z
+    simp [List.length_eq_zero_iff]
+  rwa [hset]
 
 end EJP.P25_EJP1460
