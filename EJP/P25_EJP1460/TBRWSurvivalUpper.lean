@@ -649,4 +649,83 @@ theorem piSurv_sub_succ_eq_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {
   rw [htoReal, hD_toReal]
   ring
 
+
+lemma piInf_sq (ρ : ℝ) (m : ℕ) :
+    piInf ρ m ^ 2 = (1 - ρ⁻¹) * piInf ρ (2 * m) := by
+  unfold piInf
+  have hpow : (ρ⁻¹ ^ m) ^ 2 = ρ⁻¹ ^ (2 * m) := by
+    rw [← pow_mul, show m * 2 = 2 * m by ring]
+  rw [mul_pow, hpow]
+  ring
+
+lemma cauchy_schwarz_piInf_surv_le {ρ : ℝ} (hρ1 : 1 < ρ)
+    {s : ℕ → ℕ → ℝ} {Delta : ℕ → ℕ → ℝ} {d K : ℕ} (hK : 1 ≤ K)
+    (hDelta_nonneg : ∀ m, 0 ≤ Delta d m)
+    (hsplit : ∀ m ∈ Finset.Icc 1 K, (s (d + 1) m) ^ 2 ≤ Delta d (2 * m))
+    (hsumm : Summable fun j : ℕ => piInf ρ j * Delta d j) :
+    (∑ m ∈ Finset.Icc 1 K, piInf ρ m * s (d + 1) m) ^ 2
+      ≤ (K : ℝ) * (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by
+  have hρpos : 0 < ρ := by linarith
+  have hr_nonneg : 0 ≤ 1 - ρ⁻¹ := by
+    have : ρ⁻¹ ≤ 1 := inv_le_one_of_one_le₀ hρ1.le
+    linarith
+  have hpi_nonneg : ∀ m, 0 ≤ piInf ρ m := fun m => piInf_nonneg hρ1 m
+  have hcard : (Finset.Icc 1 K).card = K := by
+    rw [Nat.card_Icc]; omega
+  have hcs := sq_sum_le_card_mul_sum_sq (s := Finset.Icc 1 K)
+    (f := fun m => piInf ρ m * s (d + 1) m)
+  rw [hcard] at hcs
+  refine hcs.trans ?_
+  have hsqle : (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+      ≤ (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by
+    have hterm : ∀ m ∈ Finset.Icc 1 K,
+        (piInf ρ m * s (d + 1) m) ^ 2
+          ≤ (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) := by
+      intro m hm
+      have hsq : (piInf ρ m * s (d + 1) m) ^ 2
+          = piInf ρ m ^ 2 * s (d + 1) m ^ 2 := by ring
+      rw [hsq, piInf_sq]
+      have hle := hsplit m hm
+      have h1 : piInf ρ (2 * m) * s (d + 1) m ^ 2
+          ≤ piInf ρ (2 * m) * Delta d (2 * m) :=
+        mul_le_mul_of_nonneg_left hle (hpi_nonneg (2 * m))
+      calc (1 - ρ⁻¹) * piInf ρ (2 * m) * s (d + 1) m ^ 2
+          = (1 - ρ⁻¹) * (piInf ρ (2 * m) * s (d + 1) m ^ 2) := by ring
+        _ ≤ (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) :=
+            mul_le_mul_of_nonneg_left h1 hr_nonneg
+        _ = (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) := rfl
+    have hsumle : (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+        ≤ ∑ m ∈ Finset.Icc 1 K,
+            (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) :=
+      Finset.sum_le_sum hterm
+    have hfactor : (∑ m ∈ Finset.Icc 1 K,
+          (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)))
+        = (1 - ρ⁻¹) * ∑ m ∈ Finset.Icc 1 K,
+            piInf ρ (2 * m) * Delta d (2 * m) := by
+      rw [Finset.mul_sum]
+    have heven : (∑ m ∈ Finset.Icc 1 K, piInf ρ (2 * m) * Delta d (2 * m))
+        ≤ ∑' j : ℕ, piInf ρ j * Delta d j := by
+      let g : ℕ → ℝ := fun j => piInf ρ j * Delta d j
+      have hnonneg : ∀ j, 0 ≤ g j := fun j =>
+        mul_nonneg (hpi_nonneg j) (hDelta_nonneg j)
+      have himage : (∑ m ∈ Finset.Icc 1 K, g (2 * m))
+          = ∑ j ∈ (Finset.Icc 1 K).image (fun m => 2 * m), g j := by
+        have hinj : Set.InjOn (fun m : ℕ => 2 * m) ↑(Finset.Icc 1 K) := by
+          intro a _ b _ hab
+          change 2 * a = 2 * b at hab
+          omega
+        rw [Finset.sum_image hinj]
+      rw [himage]
+      exact Summable.sum_le_tsum _ (fun j _ => hnonneg j) hsumm
+    calc (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+        ≤ (1 - ρ⁻¹) * ∑ m ∈ Finset.Icc 1 K,
+            piInf ρ (2 * m) * Delta d (2 * m) := by
+          rw [← hfactor]; exact hsumle
+      _ ≤ (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j :=
+          mul_le_mul_of_nonneg_left heven hr_nonneg
+  calc (K : ℝ) * (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+      ≤ (K : ℝ) * ((1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j) :=
+        mul_le_mul_of_nonneg_left hsqle (Nat.cast_nonneg K)
+    _ = (K : ℝ) * (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by ring
+
 end EJP.P25_EJP1460
