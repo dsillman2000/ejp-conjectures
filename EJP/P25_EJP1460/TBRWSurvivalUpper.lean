@@ -5201,6 +5201,363 @@ theorem survReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
         field_simp [hN0]
 
 
+/-- Quantitative one-step geometric bound with an arbitrary target factor `c > 0`:
+for `t ∈ (ρ/(1+m), √ρ)` the row generating function is eventually at most `c * t^i`. -/
+private lemma critical_one_step_bound_factor {ρ m t c : ℝ} (hm : 0 < m)
+    (hcrit : ρ = 1 + 2 * m) (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + m) < t) (hc : 0 < c) :
+    ∃ K0 : ℕ, ∀ i : ℕ, K0 < i →
+      m * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1)) ≤ c * t ^ i := by
+  have hρ : 0 < ρ := by rw [hcrit]; linarith
+  have htρ : t < ρ := by nlinarith
+  let α : ℝ := ρ / (1 + m)
+  let β : ℝ := ρ / (1 + ρ - t)
+  let M : ℝ := max α β
+  have hα0 : 0 < α := div_pos hρ (by linarith)
+  have hβden : 0 < 1 + ρ - t := by linarith
+  have hβ0 : 0 < β := div_pos hρ hβden
+  have hM0 : 0 < M := lt_of_lt_of_le hα0 (le_max_left _ _)
+  have hβt : β < t := by
+    rw [div_lt_iff₀ hβden]
+    nlinarith [ht1, htρ, ht2]
+  have hMt : M < t := max_lt hαt hβt
+  have hq0 : 0 ≤ M / t := div_nonneg hM0.le (by linarith : (0 : ℝ) ≤ t)
+  have hq1 : M / t < 1 := (div_lt_one (by linarith)).mpr hMt
+  have hlim : Filter.Tendsto (fun i : ℕ => (i : ℝ) * (M / t) ^ i) Filter.atTop (nhds 0) := by
+    simpa using tendsto_pow_const_mul_const_pow_of_lt_one 1 hq0 hq1
+  have hε : 0 < c / (m * M) := by positivity
+  rcases Metric.tendsto_atTop.1 hlim (c / (m * M)) hε with ⟨K0, hK0⟩
+  refine ⟨K0, fun i hi => ?_⟩
+  have hsmall := hK0 i (le_of_lt hi)
+  have hsmall' : (i : ℝ) * (M / t) ^ i ≤ c / (m * M) := by
+    have hnonneg : 0 ≤ (i : ℝ) * (M / t) ^ i :=
+      mul_nonneg (Nat.cast_nonneg i) (pow_nonneg hq0 i)
+    rw [Real.dist_eq, sub_zero, abs_of_nonneg hnonneg] at hsmall
+    linarith
+  have hterm : ∀ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1) ≤ M ^ (i + 1) := by
+    intro ℓ hℓ
+    have hℓi : ℓ ≤ i := (Finset.mem_Icc.mp hℓ).2
+    have h1 : α ^ ℓ ≤ M ^ ℓ := pow_le_pow_left₀ hα0.le (le_max_left _ _) _
+    have h2 : β ^ (i - ℓ + 1) ≤ M ^ (i - ℓ + 1) :=
+      pow_le_pow_left₀ hβ0.le (le_max_right _ _) _
+    calc α ^ ℓ * β ^ (i - ℓ + 1) ≤ M ^ ℓ * M ^ (i - ℓ + 1) :=
+          mul_le_mul h1 h2 (pow_nonneg hβ0.le _) (pow_nonneg hM0.le _)
+      _ = M ^ (ℓ + (i - ℓ + 1)) := (pow_add _ _ _).symm
+      _ = M ^ (i + 1) := by congr 1; omega
+  have hS : (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1)) ≤
+      (i : ℝ) * M ^ (i + 1) := by
+    calc (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1))
+        ≤ ∑ _ℓ ∈ Finset.Icc 1 i, M ^ (i + 1) := Finset.sum_le_sum hterm
+      _ = ((Finset.Icc 1 i).card : ℝ) * M ^ (i + 1) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ = (i : ℝ) * M ^ (i + 1) := by
+          rw [Nat.card_Icc]
+          norm_num
+  calc m * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1))
+      = m * (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1)) := by rfl
+    _ ≤ m * ((i : ℝ) * M ^ (i + 1)) := by gcongr
+    _ = (m * M) * ((i : ℝ) * (M / t) ^ i) * t ^ i := by
+        field_simp [ht1.ne', hM0.ne']
+        rw [div_pow]
+        field_simp [ht1.ne']
+        ring
+    _ ≤ c * t ^ i := by
+        have hmM : 0 ≤ m * M := mul_nonneg hm.le hM0.le
+        have hmul : (m * M) * ((i : ℝ) * (M / t) ^ i) ≤ (m * M) * (c / (m * M)) :=
+          mul_le_mul_of_nonneg_left hsmall' hmM
+        have hc_eq : (m * M) * (c / (m * M)) = c := by field_simp [hm.ne', hM0.ne']
+        have hle : (m * M) * ((i : ℝ) * (M / t) ^ i) ≤ c := by
+          rwa [hc_eq] at hmul
+        exact mul_le_mul_of_nonneg_right hle (pow_nonneg (by linarith : (0 : ℝ) ≤ t) i)
+
+/-- ENNReal row generating function bound with factor `1/2` eventually. -/
+private lemma critical_row_weighted_le_half {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ K1 : ℕ, ∀ i : ℕ, K1 < i →
+      (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)) ≤
+        ENNReal.ofReal ((1 / 2 : ℝ) * t ^ i) := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : m < ρ := by
+    dsimp only [m]
+    rw [hcrit]; linarith
+  have ht0 : 0 ≤ t := by linarith
+  have htdiv : t / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    nlinarith [ht1, ht2]
+  obtain ⟨K1, hK1⟩ := critical_one_step_bound_factor (ρ := ρ) (m := m) (t := t)
+    (c := 1 / 2) hν_pos hcrit ht1 ht2 hαt (by norm_num)
+  refine ⟨K1, fun i hi => ?_⟩
+  rw [tsum_urnMatrixEntry_mul_pow hρ hν_summ hρν ht0 htdiv i]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hcritm : ρ = 1 + 2 * m := hcrit
+  have hden : ρ - m = 1 + m := by rw [hcritm]; ring
+  have h := hK1 i hi
+  simpa [m, urnDeltaNMean, hden, Finset.mul_sum, mul_assoc] using h
+
+/-- Real weighted row sum is summable for every type. -/
+private lemma summable_urnMatrixEntry_toReal_mul_pow {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ) (i : ℕ) :
+    Summable fun k : ℕ => (urnMatrixEntry ρ hρ ν i k).toReal * t ^ k := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : m < ρ := by dsimp only [m]; rw [hcrit]; linarith
+  have ht0 : 0 ≤ t := by linarith
+  have htdiv : t / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    nlinarith [ht1, ht2]
+  have hENfinite : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)) ≠ ⊤ := by
+    rw [tsum_urnMatrixEntry_mul_pow hρ hν_summ hρν ht0 htdiv i]
+    exact ENNReal.ofReal_ne_top
+  have hsumm := ENNReal.summable_toReal hENfinite
+  refine hsumm.congr fun k => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg ht0 k)]
+
+/-- Real weighted row generating function is eventually at most `(1/2) * t^i`. -/
+private lemma tsum_urnMatrixEntry_toReal_mul_pow_le_half {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ K1 : ℕ, ∀ i : ℕ, K1 < i →
+      (∑' k : ℕ, (urnMatrixEntry ρ hρ ν i k).toReal * t ^ k) ≤ (1 / 2 : ℝ) * t ^ i := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : m < ρ := by dsimp only [m]; rw [hcrit]; linarith
+  obtain ⟨K1, hK1⟩ := critical_row_weighted_le_half hρ hν_summ hν_pos hcrit ht1 ht2 hαt
+  refine ⟨K1, fun i hi => ?_⟩
+  have hEN := hK1 i hi
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hEN
+  rw [ENNReal.tsum_toReal_eq (fun k =>
+    ENNReal.mul_ne_top (urnMatrixEntry_ne_top hρ hν_summ hρν i k) ENNReal.ofReal_ne_top)] at hto
+  have ht0 : 0 ≤ t := by linarith
+  have hterm : ∀ k : ℕ, (urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)).toReal
+      = (urnMatrixEntry ρ hρ ν i k).toReal * t ^ k := by
+    intro k
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg ht0 k)]
+  simp_rw [hterm] at hto
+  rw [ENNReal.toReal_ofReal (mul_nonneg (by norm_num) (pow_nonneg ht0 i))] at hto
+  exact hto
+
+/-- Elementary inequality `(log D / D) / 2 ≤ log (D+1) / (D+1)` for `D ≥ 1`. -/
+private lemma half_log_div_le_log_succ_div {D : ℕ} (hD : 1 ≤ D) :
+    (Real.log (D : ℝ) / (D : ℝ)) / 2 ≤ Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ) := by
+  have hDpos : (0 : ℝ) < (D : ℝ) := by exact_mod_cast hD
+  have hD1pos : (0 : ℝ) < ((D + 1 : ℕ) : ℝ) := by positivity
+  have hbase1 : (1 : ℝ) ≤ (D : ℝ) := by exact_mod_cast hD
+  have hpow_le : (D : ℝ) ^ (D + 1) ≤ ((D + 1 : ℕ) : ℝ) ^ (2 * D) := by
+    have h1 : (D : ℝ) ^ (D + 1) ≤ ((D + 1 : ℕ) : ℝ) ^ (D + 1) :=
+      pow_le_pow_left₀ (by linarith) (by exact_mod_cast Nat.le_succ D) _
+    have h2 : ((D + 1 : ℕ) : ℝ) ^ (D + 1) ≤ ((D + 1 : ℕ) : ℝ) ^ (2 * D) := by
+      have hb1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
+      have hexp : D + 1 ≤ 2 * D := by omega
+      exact pow_le_pow_right₀ hb1 hexp
+    exact h1.trans h2
+  have hlog_le := Real.log_le_log (pow_pos hDpos _) hpow_le
+  rw [Real.log_pow, Real.log_pow] at hlog_le
+  have hlogD : 0 ≤ Real.log (D : ℝ) := Real.log_nonneg hbase1
+  have hlogD1 : 0 ≤ Real.log ((D + 1 : ℕ) : ℝ) :=
+    Real.log_nonneg (by exact_mod_cast Nat.succ_pos D)
+  have hcast : ((2 * D : ℕ) : ℝ) = 2 * (D : ℝ) := by norm_num
+  rw [hcast] at hlog_le
+  -- hlog_le : (D + 1) * log D ≤ 2 * D * log (D+1)
+  have hD1cast : ((D + 1 : ℕ) : ℝ) = (D : ℝ) + 1 := by norm_num
+  rw [hD1cast]
+  have hmul : ((D : ℝ) + 1) * Real.log (D : ℝ) ≤ 2 * (D : ℝ) * Real.log ((D : ℝ) + 1) := by
+    simpa [Nat.cast_add, Nat.cast_one] using hlog_le
+  field_simp [hDpos.ne', (by linarith : ((D : ℝ) + 1) ≠ 0)]
+  nlinarith [hmul]
+
+/-- **Uniform type-weighted survival upper bound.** At criticality, for every
+`t ∈ (ρ/(1 + νMean), √ρ)`, the fixed-type survival probability is bounded uniformly in
+the type by `C * t^k * log D / D`. -/
+theorem survReal_le_pow_mul_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (D k : ℕ), 2 ≤ D →
+      survReal ρ hρ ν D k ≤ C * t ^ k * Real.log (D : ℝ) / (D : ℝ) := by
+  let mean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : mean < ρ := by dsimp only [mean]; rw [hcrit]; linarith
+  have htpos : 0 < t := by linarith
+  have ht0 : 0 ≤ t := htpos.le
+  have hmean_eq : mean = ∑' j : ℕ, (j : ℝ) * (ν j).toReal := rfl
+  -- contraction threshold and real row bound
+  obtain ⟨K0, hrow⟩ := tsum_urnMatrixEntry_toReal_mul_pow_le_half
+    (ρ := ρ) hρ hν_summ hν_pos hcrit ht1 ht2 hαt
+  obtain ⟨C0, hC0pos, hC0⟩ := survReal_le_log_div (ρ := ρ) hρ hν_summ hν_pos hcrit hρν K0
+  let B : ℕ → ℝ := fun d =>
+    sSup (Set.range fun i : ℕ => survReal ρ hρ ν d i / t ^ i)
+  have hti_pos : ∀ i : ℕ, 0 < t ^ i := fun i => pow_pos htpos i
+  have hti_ge_one : ∀ i : ℕ, 1 ≤ t ^ i := fun i => one_le_pow₀ ht1.le
+  have hB_bdd : ∀ d : ℕ, BddAbove (Set.range fun i : ℕ =>
+      survReal ρ hρ ν d i / t ^ i) := by
+    intro d
+    refine ⟨1, ?_⟩
+    rintro x ⟨i, rfl⟩
+    rw [div_le_one (hti_pos i)]
+    exact (survReal_le_one ρ hρ ν d i).trans (hti_ge_one i)
+  have hB_le_one : ∀ d : ℕ, B d ≤ 1 := by
+    intro d
+    refine csSup_le (Set.range_nonempty fun i : ℕ =>
+      survReal ρ hρ ν d i / t ^ i) ?_
+    rintro x ⟨i, rfl⟩
+    rw [div_le_one (hti_pos i)]
+    exact (survReal_le_one ρ hρ ν d i).trans (hti_ge_one i)
+  have hB_nonneg : ∀ d : ℕ, 0 ≤ B d := by
+    intro d
+    refine Real.sSup_nonneg ?_
+    rintro x ⟨i, rfl⟩
+    exact div_nonneg (survReal_nonneg ρ hρ ν d i) (hti_pos i).le
+  have hB_upper : ∀ d i : ℕ, survReal ρ hρ ν d i ≤ B d * t ^ i := by
+    intro d i
+    have h := le_csSup (hB_bdd d)
+      (Set.mem_range_self (f := fun i : ℕ => survReal ρ hρ ν d i / t ^ i) i)
+    exact (div_le_iff₀ (hti_pos i)).mp h
+  -- one-step contraction for `B`
+  have hrec : ∀ d : ℕ, 1 ≤ d →
+      B (d + 1) ≤ max (B d / 2)
+        (C0 * Real.log ((d + 1 : ℕ) : ℝ) / ((d + 1 : ℕ) : ℝ)) := by
+    intro d hd
+    refine csSup_le (Set.range_nonempty fun i : ℕ =>
+      survReal ρ hρ ν (d + 1) i / t ^ i) ?_
+    rintro x ⟨i, rfl⟩
+    have hN2 : 2 ≤ d + 1 := by omega
+    by_cases hi : i ≤ K0
+    · have hmono := survReal_mono_type hρ hν_summ hρν (d + 1) i K0 hi
+      have hsK := hC0 (d + 1) hN2
+      have hdiv_le : survReal ρ hρ ν (d + 1) i / t ^ i ≤
+          survReal ρ hρ ν (d + 1) K0 := by
+        calc survReal ρ hρ ν (d + 1) i / t ^ i
+            ≤ survReal ρ hρ ν (d + 1) i := by
+              rw [div_le_iff₀ (hti_pos i)]
+              have hge1 := hti_ge_one i
+              have hnn := survReal_nonneg ρ hρ ν (d + 1) i
+              nlinarith
+          _ ≤ survReal ρ hρ ν (d + 1) K0 := hmono
+      exact hdiv_le.trans (hsK.trans (le_max_right _ _))
+    · have hiK : K0 < i := Nat.lt_of_not_ge hi
+      have hs_succ : survReal ρ hρ ν (d + 1) i ≤
+          ∑' j : ℕ, (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j := by
+        have hadd := survReal_succ_add_shortfall hρ hν_summ hν_pos hcrit hρν d i
+        have hshort := survShortfall_nonneg ρ hρ ν d i
+        linarith
+      have hsummM := summable_urnMatrixEntry_toReal hρ hν_summ hν_pos hcrit i
+      have hLsumm : Summable fun j : ℕ =>
+          (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j := by
+        refine Summable.of_nonneg_of_le
+          (fun j => mul_nonneg ENNReal.toReal_nonneg (survReal_nonneg ρ hρ ν d j)) ?_ hsummM
+        intro j
+        calc (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j
+            ≤ (urnMatrixEntry ρ hρ ν i j).toReal * 1 :=
+              mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d j) ENNReal.toReal_nonneg
+          _ = (urnMatrixEntry ρ hρ ν i j).toReal := mul_one _
+      have hWsumm : Summable fun j : ℕ =>
+          (urnMatrixEntry ρ hρ ν i j).toReal * t ^ j :=
+        summable_urnMatrixEntry_toReal_mul_pow hρ hν_summ hν_pos hcrit ht1 ht2 i
+      have hRsumm : Summable fun j : ℕ =>
+          B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) :=
+        hWsumm.mul_left (B d)
+      have htsum_le : (∑' j : ℕ,
+            (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j) ≤
+          ∑' j : ℕ, B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := by
+        refine Summable.tsum_le_tsum (fun j => ?_) hLsumm hRsumm
+        have hsle := hB_upper d j
+        have hMnn : 0 ≤ (urnMatrixEntry ρ hρ ν i j).toReal := ENNReal.toReal_nonneg
+        calc (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j
+            ≤ (urnMatrixEntry ρ hρ ν i j).toReal * (B d * t ^ j) :=
+              mul_le_mul_of_nonneg_left hsle hMnn
+          _ = B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := by ring
+      have hrowi := hrow i hiK
+      have hsum_le : (∑' j : ℕ,
+            (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j) ≤
+          B d * ((1 / 2 : ℝ) * t ^ i) := by
+        calc (∑' j : ℕ,
+              (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j)
+            ≤ ∑' j : ℕ, B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := htsum_le
+          _ = B d * (∑' j : ℕ, (urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := by
+              rw [tsum_mul_left]
+          _ ≤ B d * ((1 / 2 : ℝ) * t ^ i) :=
+              mul_le_mul_of_nonneg_left hrowi (hB_nonneg d)
+      have hratio_le : survReal ρ hρ ν (d + 1) i / t ^ i ≤ B d / 2 := by
+        have hle := hs_succ.trans hsum_le
+        rw [div_le_iff₀ (hti_pos i)]
+        calc survReal ρ hρ ν (d + 1) i
+            ≤ B d * ((1 / 2 : ℝ) * t ^ i) := hle
+          _ = (B d / 2) * t ^ i := by ring
+      exact hratio_le.trans (le_max_left _ _)
+  -- absorb the contraction over depth
+  let C' : ℝ := max C0 (1 / Real.log 2) + 1
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hC'pos : 0 < C' := by
+    have h1 : 0 ≤ max C0 (1 / Real.log 2) := le_trans hC0pos.le (le_max_left _ _)
+    dsimp only [C']
+    linarith
+  have hC'geC0 : C0 ≤ C' := by
+    dsimp only [C']
+    linarith [le_max_left C0 (1 / Real.log 2)]
+  have hC'geInv : 1 / Real.log 2 ≤ C' := by
+    dsimp only [C']
+    linarith [le_max_right C0 (1 / Real.log 2)]
+  have hC'log2 : 1 ≤ C' * Real.log 2 := by
+    have h := mul_le_mul_of_nonneg_right hC'geInv hlog2pos.le
+    rw [one_div_mul_cancel hlog2pos.ne'] at h
+    exact h
+  have hB2 : B 2 ≤ C' * Real.log 2 / 2 := by
+    have hrec1 := hrec 1 le_rfl
+    refine hrec1.trans (max_le ?_ ?_)
+    · have h1 : B 1 / 2 ≤ 1 / 2 := by linarith [hB_le_one 1]
+      have h2 : (1 / 2 : ℝ) ≤ C' * Real.log 2 / 2 := by
+        rw [div_le_div_iff_of_pos_right (by norm_num : (0 : ℝ) < 2)]
+        exact hC'log2
+      exact h1.trans h2
+    · have hlog2nn : 0 ≤ Real.log 2 := hlog2pos.le
+      have hmul := mul_le_mul_of_nonneg_right hC'geC0 hlog2nn
+      exact div_le_div_of_nonneg_right hmul (by norm_num : (0 : ℝ) ≤ 2)
+  have hstep : ∀ D : ℕ, 2 ≤ D →
+      B D ≤ C' * Real.log (D : ℝ) / (D : ℝ) →
+      B (D + 1) ≤ C' * Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ) := by
+    intro D hD ih
+    have hrecD := hrec D (by omega)
+    refine hrecD.trans (max_le ?_ ?_)
+    · calc B D / 2 ≤ (C' * Real.log (D : ℝ) / (D : ℝ)) / 2 := by
+            gcongr
+        _ = C' * ((Real.log (D : ℝ) / (D : ℝ)) / 2) := by ring
+        _ ≤ C' * (Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ)) := by
+            refine mul_le_mul_of_nonneg_left
+              (half_log_div_le_log_succ_div (by omega)) hC'pos.le
+        _ = C' * Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ) := by ring
+    · have hlog_nn : 0 ≤ Real.log ((D + 1 : ℕ) : ℝ) :=
+        Real.log_nonneg (by exact_mod_cast Nat.succ_pos D)
+      have hmul := mul_le_mul_of_nonneg_right hC'geC0 hlog_nn
+      exact div_le_div_of_nonneg_right hmul (by positivity)
+  have hBD : ∀ D : ℕ, 2 ≤ D →
+      B D ≤ C' * Real.log (D : ℝ) / (D : ℝ) := by
+    intro D hD
+    induction D, hD using Nat.le_induction with
+    | base => exact hB2
+    | succ D hD ih => exact hstep D hD ih
+  refine ⟨C', hC'pos, fun D k hD => ?_⟩
+  have hratio := le_csSup (hB_bdd D)
+    (Set.mem_range_self (f := fun i : ℕ => survReal ρ hρ ν D i / t ^ i) k)
+  have htkpos := hti_pos k
+  calc survReal ρ hρ ν D k
+      = (survReal ρ hρ ν D k / t ^ k) * t ^ k := by
+          field_simp [htkpos.ne']
+    _ ≤ B D * t ^ k := mul_le_mul_of_nonneg_right hratio htkpos.le
+    _ ≤ (C' * Real.log (D : ℝ) / (D : ℝ)) * t ^ k :=
+          mul_le_mul_of_nonneg_right (hBD D hD) htkpos.le
+    _ = C' * t ^ k * Real.log (D : ℝ) / (D : ℝ) := by ring
+
 /-! ### Milestone 4B-2: total-local-time bounds and root-loop-time tail -/
 
 /-- Expected truncated total local time of the branching process up to generation `D`. -/
