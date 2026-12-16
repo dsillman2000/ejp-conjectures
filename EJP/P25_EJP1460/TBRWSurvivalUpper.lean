@@ -13771,4 +13771,586 @@ private lemma urnZeroTime_rootStopIndex_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : 
   dsimp [μ, E, E1, Ec, Ez] at hE_union hE1_bound hEc_bound hEz_bound ⊢
   linarith
 
+
+private lemma offspringList_map_pow_eq_colorA (x : ℕ → UrnState × ℕ) (t : ℝ) (k : ℕ) :
+    ((offspringList x k).map fun y => t ^ y).sum =
+      colorA t x ((urnZeroTime x k).untopD 0) := by
+  rw [offspringList_map_sum_pow]
+  simp [urnWeightedA, urnDrawCountAtZeroTime, urnColorsAtZeroTime, colorA, colorC]
+
+private lemma colorA_mono_of_step {x : ℕ → UrnState × ℕ}
+    (hstep : ∀ m : ℕ, (x m).1.colors ≤ (x (m + 1)).1.colors)
+    {t : ℝ} (ht : 1 ≤ t) : Monotone fun r : ℕ => colorA t x r := by
+  apply monotone_nat_of_le_succ
+  intro r
+  let C := colorC x r
+  let C' := colorC x (r + 1)
+  have hC' : C ≤ C' := by
+    dsimp [C, C']
+    unfold colorC
+    have h1 := hstep r
+    have h0 := (x r).1.one_le
+    omega
+  have hsubset : Finset.Icc 1 C ⊆ Finset.Icc 1 C' := by
+    intro c hc
+    simp only [Finset.mem_Icc] at hc ⊢
+    omega
+  have hnonneg : ∀ c ∈ Finset.Icc 1 C', c ∉ Finset.Icc 1 C →
+      0 ≤ t ^ urnColorCount x (r + 1) c := fun c _ _ =>
+    pow_nonneg (by linarith) _
+  have hold_le_new : (∑ c ∈ Finset.Icc 1 C, t ^ urnColorCount x r c) ≤
+      ∑ c ∈ Finset.Icc 1 C, t ^ urnColorCount x (r + 1) c := by
+    refine Finset.sum_le_sum fun c _ => ?_
+    refine pow_le_pow_right₀ ht ?_
+    rw [urnColorCount_succ]
+    omega
+  have hsum_subset : (∑ c ∈ Finset.Icc 1 C, t ^ urnColorCount x (r + 1) c) ≤
+      ∑ c ∈ Finset.Icc 1 C', t ^ urnColorCount x (r + 1) c :=
+    Finset.sum_le_sum_of_subset_of_nonneg hsubset hnonneg
+  calc colorA t x r
+      = ∑ c ∈ Finset.Icc 1 C, t ^ urnColorCount x r c := rfl
+    _ ≤ ∑ c ∈ Finset.Icc 1 C, t ^ urnColorCount x (r + 1) c := hold_le_new
+    _ ≤ ∑ c ∈ Finset.Icc 1 C', t ^ urnColorCount x (r + 1) c := hsum_subset
+    _ = colorA t x (r + 1) := rfl
+
+
+private lemma measurableSet_urnZeroTime_le_coe (k T : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)} := by
+  have hset : {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)} =
+      ⋃ n ∈ Finset.range (T + 1), {x : ℕ → UrnState × ℕ |
+        urnZeroTime x k = (n : WithTop ℕ)} := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_range]
+    constructor
+    · intro hle
+      have hne : urnZeroTime x k ≠ ⊤ := ne_top_of_le_ne_top WithTop.coe_ne_top hle
+      obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hne
+      have hle' : n ≤ T := WithTop.coe_le_coe.mp (by rw [hn]; exact hle)
+      exact ⟨n, Nat.lt_succ_of_le hle', hn.symm⟩
+    · rintro ⟨n, hnlt, hτ⟩
+      rw [hτ]
+      exact WithTop.coe_le_coe.mpr (Nat.lt_succ_iff.mp hnlt)
+  rw [hset]
+  exact Finset.measurableSet_biUnion _ fun n _ => measurableSet_urnZeroTime_eq k n
+
+private lemma measurableSet_urnZeroTime_urnStopIndex_le (M T : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ |
+      urnZeroTime x (urnStopIndex x M) ≤ (T : WithTop ℕ)} := by
+  have hset : {x : ℕ → UrnState × ℕ |
+      urnZeroTime x (urnStopIndex x M) ≤ (T : WithTop ℕ)} =
+      ⋃ k : ℕ, ({x : ℕ → UrnState × ℕ | urnStopIndex x M = k} ∩
+        {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)}) := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+    constructor
+    · intro hle
+      exact ⟨urnStopIndex x M, rfl, hle⟩
+    · rintro ⟨k, hk, hle⟩
+      rw [hk]
+      exact hle
+  rw [hset]
+  exact MeasurableSet.iUnion fun k =>
+    ((measurable_urnStopIndex M) (measurableSet_singleton k)).inter
+      (measurableSet_urnZeroTime_le_coe k T)
+
+private lemma measurableSet_simBP_ne_nil (k H : ℕ) :
+    MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | simBP U k H ≠ []} := by
+  have hZ : MeasurableSet {Z : ℕ → List ℕ | Z H ≠ []} := by
+    have hsingle : MeasurableSet {L : List ℕ | L ≠ []} := by
+      have hset : {L : List ℕ | L ≠ []} = ({[]} : Set (List ℕ))ᶜ := by
+        ext L
+        simp
+      rw [hset]
+      exact (measurableSet_singleton []).compl
+    exact (measurable_pi_apply (H : ℕ) (X := fun _ : ℕ => List ℕ)) hsingle
+  have hpre : MeasurableSet ((fun U : List ℕ → ℕ → UrnState × ℕ => simBP U k) ⁻¹'
+      {Z : ℕ → List ℕ | Z H ≠ []}) := (measurable_simBP k) hZ
+  simpa [Set.mem_ofPred_eq] using hpre
+
+private lemma measurableSet_simBP_rootStopIndex_ne_nil (M H : ℕ) :
+    MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+      simBP U (rootStopIndex U M) H ≠ []} := by
+  have hset : {U : List ℕ → ℕ → UrnState × ℕ |
+      simBP U (rootStopIndex U M) H ≠ []} =
+      ⋃ k : ℕ, ({U : List ℕ → ℕ → UrnState × ℕ | rootStopIndex U M = k} ∩
+        {U : List ℕ → ℕ → UrnState × ℕ | simBP U k H ≠ []}) := by
+    ext U
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+    constructor
+    · intro h
+      exact ⟨rootStopIndex U M, rfl, h⟩
+    · rintro ⟨k, hk, h⟩
+      rw [hk]
+      exact h
+  rw [hset]
+  exact MeasurableSet.iUnion fun k =>
+    ((measurable_rootStopIndex M) (measurableSet_singleton k)).inter
+      (measurableSet_simBP_ne_nil k H)
+
+
+private lemma urnZeroTime_untopD_le_coe {x : ℕ → UrnState × ℕ} {r v : ℕ}
+    (hfin : urnZeroTime x r ≠ ⊤)
+    (hle : urnZeroTime x r ≤ (v : WithTop ℕ)) :
+    (urnZeroTime x r).untopD 0 ≤ v := by
+  obtain ⟨T, hT⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hT' : urnZeroTime x r = (T : WithTop ℕ) := hT.symm
+  rw [hT'] at hle ⊢
+  exact WithTop.coe_le_coe.mp hle
+
+private lemma urnArrayMeasure_simBP_rootStopIndex_nonempty_le
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
+    (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hm : 0 < m) {t Ct : ℝ} (ht1 : 1 ≤ t) (hCt : 0 < Ct)
+    (hsurv : ∀ (D k : ℕ), 2 ≤ D →
+      survReal ρ hρ ν D k ≤ Ct * t ^ k * Real.log (D : ℝ) / (D : ℝ))
+    {R0 S R R2 M H : ℕ} {c1 Cmass : ℝ}
+    (hM : 0 < M) (hH : 3 ≤ H)
+    (hR0S : R0 ≤ S) (hSR : S ≤ R) (hR : 1 ≤ R) (hRlt : R < R2)
+    (h2M : ∀ r : ℕ, S ≤ r → r < R → (2 * (M : ℝ)) ≤ c1 * (r : ℝ))
+    (hρc : ∀ r : ℕ, S ≤ r → r < R → ρ ≤ c1 * (r : ℝ))
+    (hRbig : ρ / (3 * m) ≤ (R : ℝ))
+    (hR0_1 : 1 ≤ R0) (hc1 : 0 < c1) (hη : (t - 1) / c1 < 1)
+    (hCmass_nonneg : 0 ≤ Cmass)
+    (hCmass_big : 2 * m ≤ (1 - (t - 1) / c1) * Cmass)
+    (hCmass_base : (R0 : ℝ) * m * (1 + (t - 1) / ρ) ^ R0 ≤ Cmass * (R0 : ℝ)) :
+    (urnArrayMeasure ρ hρ ν).real
+        {U : List ℕ → ℕ → UrnState × ℕ |
+          simBP U (rootStopIndex U M) H ≠ []}
+      ≤ Ct * Real.log ((H - 1 : ℕ) : ℝ) / ((H - 1 : ℕ) : ℝ) *
+            (Cmass * (R2 : ℝ)) +
+          (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+            ¬ goodColor x R0 c1 R2} +
+          ((2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ (R - S) +
+            8 * (m₂ + m ^ 2) / (m ^ 2 * (R : ℝ)) +
+            Real.exp (-(ρ / (6 * m)) *
+              Real.log (((R2 + 1 : ℕ) : ℝ) / ((R + 1 : ℕ) : ℝ)))) := by
+  classical
+  let μU := urnArrayMeasure ρ hρ ν
+  let μroot := urnTrajectory ρ hρ ν
+  let μnr := Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} =>
+    urnTrajectory ρ hρ ν
+  have : IsProbabilityMeasure μroot := by dsimp [μroot]; infer_instance
+  have : IsProbabilityMeasure μnr := by dsimp [μnr]; infer_instance
+  let H' : ℕ := H - 1
+  have hH_eq : H = H' + 1 := by dsimp [H']; omega
+  have hH'_ge : 2 ≤ H' := by dsimp [H']; omega
+  let E2 : Set (List ℕ → ℕ → UrnState × ℕ) :=
+    {U | simBP U (rootStopIndex U M) H ≠ []}
+  have hE2_meas : MeasurableSet E2 := measurableSet_simBP_rootStopIndex_ne_nil M H
+  let Sset : Set ((ℕ → UrnState × ℕ) ×
+      ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ)) :=
+    (fun p => joinRoot p.1 p.2) ⁻¹' E2
+  have hSset_meas : MeasurableSet Sset := measurable_joinRoot hE2_meas
+  have hμE : μU E2 = (μroot.prod μnr) Sset := by
+    have hpre_split : splitRoot ⁻¹' Sset = E2 := by
+      ext U
+      simp only [Set.mem_preimage, Sset]
+      rw [joinRoot_splitRoot U]
+    calc μU E2 = μU (splitRoot ⁻¹' Sset) := by rw [hpre_split]
+      _ = (μU.map splitRoot) Sset :=
+          (Measure.map_apply measurable_splitRoot hSset_meas).symm
+      _ = (μroot.prod μnr) Sset := by
+          have hmap : μU.map splitRoot = μroot.prod μnr := by
+            dsimp [μU, μroot, μnr, splitRoot]
+            exact urnArrayMeasure_map_split_root (ρ := ρ) hρ ν
+          rw [hmap]
+  let Good : Set (ℕ → UrnState × ℕ) := {x | goodColor x R0 c1 R2}
+  let LeSet : Set (ℕ → UrnState × ℕ) :=
+    {x | urnZeroTime x (urnStopIndex x M) ≤ (R2 : WithTop ℕ)}
+  let Qual : Set (ℕ → UrnState × ℕ) := {x | x ∈ Good ∧ x ∈ LeSet}
+  have hGood_meas : MeasurableSet Good := measurableSet_goodColor R0 c1 R2
+  have hLe_meas : MeasurableSet LeSet := measurableSet_urnZeroTime_urnStopIndex_le M R2
+  have hQual_meas : MeasurableSet Qual := hGood_meas.inter hLe_meas
+  let Squal : Set ((ℕ → UrnState × ℕ) ×
+      ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ)) :=
+    {p | p.1 ∈ Qual ∧ p ∈ Sset}
+  let Sbad : Set ((ℕ → UrnState × ℕ) ×
+      ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ)) :=
+    {p | p.1 ∉ Qual ∧ p ∈ Sset}
+  have hSqual_meas : MeasurableSet Squal :=
+    (measurable_fst hQual_meas).inter hSset_meas
+  have hSbad_meas : MeasurableSet Sbad :=
+    (measurable_fst hQual_meas.compl).inter hSset_meas
+  have hSbad_bound : (μroot.prod μnr) Sbad ≤ μroot Qualᶜ := by
+    rw [Measure.prod_apply hSbad_meas]
+    calc (∫⁻ x, μnr (Prod.mk x ⁻¹' Sbad) ∂μroot)
+        ≤ ∫⁻ x, Qualᶜ.indicator (fun _ => (1 : ℝ≥0∞)) x ∂μroot := by
+          refine lintegral_mono fun x => ?_
+          by_cases hx : x ∈ Qual
+          · have hempty : Prod.mk x ⁻¹' Sbad = ∅ := by
+              rw [Set.eq_empty_iff_forall_notMem]
+              intro p hp
+              exact hp.1 hx
+            rw [hempty, measure_empty]
+            rw [Set.indicator_of_notMem (show x ∉ Qualᶜ from fun hmem => hmem hx)]
+          · have hle := measure_mono (μ := μnr) (Set.subset_univ (Prod.mk x ⁻¹' Sbad))
+            rw [measure_univ] at hle
+            rw [Set.indicator_of_mem (show x ∈ Qualᶜ from hx)]
+            exact hle
+      _ = μroot Qualᶜ := lintegral_indicator_one hQual_meas.compl
+  let Clog : ℝ := Ct * Real.log (H' : ℝ) / (H' : ℝ)
+  have hH'pos : (0 : ℝ) < (H' : ℝ) := by exact_mod_cast (by omega : 0 < H')
+  have hH'ge1 : (1 : ℝ) ≤ (H' : ℝ) := by exact_mod_cast (by omega : 1 ≤ H')
+  have hClog_nonneg : 0 ≤ Clog := by
+    dsimp [Clog]
+    exact div_nonneg (mul_nonneg hCt.le (Real.log_nonneg hH'ge1)) hH'pos.le
+  have hcond_x : ∀ x : ℕ → UrnState × ℕ,
+      μnr {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          simBP (joinRoot x V) (urnStopIndex x M) H ≠ []}
+        ≤ ENNReal.ofReal (Clog *
+            ((offspringList x (urnStopIndex x M)).map fun y => t ^ y).sum) := by
+    intro x
+    have h := nonroot_joinRoot_simBP_succ_tail_le ρ hρ ν
+      (le_trans zero_le_one ht1) hCt.le hsurv x (urnStopIndex x M) H' hH'_ge
+    simpa [Clog, hH_eq] using h
+  let Bfun : (ℕ → UrnState × ℕ) → ℝ≥0∞ := fun x =>
+    ENNReal.ofReal Clog *
+      (ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x)
+  have hBfun_meas : Measurable Bfun := by
+    refine measurable_const.mul ?_
+    exact (measurable_colorA_prod t R2).mul (measurable_goodInd R0 c1 R2)
+  have hsecSqual : ∀ x : ℕ → UrnState × ℕ,
+      Prod.mk x ⁻¹' Squal =
+        if x ∈ Qual then
+          {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+            simBP (joinRoot x V) (urnStopIndex x M) H ≠ []}
+        else ∅ := by
+    intro x
+    by_cases hx : x ∈ Qual
+    · rw [ite_eq_left hx]
+      ext V
+      simp only [Set.mem_preimage, Squal, Set.mem_ofPred_eq, Sset, E2, hx, true_and]
+      have hk : rootStopIndex (joinRoot x V) M = urnStopIndex x M := by
+        simp [rootStopIndex, joinRoot]
+      simp [hk]
+    · rw [ite_eq_right hx]
+      rw [Set.eq_empty_iff_forall_notMem]
+      intro p hp
+      exact hx hp.1
+  have hSqual_bound : (μroot.prod μnr) Squal ≤ ∫⁻ x, Bfun x ∂μroot := by
+    rw [Measure.prod_apply hSqual_meas]
+    refine lintegral_mono_ae ?_
+    filter_upwards [urnTrajectory_ae_good hρ hν_summ hρν] with x hxgood
+    by_cases hxQual : x ∈ Qual
+    · rw [hsecSqual x, ite_eq_left hxQual]
+      refine (hcond_x x).trans ?_
+      have hxG : goodColor x R0 c1 R2 := hxQual.1
+      have hxLe : urnZeroTime x (urnStopIndex x M) ≤ (R2 : WithTop ℕ) := hxQual.2
+      let k := urnStopIndex x M
+      have hsum_eq : ((offspringList x k).map fun y => t ^ y).sum =
+          colorA t x ((urnZeroTime x k).untopD 0) :=
+        offspringList_map_pow_eq_colorA x t k
+      have hτle : (urnZeroTime x k).untopD 0 ≤ R2 := by
+        have hfin : urnZeroTime x k ≠ ⊤ :=
+          ne_top_of_le_ne_top WithTop.coe_ne_top hxLe
+        exact urnZeroTime_untopD_le_coe hfin hxLe
+      have hAmono : colorA t x ((urnZeroTime x k).untopD 0) ≤ colorA t x R2 :=
+        colorA_mono_of_step (fun m => (hxgood.2.1 m).1) ht1 hτle
+      have hsum_le : ((offspringList x k).map fun y => t ^ y).sum ≤ colorA t x R2 := by
+        rw [hsum_eq]
+        exact hAmono
+      have hof_le : ENNReal.ofReal (Clog *
+            ((offspringList x k).map fun y => t ^ y).sum)
+          ≤ ENNReal.ofReal (Clog * colorA t x R2) := by
+        refine ENNReal.ofReal_le_ofReal ?_
+        exact mul_le_mul_of_nonneg_left hsum_le hClog_nonneg
+      refine hof_le.trans_eq ?_
+      have hA_nonneg : 0 ≤ colorA t x R2 := by
+        unfold colorA
+        refine Finset.sum_nonneg fun c _ => pow_nonneg (by linarith) _
+      have hgoodInd : goodInd R0 c1 R2 x = 1 := by
+        unfold goodInd goodSet
+        exact Set.indicator_of_mem (show goodColor x R0 c1 R2 from hxG) _
+      show ENNReal.ofReal (Clog * colorA t x R2) =
+        ENNReal.ofReal Clog *
+          (ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x)
+      rw [ENNReal.ofReal_mul hClog_nonneg, hgoodInd, mul_one]
+    · rw [hsecSqual x, ite_eq_right hxQual, measure_empty]
+      exact bot_le
+  have hInt_eq : (∫⁻ x, Bfun x ∂μroot) =
+      ENNReal.ofReal Clog *
+        ∫⁻ x, ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x ∂μroot := by
+    dsimp [Bfun]
+    rw [lintegral_const_mul (r := ENNReal.ofReal Clog)
+      (f := fun x => ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x)
+      ((measurable_colorA_prod t R2).mul (measurable_goodInd R0 c1 R2))]
+  have hR0R2 : R0 ≤ R2 := le_trans hR0S (le_trans hSR (le_of_lt hRlt))
+  have hbase := goodMass_base_le hρ ν hmean hmean_top (le_of_lt hm) ht1 R0 c1
+  have hbase_bound : (∫⁻ x, ENNReal.ofReal (colorA t x R0) * goodInd R0 c1 R0 x
+      ∂μroot) ≤ ENNReal.ofReal (Cmass * (R0 : ℝ)) :=
+    hbase.trans (ENNReal.ofReal_le_ofReal hCmass_base)
+  have hlinear := goodMass_le_linear hρ ν hmean hmean_top (le_of_lt hm) ht1
+    hR0_1 hc1 hη hCmass_nonneg hCmass_big hbase_bound
+  have hR2_bound := hlinear R2 hR0R2
+  have hSqual_le : (μroot.prod μnr) Squal ≤
+      ENNReal.ofReal (Clog * (Cmass * (R2 : ℝ))) := by
+    calc (μroot.prod μnr) Squal
+        ≤ ∫⁻ x, Bfun x ∂μroot := hSqual_bound
+      _ = ENNReal.ofReal Clog *
+            ∫⁻ x, ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x ∂μroot := hInt_eq
+      _ ≤ ENNReal.ofReal Clog * ENNReal.ofReal (Cmass * (R2 : ℝ)) :=
+            mul_le_mul_right hR2_bound _
+      _ = ENNReal.ofReal (Clog * (Cmass * (R2 : ℝ))) := by
+            rw [← ENNReal.ofReal_mul hClog_nonneg]
+  let TailSet : Set (ℕ → UrnState × ℕ) :=
+    {x | goodColor x R0 c1 R2 ∧
+      ¬ urnZeroTime x (urnStopIndex x M) ≤ (R2 : WithTop ℕ)}
+  let Tbound : ℝ := (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ (R - S) +
+      8 * (m₂ + m ^ 2) / (m ^ 2 * (R : ℝ)) +
+      Real.exp (-(ρ / (6 * m)) *
+        Real.log (((R2 + 1 : ℕ) : ℝ) / ((R + 1 : ℕ) : ℝ)))
+  have hTail_real := urnZeroTime_rootStopIndex_tail_le ρ hρ ν hν_summ hρν
+    hmean hsecond hmean_top hsecond_top hm hM hR0S hSR hR hRlt h2M hρc hRbig
+  have hTail_ENN : μroot TailSet ≤ ENNReal.ofReal Tbound := by
+    have hfin : μroot TailSet ≠ ⊤ := measure_ne_top _ _
+    rw [← ENNReal.ofReal_toReal hfin]
+    exact ENNReal.ofReal_le_ofReal
+      (by simpa [TailSet, Tbound, μroot, measureReal_def] using hTail_real)
+  have hQualc_bound : μroot Qualᶜ ≤
+      ENNReal.ofReal (μroot.real Goodᶜ) + ENNReal.ofReal Tbound := by
+    have hsubQ : Qualᶜ ⊆ Goodᶜ ∪ TailSet := by
+      intro x hx
+      by_cases hG : x ∈ Good
+      · right
+        refine ⟨hG, ?_⟩
+        exact fun hLe => hx ⟨hG, hLe⟩
+      · exact Or.inl hG
+    have h1 : μroot Qualᶜ ≤ μroot (Goodᶜ ∪ TailSet) := measure_mono hsubQ
+    have h2 : μroot (Goodᶜ ∪ TailSet) ≤ μroot Goodᶜ + μroot TailSet :=
+      measure_union_le _ _
+    have hGoodENN : μroot Goodᶜ = ENNReal.ofReal (μroot.real Goodᶜ) := by
+      rw [measureReal_def, ENNReal.ofReal_toReal (measure_ne_top _ _)]
+    calc μroot Qualᶜ ≤ μroot Goodᶜ + μroot TailSet := h1.trans h2
+      _ ≤ ENNReal.ofReal (μroot.real Goodᶜ) + ENNReal.ofReal Tbound := by
+          rw [hGoodENN]
+          exact add_le_add le_rfl hTail_ENN
+  have hS_union : (μroot.prod μnr) Sset ≤
+      (μroot.prod μnr) Squal + (μroot.prod μnr) Sbad := by
+    have hsubS : Sset ⊆ Squal ∪ Sbad := by
+      intro p hp
+      by_cases hx : p.1 ∈ Qual
+      · exact Or.inl ⟨hx, hp⟩
+      · exact Or.inr ⟨hx, hp⟩
+    exact (measure_mono hsubS).trans (measure_union_le _ _)
+  have hENN : μU E2 ≤ ENNReal.ofReal (Clog * (Cmass * (R2 : ℝ))) +
+      (ENNReal.ofReal (μroot.real Goodᶜ) + ENNReal.ofReal Tbound) := by
+    calc μU E2 = (μroot.prod μnr) Sset := hμE
+      _ ≤ (μroot.prod μnr) Squal + (μroot.prod μnr) Sbad := hS_union
+      _ ≤ ENNReal.ofReal (Clog * (Cmass * (R2 : ℝ))) +
+            (ENNReal.ofReal (μroot.real Goodᶜ) + ENNReal.ofReal Tbound) :=
+          add_le_add hSqual_le (hSbad_bound.trans hQualc_bound)
+  have hC_nonneg : 0 ≤ m₂ + m ^ 2 :=
+    add_nonneg (leafSecondMoment_nonneg hsecond) (sq_nonneg m)
+  have hRpos : (0 : ℝ) < (R : ℝ) := by exact_mod_cast (by omega : 0 < R)
+  have hA_nonneg : 0 ≤ Clog * (Cmass * (R2 : ℝ)) :=
+    mul_nonneg hClog_nonneg (mul_nonneg hCmass_nonneg (Nat.cast_nonneg R2))
+  have hT_nonneg : 0 ≤ Tbound := by
+    dsimp [Tbound]
+    have hpow1 : (0 : ℝ) ≤ (2 : ℝ) ^ (M - 1) := pow_nonneg (by norm_num) _
+    have hpow2 : (0 : ℝ) ≤ (7 / 8 : ℝ) ^ (R - S) := pow_nonneg (by norm_num) _
+    have hfrac : 0 ≤ 8 * (m₂ + m ^ 2) / (m ^ 2 * (R : ℝ)) := by
+      refine div_nonneg (mul_nonneg (by norm_num) hC_nonneg) ?_
+      exact mul_nonneg (sq_nonneg m) hRpos.le
+    have hexp : 0 ≤ Real.exp (-(ρ / (6 * m)) *
+        Real.log (((R2 + 1 : ℕ) : ℝ) / ((R + 1 : ℕ) : ℝ))) := (Real.exp_pos _).le
+    have hmul := mul_nonneg hpow1 hpow2
+    linarith
+  have hG_nonneg : 0 ≤ μroot.real Goodᶜ := ENNReal.toReal_nonneg
+  have hfin1 : ENNReal.ofReal (Clog * (Cmass * (R2 : ℝ))) ≠ ⊤ := ENNReal.ofReal_ne_top
+  have hfin2 : ENNReal.ofReal (μroot.real Goodᶜ) ≠ ⊤ := ENNReal.ofReal_ne_top
+  have hfin3 : ENNReal.ofReal Tbound ≠ ⊤ := ENNReal.ofReal_ne_top
+  have hfin23 : ENNReal.ofReal (μroot.real Goodᶜ) + ENNReal.ofReal Tbound ≠ ⊤ :=
+    ENNReal.add_ne_top.mpr ⟨hfin2, hfin3⟩
+  have hfinAll : ENNReal.ofReal (Clog * (Cmass * (R2 : ℝ))) +
+      (ENNReal.ofReal (μroot.real Goodᶜ) + ENNReal.ofReal Tbound) ≠ ⊤ :=
+    ENNReal.add_ne_top.mpr ⟨hfin1, hfin23⟩
+  have hto := ENNReal.toReal_mono hfinAll hENN
+  rw [ENNReal.toReal_add hfin1 hfin23, ENNReal.toReal_add hfin2 hfin3,
+    ENNReal.toReal_ofReal hA_nonneg, ENNReal.toReal_ofReal hG_nonneg,
+    ENNReal.toReal_ofReal hT_nonneg] at hto
+  change (μU E2).toReal ≤ _
+  have hgoodset : {x : ℕ → UrnState × ℕ | goodColor x R0 c1 R2}ᶜ =
+      {x : ℕ → UrnState × ℕ | ¬ goodColor x R0 c1 R2} := by
+    ext x
+    simp
+  rw [hgoodset] at hto
+  dsimp [μU, E2, μroot, Good, H', Clog, Tbound] at hto ⊢
+  linarith
+
+
+private lemma exists_pmfTruncMean_gt {ν : PMF ℕ} {m c : ℝ}
+    (hmean : (leafMean ν).toReal = m) (hmean_top : leafMean ν ≠ ⊤) (hc : c < m) :
+    ∃ B : ℕ, 0 < B ∧ c < pmfTruncMean ν B := by
+  have hsumm : Summable fun j : ℕ => (ν j).toReal * (j : ℝ) :=
+    summable_pmf_mul_natCast ν hmean_top
+  have hsum : HasSum (fun j : ℕ => (ν j).toReal * (j : ℝ)) m := by
+    have h := hsumm.hasSum
+    rwa [tsum_pmf_mul_natCast_eq ν hmean] at h
+  have htend : Tendsto (fun N : ℕ =>
+      ∑ j ∈ Finset.range N, (ν j).toReal * (j : ℝ)) atTop (𝓝 m) :=
+    hsum.tendsto_sum_nat
+  have hev : ∀ᶠ N : ℕ in atTop,
+      c < ∑ j ∈ Finset.range N, (ν j).toReal * (j : ℝ) :=
+    htend.eventually (isOpen_Ioi.mem_nhds hc)
+  obtain ⟨N, hN⟩ := hev.exists
+  refine ⟨N + 1, Nat.succ_pos N, ?_⟩
+  have htrunc_summ := summable_pmfTruncMean ν (N + 1)
+  have hpartial_le : (∑ j ∈ Finset.range N, (ν j).toReal * (j : ℝ))
+      ≤ pmfTruncMean ν (N + 1) := by
+    calc (∑ j ∈ Finset.range N, (ν j).toReal * (j : ℝ))
+        = ∑ j ∈ Finset.range N, (ν j).toReal * truncInc (N + 1) j := by
+          refine Finset.sum_congr rfl fun j hj => ?_
+          have hjN : j < N := Finset.mem_range.mp hj
+          have hmin : min j (N + 1) = j := Nat.min_eq_left (by omega)
+          simp [truncInc, hmin]
+      _ ≤ ∑' j : ℕ, (ν j).toReal * truncInc (N + 1) j :=
+          htrunc_summ.sum_le_tsum (Finset.range N)
+            (fun j _ => mul_nonneg ENNReal.toReal_nonneg (truncInc_nonneg _ _))
+      _ = pmfTruncMean ν (N + 1) := rfl
+  exact lt_of_lt_of_le hN hpartial_le
+
+private lemma eventually_floor_add_le {a b : ℝ} (ha : 0 ≤ a) (hab : a < b) (k : ℕ) :
+    ∀ᶠ j : ℕ in atTop,
+      Nat.floor (a * (j : ℝ)) + k ≤ Nat.floor (b * (j : ℝ)) := by
+  have hd : 0 < b - a := sub_pos.mpr hab
+  have htend : Tendsto (fun j : ℕ => (b - a) * (j : ℝ)) atTop atTop :=
+    Tendsto.const_mul_atTop hd tendsto_natCast_atTop_atTop
+  have hev := htend.eventually (eventually_ge_atTop ((k : ℝ) + 2))
+  filter_upwards [hev] with j hj
+  have ha_floor : (Nat.floor (a * (j : ℝ)) : ℝ) ≤ a * (j : ℝ) :=
+    Nat.floor_le (mul_nonneg ha (Nat.cast_nonneg j))
+  have hb_floor : b * (j : ℝ) - 1 < (Nat.floor (b * (j : ℝ)) : ℝ) :=
+    Nat.sub_one_lt_floor _
+  have hdiff : a * (j : ℝ) + (k : ℝ) ≤ b * (j : ℝ) - 2 := by
+    nlinarith
+  have hreal : ((Nat.floor (a * (j : ℝ)) + k : ℕ) : ℝ) ≤
+      (Nat.floor (b * (j : ℝ)) : ℝ) := by
+    push_cast
+    linarith
+  exact_mod_cast hreal
+
+private lemma summable_of_eventually_le {f g : ℕ → ℝ} (hf : ∀ j, 0 ≤ f j)
+    (hg : Summable g) (hev : ∀ᶠ j in atTop, f j ≤ g j) : Summable f := by
+  rcases eventually_atTop.mp hev with ⟨N, hN⟩
+  have hgshift : Summable fun k : ℕ => g (k + N) :=
+    (summable_nat_add_iff N).mpr hg
+  have hfshift : Summable fun k : ℕ => f (k + N) :=
+    Summable.of_nonneg_of_le (fun k => hf (k + N))
+      (fun k => hN (k + N) (Nat.le_add_left N k)) hgshift
+  exact (summable_nat_add_iff N).mp hfshift
+
+
+private lemma two_mul_add_one_le_two_pow (k : ℕ) (hk : 3 ≤ k) :
+    2 * k + 1 ≤ 2 ^ k := by
+  induction k, hk using Nat.le_induction with
+  | base => norm_num
+  | succ k hk ih =>
+      have hpow2 : (2 : ℕ) ≤ 2 ^ k := by
+        exact le_trans (by norm_num : (2 : ℕ) ≤ 2 ^ 3)
+          (Nat.pow_le_pow_right (by norm_num) (by omega))
+      have hstep : 2 * (k + 1) + 1 = (2 * k + 1) + 2 := by ring
+      calc 2 * (k + 1) + 1 = (2 * k + 1) + 2 := hstep
+        _ ≤ 2 ^ k + 2 ^ k := Nat.add_le_add ih hpow2
+        _ = 2 ^ (k + 1) := by ring
+
+private lemma sq_le_two_pow (k : ℕ) (hk : 4 ≤ k) : k ^ 2 ≤ 2 ^ k := by
+  induction k, hk using Nat.le_induction with
+  | base => norm_num
+  | succ k hk ih =>
+      have hlin : 2 * k + 1 ≤ 2 ^ k := two_mul_add_one_le_two_pow k (by omega)
+      have hstep : (k + 1) ^ 2 = k ^ 2 + (2 * k + 1) := by ring
+      calc (k + 1) ^ 2 = k ^ 2 + (2 * k + 1) := hstep
+        _ ≤ 2 ^ k + 2 ^ k := Nat.add_le_add ih hlin
+        _ = 2 ^ (k + 1) := by ring
+
+private lemma eventually_mul_nat_le_pow2_floor {a C : ℝ} (ha : 0 < a) (hC : 0 < C) :
+    ∀ᶠ j : ℕ in atTop, C * (j : ℝ) ≤ (2 : ℝ) ^ (Nat.floor (a * (j : ℝ))) := by
+  obtain ⟨N0, hN0⟩ := exists_nat_ge (1 / a)
+  let N : ℕ := max N0 1
+  have hNpos : 0 < N := by dsimp [N]; omega
+  have hNreal : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hNpos
+  have hle_a : (1 : ℝ) / (N : ℝ) ≤ a := by
+    have hpos1 : (0 : ℝ) < 1 / a := by positivity
+    have h1 : (1 : ℝ) / a ≤ (N : ℝ) := by
+      have hNle : (N0 : ℝ) ≤ (N : ℝ) := by exact_mod_cast le_max_left N0 1
+      exact le_trans hN0 hNle
+    have hinv : (1 : ℝ) / (N : ℝ) ≤ 1 / (1 / a) :=
+      one_div_le_one_div_of_le hpos1 h1
+    simpa [one_div, inv_inv] using hinv
+  have hfloor_le : ∀ᶠ j : ℕ in atTop,
+      Nat.floor (((1 : ℝ) / (N : ℝ)) * (j : ℝ)) ≤ Nat.floor (a * (j : ℝ)) := by
+    rcases lt_or_eq_of_le hle_a with hlt | heq
+    · have h := eventually_floor_add_le (a := (1 : ℝ) / (N : ℝ)) (b := a)
+        (by positivity) hlt 0
+      filter_upwards [h] with j hj
+      omega
+    · filter_upwards with j
+      rw [heq]
+  let D : ℝ := 2 * C * (N : ℝ)
+  have hDpos : 0 < D := by dsimp [D]; positivity
+  let K : ℕ := max 4 (max 1 (Nat.ceil D))
+  filter_upwards [hfloor_le, eventually_ge_atTop (N * K + N)] with j hfj hj
+  let k : ℕ := j / N
+  let r : ℕ := j % N
+  have hj_eq : j = N * k + r := by
+    dsimp [k, r]
+    exact (Nat.div_add_mod j N).symm
+  have hr_lt : r < N := Nat.mod_lt j hNpos
+  have hk_ge_K : K ≤ k := by
+    have hNKle : N * K ≤ N * k := by
+      have hle1 : N * K + N ≤ N * k + r := by rw [hj_eq] at hj; exact hj
+      have hrle : r ≤ N := le_of_lt hr_lt
+      omega
+    exact Nat.le_of_mul_le_mul_left hNKle hNpos
+  have hk4 : 4 ≤ k := le_trans (le_max_left _ _) hk_ge_K
+  have hk1 : 1 ≤ k := by omega
+  have hDle_k : D ≤ (k : ℝ) := by
+    have hceil_le : Nat.ceil D ≤ k := by
+      have : Nat.ceil D ≤ max 1 (Nat.ceil D) := le_max_right _ _
+      exact le_trans this (le_trans (le_max_right 4 _) hk_ge_K)
+    exact le_trans (Nat.le_ceil D) (by exact_mod_cast hceil_le)
+  have hfloor_eq : Nat.floor (((1 : ℝ) / (N : ℝ)) * (j : ℝ)) = k := by
+    have hx0 : 0 ≤ ((1 : ℝ) / (N : ℝ)) * (j : ℝ) := by positivity
+    rw [Nat.floor_eq_iff hx0]
+    have hj_cast : (j : ℝ) = (N : ℝ) * (k : ℝ) + (r : ℝ) := by exact_mod_cast hj_eq
+    constructor
+    · rw [hj_cast]
+      field_simp [hNreal.ne']
+      have : (0 : ℝ) ≤ (r : ℝ) := Nat.cast_nonneg r
+      nlinarith
+    · rw [hj_cast]
+      field_simp [hNreal.ne']
+      have hrN : (r : ℝ) < (N : ℝ) := by exact_mod_cast hr_lt
+      nlinarith
+  have hk_le_floor : k ≤ Nat.floor (a * (j : ℝ)) := by
+    rw [← hfloor_eq]
+    exact hfj
+  have hpow := pow_le_pow_right₀ (by norm_num : (1 : ℝ) ≤ 2) hk_le_floor
+  have hj_le : j ≤ N * (k + 1) := by
+    rw [hj_eq]
+    calc N * k + r ≤ N * k + N := Nat.add_le_add_left (le_of_lt hr_lt) _
+      _ = N * (k + 1) := by ring
+  have hj_le2 : j ≤ 2 * N * k := by
+    calc j ≤ N * (k + 1) := hj_le
+      _ ≤ N * (2 * k) := Nat.mul_le_mul_left N (by omega)
+      _ = 2 * N * k := by ring
+  have hj_leR : (j : ℝ) ≤ 2 * (N : ℝ) * (k : ℝ) := by exact_mod_cast hj_le2
+  have hCj : C * (j : ℝ) ≤ D * (k : ℝ) := by
+    calc C * (j : ℝ) ≤ C * (2 * (N : ℝ) * (k : ℝ)) :=
+          mul_le_mul_of_nonneg_left hj_leR hC.le
+      _ = D * (k : ℝ) := by dsimp [D]; ring
+  have hDk : D * (k : ℝ) ≤ (2 : ℝ) ^ k := by
+    have hknn : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg k
+    have h1 : D * (k : ℝ) ≤ (k : ℝ) * (k : ℝ) :=
+      mul_le_mul_of_nonneg_right hDle_k hknn
+    have h2 : (k : ℝ) * (k : ℝ) ≤ (2 : ℝ) ^ k := by
+      have h2nat : k * k ≤ 2 ^ k := by simpa [sq] using sq_le_two_pow k hk4
+      exact_mod_cast h2nat
+    exact h1.trans h2
+  exact hCj.trans (hDk.trans hpow)
+
 end EJP.P25_EJP1460
