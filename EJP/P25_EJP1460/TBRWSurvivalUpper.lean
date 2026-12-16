@@ -173,7 +173,7 @@ lemma survFullE_ne_top (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : L
   ne_top_of_le_ne_top ENNReal.one_ne_top (survFullE_le_one ρ hρ ν d s)
 
 
-noncomputable def survReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ :=
+@[expose] noncomputable def survReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ :=
   (survFullE ρ hρ ν d [i]).toReal
 
 noncomputable def extReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ :=
@@ -8415,7 +8415,7 @@ theorem urnArrayMeasure_ae_rootPosCount_unbounded {ρ : ℝ} (hρ : 0 < ρ) {ν 
   rw [← hmap] at hroot
   exact ae_of_ae_map (measurable_pi_apply ([] : List ℕ)).aemeasurable hroot
 
-private lemma tsum_eq_zero_add_nat (f : ℕ → ℝ≥0∞) :
+lemma tsum_eq_zero_add_nat (f : ℕ → ℝ≥0∞) :
     f 0 + ∑' k : ℕ, f (k + 1) = ∑' k : ℕ, f k := by
   rw [ENNReal.tsum_eq_iSup_nat, ENNReal.tsum_eq_iSup_nat, ENNReal.add_iSup]
   refine le_antisymm ?_ ?_
@@ -8558,11 +8558,11 @@ private lemma urnMatrixPowTrunc_col0_le_col1 {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF
             refine tsum_congr fun j => ?_
             ring
 
-private noncomputable def bpPosRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K r i : ℕ) :
+@[expose] noncomputable def bpPosRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K r i : ℕ) :
     ℝ≥0∞ :=
   ∑' k : ℕ, urnMatrixPowTrunc ρ hρ ν K r i (k + 1)
 
-private lemma bpRowMass_le_posRowMass {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+lemma bpRowMass_le_posRowMass {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
     {K : ℕ} (hK : 1 ≤ K) (r : ℕ) :
@@ -8651,7 +8651,7 @@ private lemma count_filter_pos_zero (L : List ℕ) :
       · rw [ite_eq_right (by simp [ha])]
         exact ih
 
-private lemma list_pos_length_eq_tsum_count (L : List ℕ) :
+lemma list_pos_length_eq_tsum_count (L : List ℕ) :
     (((L.filter fun y => 1 ≤ y).length : ℕ) : ℝ≥0∞) =
       ∑' k : ℕ, (L.count (k + 1) : ℝ≥0∞) := by
   let Lp := L.filter fun y => 1 ≤ y
@@ -8704,7 +8704,7 @@ private lemma bpPosRowMass_le_bpRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
   rw [hpos, hrow, ← hsplit]
   exact le_add_self
 
-private lemma lintegral_pos_length_gen (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i d : ℕ) :
+lemma lintegral_pos_length_gen (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i d : ℕ) :
     ∫⁻ Z, (((Z d).filter fun y => 1 ≤ y).length : ℝ≥0∞)
         ∂(bpTrajectoryTrunc ρ hρ ν K i) =
       ∑' k : ℕ, urnMatrixPowTrunc ρ hρ ν K d i (k + 1) := by
@@ -8719,7 +8719,7 @@ private lemma lintegral_pos_length_gen (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) 
     exact (((Measurable.of_discrete (f := fun L : List ℕ => (L.count (k + 1) : ℝ≥0∞))).comp
       (measurable_pi_apply d))).aemeasurable
 
-private lemma lintegral_bpPosVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma lintegral_bpPosVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (K D : ℕ) :
     ∫⁻ Z, ((bpPosVolume D Z : ℕ) : ℝ≥0∞) ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
       ∑ r ∈ Finset.range D, bpPosRowMass ρ hρ ν K r 1 := by
@@ -8757,7 +8757,7 @@ private lemma lintegral_bpVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     exact ((Measurable.of_discrete (f := fun L : List ℕ => (L.length : ℝ≥0∞))).comp
       (measurable_pi_apply r))
 
-private lemma integral_bpPosVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma integral_bpPosVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (K D : ℕ) (hrowfin : ∀ r : ℕ, bpRowMass ρ hρ ν K r 1 ≠ ⊤) :
     ∫ Z, ((bpPosVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
       ∑ r ∈ Finset.range D, (bpPosRowMass ρ hρ ν K r 1).toReal := by
@@ -9353,7 +9353,7 @@ private lemma measurable_nonroot_simBPTrunc (K c : ℕ) :
   exact (measurable_simBPTrunc K 1).comp hshift
 
 
-private instance bpTrajectoryTrunc_isProbabilityMeasure (ρ : ℝ) (hρ : 0 < ρ)
+instance bpTrajectoryTrunc_isProbabilityMeasure (ρ : ℝ) (hρ : 0 < ρ)
     (ν : PMF ℕ) (K i : ℕ) :
     IsProbabilityMeasure (bpTrajectoryTrunc ρ hρ ν K i) := by
   constructor
