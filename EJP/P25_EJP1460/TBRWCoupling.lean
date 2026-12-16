@@ -4896,7 +4896,8 @@ private lemma infinitePi_flatMap_truncOffspringList {ι : Type} [DecidableEq ι]
   infinitePi_flatMap_truncOffspringList_aux ρ hρ ν K L.length L rfl hnodup ys
 
 set_option maxHeartbeats 1000000 in
-/-- The simulated branching process `simBPTrunc U K k` has the exact law `bpTrajectory ρ hρ ν k`. -/
+/-- The simulated branching process `simBPTrunc U K k` has the exact law
+`bpTrajectoryTrunc ρ hρ ν K k`. -/
 theorem simBPTrunc_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K k : ℕ) :
     (urnArrayMeasure ρ hρ ν).map (fun U => simBPTrunc U K k) = bpTrajectoryTrunc ρ hρ ν K k := by
   unfold bpTrajectoryTrunc trajFrom
@@ -5687,6 +5688,505 @@ private lemma simBP_pos_sum_le_of_rootLoopTime {U : List ℕ → ℕ → UrnStat
         = ∑ w ∈ S, (simTrace U n₀).visits w := hsum_eq
       _ ≤ n₀ := hvis_sum
   exact (Finset.sum_le_sum hstep1).trans hsum_le
+
+
+/-! ### Shifted subtrees, pathwise positive-volume bound, and product independence -/
+
+/-- Prefixing the Ulam–Harris address: `shiftUrnArray p U` is the urn array of the
+subtree rooted at `p`. -/
+@[expose] noncomputable def shiftUrnArray (p : List ℕ)
+    (U : List ℕ → ℕ → UrnState × ℕ) : List ℕ → ℕ → UrnState × ℕ :=
+  fun w => U (p ++ w)
+
+private lemma validUrnArray_shift {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
+    (p : List ℕ) : ValidUrnArray (shiftUrnArray p U) := by
+  intro w
+  exact hU (p ++ w)
+
+private lemma offspringList_dominated_of_valid {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) (w : List ℕ) {i j : ℕ} (hij : i ≤ j) :
+    (offspringList (U w) i).length ≤ (offspringList (U w) j).length ∧
+      (∀ (r : ℕ) (hrA : r < (offspringList (U w) i).length)
+        (hrB : r < (offspringList (U w) j).length),
+        (offspringList (U w) i)[r] ≤ (offspringList (U w) j)[r]) := by
+  obtain ⟨h0, hstep, hzero⟩ := hU w
+  have hN : urnColorsAtZeroTime (U w) i ≤ urnColorsAtZeroTime (U w) j := by
+    rcases Nat.eq_zero_or_pos i with hi0 | hipos
+    · subst hi0
+      rw [urnColorsAtZeroTime_zero_of_init h0]
+      exact Nat.zero_le _
+    · exact urnColorsAtZeroTime_mono_of_ne_top (fun m => (hstep m).1) hij le_rfl
+        (hzero j)
+  constructor
+  · unfold offspringList
+    simp only [List.length_map, List.length_range]
+    exact hN
+  · intro r hrA hrB
+    have hrNi : r < urnColorsAtZeroTime (U w) i := by simpa [offspringList] using hrA
+    have hA_eq : (offspringList (U w) i)[r] =
+        urnDrawCountAtZeroTime (U w) i (r + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    have hB_eq : (offspringList (U w) j)[r] =
+        urnDrawCountAtZeroTime (U w) j (r + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    rw [hA_eq, hB_eq]
+    rcases Nat.eq_zero_or_pos i with hi0 | hipos
+    · subst hi0
+      rw [urnColorsAtZeroTime_zero_of_init h0] at hrNi
+      omega
+    · have hj1 : 1 ≤ j := le_trans hipos hij
+      have ht := urnZeroTime_mono_of_ne_top (U w) hij (hzero j)
+      unfold urnDrawCountAtZeroTime
+      exact urnColorCount_mono_local (U w) (r + 1) ht.2
+
+private lemma sublistForall₂_append {α : Type*} {R : α → α → Prop}
+    {a b c d : List α}
+    (h1 : List.SublistForall₂ R a b) (h2 : List.SublistForall₂ R c d) :
+    List.SublistForall₂ R (a ++ c) (b ++ d) := by
+  rcases (List.sublistForall₂_iff).mp h1 with ⟨l1, hf1, hs1⟩
+  rcases (List.sublistForall₂_iff).mp h2 with ⟨l2, hf2, hs2⟩
+  exact (List.sublistForall₂_iff).mpr
+    ⟨l1 ++ l2, List.rel_append hf1 hf2, List.Sublist.append hs1 hs2⟩
+
+private lemma sublistForall₂_flatMap {α : Type*} {R : α → α → Prop}
+    {l₁ l₂ : List α} (h : List.SublistForall₂ R l₁ l₂)
+    {g₁ g₂ : α → List α}
+    (hg : ∀ a b, R a b → List.SublistForall₂ R (g₁ a) (g₂ b)) :
+    List.SublistForall₂ R (l₁.flatMap g₁) (l₂.flatMap g₂) := by
+  induction h with
+  | nil => exact List.SublistForall₂.nil
+  | cons rab _ ih =>
+      simp only [List.flatMap_cons]
+      exact sublistForall₂_append (hg _ _ rab) ih
+  | cons_right _ ih =>
+      simp only [List.flatMap_cons]
+      exact sublistForall₂_append List.SublistForall₂.nil ih
+
+private lemma simBPTree_sublistForall₂_of_le {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) {i j : ℕ} (hij : i ≤ j) :
+    ∀ d : ℕ,
+      List.SublistForall₂ (fun p q : List ℕ × ℕ => p.1 = q.1 ∧ p.2 ≤ q.2)
+        (simBPTree U i d) (simBPTree U j d) := by
+  intro d
+  induction d with
+  | zero =>
+      simp only [simBPTree]
+      exact List.SublistForall₂.cons ⟨rfl, hij⟩ List.SublistForall₂.nil
+  | succ d ih =>
+      simp only [simBPTree]
+      refine sublistForall₂_flatMap ih ?_
+      rintro ⟨w, t₁⟩ ⟨w', t₂⟩ ⟨rfl, ht⟩
+      have hdom := offspringList_dominated_of_valid hU w ht
+      have hNle : urnColorsAtZeroTime (U w) t₁ ≤ urnColorsAtZeroTime (U w) t₂ := by
+        simpa [offspringList] using hdom.1
+      let N₁ := urnColorsAtZeroTime (U w) t₁
+      let N₂ := urnColorsAtZeroTime (U w) t₂
+      let f₁ : ℕ → List ℕ × ℕ := fun m =>
+        (w ++ [m + 1], urnDrawCountAtZeroTime (U w) t₁ (m + 1))
+      let f₂ : ℕ → List ℕ × ℕ := fun m =>
+        (w ++ [m + 1], urnDrawCountAtZeroTime (U w) t₂ (m + 1))
+      let A : List (List ℕ × ℕ) := (List.range N₁).map f₁
+      let B : List (List ℕ × ℕ) := (List.range N₂).map f₂
+      have hNle : N₁ ≤ N₂ := by
+        simpa [N₁, N₂, offspringList] using hdom.1
+      have htake_eq : List.take N₁ B = (List.range N₁).map f₂ := by
+        dsimp only [B, f₂]
+        rw [← List.map_take, List.take_range]
+        simp [Nat.min_eq_left hNle]
+      have hforall : List.Forall₂
+          (fun p q : List ℕ × ℕ => p.1 = q.1 ∧ p.2 ≤ q.2) A
+            (List.take N₁ B) := by
+        dsimp only [A]
+        rw [htake_eq, List.forall₂_map_left_iff, List.forall₂_map_right_iff,
+          List.forall₂_same]
+        intro m hm
+        have hmN : m < N₁ := List.mem_range.mp hm
+        refine ⟨rfl, ?_⟩
+        have hle := hdom.2 m (by simpa [N₁, offspringList] using hmN)
+          (by simpa [N₂, offspringList] using (lt_of_lt_of_le hmN hNle))
+        simpa [f₁, f₂, offspringList] using hle
+      exact (List.sublistForall₂_iff).mpr
+        ⟨List.take N₁ B, hforall, List.take_sublist _ _⟩
+
+private lemma filter_pos_length_le_of_forall₂_le {L₁ L₂ : List ℕ}
+    (h : List.Forall₂ (fun a b => a ≤ b) L₁ L₂) :
+    ((L₁.filter fun y => 1 ≤ y)).length ≤ ((L₂.filter fun y => 1 ≤ y)).length := by
+  induction h with
+  | nil => simp
+  | @cons a b l₁ l₂ hle htail ih =>
+      simp only [List.filter_cons]
+      by_cases ha : 1 ≤ a
+      · have hb : 1 ≤ b := le_trans ha hle
+        rw [ite_eq_left (decide_eq_true ha), ite_eq_left (decide_eq_true hb)]
+        simp only [List.length_cons]
+        omega
+      · rw [ite_eq_right (by simp [ha])]
+        by_cases hb : 1 ≤ b
+        · rw [ite_eq_left (decide_eq_true hb)]
+          simp only [List.length_cons]
+          omega
+        · rw [ite_eq_right (by simp [hb])]
+          exact ih
+
+private lemma filter_pos_length_le_of_sublistForall₂ {A B : List (List ℕ × ℕ)}
+    (h : List.SublistForall₂ (fun p q => p.1 = q.1 ∧ p.2 ≤ q.2) A B) :
+    ((A.map Prod.snd).filter fun y => 1 ≤ y).length ≤
+      ((B.map Prod.snd).filter fun y => 1 ≤ y).length := by
+  rcases (List.sublistForall₂_iff).mp h with ⟨C, hAC, hCB⟩
+  have hle : List.Forall₂ (fun a b => a ≤ b) (A.map Prod.snd) (C.map Prod.snd) := by
+    rw [List.forall₂_map_left_iff, List.forall₂_map_right_iff]
+    exact hAC.imp fun _ _ hpq => hpq.2
+  have h1 := filter_pos_length_le_of_forall₂_le hle
+  have hsub : List.Sublist
+      ((C.map Prod.snd).filter (fun y => 1 ≤ y))
+      ((B.map Prod.snd).filter (fun y => 1 ≤ y)) :=
+    List.Sublist.filter (fun y : ℕ => decide (1 ≤ y))
+      (List.Sublist.map Prod.snd hCB)
+  have h2 : ((C.map Prod.snd).filter fun y => 1 ≤ y).length ≤
+      ((B.map Prod.snd).filter fun y => 1 ≤ y).length := hsub.length_le
+  exact h1.trans h2
+
+private lemma bpTrunc_pos_length_le_simBP {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) (c : ℕ) {y : ℕ} (hy : 1 ≤ y) (K d : ℕ) :
+    ((simBPTrunc (shiftUrnArray [c] U) K 1 d).filter fun y => 1 ≤ y).length ≤
+      ((simBP (shiftUrnArray [c] U) y d).filter fun y => 1 ≤ y).length := by
+  let U' := shiftUrnArray [c] U
+  have hU' : ValidUrnArray U' := validUrnArray_shift hU [c]
+  have htrunc_tree : List.Sublist (simBPTreeTrunc U' K 1 d) (simBPTree U' 1 d) :=
+    simBPTreeTrunc_sublist U' K 1 d
+  have htrunc_types : List.Sublist (simBPTrunc U' K 1 d) (simBP U' 1 d) := by
+    simpa only [simBPTrunc, simBP] using List.Sublist.map Prod.snd htrunc_tree
+  have htrunc_pos : ((simBPTrunc U' K 1 d).filter fun y => 1 ≤ y).length ≤
+      ((simBP U' 1 d).filter fun y => 1 ≤ y).length := by
+    have hf : List.Sublist
+        ((simBPTrunc U' K 1 d).filter (fun y : ℕ => decide (1 ≤ y)))
+        ((simBP U' 1 d).filter (fun y : ℕ => decide (1 ≤ y))) :=
+      List.Sublist.filter (fun y : ℕ => decide (1 ≤ y)) htrunc_types
+    exact hf.length_le
+  have hdom : ((simBP U' 1 d).filter fun y => 1 ≤ y).length ≤
+      ((simBP U' y d).filter fun y => 1 ≤ y).length := by
+    have hSF := simBPTree_sublistForall₂_of_le hU' hy d
+    simpa only [simBP] using filter_pos_length_le_of_sublistForall₂ hSF
+  exact htrunc_pos.trans hdom
+
+private noncomputable def treeStep (U : List ℕ → ℕ → UrnState × ℕ)
+    (p : List ℕ × ℕ) : List (List ℕ × ℕ) :=
+  (List.range (urnColorsAtZeroTime (U p.1) p.2)).map fun m =>
+    (p.1 ++ [m + 1], urnDrawCountAtZeroTime (U p.1) p.2 (m + 1))
+
+private lemma simBPTree_succ_eq_flatMap_treeStep (U : List ℕ → ℕ → UrnState × ℕ)
+    (k d : ℕ) :
+    simBPTree U k (d + 1) = (simBPTree U k d).flatMap (treeStep U) := rfl
+
+private noncomputable def prefixPairs (p : List ℕ) (L : List (List ℕ × ℕ)) :
+    List (List ℕ × ℕ) :=
+  L.map fun q => (p ++ q.1, q.2)
+
+private lemma treeStep_prefix (U : List ℕ → ℕ → UrnState × ℕ) (p : List ℕ)
+    (q : List ℕ × ℕ) :
+    treeStep U (p ++ q.1, q.2) =
+      prefixPairs p (treeStep (shiftUrnArray p U) q) := by
+  rcases q with ⟨w, t⟩
+  simp [treeStep, prefixPairs, shiftUrnArray, List.append_assoc]
+
+private lemma flatMap_treeStep_prefixPairs {U : List ℕ → ℕ → UrnState × ℕ}
+    (p : List ℕ) (L : List (List ℕ × ℕ)) :
+    (prefixPairs p L).flatMap (treeStep U) =
+      prefixPairs p (L.flatMap (treeStep (shiftUrnArray p U))) := by
+  induction L with
+  | nil => simp [prefixPairs]
+  | cons q L ih =>
+      simp only [prefixPairs, List.map_cons, List.flatMap_cons] at ih ⊢
+      rw [treeStep_prefix U p q]
+      rw [ih]
+      simp [prefixPairs, List.map_append]
+
+private lemma simBPTree_one (U : List ℕ → ℕ → UrnState × ℕ) (k : ℕ) :
+    simBPTree U k 1 =
+      (List.range (urnColorsAtZeroTime (U []) k)).map fun m =>
+        ([m + 1], urnDrawCountAtZeroTime (U []) k (m + 1)) := by
+  simp [simBPTree]
+
+private lemma simBPTree_eq_flatMap_root (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
+    simBPTree U k (d + 1) =
+      (simBPTree U k 1).flatMap fun c =>
+        prefixPairs c.1 (simBPTree (shiftUrnArray c.1 U) c.2 d) := by
+  induction d with
+  | zero =>
+      simp [prefixPairs, simBPTree]
+  | succ d ih =>
+      rw [simBPTree_succ_eq_flatMap_treeStep, ih, List.flatMap_assoc]
+      refine List.flatMap_congr fun c _ => ?_
+      rw [flatMap_treeStep_prefixPairs]
+      rw [simBPTree_succ_eq_flatMap_treeStep]
+
+private lemma simBP_succ_eq_flatMap_root (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
+    simBP U k (d + 1) =
+      (List.range (urnColorsAtZeroTime (U []) k)).flatMap fun m =>
+        simBP (shiftUrnArray [m + 1] U)
+          (urnDrawCountAtZeroTime (U []) k (m + 1)) d := by
+  have h := simBPTree_eq_flatMap_root U k d
+  unfold simBP
+  rw [h]
+  simp only [List.map_flatMap]
+  rw [simBPTree_one U k]
+  rw [List.flatMap_map]
+  refine List.flatMap_congr fun m _ => ?_
+  simp [prefixPairs]
+
+private lemma filter_pos_length_flatMap {α : Type*} (L : List α) (f : α → List ℕ) :
+    ((L.flatMap f).filter fun y => 1 ≤ y).length =
+      (L.map fun a => ((f a).filter fun y => 1 ≤ y).length).sum := by
+  rw [List.filter_flatMap]
+  induction L with
+  | nil => simp
+  | cons a L ih =>
+      simp only [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons, ih]
+
+private lemma finset_sum_range_eq_list_sum (N : ℕ) (f : ℕ → ℕ) :
+    ∑ x ∈ Finset.range N, f x = ((List.range N).map f).sum := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+      rw [Finset.range_add_one, Finset.sum_insert Finset.notMem_range_self, ih,
+        List.range_succ, List.map_append, List.sum_append]
+      simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+      rw [Nat.add_comm]
+
+private lemma simBP_pos_sum_le_of_rootLoopCount {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) {k n D : ℕ} (hk : 1 ≤ k)
+    (hcount : k ≤ rootLoopCount (simTBRW U) n) :
+    ∑ d ∈ Finset.Icc 1 D,
+      ((simBP U k d).filter fun y => 1 ≤ y).length ≤ n := by
+  obtain ⟨t, htn, htcount⟩ := exists_rootLoopCount_eq_of_le (simTBRW U) n k hcount
+  have hex : ∃ m, rootLoopCount (simTBRW U) m = k := ⟨t, htcount⟩
+  have hτne : rootLoopTime (simTBRW U) k ≠ ⊤ := by
+    classical
+    unfold rootLoopTime
+    rw [dite_true' hex]
+    exact WithTop.coe_ne_top
+  obtain ⟨n₀, hn₀⟩ := WithTop.ne_top_iff_exists.mp hτne
+  have hτ : rootLoopTime (simTBRW U) k = (n₀ : WithTop ℕ) := hn₀.symm
+  have hle : n₀ ≤ n := by
+    classical
+    unfold rootLoopTime at hτ
+    rw [dite_true' hex] at hτ
+    have hfind : Nat.find hex = n₀ := WithTop.coe_inj.mp hτ
+    rw [← hfind]
+    exact (Nat.find_min' hex htcount).trans htn
+  have hbound : ∑ d ∈ Finset.Icc 1 D,
+      ((simBP U k d).filter fun y => 1 ≤ y).length ≤ n₀ :=
+    simBP_pos_sum_le_of_rootLoopTime (D := D) hU hk hτ
+  omega
+
+/-- Pathwise positive-type volume bound for `M` distinct active root child subtrees:
+if `k ≥ 1` is reached by the root-loop count at time `n`, the positive-type volumes up to
+depth `D` of the `M` shifted truncated type-`1` subtrees sum to at most `n`. -/
+lemma sum_filter_pos_simBPTrunc_le {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) {k n D K M : ℕ} (hk : 1 ≤ k)
+    (hcount : k ≤ rootLoopCount (simTBRW U) n)
+    (c : Fin M → ℕ) (hc_inj : Function.Injective c)
+    (hc_one : ∀ j, 1 ≤ c j)
+    (hc_pos : ∀ j, 1 ≤ urnDrawCountAtZeroTime (U []) k (c j))
+    (hc_le : ∀ j, c j ≤ urnColorsAtZeroTime (U []) k) :
+    ∑ j : Fin M, ∑ d ∈ Finset.range D,
+      ((simBPTrunc (shiftUrnArray [c j] U) K 1 d).filter fun y => 1 ≤ y).length ≤ n := by
+  classical
+  let N := urnColorsAtZeroTime (U []) k
+  let y : ℕ → ℕ := fun m => urnDrawCountAtZeroTime (U []) k (m + 1)
+  have hchild : ∀ j : Fin M,
+      (∑ d ∈ Finset.range D,
+        ((simBPTrunc (shiftUrnArray [c j] U) K 1 d).filter fun y => 1 ≤ y).length) ≤
+        ∑ d ∈ Finset.range D,
+          ((simBP (shiftUrnArray [c j] U) (y (c j - 1)) d).filter fun y => 1 ≤ y).length := by
+    intro j
+    refine Finset.sum_le_sum fun d _ => ?_
+    have hc1 : 1 ≤ c j := hc_one j
+    have hy : 1 ≤ y (c j - 1) := by
+      dsimp only [y]
+      rw [Nat.sub_add_cancel hc1]
+      exact hc_pos j
+    exact bpTrunc_pos_length_le_simBP hU (c j) hy K d
+  calc ∑ j : Fin M, ∑ d ∈ Finset.range D,
+        ((simBPTrunc (shiftUrnArray [c j] U) K 1 d).filter fun y => 1 ≤ y).length
+      ≤ ∑ j : Fin M, ∑ d ∈ Finset.range D,
+          ((simBP (shiftUrnArray [c j] U) (y (c j - 1)) d).filter fun y => 1 ≤ y).length := by
+        exact Finset.sum_le_sum fun j _ => hchild j
+    _ = ∑ j : Fin M, ∑ d ∈ Finset.range D,
+          ((simBP (shiftUrnArray [c j - 1 + 1] U)
+            (urnDrawCountAtZeroTime (U []) k (c j - 1 + 1)) d).filter fun y => 1 ≤ y).length := by
+        refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun d _ => ?_
+        dsimp only [y]
+        rw [Nat.sub_add_cancel (hc_one j)]
+    _ ≤ ∑ m ∈ Finset.range N, ∑ d ∈ Finset.range D,
+          ((simBP (shiftUrnArray [m + 1] U)
+            (urnDrawCountAtZeroTime (U []) k (m + 1)) d).filter fun y => 1 ≤ y).length := by
+        let mf : Fin M → ℕ := fun j => c j - 1
+        have hmf_inj : Function.Injective mf := by
+          intro j₁ j₂ h
+          apply hc_inj
+          have h1 : 1 ≤ c j₁ := hc_one j₁
+          have h2 : 1 ≤ c j₂ := hc_one j₂
+          dsimp only [mf] at h
+          omega
+        have hmf_mem : ∀ j : Fin M, mf j ∈ Finset.range N := by
+          intro j
+          rw [Finset.mem_range]
+          have h1 : 1 ≤ c j := hc_one j
+          have h2 := hc_le j
+          dsimp only [mf, N]
+          omega
+        have hsum_sub : ∑ j : Fin M, ∑ d ∈ Finset.range D,
+              ((simBP (shiftUrnArray [mf j + 1] U)
+                (urnDrawCountAtZeroTime (U []) k (mf j + 1)) d).filter fun y => 1 ≤ y).length
+            = ∑ m ∈ Finset.univ.image mf, ∑ d ∈ Finset.range D,
+              ((simBP (shiftUrnArray [m + 1] U)
+                (urnDrawCountAtZeroTime (U []) k (m + 1)) d).filter fun y => 1 ≤ y).length := by
+          rw [Finset.sum_image]
+          intro a _ b _ h
+          exact hmf_inj h
+        rw [show (∑ j : Fin M, _) = _ from hsum_sub]
+        refine Finset.sum_le_sum_of_subset_of_nonneg ?_ ?_
+        · intro m hm
+          rw [Finset.mem_image] at hm
+          rcases hm with ⟨j, _, rfl⟩
+          exact hmf_mem j
+        · intro m _ _
+          exact Nat.zero_le _
+    _ = ∑ d ∈ Finset.range D,
+          ((simBP U k (d + 1)).filter fun y => 1 ≤ y).length := by
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun d _ => ?_
+        rw [simBP_succ_eq_flatMap_root U k d, filter_pos_length_flatMap,
+          finset_sum_range_eq_list_sum]
+    _ = ∑ d ∈ Finset.Icc 1 D,
+          ((simBP U k d).filter fun y => 1 ≤ y).length := by
+        have hshift : (Finset.range D).image (fun d => d + 1) = Finset.Icc 1 D := by
+          ext m; simp only [Finset.mem_image, Finset.mem_range, Finset.mem_Icc]
+          constructor
+          · rintro ⟨d, hd, rfl⟩; omega
+          · intro hm; exact ⟨m - 1, by omega, Nat.sub_add_cancel hm.1⟩
+        rw [← hshift, Finset.sum_image]
+        intro a _ b _ h
+        exact Nat.succ.inj (by simpa using h)
+    _ ≤ n := simBP_pos_sum_le_of_rootLoopCount hU hk hcount
+
+
+private lemma infinitePi_map_comp_injective {α β X : Type*} [MeasurableSpace X]
+    {μ : Measure X} [IsProbabilityMeasure μ]
+    {f : α → β} (hf : Function.Injective f) :
+    (Measure.infinitePi fun _ : β => μ).map (fun U : β → X => fun a => U (f a)) =
+      Measure.infinitePi fun _ : α => μ := by
+  let I : Set β := Set.range f
+  let e : α ≃ I := Equiv.ofInjective f hf
+  let E := MeasurableEquiv.piCongrLeft (fun _ : I => X) e
+  let dom : (β → X) → (I → X) := fun U => I.domRestrict U
+  have hdom_meas : Measurable dom :=
+    Measurable.of_eval fun i => measurable_pi_apply i.1
+  have hfun : (fun U : β → X => fun a : α => U (f a)) = E.symm ∘ dom := by
+    funext U a
+    change U (e a).1 = U (f a)
+    have hea : (e a).1 = f a := by
+      change ((Equiv.ofInjective f hf) a).1 = f a
+      rw [Equiv.ofInjective_apply]
+    rw [hea]
+  have hrestrict : Measure.map dom (Measure.infinitePi fun _ : β => μ) =
+      Measure.infinitePi fun _ : I => μ :=
+    Measure.infinitePi_map_restrict' (μ := fun _ : β => μ)
+  have hcurry : Measure.map E (Measure.infinitePi fun _ : α => μ) =
+      Measure.infinitePi fun _ : I => μ := by
+    have h := Measure.infinitePi_map_piCongrLeft (X := fun _ : I => X)
+      (μ := fun _ : I => μ) e
+    simpa [E] using h
+  have hrev : Measure.map E.symm (Measure.infinitePi fun _ : I => μ) =
+      Measure.infinitePi fun _ : α => μ := by
+    have h := (E.map_apply_eq_iff_map_symm_apply_eq).mp hcurry
+    exact h.symm
+  rw [hfun, ← Measure.map_map E.symm.measurable hdom_meas, hrestrict, hrev]
+
+/-- Restriction of a non-root urn array to the subtree rooted at child `c`. -/
+@[expose] noncomputable def nonrootShift (c : ℕ)
+    (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) : List ℕ → ℕ → UrnState × ℕ :=
+  fun w => V ⟨c :: w, by simp⟩
+
+/-- Conditional on the root urn, the truncated subtree trajectories at `M` distinct child
+indices are i.i.d. with law `bpTrajectoryTrunc ρ hρ ν K 1`. -/
+theorem nonroot_shift_bpTrunc_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) {M : ℕ}
+    (c : Fin M → ℕ) (hc : Function.Injective c) (K : ℕ) :
+    (Measure.infinitePi
+        fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν).map
+      (fun V => fun j : Fin M => simBPTrunc (nonrootShift (c j) V) K 1) =
+      Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρ ν K 1) := by
+  let β := {w : List ℕ // w ≠ []}
+  let X := ℕ → UrnState × ℕ
+  let α := Fin M × List ℕ
+  let f : α → β := fun p => ⟨c p.1 :: p.2, by simp⟩
+  have hf : Function.Injective f := by
+    rintro ⟨j, w⟩ ⟨j', w'⟩ h
+    have hval : c j :: w = c j' :: w' := congrArg Subtype.val h
+    rcases List.cons.inj hval with ⟨hcj, hw⟩
+    have hjj : j = j' := hc hcj
+    subst hjj
+    subst hw
+    rfl
+  let F : (β → X) → (α → X) := fun V p => V (f p)
+  let H : (α → X) → (Fin M → (ℕ → List ℕ)) :=
+    fun W j => simBPTrunc (fun w : List ℕ => W (j, w)) K 1
+  let G : (β → X) → (Fin M → (ℕ → List ℕ)) :=
+    fun V j => simBPTrunc (nonrootShift (c j) V) K 1
+  have hG_eq : G = H ∘ F := by
+    funext V j
+    simp only [G, H, F, Function.comp_apply]
+    congr 1
+  have hF_meas : Measurable F :=
+    Measurable.of_eval fun p => measurable_pi_apply (f p)
+  have hH_meas : Measurable H := by
+    refine Measurable.of_eval fun j => ?_
+    have har : Measurable fun W : α → X => fun w : List ℕ => W (j, w) :=
+      Measurable.of_eval fun w => measurable_pi_apply (j, w)
+    exact (measurable_simBPTrunc K 1).comp har
+  have hbase := infinitePi_map_comp_injective (μ := urnTrajectory ρ hρ ν) hf
+  have hH_law : Measure.map H (Measure.infinitePi fun _ : α => urnTrajectory ρ hρ ν) =
+      Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρ ν K 1) := by
+    let C := MeasurableEquiv.curry (Fin M) (List ℕ) X
+    let coord : (Fin M → (List ℕ → X)) → (Fin M → (ℕ → List ℕ)) :=
+      fun ω j => simBPTrunc (ω j) K 1
+    have hH_eq : H = coord ∘ C := by
+      funext W j
+      rfl
+    have hcoord_meas : Measurable coord := by
+      refine Measurable.of_eval fun j => ?_
+      exact (measurable_simBPTrunc K 1).comp (measurable_pi_apply j)
+    have hcurry : Measure.map C
+        (Measure.infinitePi fun _ : Fin M × List ℕ => urnTrajectory ρ hρ ν) =
+        Measure.pi (fun _ : Fin M => urnArrayMeasure ρ hρ ν) := by
+      have h := Measure.infinitePi_map_curry
+        (μ := fun (_ : Fin M) (_ : List ℕ) => urnTrajectory ρ hρ ν)
+      have hc : Measure.map C
+          (Measure.infinitePi fun _ : Fin M × List ℕ => urnTrajectory ρ hρ ν) =
+          Measure.infinitePi (fun _ : Fin M => urnArrayMeasure ρ hρ ν) := by
+        simpa [C, urnArrayMeasure] using h
+      rw [hc]
+      exact Measure.infinitePi_eq_pi (μ := fun _ : Fin M => urnArrayMeasure ρ hρ ν)
+    calc Measure.map H (Measure.infinitePi fun _ : α => urnTrajectory ρ hρ ν)
+        = Measure.map coord (Measure.map C
+            (Measure.infinitePi fun _ : α => urnTrajectory ρ hρ ν)) := by
+          rw [hH_eq, ← Measure.map_map hcoord_meas C.measurable]
+      _ = Measure.map coord (Measure.pi (fun _ : Fin M => urnArrayMeasure ρ hρ ν)) := by
+          rw [hcurry]
+      _ = Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρ ν K 1) := by
+          have hpi := Measure.pi_map_pi (μ := fun _ : Fin M => urnArrayMeasure ρ hρ ν)
+            (f := fun _ : Fin M => fun ar : List ℕ → X => simBPTrunc ar K 1)
+            (fun _ => (measurable_simBPTrunc K 1).aemeasurable)
+          have hcoord_eq : coord =
+              fun ω : Fin M → (List ℕ → X) => fun j : Fin M => simBPTrunc (ω j) K 1 := rfl
+          rw [hcoord_eq, hpi]
+          congr 1
+          funext j
+          exact simBPTrunc_law ρ hρ ν K 1
+  change Measure.map G (Measure.infinitePi
+      fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν) = _
+  rw [hG_eq, ← Measure.map_map hH_meas hF_meas, hbase, hH_law]
 
 end EJP.P25_EJP1460
 
