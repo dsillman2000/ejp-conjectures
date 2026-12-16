@@ -8405,4 +8405,719 @@ theorem urnArrayMeasure_ae_rootPosCount_unbounded {ρ : ℝ} (hρ : 0 < ρ) {ν 
   rw [← hmap] at hroot
   exact ae_of_ae_map (measurable_pi_apply ([] : List ℕ)).aemeasurable hroot
 
+private lemma tsum_eq_zero_add_nat (f : ℕ → ℝ≥0∞) :
+    f 0 + ∑' k : ℕ, f (k + 1) = ∑' k : ℕ, f k := by
+  rw [ENNReal.tsum_eq_iSup_nat, ENNReal.tsum_eq_iSup_nat, ENNReal.add_iSup]
+  refine le_antisymm ?_ ?_
+  · refine iSup_le fun n => ?_
+    rw [add_comm, ← Finset.sum_range_succ' f n]
+    exact le_iSup (fun m => ∑ i ∈ Finset.range m, f i) (n + 1)
+  · refine iSup_le fun n => ?_
+    cases n with
+    | zero => simp
+    | succ n =>
+        rw [Finset.sum_range_succ', add_comm]
+        exact le_iSup (fun m => f 0 + ∑ i ∈ Finset.range m, f (i + 1)) n
+
+private lemma urnYLaw_zero_toReal_le {ρ : ℝ} (hρ : 0 < ρ) (i ℓ : ℕ) :
+    (urnYLaw ρ hρ i ℓ 0).toReal ≤ (1 + ρ) * (urnYLaw ρ hρ i ℓ 1).toReal := by
+  have h1p : 0 < 1 + ρ := by linarith
+  have hp0 : 0 ≤ ρ / (1 + ρ) := div_nonneg hρ.le h1p.le
+  have hp1 : ρ / (1 + ρ) ≤ 1 := div_le_one_of_le₀ (by linarith) h1p.le
+  have h1p_div : 1 - ρ / (1 + ρ) = 1 / (1 + ρ) := by
+    field_simp [h1p.ne']
+    ring
+  have hnonneg0 : 0 ≤ (Nat.choose (0 + (i - ℓ)) 0 : ℝ) *
+      (ρ / (1 + ρ)) ^ (i - ℓ + 1) * (1 - ρ / (1 + ρ)) ^ 0 := by
+    positivity
+  have hnonneg1 : 0 ≤ (Nat.choose (1 + (i - ℓ)) 1 : ℝ) *
+      (ρ / (1 + ρ)) ^ (i - ℓ + 1) * (1 - ρ / (1 + ρ)) ^ 1 := by
+    positivity
+  rw [urnYLaw_apply, urnYLaw_apply,
+    ENNReal.toReal_ofReal hnonneg0, ENNReal.toReal_ofReal hnonneg1]
+  have hchoose : (Nat.choose (1 + (i - ℓ)) 1 : ℝ) = ((i - ℓ + 1 : ℕ) : ℝ) := by
+    rw [Nat.choose_one_right]
+    push_cast
+    ring
+  have hr1 : (1 : ℝ) ≤ ((i - ℓ + 1 : ℕ) : ℝ) := by
+    exact_mod_cast (Nat.succ_le_succ (Nat.zero_le (i - ℓ)))
+  have hp_pow_nonneg : 0 ≤ (ρ / (1 + ρ)) ^ (i - ℓ + 1) := pow_nonneg hp0 _
+  simp only [Nat.choose_zero_right, Nat.cast_one, one_mul, pow_zero, mul_one, hchoose]
+  rw [h1p_div, pow_one]
+  have hmul : (1 + ρ) * (((i - ℓ + 1 : ℕ) : ℝ) *
+      (ρ / (1 + ρ)) ^ (i - ℓ + 1) * (1 / (1 + ρ))) =
+      ((i - ℓ + 1 : ℕ) : ℝ) * (ρ / (1 + ρ)) ^ (i - ℓ + 1) := by
+    field_simp [h1p.ne']
+  rw [hmul]
+  nlinarith
+
+private lemma urnDeltaNMean_nonneg {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (ℓ : ℕ) :
+    0 ≤ urnDeltaNMean ρ (∑' j : ℕ, (j : ℝ) * (ν j).toReal) ℓ := by
+  unfold urnDeltaNMean
+  have hmean0 : 0 ≤ ∑' j : ℕ, (j : ℝ) * (ν j).toReal :=
+    tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg j) ENNReal.toReal_nonneg
+  have hratio : 0 ≤ ρ / (ρ - ∑' j : ℕ, (j : ℝ) * (ν j).toReal) :=
+    div_nonneg hρ.le (by linarith)
+  exact mul_nonneg hmean0 (pow_nonneg hratio ℓ)
+
+private lemma urnMatrixEntry_zero_le_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (i : ℕ) :
+    urnMatrixEntry ρ hρ ν i 0 ≤
+      ENNReal.ofReal (1 + ρ) * urnMatrixEntry ρ hρ ν i 1 := by
+  let mean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hterm : ∀ ℓ ∈ Finset.Icc 1 i,
+      (urnYLaw ρ hρ i ℓ 0).toReal * urnDeltaNMean ρ mean ℓ ≤
+        (1 + ρ) * ((urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ) := by
+    intro ℓ hℓ
+    have hℓi : ℓ ≤ i := (Finset.mem_Icc.mp hℓ).2
+    have hy := urnYLaw_zero_toReal_le hρ i ℓ
+    have hd := urnDeltaNMean_nonneg (ρ := ρ) hρ (ν := ν) hρν ℓ
+    calc (urnYLaw ρ hρ i ℓ 0).toReal * urnDeltaNMean ρ mean ℓ
+        ≤ ((1 + ρ) * (urnYLaw ρ hρ i ℓ 1).toReal) * urnDeltaNMean ρ mean ℓ :=
+          mul_le_mul_of_nonneg_right hy hd
+      _ = (1 + ρ) * ((urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ) := by ring
+  have hsum : (∑ ℓ ∈ Finset.Icc 1 i,
+        (urnYLaw ρ hρ i ℓ 0).toReal * urnDeltaNMean ρ mean ℓ) ≤
+      (1 + ρ) * ∑ ℓ ∈ Finset.Icc 1 i,
+        (urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ := by
+    calc (∑ ℓ ∈ Finset.Icc 1 i,
+          (urnYLaw ρ hρ i ℓ 0).toReal * urnDeltaNMean ρ mean ℓ)
+        ≤ ∑ ℓ ∈ Finset.Icc 1 i,
+            (1 + ρ) * ((urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ) :=
+          Finset.sum_le_sum hterm
+      _ = (1 + ρ) * ∑ ℓ ∈ Finset.Icc 1 i,
+            (urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ := by
+          rw [Finset.mul_sum]
+  have h1 : urnMatrixEntry ρ hρ ν i 0 =
+      ENNReal.ofReal (∑ ℓ ∈ Finset.Icc 1 i,
+        (urnYLaw ρ hρ i ℓ 0).toReal * urnDeltaNMean ρ mean ℓ) :=
+    urnMatrixEntry_eq_tsum hρ hν_summ hρν i 0
+  have h2 : urnMatrixEntry ρ hρ ν i 1 =
+      ENNReal.ofReal (∑ ℓ ∈ Finset.Icc 1 i,
+        (urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ) :=
+    urnMatrixEntry_eq_tsum hρ hν_summ hρν i 1
+  rw [h1, h2]
+  calc ENNReal.ofReal (∑ ℓ ∈ Finset.Icc 1 i,
+        (urnYLaw ρ hρ i ℓ 0).toReal * urnDeltaNMean ρ mean ℓ)
+      ≤ ENNReal.ofReal ((1 + ρ) * ∑ ℓ ∈ Finset.Icc 1 i,
+          (urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ) :=
+        ENNReal.ofReal_le_ofReal hsum
+    _ = ENNReal.ofReal (1 + ρ) * ENNReal.ofReal
+          (∑ ℓ ∈ Finset.Icc 1 i,
+            (urnYLaw ρ hρ i ℓ 1).toReal * urnDeltaNMean ρ mean ℓ) := by
+        rw [ENNReal.ofReal_mul (by linarith)]
+
+private lemma urnMatrixTrunc_zero_le_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {K : ℕ} (hK : 1 ≤ K) (i : ℕ) :
+    urnMatrixTrunc ρ hρ ν K i 0 ≤
+      ENNReal.ofReal (1 + ρ) * urnMatrixTrunc ρ hρ ν K i 1 := by
+  unfold urnMatrixTrunc
+  by_cases hi : i ≤ K
+  · rw [ite_eq_left ⟨hi, by omega⟩, ite_eq_left ⟨hi, hK⟩]
+    exact urnMatrixEntry_zero_le_one hρ hν_summ hρν i
+  · rw [ite_eq_right (by simp [hi]), ite_eq_right (by simp [hi])]
+    simp
+
+private lemma urnMatrixPowTrunc_col0_le_col1 {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {K : ℕ} (hK : 1 ≤ K) (d : ℕ) :
+    urnMatrixPowTrunc ρ hρ ν K d 1 0 ≤
+      ENNReal.ofReal (1 + ρ) * urnMatrixPowTrunc ρ hρ ν K d 1 1 := by
+  cases d with
+  | zero => simp
+  | succ d =>
+      rw [urnMatrixPowTrunc_succ, urnMatrixPowTrunc_succ]
+      have hstep : ∀ j : ℕ,
+          urnMatrixPowTrunc ρ hρ ν K d 1 j * urnMatrixTrunc ρ hρ ν K j 0 ≤
+            urnMatrixPowTrunc ρ hρ ν K d 1 j *
+              (ENNReal.ofReal (1 + ρ) * urnMatrixTrunc ρ hρ ν K j 1) := by
+        intro j
+        exact mul_le_mul' le_rfl (urnMatrixTrunc_zero_le_one hρ hν_summ hρν hK j)
+      calc (∑' j : ℕ, urnMatrixPowTrunc ρ hρ ν K d 1 j * urnMatrixTrunc ρ hρ ν K j 0)
+          ≤ ∑' j : ℕ, urnMatrixPowTrunc ρ hρ ν K d 1 j *
+              (ENNReal.ofReal (1 + ρ) * urnMatrixTrunc ρ hρ ν K j 1) :=
+            tsum_le_tsum hstep
+        _ = ENNReal.ofReal (1 + ρ) *
+              ∑' j : ℕ, urnMatrixPowTrunc ρ hρ ν K d 1 j * urnMatrixTrunc ρ hρ ν K j 1 := by
+            rw [← ENNReal.tsum_mul_left]
+            refine tsum_congr fun j => ?_
+            ring
+
+private noncomputable def bpPosRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K r i : ℕ) :
+    ℝ≥0∞ :=
+  ∑' k : ℕ, urnMatrixPowTrunc ρ hρ ν K r i (k + 1)
+
+private lemma bpRowMass_le_posRowMass {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {K : ℕ} (hK : 1 ≤ K) (r : ℕ) :
+    bpRowMass ρ hρ ν K r 1 ≤
+      ENNReal.ofReal (2 + ρ) * bpPosRowMass ρ hρ ν K r 1 := by
+  let f : ℕ → ℝ≥0∞ := fun k => urnMatrixPowTrunc ρ hρ ν K r 1 k
+  have hsplit : f 0 + ∑' k : ℕ, f (k + 1) = ∑' k : ℕ, f k := tsum_eq_zero_add_nat f
+  have hpos_eq : bpPosRowMass ρ hρ ν K r 1 = ∑' k : ℕ, f (k + 1) := rfl
+  have hf0_le : f 0 ≤ ENNReal.ofReal (1 + ρ) * bpPosRowMass ρ hρ ν K r 1 := by
+    have hf1_le : f 1 ≤ bpPosRowMass ρ hρ ν K r 1 := by
+      rw [hpos_eq]
+      exact le_tsum (fun k => f (k + 1)) 0
+    calc f 0 ≤ ENNReal.ofReal (1 + ρ) * f 1 := by
+          simpa [f] using urnMatrixPowTrunc_col0_le_col1 hρ hν_summ hρν hK r
+      _ ≤ ENNReal.ofReal (1 + ρ) * bpPosRowMass ρ hρ ν K r 1 :=
+          mul_le_mul' le_rfl hf1_le
+  have hsum_le : ∑' k : ℕ, f (k + 1) ≤ bpPosRowMass ρ hρ ν K r 1 := le_rfl
+  have hcadd : ENNReal.ofReal (2 + ρ) =
+      ENNReal.ofReal (1 + ρ) + 1 := by
+    rw [show (2 + ρ : ℝ) = (1 + ρ) + 1 by ring,
+      ENNReal.ofReal_add (by linarith) (by norm_num), ENNReal.ofReal_one]
+  calc ∑' k : ℕ, f k
+      = f 0 + ∑' k : ℕ, f (k + 1) := hsplit.symm
+    _ ≤ ENNReal.ofReal (1 + ρ) * bpPosRowMass ρ hρ ν K r 1 +
+          bpPosRowMass ρ hρ ν K r 1 := add_le_add hf0_le hsum_le
+    _ = (ENNReal.ofReal (1 + ρ) + 1) * bpPosRowMass ρ hρ ν K r 1 := by
+        rw [add_mul, one_mul]
+    _ = ENNReal.ofReal (2 + ρ) * bpPosRowMass ρ hρ ν K r 1 := by rw [hcadd]
+
+
+
+private lemma list_map_sum_eq_tsum_count_aux (L : List ℕ) (f : ℕ → ℝ≥0∞) :
+    (L.map f).sum = ∑' k : ℕ, (L.count k : ℝ≥0∞) * f k := by
+  induction L with
+  | nil => simp
+  | cons a rest ih =>
+      simp only [List.map_cons, List.sum_cons, ih]
+      have hterm : ∀ k : ℕ,
+          (((a :: rest).count k : ℕ) : ℝ≥0∞) * f k =
+            (if k = a then f a else 0) + (rest.count k : ℝ≥0∞) * f k := by
+        intro k
+        rw [List.count_cons, Nat.cast_add, right_distrib, add_comm]
+        congr 1
+        by_cases hk : k = a
+        · subst hk
+          simp
+        · have hb : (a == k) = false := by
+            rw [beq_eq_false_iff_ne]
+            exact fun h => hk h.symm
+          simp [hk, hb]
+      have hsingle : (∑' k : ℕ, (if k = a then f a else 0)) = f a := by
+        rw [tsum_eq_single a]
+        · simp
+        · intro k hk
+          simp [hk]
+      simp_rw [hterm]
+      rw [tsum_add, hsingle]
+
+private lemma list_length_eq_tsum_count_aux (L : List ℕ) :
+    (((L.length : ℕ) : ℝ≥0∞)) = ∑' k : ℕ, (L.count k : ℝ≥0∞) := by
+  have h := list_map_sum_eq_tsum_count_aux L (fun _ => (1 : ℝ≥0∞))
+  simpa only [List.map_const', List.sum_replicate, nsmul_eq_mul, mul_one] using h
+
+private lemma count_filter_pos (L : List ℕ) (m : ℕ) :
+    (L.filter fun y => 1 ≤ y).count (m + 1) = L.count (m + 1) := by
+  induction L with
+  | nil => rfl
+  | cons a rest ih =>
+      rw [List.filter_cons]
+      by_cases ha : 1 ≤ a
+      · rw [ite_eq_left (decide_eq_true ha), List.count_cons, List.count_cons, ih]
+      · rw [ite_eq_right (by simp [ha]), List.count_cons, ih]
+        have hne : a ≠ m + 1 := by omega
+        simp [hne]
+
+private lemma count_filter_pos_zero (L : List ℕ) :
+    (L.filter fun y => 1 ≤ y).count 0 = 0 := by
+  induction L with
+  | nil => rfl
+  | cons a rest ih =>
+      rw [List.filter_cons]
+      by_cases ha : 1 ≤ a
+      · rw [ite_eq_left (decide_eq_true ha), List.count_cons, ih]
+        have hne : a ≠ 0 := by omega
+        simp [hne]
+      · rw [ite_eq_right (by simp [ha])]
+        exact ih
+
+private lemma list_pos_length_eq_tsum_count (L : List ℕ) :
+    (((L.filter fun y => 1 ≤ y).length : ℕ) : ℝ≥0∞) =
+      ∑' k : ℕ, (L.count (k + 1) : ℝ≥0∞) := by
+  let Lp := L.filter fun y => 1 ≤ y
+  have hlen := list_length_eq_tsum_count_aux Lp
+  have hsplit : (∑' k : ℕ, (Lp.count k : ℝ≥0∞)) =
+      ((Lp.count 0 : ℕ) : ℝ≥0∞) + ∑' k : ℕ, (Lp.count (k + 1) : ℝ≥0∞) :=
+    (tsum_eq_zero_add_nat (fun k => (Lp.count k : ℝ≥0∞))).symm
+  rw [hsplit, count_filter_pos_zero] at hlen
+  simp only [Nat.cast_zero, zero_add] at hlen
+  change (((Lp.length : ℕ) : ℝ≥0∞)) = ∑' k : ℕ, (L.count (k + 1) : ℝ≥0∞)
+  rw [hlen]
+  refine tsum_congr fun k => ?_
+  exact_mod_cast congrArg (fun n : ℕ => (n : ℝ≥0∞)) (count_filter_pos L k)
+
+/-- Positive-type generation volume of a branching trajectory: only particles with
+type `≥ 1` are counted (type-`0` children are leaves with no local time). -/
+@[expose] noncomputable def bpPosVolume (D : ℕ) (Z : ℕ → List ℕ) : ℕ :=
+  ∑ d ∈ Finset.range D, ((Z d).filter fun y => 1 ≤ y).length
+
+lemma measurable_bpPosVolumeReal (D : ℕ) :
+    Measurable fun Z : ℕ → List ℕ => ((bpPosVolume D Z : ℕ) : ℝ) := by
+  have hEq : (fun Z : ℕ → List ℕ => ((bpPosVolume D Z : ℕ) : ℝ)) =
+      fun Z => ∑ d ∈ Finset.range D,
+        (((Z d).filter fun y => 1 ≤ y).length : ℝ) := by
+    funext Z
+    simp [bpPosVolume, Nat.cast_sum]
+  rw [hEq]
+  exact Finset.measurable_sum _ fun d _ =>
+    (Measurable.of_discrete (f := fun L : List ℕ =>
+      (((L.filter fun y => 1 ≤ y).length : ℕ) : ℝ))).comp
+      (measurable_pi_apply d)
+
+lemma measurable_bpPosVolumeSqReal (D : ℕ) :
+    Measurable fun Z : ℕ → List ℕ => ((bpPosVolume D Z : ℕ) : ℝ) ^ 2 :=
+  (measurable_bpPosVolumeReal D).pow_const 2
+
+lemma bpPosVolume_le_bpVolume (D : ℕ) (Z : ℕ → List ℕ) :
+    bpPosVolume D Z ≤ bpVolume D Z := by
+  unfold bpPosVolume bpVolume
+  refine Finset.sum_le_sum fun d _ => ?_
+  exact List.length_filter_le _ _
+
+private lemma bpPosRowMass_le_bpRowMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K r : ℕ) :
+    bpPosRowMass ρ hρ ν K r 1 ≤ bpRowMass ρ hρ ν K r 1 := by
+  let f : ℕ → ℝ≥0∞ := fun k => urnMatrixPowTrunc ρ hρ ν K r 1 k
+  have hsplit : f 0 + ∑' k : ℕ, f (k + 1) = ∑' k : ℕ, f k := tsum_eq_zero_add_nat f
+  have hpos : bpPosRowMass ρ hρ ν K r 1 = ∑' k : ℕ, f (k + 1) := rfl
+  have hrow : bpRowMass ρ hρ ν K r 1 = ∑' k : ℕ, f k := rfl
+  rw [hpos, hrow, ← hsplit]
+  exact le_add_self
+
+private lemma lintegral_pos_length_gen (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i d : ℕ) :
+    ∫⁻ Z, (((Z d).filter fun y => 1 ≤ y).length : ℝ≥0∞)
+        ∂(bpTrajectoryTrunc ρ hρ ν K i) =
+      ∑' k : ℕ, urnMatrixPowTrunc ρ hρ ν K d i (k + 1) := by
+  have hcongr : ∫⁻ Z, (((Z d).filter fun y => 1 ≤ y).length : ℝ≥0∞)
+        ∂(bpTrajectoryTrunc ρ hρ ν K i) =
+      ∫⁻ Z, (∑' k : ℕ, ((Z d).count (k + 1) : ℝ≥0∞))
+        ∂(bpTrajectoryTrunc ρ hρ ν K i) :=
+    lintegral_congr fun Z => list_pos_length_eq_tsum_count (Z d)
+  rw [hcongr, lintegral_tsum]
+  · exact tsum_congr fun k => bpTrajectoryTrunc_count_expectation ρ hρ ν K d i (k + 1)
+  · intro k
+    exact (((Measurable.of_discrete (f := fun L : List ℕ => (L.count (k + 1) : ℝ≥0∞))).comp
+      (measurable_pi_apply d))).aemeasurable
+
+private lemma lintegral_bpPosVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K D : ℕ) :
+    ∫⁻ Z, ((bpPosVolume D Z : ℕ) : ℝ≥0∞) ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
+      ∑ r ∈ Finset.range D, bpPosRowMass ρ hρ ν K r 1 := by
+  have hcongr : ∫⁻ Z, ((bpPosVolume D Z : ℕ) : ℝ≥0∞)
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
+      ∫⁻ Z, (∑ r ∈ Finset.range D,
+        (((Z r).filter fun y => 1 ≤ y).length : ℝ≥0∞))
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1) := by
+    refine lintegral_congr fun Z => ?_
+    simp [bpPosVolume, Nat.cast_sum]
+  rw [hcongr, lintegral_finsetSum]
+  · refine Finset.sum_congr rfl fun r _ => ?_
+    exact lintegral_pos_length_gen ρ hρ ν K 1 r
+  · intro r _
+    have hm : Measurable fun Z : ℕ → List ℕ =>
+        (((Z r).filter fun y => 1 ≤ y).length : ℝ≥0∞) :=
+      (Measurable.of_discrete (f := fun L : List ℕ =>
+        (((L.filter fun y => 1 ≤ y).length : ℕ) : ℝ≥0∞))).comp (measurable_pi_apply r)
+    exact hm
+
+private lemma lintegral_bpVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K D : ℕ) :
+    ∫⁻ Z, ((bpVolume D Z : ℕ) : ℝ≥0∞) ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
+      ∑ r ∈ Finset.range D, bpRowMass ρ hρ ν K r 1 := by
+  have hcongr : ∫⁻ Z, ((bpVolume D Z : ℕ) : ℝ≥0∞)
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
+      ∫⁻ Z, (∑ r ∈ Finset.range D, ((Z r).length : ℝ≥0∞))
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1) := by
+    refine lintegral_congr fun Z => ?_
+    simp [bpVolume, Nat.cast_sum]
+  rw [hcongr, lintegral_finsetSum]
+  · refine Finset.sum_congr rfl fun r _ => ?_
+    exact bpTrajectoryTrunc_length ρ hρ ν K 1 r
+  · intro r _
+    exact ((Measurable.of_discrete (f := fun L : List ℕ => (L.length : ℝ≥0∞))).comp
+      (measurable_pi_apply r))
+
+private lemma integral_bpPosVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K D : ℕ) (hrowfin : ∀ r : ℕ, bpRowMass ρ hρ ν K r 1 ≠ ⊤) :
+    ∫ Z, ((bpPosVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
+      ∑ r ∈ Finset.range D, (bpPosRowMass ρ hρ ν K r 1).toReal := by
+  have hnn : ∀ Z : ℕ → List ℕ, 0 ≤ ((bpPosVolume D Z : ℕ) : ℝ) :=
+    fun Z => Nat.cast_nonneg _
+  have hmeas : AEStronglyMeasurable (fun Z : ℕ → List ℕ => ((bpPosVolume D Z : ℕ) : ℝ))
+      (bpTrajectoryTrunc ρ hρ ν K 1) := (measurable_bpPosVolumeReal D).aestronglyMeasurable
+  rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ hnn) hmeas]
+  have hof : (fun Z : ℕ → List ℕ => ENNReal.ofReal ((bpPosVolume D Z : ℕ) : ℝ)) =
+      fun Z : ℕ → List ℕ => ((bpPosVolume D Z : ℕ) : ℝ≥0∞) := by
+    funext Z
+    exact ENNReal.ofReal_natCast (bpPosVolume D Z)
+  rw [hof, lintegral_bpPosVolume_eq_sum]
+  have hfin : ∀ r ∈ Finset.range D, bpPosRowMass ρ hρ ν K r 1 ≠ ⊤ := by
+    intro r _
+    exact ne_top_of_le_ne_top (hrowfin r)
+      (bpPosRowMass_le_bpRowMass ρ hρ ν K r)
+  exact ENNReal.toReal_sum hfin
+
+private lemma integral_bpVolume_eq_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K D : ℕ) (hrowfin : ∀ r : ℕ, bpRowMass ρ hρ ν K r 1 ≠ ⊤) :
+    ∫ Z, ((bpVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρ ν K 1) =
+      ∑ r ∈ Finset.range D, (bpRowMass ρ hρ ν K r 1).toReal := by
+  have hnn : ∀ Z : ℕ → List ℕ, 0 ≤ ((bpVolume D Z : ℕ) : ℝ) :=
+    fun Z => Nat.cast_nonneg _
+  have hmeas : AEStronglyMeasurable (fun Z : ℕ → List ℕ => ((bpVolume D Z : ℕ) : ℝ))
+      (bpTrajectoryTrunc ρ hρ ν K 1) := (measurable_bpVolumeReal D).aestronglyMeasurable
+  rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ hnn) hmeas]
+  have hof : (fun Z : ℕ → List ℕ => ENNReal.ofReal ((bpVolume D Z : ℕ) : ℝ)) =
+      fun Z : ℕ → List ℕ => ((bpVolume D Z : ℕ) : ℝ≥0∞) := by
+    funext Z
+    exact ENNReal.ofReal_natCast (bpVolume D Z)
+  rw [hof, lintegral_bpVolume_eq_sum]
+  have hfin : ∀ r ∈ Finset.range D, bpRowMass ρ hρ ν K r 1 ≠ ⊤ := by
+    intro r _
+    exact hrowfin r
+  exact ENNReal.toReal_sum hfin
+
+/-- **Type-1 positive-volume first moment.** For `K = ⌈c log D⌉`, eventually
+`E_1[bpPosVolume D] ≥ c' D`, with the same uniform constant scale as `bpVolume`. -/
+theorem eventually_type_one_bpPosVolume_first_moment_ge {ρ t C c : ℝ} (hρpos : 0 < ρ)
+    (ν : PMF ℕ) (ht : 1 ≤ t) (htρ : t < ρ) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ c' : ℝ, 0 < c' ∧ ∀ᶠ D : ℕ in atTop,
+      c' * (D : ℝ) ≤
+        ∫ Z, (((bpPosVolume D Z : ℕ) : ℝ))
+          ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) := by
+  obtain ⟨c0, hc0pos, hVol⟩ := eventually_type_one_bpVolume_first_moment_ge
+    (ρ := ρ) (t := t) (C := C) (c := c) hρpos ν ht htρ hC0 hc hclog hC hfin
+    hν_summ hρν hm_pos hcrit
+  refine ⟨c0 / (2 + ρ), by positivity, ?_⟩
+  have hK1 : ∀ᶠ D : ℕ in atTop, 1 ≤ ⌈c * Real.log D⌉₊ :=
+    (tendsto_ceil_const_mul_log_atTop hc).eventually (eventually_ge_atTop 1)
+  filter_upwards [hVol, hK1] with D hD hK
+  set K : ℕ := ⌈c * Real.log D⌉₊ with hKdef
+  have hrowfin : ∀ r : ℕ, bpRowMass ρ hρpos ν K r 1 ≠ ⊤ := by
+    intro r
+    have h := tsum_urnMatrixPowTrunc_le_rowBound (ρ := ρ) (t := t) (C := C)
+      hρpos ν K hC r 1
+    exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top (by simpa [bpRowMass] using h)
+  have hposfin : ∀ r : ℕ, bpPosRowMass ρ hρpos ν K r 1 ≠ ⊤ := fun r =>
+    ne_top_of_le_ne_top (hrowfin r) (bpPosRowMass_le_bpRowMass ρ hρpos ν K r)
+  have hIvol := integral_bpVolume_eq_sum ρ hρpos ν K D hrowfin
+  have hIpos := integral_bpPosVolume_eq_sum ρ hρpos ν K D hrowfin
+  have hrow_le : ∀ r ∈ Finset.range D,
+      (bpRowMass ρ hρpos ν K r 1).toReal ≤
+        (2 + ρ) * (bpPosRowMass ρ hρpos ν K r 1).toReal := by
+    intro r _
+    have hle := bpRowMass_le_posRowMass hρpos hν_summ hρν hK r
+    have hto := ENNReal.toReal_mono (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hposfin r)) hle
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (by linarith : 0 ≤ 2 + ρ)] at hto
+    exact hto
+  have hsum_le : ∑ r ∈ Finset.range D, (bpRowMass ρ hρpos ν K r 1).toReal ≤
+      (2 + ρ) * ∑ r ∈ Finset.range D, (bpPosRowMass ρ hρpos ν K r 1).toReal := by
+    calc ∑ r ∈ Finset.range D, (bpRowMass ρ hρpos ν K r 1).toReal
+        ≤ ∑ r ∈ Finset.range D, (2 + ρ) * (bpPosRowMass ρ hρpos ν K r 1).toReal :=
+          Finset.sum_le_sum hrow_le
+      _ = (2 + ρ) * ∑ r ∈ Finset.range D, (bpPosRowMass ρ hρpos ν K r 1).toReal := by
+          rw [Finset.mul_sum]
+  have hvol_le : ∫ Z, ((bpVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρpos ν K 1) ≤
+      (2 + ρ) * ∫ Z, ((bpPosVolume D Z : ℕ) : ℝ)
+        ∂(bpTrajectoryTrunc ρ hρpos ν K 1) := by
+    rw [hIvol, hIpos]
+    exact hsum_le
+  have hpos_target : (c0 / (2 + ρ)) * (D : ℝ) ≤
+      ∫ Z, ((bpPosVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρpos ν K 1) := by
+    have hD0 : 0 ≤ (D : ℝ) := Nat.cast_nonneg D
+    have h1 : (c0 / (2 + ρ)) * (D : ℝ) * (2 + ρ) ≤
+        (∫ Z, ((bpPosVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρpos ν K 1)) * (2 + ρ) := by
+      calc (c0 / (2 + ρ)) * (D : ℝ) * (2 + ρ)
+          = c0 * (D : ℝ) := by field_simp [show (2 + ρ) ≠ 0 by positivity]
+        _ ≤ ∫ Z, ((bpVolume D Z : ℕ) : ℝ) ∂(bpTrajectoryTrunc ρ hρpos ν K 1) := hD
+        _ ≤ (∫ Z, ((bpPosVolume D Z : ℕ) : ℝ)
+              ∂(bpTrajectoryTrunc ρ hρpos ν K 1)) * (2 + ρ) := by
+            rw [mul_comm]
+            exact hvol_le
+    exact le_of_mul_le_mul_right h1 (by linarith : (0 : ℝ) < 2 + ρ)
+  simpa [K] using hpos_target
+
+
+/-- **Type-1 positive-volume second moment.** Same `C D³ log D` bound as `bpVolume`,
+since `bpPosVolume ≤ bpVolume`. -/
+theorem eventually_type_one_bpPosVolume_sq_le {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ Cvol : ℝ, 0 < Cvol ∧ ∀ᶠ D : ℕ in atTop,
+      (∫⁻ Z, (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+          ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)
+        ≤ ENNReal.ofReal (Cvol * ((D : ℝ) ^ 3 * Real.log (D : ℝ)))) ∧
+      (∫ Z, (((bpPosVolume D Z : ℕ) : ℝ)) ^ 2
+          ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)
+        ≤ Cvol * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) := by
+  obtain ⟨Cvol, hCvol, hEv⟩ := eventually_type_one_bpVolume_sq_le ν hm hρ hρpos ht1 ht ht2
+    hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0 hc hC hν_summ hρν hm_pos hcrit
+  refine ⟨Cvol, hCvol, ?_⟩
+  filter_upwards [hEv, eventually_ge_atTop (3 : ℕ)] with D hD hD3
+  have hpt : ∀ Z : ℕ → List ℕ,
+      (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2 ≤ (((bpVolume D Z : ℕ)) : ℝ≥0∞) ^ 2 := by
+    intro Z
+    have hle : (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ≤ (((bpVolume D Z : ℕ)) : ℝ≥0∞) := by
+      exact_mod_cast bpPosVolume_le_bpVolume D Z
+    exact pow_le_pow_left' hle 2
+  have hlint : ∫⁻ Z, (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) ≤
+      ∫⁻ Z, (((bpVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) :=
+    lintegral_mono hpt
+  have h1 : ∫⁻ Z, (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) ≤
+      ENNReal.ofReal (Cvol * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) :=
+    hlint.trans hD.1
+  have hInt_eq : ∫ Z, (((bpPosVolume D Z : ℕ) : ℝ)) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) =
+      (∫⁻ Z, (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)).toReal := by
+    rw [integral_eq_lintegral_of_nonneg_ae
+      (ae_of_all _ fun Z : ℕ → List ℕ => sq_nonneg (((bpPosVolume D Z : ℕ)) : ℝ))
+      (measurable_bpPosVolumeSqReal D).aestronglyMeasurable]
+    congr 1
+    refine lintegral_congr fun Z => ?_
+    rw [ENNReal.ofReal_pow (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+  refine ⟨h1, ?_⟩
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top h1
+  rw [ENNReal.toReal_ofReal (by
+    have hCvol_nn : 0 ≤ Cvol := hCvol.le
+    have hDnn : 0 ≤ (D : ℝ) := Nat.cast_nonneg D
+    have hlog_nn : 0 ≤ Real.log (D : ℝ) := Real.log_nonneg (by exact_mod_cast (by omega : 1 ≤ D))
+    positivity)] at hto
+  rw [← hInt_eq] at hto
+  exact hto
+
+private lemma chebyshev_iid_bpPosVolume {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {K D M : ℕ} (hM : 0 < M) (hD : 0 < D) {c C : ℝ} (hc : 0 < c)
+    (hmean : c * (D : ℝ) ≤
+      ∫ Z, (((bpPosVolume D Z : ℕ) : ℝ))
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1))
+    (hmem : MemLp (fun Z : ℕ → List ℕ => (((bpPosVolume D Z : ℕ) : ℝ))) 2
+      (bpTrajectoryTrunc ρ hρ ν K 1))
+    (hsq : (∫ Z, ((((bpPosVolume D Z : ℕ) : ℝ)) ^ 2)
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1)) ≤ C * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) :
+    (Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρ ν K 1)).real
+      {ω : Fin M → (ℕ → List ℕ) |
+        (∑ j : Fin M, (((bpPosVolume D (ω j) : ℕ) : ℝ))) ≤
+          (c * (M : ℝ) * (D : ℝ)) / 2}
+      ≤ 4 * C * (D : ℝ) * Real.log (D : ℝ) / (c ^ 2 * (M : ℝ)) := by
+  let μ1 : Measure (ℕ → List ℕ) := bpTrajectoryTrunc ρ hρ ν K 1
+  let Ω := Fin M → (ℕ → List ℕ)
+  let μM : Measure Ω := Measure.pi (fun _ : Fin M => μ1)
+  let V : (ℕ → List ℕ) → ℝ := fun Z => (((bpPosVolume D Z : ℕ) : ℝ))
+  let X : Ω → ℝ := fun ω => ∑ j : Fin M, V (ω j)
+  have hμ1_prob : IsProbabilityMeasure μ1 := by
+    constructor
+    dsimp only [μ1]
+    unfold bpTrajectoryTrunc
+    exact measure_univ
+  have : IsProbabilityMeasure μ1 := hμ1_prob
+  have hVint : Integrable V μ1 := hmem.integrable (by norm_num)
+  have hcoord_int : ∀ j : Fin M, Integrable (fun ω : Ω => V (ω j)) μM := by
+    intro j
+    exact MeasureTheory.integrable_comp_eval (μ := fun _ : Fin M => μ1) (i := j) hVint
+  have hmean_pi : (∫ ω, X ω ∂μM) = (M : ℝ) * (∫ Z, V Z ∂μ1) := by
+    change ∫ ω : Ω, (∑ j : Fin M, V (ω j)) ∂μM = (M : ℝ) * ∫ Z, V Z ∂μ1
+    rw [show (fun ω : Ω => ∑ j : Fin M, V (ω j)) =
+        fun ω => ∑ j ∈ (Finset.univ : Finset (Fin M)), V (ω j) by
+      funext ω; simp]
+    rw [MeasureTheory.integral_finsetSum (Finset.univ)]
+    · have hsingle : ∀ j : Fin M,
+          (∫ ω : Ω, V (ω j) ∂μM) = ∫ Z, V Z ∂μ1 := fun j =>
+        MeasureTheory.integral_comp_eval (μ := fun _ : Fin M => μ1) (i := j)
+          (measurable_bpPosVolumeReal D).aestronglyMeasurable
+      simp_rw [hsingle]
+      rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    · exact fun j _ => hcoord_int j
+  have hXint_ge : (M : ℝ) * (c * (D : ℝ)) ≤ ∫ ω, X ω ∂μM := by
+    rw [hmean_pi]
+    exact mul_le_mul_of_nonneg_left hmean (Nat.cast_nonneg M)
+  have hMposR : (0 : ℝ) < (M : ℝ) := by exact_mod_cast hM
+  have hDposR : (0 : ℝ) < (D : ℝ) := by exact_mod_cast hD
+  have hMP_eval : ∀ j : Fin M,
+      MeasurePreserving (fun ω : Ω => ω j) μM μ1 := fun j =>
+    measurePreserving_eval (fun _ : Fin M => μ1) j
+  have hMemLp_coord : ∀ j : Fin M, MemLp (fun ω : Ω => V (ω j)) 2 μM := fun j =>
+    hmem.comp_measurePreserving (hMP_eval j)
+  have hVar_sum : ProbabilityTheory.variance X μM =
+      (M : ℝ) * ProbabilityTheory.variance V μ1 := by
+    have h := ProbabilityTheory.variance_sum_pi (μ := fun _ : Fin M => μ1)
+      (X := fun _ => V) (fun _ => hmem)
+    have heq : X = (∑ i : Fin M, fun ω : Ω => V (ω i)) := by
+      funext ω
+      simp [X, Finset.sum_apply]
+    rw [heq]
+    dsimp only [μM]
+    simpa [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] using h
+  have hVar_single_le : ProbabilityTheory.variance V μ1 ≤
+      ∫ Z, (V Z) ^ 2 ∂μ1 :=
+    ProbabilityTheory.variance_le_expectation_sq (μ := μ1) (X := V)
+      (measurable_bpPosVolumeReal D).aestronglyMeasurable
+  have hVar_le : ProbabilityTheory.variance X μM ≤
+      (M : ℝ) * (C * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) := by
+    calc ProbabilityTheory.variance X μM
+        = (M : ℝ) * ProbabilityTheory.variance V μ1 := hVar_sum
+      _ ≤ (M : ℝ) * (∫ Z, (V Z) ^ 2 ∂μ1) :=
+          mul_le_mul_of_nonneg_left hVar_single_le (Nat.cast_nonneg M)
+      _ ≤ (M : ℝ) * (C * ((D : ℝ) ^ 3 * Real.log (D : ℝ))) :=
+          mul_le_mul_of_nonneg_left (by simpa [V, μ1] using hsq) (Nat.cast_nonneg M)
+  have memLp_sum_finset : ∀ s : Finset (Fin M),
+      MemLp (fun ω : Ω => ∑ j ∈ s, V (ω j)) 2 μM := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty =>
+        simp
+    | insert a s ha ih =>
+        have heq : (fun ω : Ω => ∑ j ∈ insert a s, V (ω j)) =
+            fun ω => V (ω a) + ∑ j ∈ s, V (ω j) := by
+          funext ω
+          rw [Finset.sum_insert ha]
+        rw [heq]
+        exact (hMemLp_coord a).add ih
+  have hXmem : MemLp X 2 μM := by
+    have h := memLp_sum_finset Finset.univ
+    simpa [X, Finset.sum_apply] using h
+  let t : ℝ := c * (M : ℝ) * (D : ℝ) / 2
+  have htpos : 0 < t := by
+    dsimp only [t]
+    positivity
+  have hsub : {ω : Ω | X ω ≤ t} ⊆
+      {ω : Ω | t ≤ |X ω - ∫ ω, X ω ∂μM|} := by
+    intro ω hω
+    simp only [Set.mem_ofPred_eq] at hω ⊢
+    have hω' : X ω ≤ c * (M : ℝ) * (D : ℝ) / 2 := by simpa [t] using hω
+    have hmean_ge : c * (M : ℝ) * (D : ℝ) ≤ ∫ ω, X ω ∂μM := by
+      have := hXint_ge
+      have hEq : (M : ℝ) * (c * (D : ℝ)) = c * (M : ℝ) * (D : ℝ) := by ring
+      linarith
+    have hle : t ≤ (∫ ω, X ω ∂μM) - X ω := by
+      have ht_eq : t = c * (M : ℝ) * (D : ℝ) / 2 := rfl
+      linarith
+    have hnonneg : 0 ≤ (∫ ω, X ω ∂μM) - X ω := le_trans htpos.le hle
+    have hsub_eq : X ω - ∫ ω, X ω ∂μM = -((∫ ω, X ω ∂μM) - X ω) := by ring
+    rw [hsub_eq, abs_neg, abs_of_nonneg hnonneg]
+    exact hle
+  have hcheb := ProbabilityTheory.meas_ge_le_variance_div_sq (μ := μM) hXmem (c := t) htpos
+  have hreal_le : μM.real {ω : Ω | X ω ≤ t} ≤
+      ProbabilityTheory.variance X μM / t ^ 2 := by
+    calc μM.real {ω : Ω | X ω ≤ t}
+        ≤ μM.real {ω : Ω | t ≤ |X ω - ∫ ω, X ω ∂μM|} := by
+          rw [measureReal_def, measureReal_def]
+          exact ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono hsub)
+      _ = (μM {ω : Ω | t ≤ |X ω - ∫ ω, X ω ∂μM|}).toReal := rfl
+      _ ≤ (ENNReal.ofReal (ProbabilityTheory.variance X μM / t ^ 2)).toReal :=
+          ENNReal.toReal_mono ENNReal.ofReal_ne_top hcheb
+      _ = ProbabilityTheory.variance X μM / t ^ 2 :=
+          ENNReal.toReal_ofReal (div_nonneg (ProbabilityTheory.variance_nonneg X μM)
+            (sq_nonneg t))
+  refine hreal_le.trans ?_
+  have hdiv : ProbabilityTheory.variance X μM / t ^ 2 ≤
+      ((M : ℝ) * (C * ((D : ℝ) ^ 3 * Real.log (D : ℝ)))) / t ^ 2 :=
+    div_le_div_of_nonneg_right hVar_le (sq_nonneg t)
+  refine hdiv.trans_eq ?_
+  dsimp only [t]
+  field_simp [hc.ne', hMposR.ne', hDposR.ne']
+  ring
+
+/-- Finite second moment of `bpPosVolume` from a finite `ℝ≥0∞` lintegral of its square. -/
+private lemma memLp_bpPosVolume_two_of_lintegral_lt {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {K D : ℕ}
+    (hfin : ∫⁻ Z, (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρ ν K 1) < ⊤) :
+    MemLp (fun Z : ℕ → List ℕ => (((bpPosVolume D Z : ℕ) : ℝ))) 2
+      (bpTrajectoryTrunc ρ hρ ν K 1) := by
+  rw [memLp_two_iff_integrable_sq (measurable_bpPosVolumeReal D).aestronglyMeasurable]
+  refine ⟨(measurable_bpPosVolumeSqReal D).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun Z : ℕ → List ℕ =>
+    sq_nonneg (((bpPosVolume D Z : ℕ) : ℝ)))]
+  have hcongr : (fun Z : ℕ → List ℕ => ENNReal.ofReal
+        ((((bpPosVolume D Z : ℕ) : ℝ)) ^ 2)) =
+      fun Z : ℕ → List ℕ => (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2 := by
+    funext Z
+    rw [ENNReal.ofReal_pow (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+  rw [hcongr]
+  exact hfin
+
+/-- **Instantiated i.i.d. Chebyshev bound** for the type-1 truncated branching process
+at truncation `K = ⌈c log D⌉`, uniform in `M ≥ 1`. -/
+theorem eventually_chebyshev_iid_bpPosVolume {m m₂ t ρ κ k1 a C c : ℝ} (ν : PMF ℕ)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ c₀ C₀ : ℝ, 0 < c₀ ∧ 0 < C₀ ∧ ∀ᶠ D : ℕ in atTop, ∀ {M : ℕ}, 0 < M →
+      (Measure.pi
+          (fun _ : Fin M =>
+            bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)).real
+        {ω : Fin M → (ℕ → List ℕ) |
+          (∑ j : Fin M, (((bpPosVolume D (ω j) : ℕ) : ℝ))) ≤
+            (c₀ * (M : ℝ) * (D : ℝ)) / 2}
+        ≤ 4 * C₀ * (D : ℝ) * Real.log (D : ℝ) / (c₀ ^ 2 * (M : ℝ)) := by
+  have htρ : t < ρ := by rw [hρ]; linarith
+  obtain ⟨c₀, hc₀pos, hMeanEv⟩ := eventually_type_one_bpPosVolume_first_moment_ge
+    (ρ := ρ) (t := t) (C := C) (c := c) hρpos ν ht htρ hC0 hc hclog hC hfin hν_summ
+    hρν hm_pos hcrit
+  obtain ⟨C₀, hC₀pos, hSqEv⟩ := eventually_type_one_bpPosVolume_sq_le ν hm hρ hρpos ht1 ht ht2
+    hκ hk1 hmean hsecond hmean_top hsecond_top hconst ha hC0 hc hC hν_summ hρν hm_pos hcrit
+  refine ⟨c₀, C₀, hc₀pos, hC₀pos, ?_⟩
+  filter_upwards [hMeanEv, hSqEv, eventually_ge_atTop (1 : ℕ)] with D hMeanD hSqD hD1
+  intro M hM
+  have hDpos : 0 < D := by omega
+  have hsq : (∫ Z, ((((bpPosVolume D Z : ℕ) : ℝ)) ^ 2)
+      ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1)) ≤
+      C₀ * ((D : ℝ) ^ 3 * Real.log (D : ℝ)) := hSqD.2
+  have hL2_fin : ∫⁻ Z, (((bpPosVolume D Z : ℕ)) : ℝ≥0∞) ^ 2
+        ∂(bpTrajectoryTrunc ρ hρpos ν (⌈c * Real.log D⌉₊) 1) < ⊤ :=
+    lt_of_le_of_lt hSqD.1 ENNReal.ofReal_lt_top
+  have hmem := memLp_bpPosVolume_two_of_lintegral_lt hρpos ν hL2_fin
+  exact chebyshev_iid_bpPosVolume hρpos ν hM hDpos hc₀pos hMeanD hmem hsq
+
+/-! ### Milestone 4B-2: total-local-time bounds and root-loop-time tail -/
+
+
 end EJP.P25_EJP1460
