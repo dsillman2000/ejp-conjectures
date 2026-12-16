@@ -13469,7 +13469,7 @@ private lemma nozero_color_avoid_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
         {x : ℕ → UrnState × ℕ |
           AvoidTR (fun t _s s' =>
             s'.2 = 0 ∨ 3 * m * ((t + 1 : ℕ) : ℝ) <
-              (((s'.1.colors - 1 : ℕ) : ℝ))) R (R2 - R) x}
+              (((s'.1.colors - 1 : ℕ) : ℝ))) R (R2 - R) (mcDrop R x)}
       ≤ Real.exp (-(ρ / (6 * m)) *
           Real.log (((R2 + 1 : ℕ) : ℝ) / ((R + 1 : ℕ) : ℝ))) := by
   classical
@@ -13488,16 +13488,58 @@ private lemma nozero_color_avoid_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
         (if Rrel t s s' then (1 : ℝ≥0∞) else 0) := by
     intro t s
     exact urnStepPMF_badStep_ge ρ hρ ν hm.le t s
-  have havoid := trajFrom_avoid_time_le_prod hρ ν Rrel hRmeas δ hδtop hOne
-    (R2 - R) R (initialUrn, 0)
+  let A : Set (ℕ → UrnState × ℕ) := {y | AvoidTR Rrel R (R2 - R) y}
+  have hA_meas : MeasurableSet A := measurableSet_avoidTR Rrel hRmeas R (R2 - R)
+  let g : (ℕ → UrnState × ℕ) → ℝ≥0∞ := A.indicator 1
+  have hg : Measurable g := Measurable.indicator measurable_const hA_meas
+  let step : UrnState × ℕ → PMF (UrnState × ℕ) :=
+    fun p => urnStepPMF ρ hρ ν p.1
+  let s0 : UrnState × ℕ := (initialUrn, 0)
   let Event : Set (ℕ → UrnState × ℕ) :=
-    {x | AvoidTR Rrel R (R2 - R) x}
+    {x | AvoidTR Rrel R (R2 - R) (mcDrop R x)}
+  have hpre_meas : MeasurableSet Event := hA_meas.preimage (measurable_mcDrop R)
+  have hleft : μ Event = ∫⁻ x, g (mcDrop R x) ∂(trajFrom step s0) := by
+    have htraj := urnTrajectory_eq_trajFrom' hρ ν
+    have h1 : μ Event = ∫⁻ x, Event.indicator (fun _ => (1 : ℝ≥0∞)) x ∂μ :=
+      (lintegral_indicator_one hpre_meas).symm
+    rw [h1]
+    dsimp [Event, μ]
+    rw [htraj]
+    refine lintegral_congr fun x => ?_
+    by_cases hx : AvoidTR Rrel R (R2 - R) (mcDrop R x)
+    · have hmem : mcDrop R x ∈ A := hx
+      have hx' : x ∈ {x : ℕ → UrnState × ℕ |
+          AvoidTR Rrel R (R2 - R) (mcDrop R x)} := hx
+      rw [Set.indicator_of_mem hx']
+      simp [g, hmem]
+    · have hnot : mcDrop R x ∉ A := hx
+      have hx' : x ∉ {x : ℕ → UrnState × ℕ |
+          AvoidTR Rrel R (R2 - R) (mcDrop R x)} := hx
+      rw [Set.indicator_of_notMem hx']
+      simp [g, hnot]
+  have hshift := lintegral_trajFrom_shift_det step R s0
+    (h := fun _ => (1 : ℝ≥0∞)) measurable_const (g := g) hg
+  have hshift' : (∫⁻ x, g (mcDrop R x) ∂(trajFrom step s0)) =
+      ∫⁻ x, (∫⁻ y, g y ∂(trajFrom step (x R))) ∂(trajFrom step s0) := by
+    simpa only [one_mul] using hshift
+  have hinner : ∀ x : ℕ → UrnState × ℕ,
+      (∫⁻ y, g y ∂(trajFrom step (x R))) ≤
+        ∏ q ∈ Finset.range (R2 - R), (1 - δ (R + q)) := by
+    intro x
+    have hgint : (∫⁻ y, g y ∂(trajFrom step (x R))) =
+        (trajFrom step (x R)) A := by
+      simpa [g] using lintegral_indicator_one hA_meas
+    rw [hgint]
+    exact trajFrom_avoid_time_le_prod hρ ν Rrel hRmeas δ hδtop hOne
+      (R2 - R) R (x R)
   have havoid' : μ Event ≤
       ∏ q ∈ Finset.range (R2 - R), (1 - δ (R + q)) := by
-    have htraj := urnTrajectory_eq_trajFrom' hρ ν
-    dsimp [μ, Event]
-    rw [htraj]
-    simpa [Rrel, δ] using havoid
+    calc μ Event = ∫⁻ x, g (mcDrop R x) ∂(trajFrom step s0) := hleft
+      _ = ∫⁻ x, (∫⁻ y, g y ∂(trajFrom step (x R))) ∂(trajFrom step s0) := hshift'
+      _ ≤ ∫⁻ _x, (∏ q ∈ Finset.range (R2 - R), (1 - δ (R + q)))
+            ∂(trajFrom step s0) := lintegral_mono hinner
+      _ = ∏ q ∈ Finset.range (R2 - R), (1 - δ (R + q)) := by
+            rw [lintegral_const, measure_univ, mul_one]
   let Prod : ℝ≥0∞ := ∏ q ∈ Finset.range (R2 - R), (1 - δ (R + q))
   have hProd_ne_top : Prod ≠ ⊤ := by
     apply ENNReal.prod_ne_top
@@ -13586,5 +13628,147 @@ private lemma nozero_color_avoid_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
     hμ_real.trans (hprod_le_div.trans hprod_exp)
   have hindex : R + (R2 - R) + 1 = R2 + 1 := by omega
   simpa [Event, Rrel, c, hindex] using hbound
+
+
+private lemma exists_urnZeroCount_eq_of_le {x : ℕ → UrnState × ℕ} {k N : ℕ}
+    (hk : 1 ≤ k) (hle : k ≤ urnZeroCount x N) :
+    ∃ n ≤ N, urnZeroCount x n = k := by
+  induction N with
+  | zero =>
+      simp [urnZeroCount] at hle
+      omega
+  | succ N ih =>
+      by_cases h : k ≤ urnZeroCount x N
+      · obtain ⟨n, hn, hcnt⟩ := ih h
+        exact ⟨n, le_trans hn (Nat.le_succ N), hcnt⟩
+      · have hlt : urnZeroCount x N < k := Nat.lt_of_not_ge h
+        have hsucc := urnZeroCount_succ x N
+        by_cases hd : (x (N + 1)).2 = 0
+        · refine ⟨N + 1, le_rfl, ?_⟩
+          rw [hsucc, ite_eq_left hd] at hle ⊢
+          omega
+        · rw [hsucc, ite_eq_right hd, add_zero] at hle
+          omega
+
+private lemma urnZeroTime_rootStopIndex_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
+    (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hm : 0 < m) {R0 S R R2 M : ℕ} {c1 : ℝ}
+    (hM : 0 < M) (hR0S : R0 ≤ S) (hSR : S ≤ R) (hR : 1 ≤ R) (hRlt : R < R2)
+    (h2M : ∀ r : ℕ, S ≤ r → r < R → (2 * (M : ℝ)) ≤ c1 * (r : ℝ))
+    (hρc : ∀ r : ℕ, S ≤ r → r < R → ρ ≤ c1 * (r : ℝ))
+    (hRbig : ρ / (3 * m) ≤ (R : ℝ)) :
+    (urnTrajectory ρ hρ ν).real
+        {x : ℕ → UrnState × ℕ |
+          goodColor x R0 c1 R2 ∧
+            ¬ urnZeroTime x (urnStopIndex x M) ≤ (R2 : WithTop ℕ)}
+      ≤ (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ (R - S) +
+          8 * (m₂ + m ^ 2) / (m ^ 2 * (R : ℝ)) +
+          Real.exp (-(ρ / (6 * m)) *
+            Real.log (((R2 + 1 : ℕ) : ℝ) / ((R + 1 : ℕ) : ℝ))) := by
+  classical
+  let μ := urnTrajectory ρ hρ ν
+  let E : Set (ℕ → UrnState × ℕ) :=
+    {x | goodColor x R0 c1 R2 ∧
+      ¬ urnZeroTime x (urnStopIndex x M) ≤ (R2 : WithTop ℕ)}
+  let E1 : Set (ℕ → UrnState × ℕ) :=
+    {x | goodColor x R0 c1 R ∧ (urnSeenNonzero x R).card < M}
+  let Ec : Set (ℕ → UrnState × ℕ) :=
+    {x | ∃ r : ℕ, R ≤ r ∧ r ≤ R2 ∧ 3 * m * (r : ℝ) < (colorC x r : ℝ)}
+  let Rrel : ℕ → UrnState × ℕ → UrnState × ℕ → Prop := fun t _s s' =>
+    s'.2 = 0 ∨ 3 * m * ((t + 1 : ℕ) : ℝ) < (((s'.1.colors - 1 : ℕ) : ℝ))
+  let Ez : Set (ℕ → UrnState × ℕ) :=
+    {x | AvoidTR Rrel R (R2 - R) (mcDrop R x)}
+  let Bad : Set (ℕ → UrnState × ℕ) := {x | ¬ UrnGood x}
+  have hsub : E ⊆ ((E1 ∪ Ec) ∪ Ez) ∪ Bad := by
+    intro x hx
+    by_cases hbad : x ∈ Bad
+    · exact Or.inr hbad
+    · have hgoodpath : UrnGood x := by
+        by_contra hnot
+        exact hbad hnot
+      rcases hx with ⟨hG, hTail⟩
+      have hRR2 : R ≤ R2 := le_of_lt hRlt
+      have hG_R : goodColor x R0 c1 R := by
+        intro s hR0s hsR
+        exact hG s hR0s (le_trans hsR hRR2)
+      by_cases hseen : (urnSeenNonzero x R).card < M
+      · exact Or.inl (Or.inl (Or.inl ⟨hG_R, hseen⟩))
+      · have hseenM : M ≤ (urnSeenNonzero x R).card := Nat.le_of_not_gt hseen
+        have hKle : urnStopIndex x M ≤ urnZeroCount x R + 1 :=
+          urnStopIndex_le_of
+            (card_seen_le_urnPosCount_of_good hgoodpath.2.1 hgoodpath.2.2 hseenM)
+        have hKpos : 1 ≤ urnStopIndex x M := by
+          by_contra hnot
+          have hK0 : urnStopIndex x M = 0 := by omega
+          apply hTail
+          rw [hK0, urnZeroTime_zero]
+          exact zero_le
+        have hnozero : ∀ r : ℕ, R < r → r ≤ R2 → (x r).2 ≠ 0 := by
+          intro r hRr hrR2 hdraw0
+          have hrpred : R ≤ r - 1 := by omega
+          have hmono1 : urnZeroCount x R ≤ urnZeroCount x (r - 1) :=
+            urnZeroCount_mono x hrpred
+          have hr_eq : (r - 1) + 1 = r := by omega
+          have hsucc := urnZeroCount_succ x (r - 1)
+          rw [hr_eq, ite_eq_left hdraw0] at hsucc
+          have hle_r : urnZeroCount x R + 1 ≤ urnZeroCount x r := by omega
+          have hmono2 : urnZeroCount x r ≤ urnZeroCount x R2 :=
+            urnZeroCount_mono x hrR2
+          have hKleR2 : urnStopIndex x M ≤ urnZeroCount x R2 := by omega
+          obtain ⟨n, hnR2, hncnt⟩ :=
+            exists_urnZeroCount_eq_of_le hKpos hKleR2
+          apply hTail
+          rw [urnZeroTime_le_coe_iff x hKpos]
+          exact ⟨n, hnR2, hncnt⟩
+        by_cases hEc : x ∈ Ec
+        · exact Or.inl (Or.inl (Or.inr hEc))
+        · have hEz : x ∈ Ez := by
+            change ∀ q < R2 - R, ¬ Rrel (R + q) (mcDrop R x q) (mcDrop R x (q + 1))
+            intro q hq
+            have hRq2 : R + q + 1 ≤ R2 := by omega
+            have hRqR : R < R + q + 1 := by omega
+            have hdrawne : (x (R + q + 1)).2 ≠ 0 :=
+              hnozero (R + q + 1) hRqR hRq2
+            have hcol : ¬ 3 * m * ((R + q + 1 : ℕ) : ℝ) <
+                (colorC x (R + q + 1) : ℝ) := by
+              intro hcon
+              exact hEc ⟨R + q + 1, by omega, hRq2, hcon⟩
+            intro hrel
+            rcases hrel with hd | hc
+            · apply hdrawne
+              simpa [mcDrop, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hd
+            · apply hcol
+              simpa [mcDrop, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm,
+                colorC] using hc
+          exact Or.inl (Or.inr hEz)
+  have hgood_ae := urnTrajectory_ae_good hρ hν_summ hρν
+  have hbad_meas_zero : μ Bad = 0 := by
+    rw [ae_iff] at hgood_ae
+    simpa [Bad, μ] using hgood_ae
+  have hbad_real : μ.real Bad = 0 := by
+    rw [measureReal_def, hbad_meas_zero]
+    simp
+  have hE_union : μ.real E ≤ μ.real E1 + μ.real Ec + μ.real Ez := by
+    have hsubm : μ.real E ≤ μ.real (((E1 ∪ Ec) ∪ Ez) ∪ Bad) :=
+      measureReal_mono hsub
+    have h1234 : μ.real (((E1 ∪ Ec) ∪ Ez) ∪ Bad) ≤
+        μ.real ((E1 ∪ Ec) ∪ Ez) + μ.real Bad :=
+      measureReal_union_le ((E1 ∪ Ec) ∪ Ez) Bad
+    have h123 : μ.real ((E1 ∪ Ec) ∪ Ez) ≤ μ.real (E1 ∪ Ec) + μ.real Ez :=
+      measureReal_union_le (E1 ∪ Ec) Ez
+    have h12 : μ.real (E1 ∪ Ec) ≤ μ.real E1 + μ.real Ec :=
+      measureReal_union_le E1 Ec
+    linarith
+  have hE1_bound := urnSeenNonzero_lt_tail_le ρ hρ ν R0 M S R c1 hM hSR
+    (fun r hr _ => le_trans hR0S hr) h2M hρc
+  have hEc_bound := colorC_upper_tail_le (R2 := R2) ρ hρ ν hmean hsecond
+    hmean_top hsecond_top hm hR
+  have hEz_bound := nozero_color_avoid_tail_le ρ hρ ν hm hR (le_of_lt hRlt) hRbig
+  dsimp [μ, E, E1, Ec, Ez] at hE_union hE1_bound hEc_bound hEz_bound ⊢
+  linarith
 
 end EJP.P25_EJP1460
