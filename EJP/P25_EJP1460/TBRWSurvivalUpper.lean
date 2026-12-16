@@ -9120,4 +9120,469 @@ theorem eventually_chebyshev_iid_bpPosVolume {m m₂ t ρ κ k1 a C c : ℝ} (ν
 /-! ### Milestone 4B-2: total-local-time bounds and root-loop-time tail -/
 
 
+
+/-! ### Step 3A: root-stop-index conditional Chebyshev bound -/
+
+/-- Index list of positive entries of a list of offspring types. -/
+private noncomputable def positiveChildIdxListFromOffspring (l : List ℕ) : List ℕ :=
+  ((List.range l.length).filter fun m => 1 ≤ l.getD m 0).map fun m => m + 1
+
+/-- Positive-draw child indices of the root urn at its `k`-th zero time. -/
+private noncomputable def activeChildList (x : ℕ → UrnState × ℕ) (k : ℕ) : List ℕ :=
+  positiveChildIdxListFromOffspring (offspringList x k)
+
+/-- `j`-th active child index (fallback `0` if out of range). -/
+private noncomputable def activeChildAt (x : ℕ → UrnState × ℕ) (k j : ℕ) : ℕ :=
+  (activeChildList x k).getD j 0
+
+private lemma map_range_getD_eq (l : List ℕ) :
+    (List.range l.length).map (fun m => l.getD m 0) = l := by
+  apply List.ext_getElem
+  · simp
+  · intro i hi1 hi2
+    simp only [List.getElem_map, List.getElem_range]
+    exact List.getD_eq_getElem_of_lt hi2
+
+private lemma length_activeChildList (x : ℕ → UrnState × ℕ) (k : ℕ) :
+    (activeChildList x k).length = urnPosCount x k := by
+  unfold activeChildList positiveChildIdxListFromOffspring urnPosCount
+  rw [List.length_map]
+  let l := offspringList x k
+  change ((List.range l.length).filter fun m => 1 ≤ l.getD m 0).length =
+    (l.filter fun y => 1 ≤ y).length
+  rw [← List.length_map (f := fun m => l.getD m 0)]
+  have hf := List.filter_map (p := fun y : ℕ => decide (1 ≤ y))
+    (f := fun m => l.getD m 0) (l := List.range l.length)
+  rw [map_range_getD_eq l] at hf
+  rw [show List.map (fun m => l.getD m 0)
+      (List.filter (fun m => decide (1 ≤ l.getD m 0)) (List.range l.length)) =
+      List.filter (fun y => decide (1 ≤ y)) l from by
+    simpa [Function.comp_def] using hf.symm]
+
+private lemma mem_activeChildList_iff {x : ℕ → UrnState × ℕ} {k c : ℕ} :
+    c ∈ activeChildList x k ↔
+      1 ≤ c ∧ c ≤ urnColorsAtZeroTime x k ∧
+        1 ≤ urnDrawCountAtZeroTime x k c := by
+  unfold activeChildList positiveChildIdxListFromOffspring
+  rw [List.mem_map]
+  constructor
+  · rintro ⟨m, hm, rfl⟩
+    rw [List.mem_filter] at hm
+    rcases hm with ⟨hmrange, hmpos⟩
+    have hmpos : 1 ≤ (offspringList x k).getD m 0 := of_decide_eq_true hmpos
+    have hmN : m < (offspringList x k).length := List.mem_range.mp hmrange
+    have hN : (offspringList x k).length = urnColorsAtZeroTime x k := by
+      simp [offspringList]
+    rw [List.getD_eq_getElem_of_lt hmN] at hmpos
+    have hget : (offspringList x k)[m] = urnDrawCountAtZeroTime x k (m + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    rw [hget] at hmpos
+    refine ⟨by omega, ?_, ?_⟩
+    · rw [← hN]; omega
+    · simpa using hmpos
+  · rintro ⟨hc1, hcle, hdraw⟩
+    have hN : (offspringList x k).length = urnColorsAtZeroTime x k := by
+      simp [offspringList]
+    let m := c - 1
+    refine ⟨m, ?_, by omega⟩
+    rw [List.mem_filter]
+    constructor
+    · rw [List.mem_range, hN]; omega
+    · have hmN : m < (offspringList x k).length := by rw [hN]; omega
+      rw [List.getD_eq_getElem_of_lt hmN]
+      have hget : (offspringList x k)[m] = urnDrawCountAtZeroTime x k (m + 1) := by
+        simp only [offspringList, List.getElem_map, List.getElem_range]
+      rw [hget]
+      have hm1 : m + 1 = c := by dsimp [m]; omega
+      rw [hm1]
+      exact decide_eq_true hdraw
+
+private lemma activeChildAt_props {x : ℕ → UrnState × ℕ} {k M : ℕ}
+    (hlen : M ≤ (activeChildList x k).length) (j : Fin M) :
+    1 ≤ activeChildAt x k j.val ∧
+      activeChildAt x k j.val ≤ urnColorsAtZeroTime x k ∧
+        1 ≤ urnDrawCountAtZeroTime x k (activeChildAt x k j.val) := by
+  have hjlt : j.val < (activeChildList x k).length := lt_of_lt_of_le j.isLt hlen
+  have hmem : activeChildAt x k j.val ∈ activeChildList x k := by
+    unfold activeChildAt
+    rw [List.getD_eq_getElem_of_lt hjlt]
+    exact List.getElem_mem hjlt
+  exact mem_activeChildList_iff.mp hmem
+
+private lemma activeChildList_nodup (x : ℕ → UrnState × ℕ) (k : ℕ) :
+    (activeChildList x k).Nodup := by
+  unfold activeChildList positiveChildIdxListFromOffspring
+  have hfilt : ((List.range (offspringList x k).length).filter fun m =>
+      1 ≤ (offspringList x k).getD m 0).Nodup :=
+    List.nodup_range.sublist List.filter_sublist
+  exact hfilt.map (fun a b hab => by omega)
+
+private lemma activeChildAt_injective {x : ℕ → UrnState × ℕ} {k M : ℕ}
+    (hlen : M ≤ (activeChildList x k).length) :
+    Function.Injective (fun j : Fin M => activeChildAt x k j.val) := by
+  intro j₁ j₂ h
+  have hlen1 : j₁.val < (activeChildList x k).length := lt_of_lt_of_le j₁.isLt hlen
+  have hlen2 : j₂.val < (activeChildList x k).length := lt_of_lt_of_le j₂.isLt hlen
+  have heq : (activeChildList x k)[j₁.val] = (activeChildList x k)[j₂.val] := by
+    have h1 : activeChildAt x k j₁.val = (activeChildList x k)[j₁.val] := by
+      unfold activeChildAt; exact List.getD_eq_getElem_of_lt hlen1
+    have h2 : activeChildAt x k j₂.val = (activeChildList x k)[j₂.val] := by
+      unfold activeChildAt; exact List.getD_eq_getElem_of_lt hlen2
+    rw [← h1, ← h2]; exact h
+  have hnd := activeChildList_nodup x k
+  exact Fin.ext (hnd.getElem_inj_iff.mp heq)
+
+private lemma measurable_activeChildAt (k j : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => activeChildAt x k j := by
+  unfold activeChildAt activeChildList
+  exact (Measurable.of_discrete
+    (f := fun l : List ℕ =>
+      (positiveChildIdxListFromOffspring l).getD j 0)).comp (measurable_offspringList k)
+
+
+private noncomputable def joinRoot (x : ℕ → UrnState × ℕ)
+    (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :
+    List ℕ → ℕ → UrnState × ℕ :=
+  fun w => if h : w = [] then x else V ⟨w, h⟩
+
+private noncomputable def splitRoot (U : List ℕ → ℕ → UrnState × ℕ) :
+    (ℕ → UrnState × ℕ) × ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :=
+  (U [], fun w => U w.1)
+
+private lemma measurable_joinRoot :
+    Measurable fun p : (ℕ → UrnState × ℕ) ×
+        ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) =>
+      joinRoot p.1 p.2 := by
+  refine Measurable.of_eval fun w => ?_
+  by_cases hw : w = []
+  · subst hw
+    have hfun : (fun p : (ℕ → UrnState × ℕ) ×
+        ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) => joinRoot p.1 p.2 []) =
+        fun p => p.1 := by
+      funext p; simp [joinRoot]
+    rw [hfun]
+    exact measurable_fst
+  · have hfun : (fun p : (ℕ → UrnState × ℕ) ×
+        ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) => joinRoot p.1 p.2 w) =
+        fun p => p.2 ⟨w, hw⟩ := by
+      funext p; simp [joinRoot, hw]
+    rw [hfun]
+    exact (measurable_pi_apply (⟨w, hw⟩ : {w : List ℕ // w ≠ []})).comp measurable_snd
+
+private lemma measurable_splitRoot : Measurable splitRoot :=
+  (measurable_pi_apply ([] : List ℕ)).prodMk
+    (Measurable.of_eval fun w => measurable_pi_apply w.1)
+
+private lemma splitRoot_joinRoot (x : ℕ → UrnState × ℕ)
+    (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :
+    splitRoot (joinRoot x V) = (x, V) := by
+  refine Prod.ext ?_ ?_
+  · simp [splitRoot, joinRoot]
+  · funext w
+    simp [splitRoot, joinRoot, w.2]
+
+private lemma joinRoot_splitRoot (U : List ℕ → ℕ → UrnState × ℕ) :
+    joinRoot (splitRoot U).1 (splitRoot U).2 = U := by
+  funext w
+  by_cases hw : w = []
+  · subst hw; simp [joinRoot, splitRoot]
+  · simp [joinRoot, splitRoot, hw]
+
+private lemma validUrnArray_of_forall_urnGood {U : List ℕ → ℕ → UrnState × ℕ}
+    (h : ∀ w, UrnGood (U w)) : ValidUrnArray U := by
+  intro w
+  obtain ⟨h0, hstep, hzero⟩ := h w
+  refine ⟨h0, hstep, fun k => ?_⟩
+  rcases Nat.eq_zero_or_pos k with hk | hk
+  · subst hk
+    rw [urnZeroTime_zero]
+    exact WithTop.coe_ne_top
+  · exact hzero k hk
+
+private lemma ae_nonroot_urnGood {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ᵐ V ∂(Measure.infinitePi
+        fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν),
+      ∀ w : {w : List ℕ // w ≠ []}, UrnGood (V w) := by
+  rw [ae_all_iff]
+  intro w
+  have hgood := urnTrajectory_ae_good hρ hν_summ hρν
+  have hmap := Measure.infinitePi_map_eval
+    (fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν) w
+  rw [← hmap] at hgood
+  exact ae_of_ae_map (measurable_pi_apply w).aemeasurable hgood
+
+private lemma urnPosCount_zero_of_init {x : ℕ → UrnState × ℕ}
+    (hx0 : x 0 = (initialUrn, 0)) : urnPosCount x 0 = 0 := by
+  unfold urnPosCount
+  have hlist : offspringList x 0 = [] := by
+    unfold offspringList
+    rw [urnColorsAtZeroTime_zero_of_init hx0]
+    simp
+  rw [hlist]
+  simp
+
+private lemma urnStopIndex_pos_of_pos {x : ℕ → UrnState × ℕ} {M : ℕ}
+    (hM : 0 < M) (hx0 : x 0 = (initialUrn, 0))
+    (h : ∃ k : ℕ, M ≤ urnPosCount x k) :
+    1 ≤ urnStopIndex x M := by
+  by_contra hlt
+  have h0 : urnStopIndex x M = 0 := by omega
+  have hspec := urnStopIndex_spec h
+  rw [h0, urnPosCount_zero_of_init hx0] at hspec
+  omega
+
+private lemma measurable_nonroot_simBPTrunc (K c : ℕ) :
+    Measurable fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+      simBPTrunc (nonrootShift c V) K 1 := by
+  have hshift : Measurable fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+      nonrootShift c V :=
+    Measurable.of_eval fun w =>
+      measurable_pi_apply (⟨c :: w, by simp⟩ : {w : List ℕ // w ≠ []})
+  exact (measurable_simBPTrunc K 1).comp hshift
+
+
+private instance bpTrajectoryTrunc_isProbabilityMeasure (ρ : ℝ) (hρ : 0 < ρ)
+    (ν : PMF ℕ) (K i : ℕ) :
+    IsProbabilityMeasure (bpTrajectoryTrunc ρ hρ ν K i) := by
+  constructor
+  unfold bpTrajectoryTrunc
+  exact measure_univ
+
+private theorem rootLoopCount_ge_rootStopIndex_le_of_cheb {ρ : ℝ} (hρpos : 0 < ρ)
+    {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hν0 : ν 0 < 1)
+    {c0 C0 : ℝ} (hc0 : 0 < c0) (hC0 : 0 < C0)
+    {D K M n : ℕ} (hD1 : 1 ≤ D) (hM : 0 < M)
+    (hn : (n : ℝ) < c0 * (M : ℝ) * (D : ℝ) / 2)
+    (hcheb : (Measure.pi
+        (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1)).real
+        {ω : Fin M → (ℕ → List ℕ) |
+          (∑ j : Fin M, (((bpPosVolume D (ω j) : ℕ) : ℝ))) ≤
+            (c0 * (M : ℝ) * (D : ℝ)) / 2}
+        ≤ 4 * C0 * (D : ℝ) * Real.log (D : ℝ) / (c0 ^ 2 * (M : ℝ))) :
+    (urnArrayMeasure ρ hρpos ν).real
+      {U : List ℕ → ℕ → UrnState × ℕ |
+        rootStopIndex U M ≤ rootLoopCount (simTBRW U) n}
+      ≤ 4 * C0 * (D : ℝ) * Real.log (D : ℝ) / (c0 ^ 2 * (M : ℝ)) := by
+  classical
+  let μroot := urnTrajectory ρ hρpos ν
+  let μnr := Measure.infinitePi
+    fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρpos ν
+  let μ := urnArrayMeasure ρ hρpos ν
+  let E : Set (List ℕ → ℕ → UrnState × ℕ) :=
+    {U | rootStopIndex U M ≤ rootLoopCount (simTBRW U) n}
+  let B : ℝ := 4 * C0 * (D : ℝ) * Real.log (D : ℝ) / (c0 ^ 2 * (M : ℝ))
+  let W : Set (Fin M → (ℕ → List ℕ)) :=
+    {ω : Fin M → (ℕ → List ℕ) |
+      (∑ j : Fin M, (((bpPosVolume D (ω j) : ℕ) : ℝ))) ≤
+        (c0 * (M : ℝ) * (D : ℝ)) / 2}
+  let S : Set ((ℕ → UrnState × ℕ) ×
+      ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ)) :=
+    (fun p => joinRoot p.1 p.2) ⁻¹' E
+  have hmeasCount : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      rootLoopCount (simTBRW U) n :=
+    (measurable_rootLoopCount n).comp measurable_simTBRW
+  have hmeasStop : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      rootStopIndex U M := measurable_rootStopIndex M
+  have hmeasE : MeasurableSet E := measurableSet_le hmeasStop hmeasCount
+  have hS_meas : MeasurableSet S := measurable_joinRoot hmeasE
+  have hpre_split : splitRoot ⁻¹' S = E := by
+    ext U
+    simp only [Set.mem_preimage, S]
+    rw [joinRoot_splitRoot U]
+  have hμE : μ E = (μroot.prod μnr) S := by
+    calc μ E = μ (splitRoot ⁻¹' S) := by rw [hpre_split]
+      _ = (μ.map splitRoot) S := (Measure.map_apply measurable_splitRoot hS_meas).symm
+      _ = (μroot.prod μnr) S := by
+        have hsplit := urnArrayMeasure_map_split_root (ρ := ρ) hρpos ν
+        have hmap : μ.map splitRoot = μroot.prod μnr := by
+          change (urnArrayMeasure ρ hρpos ν).map
+            (fun U : List ℕ → ℕ → UrnState × ℕ =>
+              (U [], fun w : {w : List ℕ // w ≠ []} => U w.1)) =
+            (urnTrajectory ρ hρpos ν).prod
+              (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} =>
+                urnTrajectory ρ hρpos ν)
+          exact hsplit
+        rw [hmap]
+  have hroot_good : ∀ᵐ x ∂μroot, UrnGood x :=
+    urnTrajectory_ae_good hρpos hν_summ hρν
+  have hroot_unb : ∀ᵐ x ∂μroot, ∀ M : ℕ, ∃ k : ℕ, M ≤ urnPosCount x k :=
+    urnTrajectory_ae_urnPosCount_unbounded hρpos hν0 hν_summ hρν
+  have hnr_good : ∀ᵐ V ∂μnr,
+      ∀ w : {w : List ℕ // w ≠ []}, UrnGood (V w) :=
+    ae_nonroot_urnGood hρpos hν_summ hρν
+  have hbad_null : μnr {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+      ¬ ∀ w, UrnGood (V w)} = 0 := by
+    rw [ae_iff] at hnr_good
+    exact hnr_good
+  have hW_meas : MeasurableSet W := by
+    have hX : Measurable fun ω : Fin M → (ℕ → List ℕ) =>
+        ∑ j : Fin M, (((bpPosVolume D (ω j) : ℕ) : ℝ)) :=
+      Finset.measurable_sum _ fun j _ =>
+        (measurable_bpPosVolumeReal D).comp (measurable_pi_apply j)
+    exact measurableSet_le hX measurable_const
+  have hsec : ∀ᵐ x ∂μroot,
+      μnr (Prod.mk x ⁻¹' S) ≤ ENNReal.ofReal B := by
+    filter_upwards [hroot_good, hroot_unb] with x hxgood hxunb
+    let k := urnStopIndex x M
+    have hkexists : ∃ k : ℕ, M ≤ urnPosCount x k := hxunb M
+    have hk_spec : M ≤ urnPosCount x k := urnStopIndex_spec hkexists
+    have hk_pos : 1 ≤ k := urnStopIndex_pos_of_pos hM hxgood.1 hkexists
+    have hlen : M ≤ (activeChildList x k).length := by
+      rw [length_activeChildList]
+      exact hk_spec
+    let c : Fin M → ℕ := fun j => activeChildAt x k j.val
+    have hc_inj : Function.Injective c := activeChildAt_injective hlen
+    have hc_one : ∀ j : Fin M, 1 ≤ c j := fun j =>
+      (activeChildAt_props hlen j).1
+    have hc_le : ∀ j : Fin M, c j ≤ urnColorsAtZeroTime x k := fun j =>
+      (activeChildAt_props hlen j).2.1
+    have hc_pos : ∀ j : Fin M,
+        1 ≤ urnDrawCountAtZeroTime x k (c j) := fun j =>
+      (activeChildAt_props hlen j).2.2
+    let G : ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) →
+        (Fin M → (ℕ → List ℕ)) :=
+      fun V j => simBPTrunc (nonrootShift (c j) V) K 1
+    have hG_meas : Measurable G :=
+      Measurable.of_eval fun j => measurable_nonroot_simBPTrunc K (c j)
+    have hsub : Prod.mk x ⁻¹' S ⊆
+        {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          ¬ ∀ w, UrnGood (V w)} ∪ G ⁻¹' W := by
+      intro V hV
+      by_cases hVbad : V ∈ {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          ¬ ∀ w, UrnGood (V w)}
+      · exact Or.inl hVbad
+      · right
+        have hVgood : ∀ w : {w : List ℕ // w ≠ []}, UrnGood (V w) := by
+          by_contra hnot
+          exact hVbad hnot
+        let U := joinRoot x V
+        have hUvalid : ValidUrnArray U := by
+          refine validUrnArray_of_forall_urnGood fun w => ?_
+          by_cases hw : w = []
+          · subst hw
+            simpa [U, joinRoot] using hxgood
+          · simpa [U, joinRoot, hw] using hVgood ⟨w, hw⟩
+        have hV_event : rootStopIndex U M ≤ rootLoopCount (simTBRW U) n := by
+          have hV' : joinRoot x V ∈ E := by simpa [S] using hV
+          simpa [E, U] using hV'
+        have hkroot : rootStopIndex U M = k := by
+          simp [rootStopIndex, k, U, joinRoot]
+        have hpath := sum_filter_pos_simBPTrunc_le (U := U) (k := k) (n := n)
+          (D := D) (K := K) (M := M) hUvalid hk_pos
+          (by simpa [hkroot] using hV_event) c hc_inj hc_one hc_pos hc_le
+        have hshift_eq : ∀ j : Fin M,
+            shiftUrnArray [c j] U = nonrootShift (c j) V := by
+          intro j
+          funext w
+          simp [shiftUrnArray, nonrootShift, U, joinRoot]
+        have hpath' : ∑ j : Fin M, ∑ d ∈ Finset.range D,
+            ((simBPTrunc (nonrootShift (c j) V) K 1 d).filter
+              fun y => 1 ≤ y).length ≤ n := by
+          simpa [hshift_eq] using hpath
+        have hsumNat : (∑ j : Fin M,
+            bpPosVolume D (simBPTrunc (nonrootShift (c j) V) K 1)) ≤ n := by
+          simpa [bpPosVolume] using hpath'
+        have hsumReal : (∑ j : Fin M,
+            ((bpPosVolume D (simBPTrunc (nonrootShift (c j) V) K 1) : ℕ) : ℝ)) ≤
+            (n : ℝ) := by
+          exact_mod_cast hsumNat
+        have hlow : (∑ j : Fin M,
+            (((bpPosVolume D (G V j) : ℕ) : ℝ))) ≤
+            (c0 * (M : ℝ) * (D : ℝ)) / 2 := by
+          change (∑ j : Fin M,
+            ((bpPosVolume D (simBPTrunc (nonrootShift (c j) V) K 1) : ℕ) : ℝ)) ≤
+              (c0 * (M : ℝ) * (D : ℝ)) / 2
+          exact le_of_lt (hsumReal.trans_lt hn)
+        change G V ∈ W
+        exact hlow
+    have hlow_meas : μnr (G ⁻¹' W) =
+        Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1) W := by
+      rw [← Measure.map_apply hG_meas hW_meas,
+        nonroot_shift_bpTrunc_law ρ hρpos ν c hc_inj K]
+    have hcheb_enn : Measure.pi
+        (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1) W ≤
+        ENNReal.ofReal B := by
+      have hne : Measure.pi
+          (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1) W ≠ ⊤ :=
+        measure_ne_top _ _
+      calc Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1) W
+          = ENNReal.ofReal ((Measure.pi
+              (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1) W).toReal) :=
+            (ENNReal.ofReal_toReal hne).symm
+        _ ≤ ENNReal.ofReal B := ENNReal.ofReal_le_ofReal (by
+            simpa [measureReal_def, W, B] using hcheb)
+    calc μnr (Prod.mk x ⁻¹' S)
+        ≤ μnr ({V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+            ¬ ∀ w, UrnGood (V w)} ∪ G ⁻¹' W) := measure_mono hsub
+      _ ≤ μnr {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+            ¬ ∀ w, UrnGood (V w)} + μnr (G ⁻¹' W) := measure_union_le _ _
+      _ = Measure.pi (fun _ : Fin M => bpTrajectoryTrunc ρ hρpos ν K 1) W := by
+          rw [hbad_null, zero_add, hlow_meas]
+      _ ≤ ENNReal.ofReal B := hcheb_enn
+  have hInt_le : ∫⁻ x, μnr (Prod.mk x ⁻¹' S) ∂μroot ≤
+      ∫⁻ x, ENNReal.ofReal B ∂μroot := lintegral_mono_ae hsec
+  have hint_const : ∫⁻ x, ENNReal.ofReal B ∂μroot = ENNReal.ofReal B := by
+    rw [lintegral_const, measure_univ, mul_one]
+  have hμE_le : μ E ≤ ENNReal.ofReal B := by
+    calc μ E = (μroot.prod μnr) S := hμE
+      _ = ∫⁻ x, μnr (Prod.mk x ⁻¹' S) ∂μroot := Measure.prod_apply hS_meas
+      _ ≤ ∫⁻ x, ENNReal.ofReal B ∂μroot := hInt_le
+      _ = ENNReal.ofReal B := hint_const
+  have hB_nonneg : 0 ≤ B := by
+    have hDpos : (0 : ℝ) < (D : ℝ) := by exact_mod_cast (by omega : 0 < D)
+    have hMpos : (0 : ℝ) < (M : ℝ) := by exact_mod_cast hM
+    have hlog : 0 ≤ Real.log (D : ℝ) := Real.log_nonneg (by exact_mod_cast hD1)
+    dsimp only [B]
+    positivity
+  rw [measureReal_def]
+  calc (μ E).toReal ≤ (ENNReal.ofReal B).toReal :=
+        ENNReal.toReal_mono ENNReal.ofReal_ne_top hμE_le
+    _ = B := ENNReal.toReal_ofReal hB_nonneg
+
+
+/-- **Step 3A: root-stop-index conditional Chebyshev bound.** In the critical regime
+`ρ = 1 + 2 νMean`, for the type-1 truncation `K = ⌈c log D⌉` and `M ≥ 1`, the
+probability that the simulated walk performs at least `rootStopIndex U M` root loops by
+time `n` is bounded by the same i.i.d. Chebyshev estimate as in
+`eventually_chebyshev_iid_bpPosVolume` whenever `n < c₀ M D / 2`. -/
+theorem eventually_rootLoopCount_ge_rootStopIndex_le {m m₂ t ρ κ k1 a C c : ℝ}
+    (ν : PMF ℕ) (hν0 : ν 0 < 1)
+    (hm : 0 < m) (hρ : ρ = 1 + 2 * m) (hρpos : 0 < ρ) (ht1 : t < 1 + m)
+    (ht : 1 ≤ t) (ht2 : t ^ 2 < ρ)
+    (hκ : κ = m / (1 + m - t)) (hk1 : k1 = (t - 1) ^ 2 / (ρ - t ^ 2))
+    (hmean : (leafMean ν).toReal = m) (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hconst : (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0)
+    (ha : 0 ≤ a) (hC0 : 0 ≤ C) (hc : 0 < c)
+    (hclog : 1 < c * Real.log (ρ / t))
+    (hC : ∀ (d i : ℕ), (∑' k : ℕ, urnMatrixPow ρ hρpos ν d i k) ≤
+      ENNReal.ofReal (C * t ^ i))
+    (hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρpos ν d i k ≠ ⊤)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) :
+    ∃ c₀ C₀ : ℝ, 0 < c₀ ∧ 0 < C₀ ∧ ∀ᶠ D : ℕ in atTop, ∀ {M n : ℕ}, 0 < M →
+      (n : ℝ) < c₀ * (M : ℝ) * (D : ℝ) / 2 →
+      (urnArrayMeasure ρ hρpos ν).real
+        {U : List ℕ → ℕ → UrnState × ℕ |
+          rootStopIndex U M ≤ rootLoopCount (simTBRW U) n}
+        ≤ 4 * C₀ * (D : ℝ) * Real.log (D : ℝ) / (c₀ ^ 2 * (M : ℝ)) := by
+  obtain ⟨c₀, C₀, hc₀, hC₀, hCheb⟩ := eventually_chebyshev_iid_bpPosVolume ν
+    hm hρ hρpos ht1 ht ht2 hκ hk1 hmean hsecond hmean_top hsecond_top hconst
+    ha hC0 hc hclog hC hfin hν_summ hρν hm_pos hcrit
+  refine ⟨c₀, C₀, hc₀, hC₀, ?_⟩
+  filter_upwards [hCheb, eventually_ge_atTop (1 : ℕ)] with D hD hD1
+  intro M n hM hn
+  have hchebD := hD (M := M) hM
+  exact rootLoopCount_ge_rootStopIndex_le_of_cheb hρpos hν_summ hρν hν0 hc₀ hC₀
+    hD1 hM hn hchebD
+
 end EJP.P25_EJP1460

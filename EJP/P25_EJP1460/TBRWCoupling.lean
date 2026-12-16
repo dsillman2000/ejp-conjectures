@@ -4722,7 +4722,7 @@ private lemma measurableSet_simBPTreeTrunc_eq (K k d : ℕ) (L : List (List ℕ 
       exact MeasurableSet.iUnion fun L₀ =>
         (ih L₀).inter ((hstep_meas L₀) (measurableSet_singleton L))
 
-private lemma measurable_simBPTrunc (K k : ℕ) :
+lemma measurable_simBPTrunc (K k : ℕ) :
     Measurable fun U : List ℕ → ℕ → UrnState × ℕ => simBPTrunc U K k := by
   refine Measurable.of_eval fun d => ?_
   refine measurable_to_countable' fun ys => ?_
