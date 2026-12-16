@@ -1,0 +1,22 @@
+EJP/P25_EJP1460/TBRWVolumeTransfer.lean
+  s_904bc91ddd3967::t_6da7a3a96ed973 1-231
+  s_904bc91ddd3967::t_bebb682cb6eafb 232-827
+EJP.lean
+  s_904bc91ddd3967::t_0e7176cb2f27a5 126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "225a3bed09bbe02249cf4695c6f5de8c1eb4b4d4",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
