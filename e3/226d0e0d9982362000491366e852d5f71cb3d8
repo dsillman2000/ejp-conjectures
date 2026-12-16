@@ -1,0 +1,24 @@
+EJP/P25_EJP1460/TBRWVolumeWindow.lean
+  s_904bc91ddd3967::t_8976add5673321 1-168
+  s_904bc91ddd3967::t_79a186ef8af391 169-1742
+EJP.lean
+  s_904bc91ddd3967::t_7a175ca6cf55d4 125
+EJP/P25_EJP1460/TBRWSurvivalUpper.lean
+  s_904bc91ddd3967::t_afad960e24e41d 176,8418,8561,8565,8654,8707,8722,8760,9356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3226d0e0d9982362000491366e852d5f71cb3d8",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
