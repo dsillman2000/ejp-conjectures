@@ -2,11 +2,16 @@ module
 
 public import EJP.P25_EJP1460.TBRWTruncated
 public import EJP.P25_EJP1460.TBRWCoupling
+public import EJP.P25_EJP1460.PartialResults
+public import EJP.P25_EJP1460.Conjectures
 public import Mathlib.Probability.Moments.Variance
 public import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.Algebra.Order.Group.CompleteLattice
 public import Mathlib.Probability.Moments.SubGaussian
 public import Mathlib.Probability.ProbabilityMassFunction.Integrals
+public import Mathlib.Analysis.SpecificLimits.Normed
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Analysis.SpecialFunctions.Exp
 
 public section
 
@@ -14213,6 +14218,20 @@ private lemma exists_pmfTruncMean_gt {ν : PMF ℕ} {m c : ℝ}
       _ = pmfTruncMean ν (N + 1) := rfl
   exact lt_of_lt_of_le hN hpartial_le
 
+private lemma summable_of_eventually_le_of_eventually_nonneg {f g : ℕ → ℝ}
+    (hg : Summable g) (hle : ∀ᶠ j in atTop, f j ≤ g j)
+    (hnn : ∀ᶠ j in atTop, 0 ≤ f j) : Summable f := by
+  rcases eventually_atTop.mp hle with ⟨N1, h1⟩
+  rcases eventually_atTop.mp hnn with ⟨N2, h2⟩
+  let N : ℕ := max N1 N2
+  have hgshift : Summable fun k : ℕ => g (k + N) :=
+    (summable_nat_add_iff N).mpr hg
+  have hfshift : Summable fun k : ℕ => f (k + N) := by
+    refine Summable.of_nonneg_of_le (fun k => ?_) (fun k => ?_) hgshift
+    · exact h2 (k + N) (by omega)
+    · exact h1 (k + N) (by omega)
+  exact (summable_nat_add_iff N).mp hfshift
+
 private lemma eventually_floor_add_le {a b : ℝ} (ha : 0 ≤ a) (hab : a < b) (k : ℕ) :
     ∀ᶠ j : ℕ in atTop,
       Nat.floor (a * (j : ℝ)) + k ≤ Nat.floor (b * (j : ℝ)) := by
@@ -14352,5 +14371,1623 @@ private lemma eventually_mul_nat_le_pow2_floor {a C : ℝ} (ha : 0 < a) (hC : 0 
       exact_mod_cast h2nat
     exact h1.trans h2
   exact hCj.trans (hDk.trans hpow)
+
+private lemma real_pow_eq_exp_log_mul {x : ℝ} (hx : 0 < x) (n : ℕ) :
+    x ^ n = Real.exp (Real.log x * (n : ℝ)) := by
+  rw [← Real.rpow_natCast, Real.rpow_def_of_pos hx]
+
+private noncomputable def dyadicPow (a : ℝ) (j : ℕ) : ℕ :=
+  2 ^ Nat.floor (a * (j : ℝ))
+
+private lemma dyadicPow_pos (a : ℝ) (j : ℕ) : 0 < dyadicPow a j :=
+  pow_pos (by norm_num) _
+
+private lemma dyadicPow_cast (a : ℝ) (j : ℕ) :
+    (dyadicPow a j : ℝ) = (2 : ℝ) ^ Nat.floor (a * (j : ℝ)) := by
+  simp [dyadicPow]
+
+private lemma dyadicPow_ge_exp_pred {a : ℝ} (_ha : 0 ≤ a) (j : ℕ) :
+    Real.exp (Real.log 2 * (a * (j : ℝ) - 1)) ≤ (dyadicPow a j : ℝ) := by
+  have hlog : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
+  have hfloor : a * (j : ℝ) - 1 < (Nat.floor (a * (j : ℝ)) : ℝ) :=
+    Nat.sub_one_lt_floor _
+  rw [dyadicPow_cast, real_pow_eq_exp_log_mul (by norm_num : (0 : ℝ) < 2)]
+  exact Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hfloor.le hlog)
+
+private lemma inv_dyadicPow_le_exp_log {a : ℝ} (ha : 0 ≤ a) (j : ℕ) :
+    ((dyadicPow a j : ℕ) : ℝ)⁻¹ ≤
+      Real.exp (Real.log 2) * Real.exp (-(Real.log 2 * a) * (j : ℝ)) := by
+  have hlow := dyadicPow_ge_exp_pred ha j
+  have hinv := inv_anti₀ (Real.exp_pos (Real.log 2 * (a * (j : ℝ) - 1))) hlow
+  rw [← Real.exp_neg] at hinv
+  have harg : -(Real.log 2 * (a * (j : ℝ) - 1)) =
+      Real.log 2 + (-(Real.log 2 * a) * (j : ℝ)) := by ring
+  rw [harg, Real.exp_add] at hinv
+  exact hinv
+
+private lemma summable_exp_neg_mul {c : ℝ} (hc : 0 < c) :
+    Summable fun j : ℕ => Real.exp (-c * (j : ℝ)) := by
+  have hq0 : 0 ≤ Real.exp (-c) := (Real.exp_pos _).le
+  have hq1 : Real.exp (-c) < 1 := by
+    rw [Real.exp_lt_one_iff]
+    linarith
+  have h := summable_geometric_of_lt_one hq0 hq1
+  refine h.congr fun j => ?_
+  rw [← Real.exp_nat_mul]
+  congr 1
+  ring
+
+private lemma summable_nat_mul_exp_neg {c : ℝ} (hc : 0 < c) :
+    Summable fun j : ℕ => (j : ℝ) * Real.exp (-c * (j : ℝ)) := by
+  have hq0 : 0 ≤ Real.exp (-c) := (Real.exp_pos _).le
+  have hq1 : Real.exp (-c) < 1 := by
+    rw [Real.exp_lt_one_iff]
+    linarith
+  have hnorm : ‖Real.exp (-c)‖ < 1 := by
+    rw [Real.norm_eq_abs, abs_of_nonneg hq0]
+    exact hq1
+  have h := summable_pow_mul_geometric_of_norm_lt_one (R := ℝ) 1 hnorm
+  refine h.congr fun j => ?_
+  have hqpow : (Real.exp (-c)) ^ j = Real.exp ((j : ℝ) * (-c)) := by
+    rw [Real.exp_nat_mul]
+  rw [hqpow, pow_one, mul_comm (j : ℝ) (-c)]
+
+private lemma summable_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
+    Summable fun j : ℕ => ((dyadicPow a j : ℕ) : ℝ)⁻¹ := by
+  let q : ℝ := Real.exp (-(Real.log 2 * a))
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hq_nonneg : 0 ≤ q := (Real.exp_pos _).le
+  have hq_lt_one : q < 1 := by
+    dsimp [q]
+    rw [Real.exp_lt_one_iff]
+    have : 0 < Real.log 2 * a := mul_pos hlog2pos ha
+    linarith
+  have hsum_base : Summable fun j : ℕ => Real.exp (Real.log 2) * q ^ j :=
+    (summable_geometric_of_lt_one hq_nonneg hq_lt_one).mul_left _
+  refine Summable.of_nonneg_of_le (fun j => ?_) (fun j => ?_) hsum_base
+  · exact inv_nonneg.mpr (Nat.cast_nonneg _)
+  · have hlow := dyadicPow_ge_exp_pred ha.le j
+    have hinv := inv_anti₀
+      (Real.exp_pos (Real.log 2 * (a * (j : ℝ) - 1))) hlow
+    refine hinv.trans_eq ?_
+    rw [← Real.exp_neg]
+    have harg : -(Real.log 2 * (a * (j : ℝ) - 1)) =
+        Real.log 2 + (j : ℝ) * (-(Real.log 2 * a)) := by ring
+    rw [harg, Real.exp_add, Real.exp_nat_mul]
+
+private lemma summable_nat_mul_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
+    Summable fun j : ℕ => (j : ℝ) * ((dyadicPow a j : ℕ) : ℝ)⁻¹ := by
+  let q : ℝ := Real.exp (-(Real.log 2 * a))
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hq_nonneg : 0 ≤ q := (Real.exp_pos _).le
+  have hq_lt_one : q < 1 := by
+    dsimp [q]
+    rw [Real.exp_lt_one_iff]
+    have : 0 < Real.log 2 * a := mul_pos hlog2pos ha
+    linarith
+  have hsum_base : Summable fun j : ℕ => Real.exp (Real.log 2) * ((j : ℝ) * q ^ j) := by
+    have hnorm : ‖q‖ < 1 := by
+      rw [Real.norm_eq_abs, abs_of_nonneg hq_nonneg]
+      exact hq_lt_one
+    have hpow := summable_pow_mul_geometric_of_norm_lt_one (R := ℝ) 1 hnorm
+    have hsum_jq : Summable fun j : ℕ => (j : ℝ) * q ^ j := by
+      refine hpow.congr fun j => ?_
+      simp [pow_one]
+    exact hsum_jq.mul_left _
+  refine Summable.of_nonneg_of_le
+    (fun j => mul_nonneg (Nat.cast_nonneg j) (inv_nonneg.mpr (Nat.cast_nonneg _)))
+    (fun j => ?_) hsum_base
+  have hlow := dyadicPow_ge_exp_pred ha.le j
+  have hinv := inv_anti₀
+    (Real.exp_pos (Real.log 2 * (a * (j : ℝ) - 1))) hlow
+  have hinv_eq : (Real.exp (Real.log 2 * (a * (j : ℝ) - 1)))⁻¹ =
+      Real.exp (Real.log 2) * q ^ j := by
+    rw [← Real.exp_neg]
+    have harg : -(Real.log 2 * (a * (j : ℝ) - 1)) =
+        Real.log 2 + (j : ℝ) * (-(Real.log 2 * a)) := by ring
+    rw [harg, Real.exp_add, Real.exp_nat_mul]
+
+  have hstep : (j : ℝ) * ((dyadicPow a j : ℕ) : ℝ)⁻¹ ≤
+      (j : ℝ) * (Real.exp (Real.log 2) * q ^ j) :=
+    mul_le_mul_of_nonneg_left (hinv.trans_eq hinv_eq) (Nat.cast_nonneg j)
+  calc (j : ℝ) * ((dyadicPow a j : ℕ) : ℝ)⁻¹
+      ≤ (j : ℝ) * (Real.exp (Real.log 2) * q ^ j) := hstep
+    _ = Real.exp (Real.log 2) * ((j : ℝ) * q ^ j) := by ring
+
+private lemma eventually_dyadicPow_ge_mul_dyadicPow {a b C : ℝ}
+    (ha : 0 ≤ a) (hab : a < b) :
+    ∀ᶠ j : ℕ in atTop,
+      C * (dyadicPow a j : ℝ) ≤ (dyadicPow b j : ℝ) := by
+  obtain ⟨K, hK⟩ := exists_nat_ge C
+  have hKpow : C ≤ (2 : ℝ) ^ K := by
+    refine hK.trans ?_
+    exact_mod_cast (Nat.lt_two_pow_self (n := K)).le
+  have hev := eventually_floor_add_le ha hab K
+  filter_upwards [hev] with j hj
+  have hpow : (2 : ℝ) ^ (Nat.floor (a * (j : ℝ)) + K) ≤
+      (2 : ℝ) ^ Nat.floor (b * (j : ℝ)) :=
+    pow_le_pow_right₀ (by norm_num) hj
+  rw [dyadicPow_cast b j]
+  calc C * (dyadicPow a j : ℝ)
+      ≤ (2 : ℝ) ^ K * (dyadicPow a j : ℝ) :=
+        mul_le_mul_of_nonneg_right hKpow (by positivity)
+    _ = (2 : ℝ) ^ (Nat.floor (a * (j : ℝ)) + K) := by
+        rw [dyadicPow_cast, pow_add, mul_comm]
+    _ ≤ (2 : ℝ) ^ Nat.floor (b * (j : ℝ)) := hpow
+
+private lemma summable_two_pow_dyadicPow_mul_rpow {a b r : ℝ}
+    (ha : 0 < a) (hab : a < b) (hr0 : 0 < r) (hr1 : r < 1) :
+    Summable fun j : ℕ =>
+      (2 : ℝ) ^ (dyadicPow a j) * r ^ (dyadicPow b j) := by
+  let L : ℝ := -Real.log r
+  have hLpos : 0 < L := by
+    dsimp [L]
+    have : Real.log r < 0 := Real.log_neg hr0 hr1
+    linarith
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let C0 : ℝ := max 1 (2 * Real.log 2 / L)
+  have hC0log : 2 * Real.log 2 ≤ C0 * L := by
+    have hle : 2 * Real.log 2 / L ≤ C0 := le_max_right _ _
+    have := mul_le_mul_of_nonneg_right hle hLpos.le
+    field_simp [hLpos.ne'] at this
+    linarith
+  have hevC := eventually_dyadicPow_ge_mul_dyadicPow (a := a) (b := b) (C := C0)
+    ha.le hab
+  have hbpos : 0 < b := lt_trans ha hab
+  have hevR := eventually_mul_nat_le_pow2_floor (a := b) (C := Real.log 2 / (L / 2)) hbpos
+    (by positivity)
+  have hev_bound : ∀ᶠ j : ℕ in atTop,
+      (2 : ℝ) ^ (dyadicPow a j) * r ^ (dyadicPow b j) ≤
+        (1 / 2 : ℝ) ^ j := by
+    filter_upwards [hevC, hevR] with j hCj hRj
+    let M := dyadicPow a j
+    let R := dyadicPow b j
+    have hterm_eq :
+        (2 : ℝ) ^ M * r ^ R =
+          Real.exp (Real.log 2 * (M : ℝ) - L * (R : ℝ)) := by
+      rw [real_pow_eq_exp_log_mul (by norm_num : (0 : ℝ) < 2),
+        real_pow_eq_exp_log_mul hr0]
+      dsimp [L]
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    have hExp_le : Real.log 2 * (M : ℝ) - L * (R : ℝ) ≤
+        -(L / 2) * (R : ℝ) := by
+      have h1 : Real.log 2 * (M : ℝ) ≤ (L / 2) * (R : ℝ) := by
+        have := mul_le_mul_of_nonneg_left hCj hLpos.le
+        nlinarith
+      nlinarith
+    have hRlin : (Real.log 2 / (L / 2)) * (j : ℝ) ≤ (R : ℝ) := by
+      simpa [R, dyadicPow] using hRj
+    have hExp_lin : -(L / 2) * (R : ℝ) ≤ -(Real.log 2) * (j : ℝ) := by
+      have hmul : (L / 2) * ((Real.log 2 / (L / 2)) * (j : ℝ)) ≤ (L / 2) * (R : ℝ) :=
+        mul_le_mul_of_nonneg_left hRlin (by positivity)
+      have hcancel : (L / 2) * ((Real.log 2 / (L / 2)) * (j : ℝ)) =
+          Real.log 2 * (j : ℝ) := by
+        field_simp [show (L / 2) ≠ 0 by positivity]
+      rw [hcancel] at hmul
+      linarith
+    calc (2 : ℝ) ^ M * r ^ R
+        = Real.exp (Real.log 2 * (M : ℝ) - L * (R : ℝ)) := hterm_eq
+      _ ≤ Real.exp (-(L / 2) * (R : ℝ)) := Real.exp_le_exp.mpr hExp_le
+      _ ≤ Real.exp (-(Real.log 2) * (j : ℝ)) := Real.exp_le_exp.mpr hExp_lin
+      _ = (1 / 2 : ℝ) ^ j := by
+          have hhalf : Real.exp (-(Real.log 2)) = (1 / 2 : ℝ) := by
+            rw [Real.exp_neg, Real.exp_log (by norm_num : (0 : ℝ) < 2)]
+            norm_num
+          rw [show -(Real.log 2) * (j : ℝ) = (j : ℝ) * (-(Real.log 2)) by ring,
+            Real.exp_nat_mul, hhalf]
+  have hgeom := summable_geometric_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num)
+  exact summable_of_eventually_le
+    (fun j => mul_nonneg (pow_nonneg (by norm_num) _) (pow_nonneg hr0.le _))
+    hgeom hev_bound
+
+private lemma summable_exp_neg_const_mul_log_ratio_dyadic {c a b : ℝ}
+    (hc : 0 < c) (ha : 0 < a) (hab : a < b) :
+    Summable fun j : ℕ =>
+      Real.exp (-c * Real.log
+        (((dyadicPow b j + 1 : ℕ) : ℝ) / ((dyadicPow a j + 1 : ℕ) : ℝ))) := by
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let K : ℝ := (b - a) * Real.log 2 / 2
+  have hKpos : 0 < K := by
+    dsimp [K]
+    have hba : 0 < b - a := sub_pos.mpr hab
+    positivity
+  have hev_lin : ∀ᶠ j : ℕ in atTop, 2 * Real.log 2 ≤ K * (j : ℝ) := by
+    have htend : Tendsto (fun j : ℕ => K * (j : ℝ)) atTop atTop :=
+      Tendsto.const_mul_atTop hKpos tendsto_natCast_atTop_atTop
+    exact htend.eventually (eventually_ge_atTop (2 * Real.log 2))
+  have hev_bound : ∀ᶠ j : ℕ in atTop,
+      Real.exp (-c * Real.log
+          (((dyadicPow b j + 1 : ℕ) : ℝ) / ((dyadicPow a j + 1 : ℕ) : ℝ))) ≤
+        Real.exp (-(c * K) * (j : ℝ)) := by
+    filter_upwards [hev_lin] with j hj
+    let R := dyadicPow a j
+    let R2 := dyadicPow b j
+    let e1 := Nat.floor (a * (j : ℝ))
+    let e2 := Nat.floor (b * (j : ℝ))
+    have hRpos : 0 < (R : ℝ) := by exact_mod_cast dyadicPow_pos a j
+    have hR2pos : 0 < (R2 : ℝ) := by exact_mod_cast dyadicPow_pos b j
+    have hRge1 : (1 : ℝ) ≤ (R : ℝ) := by
+      have hRnat : 1 ≤ R := Nat.succ_le_of_lt (dyadicPow_pos a j)
+      exact_mod_cast hRnat
+    have hRcast : (R : ℝ) = (2 : ℝ) ^ e1 := dyadicPow_cast a j
+    have hR2cast : (R2 : ℝ) = (2 : ℝ) ^ e2 := dyadicPow_cast b j
+    have hratio_lower :
+        ((R2 : ℝ) + 1) / ((R : ℝ) + 1) ≥ (R2 : ℝ) / (2 * (R : ℝ)) := by
+      have hnum : (R2 : ℝ) ≤ (R2 : ℝ) + 1 := by linarith
+      have hden : (R : ℝ) + 1 ≤ 2 * (R : ℝ) := by linarith
+      have h2Rpos : 0 < 2 * (R : ℝ) := by positivity
+      calc (R2 : ℝ) / (2 * (R : ℝ))
+          ≤ ((R2 : ℝ) + 1) / (2 * (R : ℝ)) :=
+            div_le_div_of_nonneg_right hnum h2Rpos.le
+        _ ≤ ((R2 : ℝ) + 1) / ((R : ℝ) + 1) :=
+            div_le_div_of_nonneg_left (by linarith) (by linarith) hden
+    have hratio_eq : (((dyadicPow b j + 1 : ℕ) : ℝ) /
+        ((dyadicPow a j + 1 : ℕ) : ℝ)) = ((R2 : ℝ) + 1) / ((R : ℝ) + 1) := by
+      dsimp [R, R2]
+      push_cast
+      ring
+    have hlog_ge : Real.log ((R2 : ℝ) / (2 * (R : ℝ))) ≤
+        Real.log (((R2 : ℝ) + 1) / ((R : ℝ) + 1)) := by
+      have hpos_small : 0 < (R2 : ℝ) / (2 * (R : ℝ)) := by positivity
+      exact Real.log_le_log hpos_small hratio_lower
+    have hlog_split : Real.log ((R2 : ℝ) / (2 * (R : ℝ))) =
+        Real.log (R2 : ℝ) - Real.log (R : ℝ) - Real.log 2 := by
+      rw [Real.log_div (by positivity) (by positivity)]
+      have hlog2R : Real.log (2 * (R : ℝ)) = Real.log 2 + Real.log (R : ℝ) :=
+        Real.log_mul (by norm_num) hRpos.ne'
+      rw [hlog2R]
+      ring
+    have hlogR : Real.log (R : ℝ) = (e1 : ℝ) * Real.log 2 := by
+      rw [hRcast, Real.log_pow]
+    have hlogR2 : Real.log (R2 : ℝ) = (e2 : ℝ) * Real.log 2 := by
+      rw [hR2cast, Real.log_pow]
+    have he1_le : (e1 : ℝ) ≤ a * (j : ℝ) :=
+      Nat.floor_le (mul_nonneg ha.le (Nat.cast_nonneg j))
+    have he2_gt : b * (j : ℝ) - 1 < (e2 : ℝ) := Nat.sub_one_lt_floor _
+    have hlog_diff_ge :
+        ((b - a) * (j : ℝ) - 1) * Real.log 2 ≤
+          Real.log (R2 : ℝ) - Real.log (R : ℝ) := by
+      rw [hlogR, hlogR2]
+      have hdiff : (b - a) * (j : ℝ) - 1 ≤ (e2 : ℝ) - (e1 : ℝ) := by
+        nlinarith
+      have := mul_le_mul_of_nonneg_right hdiff hlog2pos.le
+      nlinarith
+    have hlog_ratio_ge :
+        ((b - a) * (j : ℝ)) * Real.log 2 - 2 * Real.log 2 ≤
+          Real.log (((R2 : ℝ) + 1) / ((R : ℝ) + 1)) := by
+      calc ((b - a) * (j : ℝ)) * Real.log 2 - 2 * Real.log 2
+          = ((b - a) * (j : ℝ) - 1) * Real.log 2 - Real.log 2 := by ring
+        _ ≤ (Real.log (R2 : ℝ) - Real.log (R : ℝ)) - Real.log 2 := by
+            have := hlog_diff_ge
+            linarith
+        _ = Real.log (R2 : ℝ) - Real.log (R : ℝ) - Real.log 2 := by ring
+        _ ≤ Real.log (((R2 : ℝ) + 1) / ((R : ℝ) + 1)) := by
+            calc Real.log (R2 : ℝ) - Real.log (R : ℝ) - Real.log 2
+                = Real.log ((R2 : ℝ) / (2 * (R : ℝ))) := hlog_split.symm
+              _ ≤ Real.log (((R2 : ℝ) + 1) / ((R : ℝ) + 1)) := hlog_ge
+    have hKj_le : K * (j : ℝ) ≤
+        ((b - a) * (j : ℝ)) * Real.log 2 - 2 * Real.log 2 := by
+      have h2K : ((b - a) * (j : ℝ)) * Real.log 2 = 2 * (K * (j : ℝ)) := by
+        dsimp [K]
+        ring
+      rw [h2K]
+      linarith
+    have hlog_final : K * (j : ℝ) ≤
+        Real.log (((dyadicPow b j + 1 : ℕ) : ℝ) /
+          ((dyadicPow a j + 1 : ℕ) : ℝ)) := by
+      rw [hratio_eq]
+      exact hKj_le.trans hlog_ratio_ge
+    have harg : -c * Real.log (((dyadicPow b j + 1 : ℕ) : ℝ) /
+        ((dyadicPow a j + 1 : ℕ) : ℝ)) ≤ -(c * K) * (j : ℝ) := by
+      have := mul_le_mul_of_nonneg_left hlog_final hc.le
+      nlinarith
+    exact Real.exp_le_exp.mpr harg
+  exact summable_of_eventually_le (fun j => (Real.exp_pos _).le)
+    (summable_exp_neg_mul (mul_pos hc hKpos)) hev_bound
+
+private lemma eventually_mul_dyadicPow_le_dyadicPow {a b c : ℝ}
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (habc : a + b < c) :
+    ∀ᶠ j : ℕ in atTop,
+      dyadicPow a j * dyadicPow b j ≤ dyadicPow c j := by
+  have hev := eventually_floor_add_le (a := a + b) (b := c) (by positivity) habc 0
+  filter_upwards [hev] with j hj
+  have hsum_floor : Nat.floor (a * (j : ℝ)) + Nat.floor (b * (j : ℝ)) ≤
+      Nat.floor ((a + b) * (j : ℝ)) := by
+    apply Nat.le_floor
+    have hx : (Nat.floor (a * (j : ℝ)) : ℝ) ≤ a * (j : ℝ) :=
+      Nat.floor_le (mul_nonneg ha (Nat.cast_nonneg j))
+    have hy : (Nat.floor (b * (j : ℝ)) : ℝ) ≤ b * (j : ℝ) :=
+      Nat.floor_le (mul_nonneg hb (Nat.cast_nonneg j))
+    push_cast
+    nlinarith
+  have hle := Nat.pow_le_pow_right (by norm_num : 0 < 2) (hsum_floor.trans hj)
+  simpa [dyadicPow, pow_add] using hle
+
+private lemma eventually_const_mul_dyadicPow_le_mul_of_gt {a b c C : ℝ}
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hc0 : 0 ≤ c) (hC : 0 < C) (hc : c < a + b) :
+    ∀ᶠ j : ℕ in atTop,
+      C * (dyadicPow c j : ℝ) ≤ (dyadicPow a j : ℝ) * (dyadicPow b j : ℝ) := by
+  let eps : ℝ := a + b - c
+  have heps : 0 < eps := by dsimp [eps]; linarith
+  let L2 : ℝ := Real.log 2
+  have hL2pos : 0 < L2 := Real.log_pos (by norm_num)
+  have hlin : Tendsto (fun j : ℕ => (L2 * eps) * (j : ℝ)) atTop atTop :=
+    Tendsto.const_mul_atTop (mul_pos hL2pos heps) tendsto_natCast_atTop_atTop
+  have hevlin := hlin.eventually (eventually_ge_atTop (Real.log C + 2 * L2))
+  filter_upwards [hevlin] with j hj
+  have hlowA := dyadicPow_ge_exp_pred ha j
+  have hlowB := dyadicPow_ge_exp_pred hb j
+  have hup : (dyadicPow c j : ℝ) ≤ Real.exp (L2 * (c * (j : ℝ))) := by
+    rw [dyadicPow_cast, real_pow_eq_exp_log_mul (by norm_num : (0 : ℝ) < 2)]
+    refine Real.exp_le_exp.mpr ?_
+    have hfloor : (Nat.floor (c * (j : ℝ)) : ℝ) ≤ c * (j : ℝ) :=
+      Nat.floor_le (mul_nonneg hc0 (Nat.cast_nonneg j))
+    nlinarith [hL2pos]
+  have hCup : C * (dyadicPow c j : ℝ) ≤
+      Real.exp (Real.log C + L2 * (c * (j : ℝ))) := by
+    calc C * (dyadicPow c j : ℝ)
+        = Real.exp (Real.log C) * (dyadicPow c j : ℝ) := by
+            rw [Real.exp_log hC]
+      _ ≤ Real.exp (Real.log C) * Real.exp (L2 * (c * (j : ℝ))) :=
+            mul_le_mul_of_nonneg_left hup (Real.exp_pos _).le
+      _ = Real.exp (Real.log C + L2 * (c * (j : ℝ))) :=
+            (Real.exp_add _ _).symm
+  have hexp_le : Real.log C + L2 * (c * (j : ℝ)) ≤
+      L2 * ((a + b) * (j : ℝ)) - 2 * L2 := by
+    dsimp [eps] at hj
+    nlinarith
+  have hprod_eq :
+      Real.exp (L2 * (a * (j : ℝ) - 1)) * Real.exp (L2 * (b * (j : ℝ) - 1)) =
+        Real.exp (L2 * ((a + b) * (j : ℝ)) - 2 * L2) := by
+    rw [← Real.exp_add]
+    congr 1
+    ring
+  have hlower : Real.exp (L2 * ((a + b) * (j : ℝ)) - 2 * L2) ≤
+      (dyadicPow a j : ℝ) * (dyadicPow b j : ℝ) := by
+    rw [← hprod_eq]
+    exact mul_le_mul hlowA hlowB (Real.exp_pos _).le (by positivity)
+  calc C * (dyadicPow c j : ℝ)
+      ≤ Real.exp (Real.log C + L2 * (c * (j : ℝ))) := hCup
+    _ ≤ Real.exp (L2 * ((a + b) * (j : ℝ)) - 2 * L2) := Real.exp_le_exp.mpr hexp_le
+    _ ≤ (dyadicPow a j : ℝ) * (dyadicPow b j : ℝ) := hlower
+
+private lemma exists_critical_height_parameters {m ρ : ℝ}
+    (hm : 0 < m) (hcrit : ρ = 1 + 2 * m) :
+    ∃ t c1 : ℝ,
+      ρ / (1 + m) < t ∧ t < 1 + m ∧ t ^ 2 < ρ ∧ 1 ≤ t ∧
+        0 < c1 ∧ t - 1 < c1 ∧ c1 < m := by
+  have hρpos : 0 < ρ := by rw [hcrit]; linarith
+  have hdenpos : 0 < 1 + m := by linarith
+  let α : ℝ := ρ / (1 + m)
+  have hα_lt : α < 1 + m := by
+    dsimp [α]
+    rw [div_lt_iff₀ hdenpos]
+    rw [hcrit]
+    nlinarith [sq_nonneg m]
+  have hα_sq : α ^ 2 < ρ := by
+    dsimp [α]
+    have hp : (0 : ℝ) < (1 + m) ^ 2 := by positivity
+    rw [div_pow, div_lt_iff₀ hp]
+    rw [hcrit]
+    nlinarith [sq_nonneg m]
+  have hα_sqrt : α < Real.sqrt ρ := Real.lt_sqrt_of_sq_lt hα_sq
+  have hα_min : α < min (Real.sqrt ρ) (1 + m) := lt_min hα_sqrt hα_lt
+  obtain ⟨t, hαt, htmin⟩ := exists_between hα_min
+  have ht1m : t < 1 + m := lt_of_lt_of_le htmin (min_le_right _ _)
+  have htsqrt : t < Real.sqrt ρ := lt_of_lt_of_le htmin (min_le_left _ _)
+  have hα_nonneg : 0 ≤ α := div_nonneg hρpos.le hdenpos.le
+  have ht_nonneg : 0 ≤ t := le_trans hα_nonneg hαt.le
+  have htsq : t ^ 2 < ρ := (Real.lt_sqrt ht_nonneg).mp htsqrt
+  have hα_gt_one : 1 < α := by
+    dsimp [α]
+    rw [lt_div_iff₀ hdenpos]
+    rw [hcrit]
+    linarith
+  have ht_gt_one : 1 < t := lt_trans hα_gt_one hαt
+  let c1 : ℝ := (t - 1 + m) / 2
+  have htminus_pos : 0 < t - 1 := by linarith
+  have htminus_lt : t - 1 < m := by linarith
+  have hc1pos : 0 < c1 := by dsimp [c1]; linarith
+  have htc1 : t - 1 < c1 := by dsimp [c1]; linarith
+  have hc1m : c1 < m := by dsimp [c1]; linarith
+  exact ⟨t, c1, hαt, ht1m, htsq, le_of_lt ht_gt_one, hc1pos, htc1, hc1m⟩
+
+private theorem dyadic_rootLoopCount_tail_summable
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (hν0 : ν 0 < 1)
+    {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
+    (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hm : 0 < m) (hcrit : ρ = 1 + 2 * m)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {t δ : ℝ} (hαt : ρ / (1 + m) < t) (ht1m : t < 1 + m)
+    (htsq : t ^ 2 < ρ) (htge1 : 1 ≤ t) (hδ : 0 < δ) :
+    Summable fun j : ℕ =>
+      (urnArrayMeasure ρ hρ ν).real
+        {U : List ℕ → ℕ → UrnState × ℕ |
+          rootStopIndex U (dyadicPow (1 / 2 + δ) j) ≤
+            rootLoopCount (simTBRW U) (2 ^ j)} := by
+  classical
+  have htsum_eq : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) = m := by
+    simpa [mul_comm] using tsum_pmf_mul_natCast_eq ν hmean
+  have hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal := by
+    rw [htsum_eq]
+    exact hm
+  have hcrit' : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) := by
+    rw [htsum_eq]
+    exact hcrit
+  have hαt' : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t := by
+    rw [htsum_eq]
+    exact hαt
+  have hα_gt1 : 1 < ρ / (1 + m) := by
+    rw [hcrit, lt_div_iff₀ (by linarith : (0 : ℝ) < 1 + m)]
+    linarith
+  have ht1 : 1 < t := lt_trans hα_gt1 hαt
+  obtain ⟨C, _hCpos, _hCge1, hrow⟩ :=
+    critical_tsum_urnMatrixPow_le_geom (ρ := ρ) (t := t) hρ hν_summ hm_pos hcrit'
+      ht1 htsq hαt'
+  have hfin : ∀ (d i k : ℕ), urnMatrixPow ρ hρ ν d i k ≠ ⊤ := by
+    intro d i k
+    have hsum : (∑' k' : ℕ, urnMatrixPow ρ hρ ν d i k') ≤
+        ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) :=
+      critical_tsum_urnMatrixPow_le hρ hν_summ hm_pos hcrit' d i
+    have hterm : urnMatrixPow ρ hρ ν d i k ≤
+        ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) :=
+      (le_tsum (fun k' => urnMatrixPow ρ hρ ν d i k') k).trans hsum
+    exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top hterm
+  let κ : ℝ := m / (1 + m - t)
+  let k1 : ℝ := (t - 1) ^ 2 / (ρ - t ^ 2)
+  let Cphi : ℝ := ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t))
+  let a0 : ℝ := ((1 + (1 - κ) ^ 2) * m₂
+      + (k1 + 2 * (t - 1) * κ * (1 - κ) - 2 * m) * m
+      + Cphi + 2 * m * ρ) / (2 * m)
+  let a : ℝ := max 0 a0
+  have ha : 0 ≤ a := le_max_left _ _
+  have hconst :
+      (1 + (1 - κ) ^ 2) * m₂
+        + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+        + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ ≤ 0 := by
+    have hzero := lyapunovPhi_const_eq_zero (m := m) (m₂ := m₂) (t := t) (ρ := ρ)
+      (κ := κ) (k1 := k1) hm
+    dsimp only at hzero
+    have hzero' :
+        (1 + (1 - κ) ^ 2) * m₂
+          + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a0 - 2 * m) * m
+          + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a0 + 2 * m * ρ = 0 := by
+      simpa [a0, Cphi] using hzero
+    have hdiff :
+        (1 + (1 - κ) ^ 2) * m₂
+          + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a - 2 * m) * m
+          + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a + 2 * m * ρ =
+        ((1 + (1 - κ) ^ 2) * m₂
+          + (k1 + 2 * (t - 1) * κ * (1 - κ) + 2 * a0 - 2 * m) * m
+          + ((t - 1) * κ) ^ 2 * ρ / (2 * (1 + m - t)) - 4 * m * a0 + 2 * m * ρ)
+          - 2 * m * (a - a0) := by ring
+    have ha_ge : 0 ≤ a - a0 := by
+      dsimp [a]
+      linarith [le_max_right (0 : ℝ) a0]
+    nlinarith [hzero', hdiff, ha_ge, hm]
+  have htρ : t < ρ := by nlinarith [ht1, htsq]
+  have htpos : 0 < t := by linarith
+  have hratio_pos : 0 < Real.log (ρ / t) := by
+    apply Real.log_pos
+    rw [lt_div_iff₀ htpos]
+    linarith
+  let cA : ℝ := 2 / Real.log (ρ / t)
+  have hcApos : 0 < cA := by dsimp [cA]; positivity
+  have hclog : 1 < cA * Real.log (ρ / t) := by
+    have heq : cA * Real.log (ρ / t) = 2 := by
+      dsimp [cA]
+      field_simp [hratio_pos.ne']
+    linarith
+  obtain ⟨c0, C0, hc0pos, hC0pos, hEv⟩ :=
+    eventually_rootLoopCount_ge_rootStopIndex_le (m := m) (m₂ := m₂) (t := t)
+      (ρ := ρ) (κ := κ) (k1 := k1) (a := a) (C := C) (c := cA)
+      ν hν0 hm hcrit hρ ht1m htge1 htsq rfl rfl hmean hsecond hmean_top hsecond_top
+      hconst ha (le_of_lt _hCpos) hcApos hclog hrow hfin hν_summ hρν hm_pos hcrit'
+  let aM : ℝ := 1 / 2 + δ
+  let aD : ℝ := 1 / 2 + δ / 2
+  let g : ℝ := δ / 4
+  let M : ℕ → ℕ := fun j => dyadicPow aM j
+  let D : ℕ → ℕ := fun j => dyadicPow aD j
+  let n : ℕ → ℕ := fun j => 2 ^ j
+  have haM0 : 0 ≤ aM := by dsimp [aM]; linarith
+  have haD0 : 0 ≤ aD := by dsimp [aD]; linarith
+  have hgpos : 0 < g := by dsimp [g]; linarith
+  have haDg_lt_aM : aD + g < aM := by dsimp [aD, g, aM]; linarith
+  have hMD_gt : ∀ᶠ j : ℕ in atTop,
+      (4 / c0) * ((dyadicPow 1 j : ℕ) : ℝ) ≤ (M j : ℝ) * (D j : ℝ) := by
+    have h := eventually_const_mul_dyadicPow_le_mul_of_gt
+      (a := aM) (b := aD) (c := 1) (C := 4 / c0) haM0 haD0 (by norm_num)
+      (by positivity) (by dsimp [aM, aD]; linarith)
+    simpa [M, D] using h
+  have hn_cond : ∀ᶠ j : ℕ in atTop,
+      (n j : ℝ) < c0 * (M j : ℝ) * (D j : ℝ) / 2 := by
+    filter_upwards [hMD_gt] with j hj
+    have hn_eq : (n j : ℝ) = ((dyadicPow 1 j : ℕ) : ℝ) := by
+      simp [n, dyadicPow]
+    have hc0pos' : 0 < c0 := hc0pos
+    have hmul : 2 * ((dyadicPow 1 j : ℕ) : ℝ) ≤
+        c0 * (M j : ℝ) * (D j : ℝ) / 2 := by
+      have := mul_le_mul_of_nonneg_left hj (show 0 ≤ c0 / 2 by positivity)
+      field_simp [hc0pos'.ne'] at this
+      linarith
+    have hdpos : 0 < ((dyadicPow 1 j : ℕ) : ℝ) := by
+      exact_mod_cast dyadicPow_pos 1 j
+    rw [hn_eq]
+    nlinarith
+  rcases eventually_atTop.mp hEv with ⟨ND, hND⟩
+  have hD_ge_N : ∀ᶠ j : ℕ in atTop, ND ≤ D j := by
+    have hlin := eventually_mul_nat_le_pow2_floor (a := aD)
+      (C := ((ND + 1 : ℕ) : ℝ)) (by dsimp [aD]; linarith) (by positivity)
+    filter_upwards [hlin, eventually_ge_atTop (1 : ℕ)] with j hj hj1
+    have hj1R : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj1
+    have hcoefnn : (0 : ℝ) ≤ ((ND + 1 : ℕ) : ℝ) := Nat.cast_nonneg _
+    have hDcast : (D j : ℝ) = (2 : ℝ) ^ Nat.floor (aD * (j : ℝ)) := by
+      simp [D, dyadicPow]
+    have hreal : ((ND + 1 : ℕ) : ℝ) ≤ (D j : ℝ) := by
+      calc ((ND + 1 : ℕ) : ℝ)
+          = ((ND + 1 : ℕ) : ℝ) * 1 := (mul_one _).symm
+        _ ≤ ((ND + 1 : ℕ) : ℝ) * (j : ℝ) :=
+            mul_le_mul_of_nonneg_left hj1R hcoefnn
+        _ ≤ (2 : ℝ) ^ Nat.floor (aD * (j : ℝ)) := hj
+        _ = (D j : ℝ) := hDcast.symm
+    exact_mod_cast (show ND ≤ D j by
+      have hNat : ND + 1 ≤ D j := by exact_mod_cast hreal
+      omega)
+  have hDMg : ∀ᶠ j : ℕ in atTop,
+      dyadicPow aD j * dyadicPow g j ≤ dyadicPow aM j :=
+    eventually_mul_dyadicPow_le_dyadicPow haD0 hgpos.le haDg_lt_aM
+  have hlogD_le : ∀ j : ℕ,
+      Real.log (D j : ℝ) ≤ Real.log 2 * (aD * (j : ℝ)) := by
+    intro j
+    have hcast : (D j : ℝ) = (2 : ℝ) ^ Nat.floor (aD * (j : ℝ)) := by
+      simp [D, dyadicPow]
+    rw [hcast, Real.log_pow]
+    have hfloor : (Nat.floor (aD * (j : ℝ)) : ℝ) ≤ aD * (j : ℝ) :=
+      Nat.floor_le (mul_nonneg haD0 (Nat.cast_nonneg j))
+    have hlog2nn : 0 ≤ Real.log 2 := (Real.log_pos (by norm_num)).le
+    have hmul := mul_le_mul_of_nonneg_right hfloor hlog2nn
+    linarith
+  have hD_ge_one : ∀ j : ℕ, (1 : ℝ) ≤ (D j : ℝ) := by
+    intro j
+    have : 1 ≤ D j := Nat.succ_le_of_lt (dyadicPow_pos aD j)
+    exact_mod_cast this
+  let coeff : ℕ → ℝ := fun j =>
+    4 * C0 * (D j : ℝ) * Real.log (D j : ℝ) / (c0 ^ 2 * (M j : ℝ))
+  have hcoeff_nonneg : ∀ j : ℕ, 0 ≤ coeff j := by
+    intro j
+    have hDpos : 0 < (D j : ℝ) := by exact_mod_cast dyadicPow_pos aD j
+    have hMpos : 0 < (M j : ℝ) := by exact_mod_cast dyadicPow_pos aM j
+    have hlogDnn : 0 ≤ Real.log (D j : ℝ) := Real.log_nonneg (hD_ge_one j)
+    have hc0sq : 0 < c0 ^ 2 := sq_pos_of_pos hc0pos
+    dsimp [coeff]
+    positivity
+  let Kcoeff : ℝ := (4 * C0 / c0 ^ 2) * (aD * Real.log 2)
+  have hcoeff_eventually : ∀ᶠ j : ℕ in atTop,
+      coeff j ≤ Kcoeff * ((j : ℝ) * ((dyadicPow g j : ℕ) : ℝ)⁻¹) := by
+    filter_upwards [hDMg] with j hj
+    let G : ℕ := dyadicPow g j
+    have hGpos_nat : 0 < G := dyadicPow_pos g j
+    have hGpos : 0 < (G : ℝ) := by exact_mod_cast hGpos_nat
+    have hMpos_nat : 0 < M j := dyadicPow_pos aM j
+    have hMpos : 0 < (M j : ℝ) := by exact_mod_cast hMpos_nat
+    have hDMgR : (D j : ℝ) * (G : ℝ) ≤ (M j : ℝ) := by
+      have hnat : D j * G ≤ M j := by simpa [D, M, G] using hj
+      exact_mod_cast hnat
+    have hD_le : (D j : ℝ) ≤ (M j : ℝ) / (G : ℝ) :=
+      (le_div_iff₀ hGpos).mpr hDMgR
+    have hratio_le : (D j : ℝ) / (M j : ℝ) ≤ (G : ℝ)⁻¹ := by
+      calc (D j : ℝ) / (M j : ℝ)
+          ≤ ((M j : ℝ) / (G : ℝ)) / (M j : ℝ) :=
+            div_le_div_of_nonneg_right hD_le hMpos.le
+        _ = (G : ℝ)⁻¹ := by
+            field_simp [hMpos.ne', hGpos.ne']
+    have hlogDnn : 0 ≤ Real.log (D j : ℝ) := Real.log_nonneg (hD_ge_one j)
+    have hlogUppernn : 0 ≤ Real.log 2 * (aD * (j : ℝ)) := by
+      have : 0 ≤ aD * (j : ℝ) := mul_nonneg haD0 (Nat.cast_nonneg j)
+      positivity
+    have hmul_le : ((D j : ℝ) / (M j : ℝ)) * Real.log (D j : ℝ) ≤
+        (G : ℝ)⁻¹ * (Real.log 2 * (aD * (j : ℝ))) :=
+      mul_le_mul hratio_le (hlogD_le j) hlogDnn (inv_nonneg.mpr hGpos.le)
+    have hconst_nn : 0 ≤ 4 * C0 / c0 ^ 2 := by positivity
+    have hcoeff_eq : coeff j =
+        (4 * C0 / c0 ^ 2) * (((D j : ℝ) / (M j : ℝ)) * Real.log (D j : ℝ)) := by
+      dsimp [coeff]
+      have hc0sqne : c0 ^ 2 ≠ 0 := by positivity
+      have hMne : (M j : ℝ) ≠ 0 := hMpos.ne'
+      field_simp [hc0sqne, hMne]
+    calc coeff j
+        = (4 * C0 / c0 ^ 2) * (((D j : ℝ) / (M j : ℝ)) * Real.log (D j : ℝ)) := hcoeff_eq
+      _ ≤ (4 * C0 / c0 ^ 2) * ((G : ℝ)⁻¹ * (Real.log 2 * (aD * (j : ℝ)))) :=
+          mul_le_mul_of_nonneg_left hmul_le hconst_nn
+      _ = Kcoeff * ((j : ℝ) * (G : ℝ)⁻¹) := by
+          dsimp [Kcoeff]
+          ring
+  have hcoeff_summable : Summable coeff := by
+    have hbound_summ : Summable fun j : ℕ =>
+        Kcoeff * ((j : ℝ) * ((dyadicPow g j : ℕ) : ℝ)⁻¹) :=
+      (summable_nat_mul_inv_dyadicPow hgpos).mul_left Kcoeff
+    exact summable_of_eventually_le hcoeff_nonneg hbound_summ hcoeff_eventually
+  have htarget_le : ∀ᶠ j : ℕ in atTop,
+      (urnArrayMeasure ρ hρ ν).real
+          {U : List ℕ → ℕ → UrnState × ℕ |
+            rootStopIndex U (M j) ≤ rootLoopCount (simTBRW U) (n j)} ≤ coeff j := by
+    filter_upwards [hD_ge_N, hn_cond] with j hDj hncond
+    have hMpos : 0 < M j := dyadicPow_pos aM j
+    exact hND (D j) hDj hMpos hncond
+  exact summable_of_eventually_le
+    (fun j => measureReal_nonneg) hcoeff_summable htarget_le
+
+set_option maxHeartbeats 2000000 in
+private theorem dyadic_simBP_rootStopIndex_tail_summable
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (_hν0 : ν 0 < 1)
+    {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
+    (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hm : 0 < m) (hcrit : ρ = 1 + 2 * m)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {t c1 δ : ℝ} (hαt : ρ / (1 + m) < t) (_ht1m : t < 1 + m)
+    (htsq : t ^ 2 < ρ) (htge1 : 1 ≤ t)
+    (hc1pos : 0 < c1) (htc1 : t - 1 < c1) (hc1m : c1 < m) (hδ : 0 < δ) :
+    Summable fun j : ℕ =>
+      (urnArrayMeasure ρ hρ ν).real
+        {U : List ℕ → ℕ → UrnState × ℕ |
+          simBP U (rootStopIndex U (dyadicPow (1 / 2 + δ) j))
+            (dyadicPow (1 / 2 + 4 * δ) j) ≠ []} := by
+  classical
+  have htsum_eq : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) = m := by
+    simpa [mul_comm] using tsum_pmf_mul_natCast_eq ν hmean
+  have hm_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal := by
+    rw [htsum_eq]
+    exact hm
+  have hcrit' : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal) := by
+    rw [htsum_eq]
+    exact hcrit
+  have hαt' : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t := by
+    rw [htsum_eq]
+    exact hαt
+  have hα_gt1 : 1 < ρ / (1 + m) := by
+    rw [hcrit, lt_div_iff₀ (by linarith : (0 : ℝ) < 1 + m)]
+    linarith
+  have ht1 : 1 < t := lt_trans hα_gt1 hαt
+  obtain ⟨Ct, hCtpos, hsurv⟩ :=
+    survReal_le_pow_mul_log_div (ρ := ρ) (ν := ν) (t := t)
+      hρ hν_summ hm_pos hcrit' ht1 htsq hαt'
+  let qtail : ℝ := 1 + (t - 1) / ρ
+  have hqtail_gt1 : 1 < qtail := by
+    dsimp [qtail]
+    have : 0 < (t - 1) / ρ := div_pos (by linarith) hρ
+    linarith
+  have hqtail_pos : 0 < qtail := lt_trans zero_lt_one hqtail_gt1
+  let qcol : ℝ := (1 + m / c1) / 2
+  have hmc1_gt1 : 1 < m / c1 := by
+    rw [lt_div_iff₀ hc1pos]
+    linarith
+  have hqcol_gt1 : 1 < qcol := by dsimp [qcol]; linarith
+  have hqcol_pos : 0 < qcol := lt_trans zero_lt_one hqcol_gt1
+  have hqcolc1_lt_m : qcol * c1 < m := by
+    dsimp [qcol]
+    field_simp [hc1pos.ne']
+    linarith
+  obtain ⟨B, hBpos, hμB_gt⟩ :=
+    exists_pmfTruncMean_gt (ν := ν) (m := m) (c := qcol * c1) hmean hmean_top hqcolc1_lt_m
+  have hμdiff_pos : 0 < pmfTruncMean ν B - qcol * c1 := by linarith
+  let κc : ℝ := 2 * (pmfTruncMean ν B - qcol * c1) ^ 2 / ((B : ℝ) ^ 2)
+  have hBposR : 0 < (B : ℝ) := by exact_mod_cast hBpos
+  have hκcpos : 0 < κc := by
+    dsimp [κc]
+    positivity
+  have hLqtailpos : 0 < Real.log qtail := Real.log_pos hqtail_gt1
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let kexp : ℝ := Real.log 2 * δ / 8
+  have hkexp_nonneg : 0 ≤ kexp := by dsimp [kexp]; positivity
+  let c0 : ℝ := min 1 (Real.log 2 * δ / (8 * Real.log qtail))
+  have hc0pos : 0 < c0 := by
+    dsimp [c0]
+    exact lt_min zero_lt_one (by positivity)
+  have hc0_le1 : c0 ≤ 1 := min_le_left _ _
+  have hLc0_le_k : Real.log qtail * c0 ≤ kexp := by
+    have hle : c0 ≤ Real.log 2 * δ / (8 * Real.log qtail) := min_le_right _ _
+    have hmul := mul_le_mul_of_nonneg_left hle hLqtailpos.le
+    have heq : Real.log qtail * (Real.log 2 * δ / (8 * Real.log qtail)) = kexp := by
+      dsimp [kexp]
+      field_simp [hLqtailpos.ne']
+    linarith
+  let aM : ℝ := 1 / 2 + δ
+  let aD : ℝ := 1 / 2 + δ / 2
+  let aR : ℝ := 1 / 2 + 2 * δ
+  let aR2 : ℝ := 1 / 2 + 3 * δ
+  let aH : ℝ := 1 / 2 + 4 * δ
+  have haM0 : 0 ≤ aM := by dsimp [aM]; linarith
+  have haD0 : 0 ≤ aD := by dsimp [aD]; linarith
+  have haR0 : 0 ≤ aR := by dsimp [aR]; linarith
+  have haRpos : 0 < aR := by dsimp [aR]; linarith
+  have haR2pos : 0 < aR2 := by dsimp [aR2]; linarith
+  have haHpos : 0 < aH := by dsimp [aH]; linarith
+  have haM_lt_aR : aM < aR := by dsimp [aM, aR]; linarith
+  have haR_lt_aR2 : aR < aR2 := by dsimp [aR, aR2]; linarith
+  let M : ℕ → ℕ := fun j => dyadicPow aM j
+  let D : ℕ → ℕ := fun j => dyadicPow aD j
+  let R : ℕ → ℕ := fun j => dyadicPow aR j
+  let R2 : ℕ → ℕ := fun j => dyadicPow aR2 j
+  let H : ℕ → ℕ := fun j => dyadicPow aH j
+  let S : ℕ → ℕ := fun j => R j / 2
+  let R0 : ℕ → ℕ := fun j => Nat.floor (c0 * (j : ℝ)) + 1
+  let η : ℝ := (t - 1) / c1
+  have hηlt1 : η < 1 := by
+    dsimp [η]
+    exact (div_lt_one hc1pos).mpr htc1
+  have h1ηpos : 0 < 1 - η := by linarith
+  have hRexp_ge1 : ∀ᶠ j : ℕ in atTop, 1 ≤ Nat.floor (aR * (j : ℝ)) := by
+    have hlin : Tendsto (fun j : ℕ => aR * (j : ℝ)) atTop atTop :=
+      Tendsto.const_mul_atTop haRpos tendsto_natCast_atTop_atTop
+    filter_upwards [hlin.eventually (eventually_ge_atTop (1 : ℝ))] with j hj
+    exact Nat.le_floor (by simpa using hj)
+  have hS_real : ∀ᶠ j : ℕ in atTop, 2 * (S j : ℝ) = (R j : ℝ) := by
+    filter_upwards [hRexp_ge1] with j hj
+    let e : ℕ := Nat.floor (aR * (j : ℝ))
+    have he : e = (e - 1) + 1 := by omega
+    have hRpow : R j = 2 * 2 ^ (e - 1) := by
+      change (2 : ℕ) ^ e = 2 * 2 ^ (e - 1)
+      calc (2 : ℕ) ^ e = 2 ^ ((e - 1) + 1) := congrArg (fun k : ℕ => (2 : ℕ) ^ k) he
+        _ = 2 ^ (e - 1) * 2 := pow_succ _ _
+        _ = 2 * 2 ^ (e - 1) := by ring
+    have hnat : 2 * S j = R j := by
+      dsimp [S]
+      rw [hRpow, Nat.mul_div_right _ (by norm_num : 0 < 2)]
+    exact_mod_cast hnat
+  have hR0_ge_c0 : ∀ j : ℕ, c0 * (j : ℝ) ≤ (R0 j : ℝ) := by
+    intro j
+    have hfloor : c0 * (j : ℝ) - 1 < (Nat.floor (c0 * (j : ℝ)) : ℝ) :=
+      Nat.sub_one_lt_floor _
+    dsimp [R0]
+    push_cast
+    linarith
+  have hR0S_ev : ∀ᶠ j : ℕ in atTop, R0 j ≤ S j := by
+    have hlin := eventually_mul_nat_le_pow2_floor (a := aR) (C := 4 * (c0 + 1))
+      haRpos (by positivity)
+    filter_upwards [hlin, hS_real, eventually_ge_atTop (1 : ℕ)] with j hlinj hSj hj1
+    have hlinR : 4 * (c0 + 1) * (j : ℝ) ≤ (R j : ℝ) := by
+      simpa [R, dyadicPow] using hlinj
+    have hj1R : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj1
+    have hR0le : (R0 j : ℝ) ≤ c0 * (j : ℝ) + 1 := by
+      have hfloor : (Nat.floor (c0 * (j : ℝ)) : ℝ) ≤ c0 * (j : ℝ) :=
+        Nat.floor_le (mul_nonneg hc0pos.le (Nat.cast_nonneg j))
+      dsimp [R0]
+      push_cast
+      linarith
+    have hbig : (R0 j : ℝ) ≤ (S j : ℝ) := by
+      nlinarith [hlinR, hSj, hR0le, hj1R, hc0pos]
+    exact_mod_cast hbig
+  have hRlt_ev : ∀ᶠ j : ℕ in atTop, R j < R2 j := by
+    have hgrow := eventually_dyadicPow_ge_mul_dyadicPow (a := aR) (b := aR2) (C := 2)
+      haR0 haR_lt_aR2
+    filter_upwards [hgrow] with j hj
+    have hnat : 2 * R j ≤ R2 j := by
+      have hR' := dyadicPow_cast aR j
+      have hR2' := dyadicPow_cast aR2 j
+      have hj' := hj
+      dsimp [R, R2]
+      exact_mod_cast hj'
+    have hRpos : 0 < R j := dyadicPow_pos aR j
+    omega
+  have h2M_ev : ∀ᶠ j : ℕ in atTop,
+      ∀ r : ℕ, S j ≤ r → r < R j → 2 * (M j : ℝ) ≤ c1 * (r : ℝ) := by
+    have hgrow := eventually_dyadicPow_ge_mul_dyadicPow (a := aM) (b := aR) (C := 4 / c1)
+      haM0 haM_lt_aR
+    filter_upwards [hgrow, hS_real] with j hj hSj r hrS _
+    have hj' : (4 / c1) * (M j : ℝ) ≤ (R j : ℝ) := by
+      simpa [M, R] using hj
+    have h4c : 4 * (M j : ℝ) ≤ c1 * (R j : ℝ) := by
+      have hmul := mul_le_mul_of_nonneg_left hj' hc1pos.le
+      field_simp [hc1pos.ne'] at hmul
+      linarith
+    have hRsc : c1 * (R j : ℝ) = 2 * (c1 * (S j : ℝ)) := by
+      rw [← hSj]
+      ring
+    have hS_bound : 2 * (M j : ℝ) ≤ c1 * (S j : ℝ) := by
+      nlinarith [h4c, hRsc]
+    have hrS_R : (S j : ℝ) ≤ (r : ℝ) := by exact_mod_cast hrS
+    have := mul_le_mul_of_nonneg_left hrS_R hc1pos.le
+    linarith
+  have hρc_ev : ∀ᶠ j : ℕ in atTop,
+      ∀ r : ℕ, S j ≤ r → r < R j → ρ ≤ c1 * (r : ℝ) := by
+    have hlin := eventually_mul_nat_le_pow2_floor (a := aR) (C := 4 * (ρ + 1) / c1)
+      haRpos (by positivity)
+    filter_upwards [hlin, hS_real, eventually_ge_atTop (1 : ℕ)] with j hlinj hSj hj1 r hrS _
+    have hlinR : (4 * (ρ + 1) / c1) * (j : ℝ) ≤ (R j : ℝ) := by
+      simpa [R, dyadicPow] using hlinj
+    have hj1R : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj1
+    have hCnn : 0 ≤ 4 * (ρ + 1) / c1 := by positivity
+    have hRgeC : 4 * (ρ + 1) / c1 ≤ (R j : ℝ) := by
+      calc 4 * (ρ + 1) / c1 = (4 * (ρ + 1) / c1) * 1 := (mul_one _).symm
+        _ ≤ (4 * (ρ + 1) / c1) * (j : ℝ) :=
+            mul_le_mul_of_nonneg_left hj1R hCnn
+        _ ≤ (R j : ℝ) := hlinR
+    have hRsc : (R j : ℝ) = 2 * (S j : ℝ) := hSj.symm
+    have hrho_le : ρ ≤ c1 * (S j : ℝ) := by
+      have hmul := mul_le_mul_of_nonneg_left hRgeC hc1pos.le
+      have hcancel : c1 * (4 * (ρ + 1) / c1) = 4 * (ρ + 1) :=
+        mul_div_cancel₀ (4 * (ρ + 1)) hc1pos.ne'
+      rw [hcancel, hRsc] at hmul
+      rw [show c1 * (2 * (S j : ℝ)) = 2 * (c1 * (S j : ℝ)) by ring] at hmul
+      have hhalf := mul_le_mul_of_nonneg_left hmul (show (0 : ℝ) ≤ 1 / 2 by norm_num)
+      have hhalf' : 2 * (ρ + 1) ≤ c1 * (S j : ℝ) := by
+        calc 2 * (ρ + 1) = (1 / 2 : ℝ) * (4 * (ρ + 1)) := by ring
+          _ ≤ (1 / 2 : ℝ) * (2 * (c1 * (S j : ℝ))) := hhalf
+          _ = c1 * (S j : ℝ) := by ring
+      have hρle2 : ρ ≤ 2 * (ρ + 1) := by linarith only [hρ]
+      exact hρle2.trans hhalf'
+    have hrS_R : (S j : ℝ) ≤ (r : ℝ) := by exact_mod_cast hrS
+    exact le_trans hrho_le (mul_le_mul_of_nonneg_left hrS_R hc1pos.le)
+  have hRbig_ev : ∀ᶠ j : ℕ in atTop, ρ / (3 * m) ≤ (R j : ℝ) := by
+    have hlin := eventually_mul_nat_le_pow2_floor (a := aR) (C := ρ / (3 * m))
+      haRpos (by positivity)
+    filter_upwards [hlin, eventually_ge_atTop (1 : ℕ)] with j hlinj hj1
+    have hRline : (ρ / (3 * m)) * (j : ℝ) ≤ (R j : ℝ) := by
+      simpa [R, dyadicPow] using hlinj
+    have hj1R : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj1
+    have hCnn : 0 ≤ ρ / (3 * m) := by positivity
+    calc ρ / (3 * m) = (ρ / (3 * m)) * 1 := (mul_one _).symm
+      _ ≤ (ρ / (3 * m)) * (j : ℝ) := mul_le_mul_of_nonneg_left hj1R hCnn
+      _ ≤ (R j : ℝ) := hRline
+  have hH_ev : ∀ᶠ j : ℕ in atTop, 3 ≤ H j := by
+    have hlin := eventually_mul_nat_le_pow2_floor (a := aH) (C := 4)
+      haHpos (by norm_num)
+    filter_upwards [hlin, eventually_ge_atTop (1 : ℕ)] with j hlinj hj1
+    have hHline : (4 : ℝ) * (j : ℝ) ≤ (H j : ℝ) := by
+      simpa [H, dyadicPow] using hlinj
+    have hj1R : (1 : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj1
+    have hge : (4 : ℝ) ≤ (H j : ℝ) := by
+      calc (4 : ℝ) = 4 * 1 := (mul_one 4).symm
+        _ ≤ 4 * (j : ℝ) := mul_le_mul_of_nonneg_left hj1R (by norm_num)
+        _ ≤ (H j : ℝ) := hHline
+    have hNat : 4 ≤ H j := by exact_mod_cast hge
+    omega
+  let Cmass : ℕ → ℝ := fun j =>
+    max (2 * m / (1 - η)) (max 1 (m * qtail ^ (R0 j)))
+  have hCmass_nonneg : ∀ j : ℕ, 0 ≤ Cmass j := by
+    intro j
+    have hA : 0 ≤ 2 * m / (1 - η) := by positivity
+    have hmax : 2 * m / (1 - η) ≤ Cmass j := by
+      dsimp [Cmass]
+      exact le_max_left _ _
+    exact le_trans hA hmax
+  have hCmass_big : ∀ j : ℕ, 2 * m ≤ (1 - η) * Cmass j := by
+    intro j
+    have hfirst : 2 * m / (1 - η) ≤ Cmass j := by
+      dsimp [Cmass]
+      exact le_max_left _ _
+    have hmul := mul_le_mul_of_nonneg_left hfirst h1ηpos.le
+    have hcancel : (1 - η) * (2 * m / (1 - η)) = 2 * m :=
+      mul_div_cancel₀ (2 * m) h1ηpos.ne'
+    rw [hcancel] at hmul
+    exact hmul
+  have hCmass_base : ∀ j : ℕ,
+      (R0 j : ℝ) * m * qtail ^ (R0 j) ≤ Cmass j * (R0 j : ℝ) := by
+    intro j
+    have hinner : m * qtail ^ (R0 j) ≤ max 1 (m * qtail ^ (R0 j)) :=
+      le_max_right _ _
+    have hle : m * qtail ^ (R0 j) ≤ Cmass j := by
+      refine le_trans hinner ?_
+      dsimp [Cmass]
+      exact le_max_right _ _
+    have hR0nn : 0 ≤ (R0 j : ℝ) := Nat.cast_nonneg _
+    have hleft : (R0 j : ℝ) * m * qtail ^ (R0 j) =
+        (m * qtail ^ (R0 j)) * (R0 j : ℝ) := by ring
+    rw [hleft]
+    exact mul_le_mul_of_nonneg_right hle hR0nn
+  have hR0_1 : ∀ j : ℕ, 1 ≤ R0 j := by
+    intro j
+    dsimp [R0]
+    omega
+  have hN0big_ev : ∀ᶠ j : ℕ in atTop,
+      1 ≤ (R0 j : ℝ) * (qcol - (1 + qcol) / 2) := by
+    let coef : ℝ := qcol - (1 + qcol) / 2
+    have hcoef : 0 < coef := by dsimp [coef]; linarith only [hqcol_gt1]
+    have hten : Tendsto (fun j : ℕ => (c0 * coef) * (j : ℝ)) atTop atTop :=
+      Tendsto.const_mul_atTop (mul_pos hc0pos hcoef) tendsto_natCast_atTop_atTop
+    filter_upwards [hten.eventually (eventually_ge_atTop (1 : ℝ))] with j hj
+    have hmul : (c0 * coef) * (j : ℝ) ≤ (R0 j : ℝ) * coef := by
+      have h1 := mul_le_mul_of_nonneg_right (hR0_ge_c0 j) hcoef.le
+      have hleft : (c0 * coef) * (j : ℝ) = (c0 * (j : ℝ)) * coef := by ring
+      rw [hleft]
+      exact h1
+    dsimp [coef] at hmul hj ⊢
+    linarith only [hmul, hj]
+  have hN0rate_ev : ∀ᶠ j : ℕ in atTop,
+      1 ≤ (2 * (pmfTruncMean ν B - qcol * c1) ^ 2 / ((B : ℝ) ^ 2)) *
+        (R0 j : ℝ) * ((1 + qcol) / 2 - 1) := by
+    let coef2 : ℝ := (1 + qcol) / 2 - 1
+    have hcoef2 : 0 < coef2 := by dsimp [coef2]; linarith
+    let coeflin : ℝ := κc * c0 * coef2
+    have hcoeflin : 0 < coeflin := by dsimp [coeflin]; positivity
+    have hten : Tendsto (fun j : ℕ => coeflin * (j : ℝ)) atTop atTop :=
+      Tendsto.const_mul_atTop hcoeflin tendsto_natCast_atTop_atTop
+    filter_upwards [hten.eventually (eventually_ge_atTop (1 : ℝ))] with j hj
+    have h1 : κc * (c0 * (j : ℝ)) ≤ κc * (R0 j : ℝ) :=
+      mul_le_mul_of_nonneg_left (hR0_ge_c0 j) hκcpos.le
+    have h2 : κc * (c0 * (j : ℝ)) * coef2 ≤ κc * (R0 j : ℝ) * coef2 :=
+      mul_le_mul_of_nonneg_right h1 hcoef2.le
+    have hrearr : coeflin * (j : ℝ) = κc * (c0 * (j : ℝ)) * coef2 := by
+      dsimp [coeflin]
+      ring
+    rw [hrearr] at hj
+    have hgoal : 1 ≤ κc * (R0 j : ℝ) * coef2 := le_trans hj h2
+    simpa [κc, coef2] using hgoal
+  have hE2_bound_ev : ∀ᶠ j : ℕ in atTop,
+      (urnArrayMeasure ρ hρ ν).real
+          {U : List ℕ → ℕ → UrnState × ℕ |
+            simBP U (rootStopIndex U (M j)) (H j) ≠ []} ≤
+        Ct * Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ) *
+            (Cmass j * (R2 j : ℝ)) +
+          (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+            ¬ goodColor x (R0 j) c1 (R2 j)} +
+          ((2 : ℝ) ^ (M j - 1) * (7 / 8 : ℝ) ^ (R j - S j) +
+            8 * (m₂ + m ^ 2) / (m ^ 2 * (R j : ℝ)) +
+            Real.exp (-(ρ / (6 * m)) *
+              Real.log (((R2 j + 1 : ℕ) : ℝ) / ((R j + 1 : ℕ) : ℝ)))) := by
+    filter_upwards [hH_ev, hR0S_ev, hRlt_ev, h2M_ev, hρc_ev, hRbig_ev]
+      with j hHj hR0Sj hRltj h2Mj hρcj hRbigj
+    have hcall := urnArrayMeasure_simBP_rootStopIndex_nonempty_le
+      ρ hρ ν hν_summ hρν hmean hsecond hmean_top hsecond_top hm htge1 hCtpos hsurv
+      (M := M j) (H := H j) (R0 := R0 j) (S := S j) (R := R j) (R2 := R2 j)
+      (c1 := c1) (Cmass := Cmass j)
+      (dyadicPow_pos aM j) hHj hR0Sj (Nat.div_le_self (R j) 2)
+      (Nat.succ_le_of_lt (dyadicPow_pos aR j)) hRltj h2Mj hρcj hRbigj
+      (hR0_1 j) hc1pos hηlt1 (hCmass_nonneg j) (hCmass_big j) (hCmass_base j)
+    simpa [M, H, R0, S, R, R2, Cmass, qtail] using hcall
+  let g : ℝ := δ / 2
+  have hgpos : 0 < g := by dsimp [g]; linarith only [hδ]
+  have hg0 : 0 ≤ g := hgpos.le
+  have haR2_0 : 0 ≤ aR2 := by dsimp [aR2]; linarith only [hδ]
+  have haR2g_lt_aH : aR2 + g < aH := by dsimp [aR2, g, aH]; linarith only [hδ]
+  have hR2H_mul_ev : ∀ᶠ j : ℕ in atTop, R2 j * dyadicPow g j ≤ H j := by
+    have h := eventually_mul_dyadicPow_le_dyadicPow (a := aR2) (b := g) (c := aH)
+      haR2_0 hg0 haR2g_lt_aH
+    simpa [R2, H] using h
+  have hR0_le_real : ∀ j : ℕ, (R0 j : ℝ) ≤ c0 * (j : ℝ) + 1 := by
+    intro j
+    have hfloor : (Nat.floor (c0 * (j : ℝ)) : ℝ) ≤ c0 * (j : ℝ) :=
+      Nat.floor_le (mul_nonneg hc0pos.le (Nat.cast_nonneg j))
+    dsimp [R0]
+    push_cast
+    linarith only [hfloor]
+  let Bmass : ℝ := max (2 * m / (1 - η)) (max 1 (m * qtail))
+  have hBmass_ge_A : 2 * m / (1 - η) ≤ Bmass := le_max_left _ _
+  have hBmass_ge_one : 1 ≤ Bmass :=
+    le_trans (le_max_left 1 (m * qtail)) (le_max_right _ _)
+  have hBmass_pos : 0 < Bmass := lt_of_lt_of_le zero_lt_one hBmass_ge_one
+  have hBmass_nonneg : 0 ≤ Bmass := hBmass_pos.le
+  have hCmass_bound : ∀ j : ℕ, Cmass j ≤ Bmass * Real.exp (kexp * (j : ℝ)) := by
+    intro j
+    have hExp_ge_one : 1 ≤ Real.exp (kexp * (j : ℝ)) := by
+      have h0 : 0 ≤ kexp * (j : ℝ) := mul_nonneg hkexp_nonneg (Nat.cast_nonneg j)
+      simpa [Real.exp_zero] using Real.exp_le_exp.mpr h0
+    have hqpow_le : qtail ^ (R0 j) ≤ qtail * Real.exp (kexp * (j : ℝ)) := by
+      calc qtail ^ (R0 j) = Real.exp (Real.log qtail * (R0 j : ℝ)) :=
+            real_pow_eq_exp_log_mul hqtail_pos (R0 j)
+        _ ≤ Real.exp (Real.log qtail * (c0 * (j : ℝ) + 1)) := by
+            refine Real.exp_le_exp.mpr ?_
+            exact mul_le_mul_of_nonneg_left (hR0_le_real j) hLqtailpos.le
+        _ ≤ Real.exp (Real.log qtail + kexp * (j : ℝ)) := by
+            refine Real.exp_le_exp.mpr ?_
+            have hrew : Real.log qtail * (c0 * (j : ℝ) + 1) =
+                (Real.log qtail * c0) * (j : ℝ) + Real.log qtail := by ring
+            have hmul := mul_le_mul_of_nonneg_right hLc0_le_k (Nat.cast_nonneg j)
+            linarith only [hrew, hmul]
+        _ = qtail * Real.exp (kexp * (j : ℝ)) := by
+            rw [Real.exp_add, Real.exp_log hqtail_pos]
+    have hmulq : m * qtail ^ (R0 j) ≤ m * (qtail * Real.exp (kexp * (j : ℝ))) :=
+      mul_le_mul_of_nonneg_left hqpow_le hm.le
+    have hmulq' : m * (qtail * Real.exp (kexp * (j : ℝ))) =
+        (m * qtail) * Real.exp (kexp * (j : ℝ)) := by ring
+    have hmaxq : m * qtail ≤ Bmass := by
+      have hinner : m * qtail ≤ max 1 (m * qtail) := le_max_right _ _
+      have hmiddle : max 1 (m * qtail) ≤ Bmass := by
+        dsimp [Bmass]
+        exact le_max_right _ _
+      exact le_trans hinner hmiddle
+    have hqm_le : m * qtail ^ (R0 j) ≤ Bmass * Real.exp (kexp * (j : ℝ)) := by
+      rw [hmulq'] at hmulq
+      exact hmulq.trans (mul_le_mul_of_nonneg_right hmaxq (Real.exp_pos _).le)
+    have h1_le : 1 ≤ Bmass * Real.exp (kexp * (j : ℝ)) := by
+      calc (1 : ℝ) = 1 * 1 := (mul_one 1).symm
+        _ ≤ Bmass * Real.exp (kexp * (j : ℝ)) :=
+            mul_le_mul hBmass_ge_one hExp_ge_one zero_le_one hBmass_nonneg
+    have hA_le : 2 * m / (1 - η) ≤ Bmass * Real.exp (kexp * (j : ℝ)) := by
+      calc 2 * m / (1 - η) ≤ Bmass := hBmass_ge_A
+        _ = Bmass * 1 := (mul_one Bmass).symm
+        _ ≤ Bmass * Real.exp (kexp * (j : ℝ)) :=
+            mul_le_mul_of_nonneg_left hExp_ge_one hBmass_nonneg
+    have hinner_le : max 1 (m * qtail ^ (R0 j)) ≤
+        Bmass * Real.exp (kexp * (j : ℝ)) := max_le h1_le hqm_le
+    dsimp [Cmass]
+    exact max_le hA_le hinner_le
+  have hR2divH_le_ev : ∀ᶠ j : ℕ in atTop,
+      (R2 j : ℝ) / (H j : ℝ) ≤
+        Real.exp (Real.log 2) * Real.exp (-(Real.log 2 * g) * (j : ℝ)) := by
+    filter_upwards [hR2H_mul_ev] with j hprod
+    have hGpos : 0 < (dyadicPow g j : ℝ) := by
+      exact_mod_cast dyadicPow_pos g j
+    have hHpos : 0 < (H j : ℝ) := by
+      exact_mod_cast dyadicPow_pos aH j
+    have hprodR : (R2 j : ℝ) * (dyadicPow g j : ℝ) ≤ (H j : ℝ) := by
+      have hnat : R2 j * dyadicPow g j ≤ H j := by simpa [R2, H] using hprod
+      exact_mod_cast hnat
+    have hR2_le : (R2 j : ℝ) ≤ (H j : ℝ) / (dyadicPow g j : ℝ) :=
+      (le_div_iff₀ hGpos).mpr hprodR
+    have hR2div : (R2 j : ℝ) / (H j : ℝ) ≤ (dyadicPow g j : ℝ)⁻¹ := by
+      calc (R2 j : ℝ) / (H j : ℝ)
+          ≤ ((H j : ℝ) / (dyadicPow g j : ℝ)) / (H j : ℝ) :=
+            div_le_div_of_nonneg_right hR2_le hHpos.le
+        _ = (dyadicPow g j : ℝ)⁻¹ := by
+            field_simp [hHpos.ne', hGpos.ne']
+    exact hR2div.trans (inv_dyadicPow_le_exp_log hg0 j)
+  let cdecay : ℝ := Real.log 2 * δ / 4
+  have hcdecaypos : 0 < cdecay := by dsimp [cdecay]; positivity
+  let const1 : ℝ := 2 * Ct * Real.log 2 * aH * Bmass * Real.exp (Real.log 2)
+  let g1 : ℕ → ℝ := fun j => const1 * ((j : ℝ) * Real.exp (-cdecay * (j : ℝ)))
+  have hg1_summ : Summable g1 :=
+    (summable_nat_mul_exp_neg hcdecaypos).mul_left const1
+  have haH0 : 0 ≤ aH := haHpos.le
+  have hf1_ev : ∀ᶠ j : ℕ in atTop,
+      Ct * Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ) *
+          (Cmass j * (R2 j : ℝ)) ≤ g1 j := by
+    filter_upwards [hH_ev, hR2divH_le_ev] with j hHj hR2divj
+    have hHpos : 0 < (H j : ℝ) := by
+      exact_mod_cast (by omega : 0 < H j)
+    have hHm1pos : 0 < (((H j - 1 : ℕ)) : ℝ) := by
+      exact_mod_cast (by omega : 0 < H j - 1)
+    have hlog_le : Real.log (((H j - 1 : ℕ)) : ℝ) ≤ Real.log (H j : ℝ) :=
+      Real.log_le_log hHm1pos (by exact_mod_cast Nat.sub_le (H j) 1)
+    have hlogH_nonneg : 0 ≤ Real.log (H j : ℝ) :=
+      Real.log_nonneg (by exact_mod_cast (by omega : 1 ≤ H j))
+    have hden_le : (H j : ℝ) / 2 ≤ (((H j - 1 : ℕ)) : ℝ) := by
+      have hNat : H j ≤ 2 * (H j - 1) := by omega
+      have hR : (H j : ℝ) ≤ 2 * (((H j - 1 : ℕ)) : ℝ) := by exact_mod_cast hNat
+      linarith only [hR]
+    have h1 : Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ) ≤
+        Real.log (H j : ℝ) / (((H j - 1 : ℕ)) : ℝ) :=
+      div_le_div_of_nonneg_right hlog_le hHm1pos.le
+    have h2 : Real.log (H j : ℝ) / (((H j - 1 : ℕ)) : ℝ) ≤
+        Real.log (H j : ℝ) / ((H j : ℝ) / 2) :=
+      div_le_div_of_nonneg_left hlogH_nonneg (by positivity) hden_le
+    have hright : Real.log (H j : ℝ) / ((H j : ℝ) / 2) =
+        2 * Real.log (H j : ℝ) / (H j : ℝ) := by
+      field_simp [hHpos.ne']
+    rw [hright] at h2
+    have hratio_le : Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ) ≤
+        2 * Real.log (H j : ℝ) / (H j : ℝ) := h1.trans h2
+    have hlogH_le : Real.log (H j : ℝ) ≤ Real.log 2 * (aH * (j : ℝ)) := by
+      have hHcast : (H j : ℝ) = (2 : ℝ) ^ Nat.floor (aH * (j : ℝ)) := by
+        simp [H, dyadicPow]
+      rw [hHcast, Real.log_pow]
+      have hfloor : (Nat.floor (aH * (j : ℝ)) : ℝ) ≤ aH * (j : ℝ) :=
+        Nat.floor_le (mul_nonneg haHpos.le (Nat.cast_nonneg j))
+      have hmul := mul_le_mul_of_nonneg_right hfloor hlog2pos.le
+      simpa [mul_comm] using hmul
+    have hright1 : (H j : ℝ) * (2 * Real.log (H j : ℝ) / (H j : ℝ)) =
+        2 * Real.log (H j : ℝ) := by
+      field_simp [hHpos.ne']
+    have hQ_le : (H j : ℝ) *
+        (Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ)) ≤
+        2 * Real.log 2 * (aH * (j : ℝ)) := by
+      calc (H j : ℝ) * (Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ))
+          ≤ (H j : ℝ) * (2 * Real.log (H j : ℝ) / (H j : ℝ)) :=
+            mul_le_mul_of_nonneg_left hratio_le hHpos.le
+        _ = 2 * Real.log (H j : ℝ) := hright1
+        _ ≤ 2 * (Real.log 2 * (aH * (j : ℝ))) := by
+            have hmul := mul_le_mul_of_nonneg_left hlogH_le (by norm_num : (0 : ℝ) ≤ 2)
+            linarith only [hmul]
+        _ = 2 * Real.log 2 * (aH * (j : ℝ)) := by ring
+    have hExp_prod_le :
+        Real.exp (kexp * (j : ℝ)) * Real.exp (-(Real.log 2 * g) * (j : ℝ)) ≤
+          Real.exp (-cdecay * (j : ℝ)) := by
+      rw [← Real.exp_add]
+      refine Real.exp_le_exp.mpr ?_
+      have hdiff : kexp + (-(Real.log 2 * g)) =
+          -cdecay - (Real.log 2 * δ / 8) := by
+        dsimp [kexp, g, cdecay]
+        ring
+      have hnn : 0 ≤ Real.log 2 * δ / 8 := by positivity
+      have hcoeff : kexp + (-(Real.log 2 * g)) ≤ -cdecay := by
+        linarith only [hdiff, hnn]
+      have hmul := mul_le_mul_of_nonneg_right hcoeff (Nat.cast_nonneg j)
+      calc kexp * (j : ℝ) + (-(Real.log 2 * g)) * (j : ℝ)
+          = (kexp + (-(Real.log 2 * g))) * (j : ℝ) := by ring
+        _ ≤ -cdecay * (j : ℝ) := hmul
+    have hProd_le :
+        Cmass j * ((R2 j : ℝ) / (H j : ℝ)) ≤
+          (Bmass * Real.exp (Real.log 2)) * Real.exp (-cdecay * (j : ℝ)) := by
+      have hBexp_nn : 0 ≤ Bmass * Real.exp (Real.log 2) :=
+        mul_nonneg hBmass_nonneg (Real.exp_pos _).le
+      calc Cmass j * ((R2 j : ℝ) / (H j : ℝ))
+          ≤ (Bmass * Real.exp (kexp * (j : ℝ))) *
+              (Real.exp (Real.log 2) * Real.exp (-(Real.log 2 * g) * (j : ℝ))) :=
+            mul_le_mul (hCmass_bound j) hR2divj
+              (div_nonneg (Nat.cast_nonneg _) hHpos.le)
+              (mul_nonneg hBmass_nonneg (Real.exp_pos _).le)
+        _ = (Bmass * Real.exp (Real.log 2)) *
+              (Real.exp (kexp * (j : ℝ)) * Real.exp (-(Real.log 2 * g) * (j : ℝ))) := by
+            ring
+        _ ≤ (Bmass * Real.exp (Real.log 2)) * Real.exp (-cdecay * (j : ℝ)) :=
+            mul_le_mul_of_nonneg_left hExp_prod_le hBexp_nn
+    have hf1_eq :
+        Ct * Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ) *
+            (Cmass j * (R2 j : ℝ)) =
+          Ct * ((H j : ℝ) *
+              (Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ))) *
+            (Cmass j * ((R2 j : ℝ) / (H j : ℝ))) := by
+      field_simp [hHpos.ne', hHm1pos.ne']
+    have h2log_nn : 0 ≤ 2 * Real.log 2 := by linarith only [hlog2pos]
+    have haHj_nn : 0 ≤ aH * (j : ℝ) := mul_nonneg haHpos.le (Nat.cast_nonneg j)
+    have hQup_nn : 0 ≤ 2 * Real.log 2 * (aH * (j : ℝ)) :=
+      mul_nonneg h2log_nn haHj_nn
+    have hCtQup_nn : 0 ≤ Ct * (2 * Real.log 2 * (aH * (j : ℝ))) :=
+      mul_nonneg hCtpos.le hQup_nn
+    have hProd_nn : 0 ≤ Cmass j * ((R2 j : ℝ) / (H j : ℝ)) :=
+      mul_nonneg (hCmass_nonneg j) (div_nonneg (Nat.cast_nonneg _) hHpos.le)
+    have hCtQ_le : Ct * ((H j : ℝ) *
+        (Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ))) ≤
+        Ct * (2 * Real.log 2 * (aH * (j : ℝ))) :=
+      mul_le_mul_of_nonneg_left hQ_le hCtpos.le
+    calc Ct * Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ) *
+          (Cmass j * (R2 j : ℝ))
+        = Ct * ((H j : ℝ) *
+              (Real.log (((H j - 1 : ℕ)) : ℝ) / (((H j - 1 : ℕ)) : ℝ))) *
+            (Cmass j * ((R2 j : ℝ) / (H j : ℝ))) := hf1_eq
+      _ ≤ Ct * (2 * Real.log 2 * (aH * (j : ℝ))) *
+            ((Bmass * Real.exp (Real.log 2)) * Real.exp (-cdecay * (j : ℝ))) :=
+          mul_le_mul hCtQ_le hProd_le hProd_nn hCtQup_nn
+      _ = g1 j := by
+          dsimp [g1, const1]
+          ring
+  let g2 : ℕ → ℝ := fun j => 2 * Real.exp (-(κc * c0) * (j : ℝ))
+  have hg2_summ : Summable g2 :=
+    (summable_exp_neg_mul (mul_pos hκcpos hc0pos)).mul_left 2
+  have hGoodC_ev : ∀ᶠ j : ℕ in atTop,
+      (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+        ¬ goodColor x (R0 j) c1 (R2 j)} ≤ g2 j := by
+    filter_upwards [hN0big_ev, hN0rate_ev] with j hbig hrate
+    have hbound := colorC_lower_envelope_tail (ρ := ρ) hρ ν (B := B) hBpos
+      (c₁ := c1) (q := qcol) hc1pos hqcol_gt1 hμB_gt (N0 := R0 j) (R2 := R2 j)
+      (hR0_1 j) hbig hrate
+    have hset : {x : ℕ → UrnState × ℕ | ¬ goodColor x (R0 j) c1 (R2 j)} =
+        {x : ℕ → UrnState × ℕ | ∃ r : ℕ,
+          R0 j ≤ r ∧ r ≤ R2 j ∧ colorC x r < c1 * (r : ℝ)} := by
+      ext x
+      simp only [Set.mem_ofPred_eq]
+      unfold goodColor
+      push Not
+      constructor
+      · rintro ⟨s, h1, h2, h3⟩
+        exact ⟨s, h1, h2, h3⟩
+      · rintro ⟨s, h1, h2, h3⟩
+        exact ⟨s, h1, h2, h3⟩
+    have hbound' : (urnTrajectory ρ hρ ν).real
+        {x : ℕ → UrnState × ℕ | ∃ r : ℕ,
+          R0 j ≤ r ∧ r ≤ R2 j ∧ colorC x r < c1 * (r : ℝ)} ≤
+        2 * Real.exp (-(κc) * (R0 j : ℝ)) := by
+      simpa [κc] using hbound
+    have hgood_le : (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+        ¬ goodColor x (R0 j) c1 (R2 j)} ≤
+        2 * Real.exp (-(κc) * (R0 j : ℝ)) := by
+      rw [hset]
+      exact hbound'
+    have hge : (κc * c0) * (j : ℝ) ≤ κc * (R0 j : ℝ) := by
+      have hmul := mul_le_mul_of_nonneg_left (hR0_ge_c0 j) hκcpos.le
+      have hleft : κc * (c0 * (j : ℝ)) = (κc * c0) * (j : ℝ) := by ring
+      rw [hleft] at hmul
+      exact hmul
+    have harg : -κc * (R0 j : ℝ) ≤ -(κc * c0) * (j : ℝ) := by
+      linarith only [hge]
+    have hexp_le : Real.exp (-(κc) * (R0 j : ℝ)) ≤
+        Real.exp (-(κc * c0) * (j : ℝ)) := Real.exp_le_exp.mpr harg
+    calc (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+          ¬ goodColor x (R0 j) c1 (R2 j)}
+        ≤ 2 * Real.exp (-(κc) * (R0 j : ℝ)) := hgood_le
+      _ ≤ 2 * Real.exp (-(κc * c0) * (j : ℝ)) :=
+          mul_le_mul_of_nonneg_left hexp_le (by norm_num)
+  let g3 : ℕ → ℝ := fun j => (2 : ℝ) ^ (M j) * (15 / 16 : ℝ) ^ (R j)
+  have haMpos : 0 < aM := by dsimp [aM]; linarith only [hδ]
+  have hg3_summ : Summable g3 := by
+    have h := summable_two_pow_dyadicPow_mul_rpow (a := aM) (b := aR)
+      (r := 15 / 16) haMpos haM_lt_aR (by norm_num) (by norm_num)
+    simpa [g3, M, R] using h
+  have hf3_ev : ∀ᶠ j : ℕ in atTop,
+      (2 : ℝ) ^ (M j - 1) * (7 / 8 : ℝ) ^ (R j - S j) ≤ g3 j := by
+    filter_upwards [hS_real] with j hSj
+    have hnatR : R j = 2 * S j := by exact_mod_cast hSj.symm
+    have hRS : R j - S j = S j := by omega
+    have hpowS : (7 / 8 : ℝ) ^ (S j) ≤ (15 / 16 : ℝ) ^ (R j) := by
+      have hRrewrite : (15 / 16 : ℝ) ^ (R j) =
+          ((15 / 16 : ℝ) ^ 2) ^ (S j) := by
+        rw [hnatR, pow_mul]
+      rw [hRrewrite]
+      exact pow_le_pow_left₀ (by norm_num) (by norm_num) (S j)
+    have hMpow : (2 : ℝ) ^ (M j - 1) ≤ (2 : ℝ) ^ (M j) :=
+      pow_le_pow_right₀ (by norm_num) (Nat.sub_le (M j) 1)
+    rw [hRS]
+    exact mul_le_mul hMpow hpowS (pow_nonneg (by norm_num) _)
+      (pow_nonneg (by norm_num) _)
+  let g4 : ℕ → ℝ := fun j => (8 * (m₂ + m ^ 2) / m ^ 2) * ((R j : ℝ)⁻¹)
+  have hg4_summ : Summable g4 := by
+    have h := (summable_inv_dyadicPow haRpos).mul_left (8 * (m₂ + m ^ 2) / m ^ 2)
+    simpa [g4, R] using h
+  have hf4_eq : ∀ j : ℕ,
+      8 * (m₂ + m ^ 2) / (m ^ 2 * (R j : ℝ)) = g4 j := by
+    intro j
+    have hRne : (R j : ℝ) ≠ 0 := by
+      exact_mod_cast (dyadicPow_pos aR j).ne'
+    have hmne : m ^ 2 ≠ 0 := by positivity
+    dsimp [g4]
+    field_simp [hRne, hmne]
+  let g5 : ℕ → ℝ := fun j =>
+    Real.exp (-(ρ / (6 * m)) *
+      Real.log (((R2 j + 1 : ℕ) : ℝ) / ((R j + 1 : ℕ) : ℝ)))
+  have hg5_summ : Summable g5 := by
+    have hρ6m : 0 < ρ / (6 * m) := by positivity
+    have h := summable_exp_neg_const_mul_log_ratio_dyadic
+      (c := ρ / (6 * m)) (a := aR) (b := aR2) hρ6m haRpos haR_lt_aR2
+    simpa [g5, R, R2] using h
+  have hE2_major_ev : ∀ᶠ j : ℕ in atTop,
+      (urnArrayMeasure ρ hρ ν).real {U : List ℕ → ℕ → UrnState × ℕ |
+        simBP U (rootStopIndex U (M j)) (H j) ≠ []} ≤
+        g1 j + g2 j + g3 j + g4 j + g5 j := by
+    filter_upwards [hE2_bound_ev, hf1_ev, hGoodC_ev, hf3_ev] with j hE2 hf1 hgc hf3
+    let f1 : ℝ := Ct * Real.log (((H j - 1 : ℕ)) : ℝ) /
+      (((H j - 1 : ℕ)) : ℝ) * (Cmass j * (R2 j : ℝ))
+    let hc : ℝ := (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+      ¬ goodColor x (R0 j) c1 (R2 j)}
+    let f3 : ℝ := (2 : ℝ) ^ (M j - 1) * (7 / 8 : ℝ) ^ (R j - S j)
+    let f4 : ℝ := 8 * (m₂ + m ^ 2) / (m ^ 2 * (R j : ℝ))
+    let f5 : ℝ := Real.exp (-(ρ / (6 * m)) *
+      Real.log (((R2 j + 1 : ℕ) : ℝ) / ((R j + 1 : ℕ) : ℝ)))
+    have hE2' : (urnArrayMeasure ρ hρ ν).real {U : List ℕ → ℕ → UrnState × ℕ |
+        simBP U (rootStopIndex U (M j)) (H j) ≠ []} ≤ f1 + hc + (f3 + f4 + f5) := by
+      simpa [f1, hc, f3, f4, f5] using hE2
+    have hf1' : f1 ≤ g1 j := by simpa [f1] using hf1
+    have hgc' : hc ≤ g2 j := by simpa [hc] using hgc
+    have hf3' : f3 ≤ g3 j := by simpa [f3] using hf3
+    have hf4' : f4 ≤ g4 j := by
+      have := hf4_eq j
+      dsimp [f4, g4] at this ⊢
+      exact le_of_eq this
+    have hf5' : f5 ≤ g5 j := by
+      dsimp [f5, g5]
+      exact le_rfl
+    have hle1 : f1 + hc ≤ g1 j + g2 j := add_le_add hf1' hgc'
+    have hle2 : f3 + f4 + f5 ≤ g3 j + g4 j + g5 j :=
+      add_le_add (add_le_add hf3' hf4') hf5'
+    calc (urnArrayMeasure ρ hρ ν).real {U : List ℕ → ℕ → UrnState × ℕ |
+          simBP U (rootStopIndex U (M j)) (H j) ≠ []}
+        ≤ f1 + hc + (f3 + f4 + f5) := hE2'
+      _ = (f1 + hc) + (f3 + f4 + f5) := rfl
+      _ ≤ (g1 j + g2 j) + (g3 j + g4 j + g5 j) := add_le_add hle1 hle2
+      _ = g1 j + g2 j + g3 j + g4 j + g5 j := by ring
+  have hg12 : Summable fun j : ℕ => g1 j + g2 j := hg1_summ.add hg2_summ
+  have hg123 : Summable fun j : ℕ => g1 j + g2 j + g3 j := hg12.add hg3_summ
+  have hg1234 : Summable fun j : ℕ => g1 j + g2 j + g3 j + g4 j :=
+    hg123.add hg4_summ
+  have hg12345 : Summable fun j : ℕ =>
+      g1 j + g2 j + g3 j + g4 j + g5 j := hg1234.add hg5_summ
+  refine summable_of_eventually_le (fun j => measureReal_nonneg) hg12345 ?_
+  simpa [M, H, aM, aH] using hE2_major_ev
+
+set_option maxHeartbeats 2000000 in
+private theorem dyadic_height_tail_summable
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (hν0 : ν 0 < 1)
+    {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
+    (hsecond : (leafSecondMoment ν).toReal = m₂)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hm : 0 < m) (hcrit : ρ = 1 + 2 * m)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {t c1 δ : ℝ} (hαt : ρ / (1 + m) < t) (ht1m : t < 1 + m)
+    (htsq : t ^ 2 < ρ) (htge1 : 1 ≤ t)
+    (hc1pos : 0 < c1) (htc1 : t - 1 < c1) (hc1m : c1 < m) (hδ : 0 < δ) :
+    Summable fun j : ℕ =>
+      (tbrwTrajectory ρ ν).real
+        {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))} := by
+  classical
+  let μU := urnArrayMeasure ρ hρ ν
+  let E1 : ℕ → Set (List ℕ → ℕ → UrnState × ℕ) := fun j =>
+    {U | rootStopIndex U (dyadicPow (1 / 2 + δ) j) ≤
+      rootLoopCount (simTBRW U) (2 ^ j)}
+  let E2 : ℕ → Set (List ℕ → ℕ → UrnState × ℕ) := fun j =>
+    {U | simBP U (rootStopIndex U (dyadicPow (1 / 2 + δ) j))
+      (dyadicPow (1 / 2 + 4 * δ) j) ≠ []}
+  let Bad : Set (List ℕ → ℕ → UrnState × ℕ) := {U | ¬ ValidUrnArray U}
+  have hsum1 : Summable fun j : ℕ => μU.real (E1 j) := by
+    simpa [μU, E1] using
+      dyadic_rootLoopCount_tail_summable ρ hρ ν hν0 hmean hsecond hmean_top
+        hsecond_top hm hcrit hν_summ hρν hαt ht1m htsq htge1 hδ
+  have hsum2 : Summable fun j : ℕ => μU.real (E2 j) :=
+    dyadic_simBP_rootStopIndex_tail_summable ρ hρ ν hν0 hmean hsecond hmean_top
+      hsecond_top hm hcrit hν_summ hρν hαt ht1m htsq htge1 hc1pos htc1 hc1m hδ
+  have hBad_zero_meas : μU Bad = 0 := by
+    have hvalid := ae_validUrnArray (ρ := ρ) hρ (ν := ν) hν_summ hρν
+    rw [ae_iff] at hvalid
+    simpa [Bad, μU] using hvalid
+  have hBad_real : μU.real Bad = 0 := by
+    rw [measureReal_def, hBad_zero_meas]
+    simp
+  have hpre_meas : ∀ j : ℕ,
+      MeasurableSet {x : ℕ → TBRWState |
+        dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))} := by
+    intro j
+    have hheight : Measurable fun x : ℕ → TBRWState => treeHeight (x (2 ^ j)) :=
+      (measurable_from_top (f := fun s : TBRWState => treeHeight s)).comp
+        (measurable_pi_apply (2 ^ j))
+    exact measurableSet_le measurable_const hheight
+  have hreal_map : ∀ j : ℕ,
+      (tbrwTrajectory ρ ν).real {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))} =
+        μU.real (simTBRW ⁻¹' {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))}) := by
+    intro j
+    rw [measureReal_def, measureReal_def]
+    congr 1
+    rw [← simTBRW_law ρ hρ ν]
+    exact Measure.map_apply measurable_simTBRW (hpre_meas j)
+  have hsub : ∀ j : ℕ,
+      simTBRW ⁻¹' {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))} ⊆
+        E1 j ∪ E2 j ∪ Bad := by
+    intro j U hU
+    by_cases hbad : U ∈ Bad
+    · exact Or.inr hbad
+    · have hvalid : ValidUrnArray U := by
+        by_contra hnot
+        exact hbad hnot
+      by_cases h1 : U ∈ E1 j
+      · exact Or.inl (Or.inl h1)
+      · by_cases h2 : U ∈ E2 j
+        · exact Or.inl (Or.inr h2)
+        · have hnil : simBP U (rootStopIndex U (dyadicPow (1 / 2 + δ) j))
+              (dyadicPow (1 / 2 + 4 * δ) j) = [] := by
+            by_contra hne
+            exact h2 hne
+          have hlt : rootLoopCount (simTBRW U) (2 ^ j) <
+              rootStopIndex U (dyadicPow (1 / 2 + δ) j) := by
+            have hnotle : ¬ rootStopIndex U (dyadicPow (1 / 2 + δ) j) ≤
+                rootLoopCount (simTBRW U) (2 ^ j) := h1
+            exact Nat.lt_of_not_ge hnotle
+          have hheight_lt := simTBRW_height_lt_of_simBP_eq_nil hvalid hnil hlt
+          have hU' : dyadicPow (1 / 2 + 4 * δ) j ≤
+              treeHeight (simTBRW U (2 ^ j)) := hU
+          omega
+  have hpoint_le : ∀ j : ℕ,
+      (tbrwTrajectory ρ ν).real {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))} ≤
+        μU.real (E1 j) + μU.real (E2 j) := by
+    intro j
+    rw [hreal_map j]
+    have h1 : μU.real (simTBRW ⁻¹' {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))}) ≤
+        μU.real (E1 j ∪ E2 j ∪ Bad) := measureReal_mono (hsub j)
+    have h2 : μU.real (E1 j ∪ E2 j ∪ Bad) ≤
+        μU.real (E1 j ∪ E2 j) + μU.real Bad := measureReal_union_le _ _
+    have h3 : μU.real (E1 j ∪ E2 j) ≤ μU.real (E1 j) + μU.real (E2 j) :=
+      measureReal_union_le _ _
+    have h4 : μU.real (E1 j ∪ E2 j) + μU.real Bad =
+        μU.real (E1 j ∪ E2 j) := by rw [hBad_real, add_zero]
+    calc μU.real (simTBRW ⁻¹' {x : ℕ → TBRWState |
+            dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))})
+        ≤ μU.real (E1 j ∪ E2 j ∪ Bad) := h1
+      _ ≤ μU.real (E1 j ∪ E2 j) + μU.real Bad := h2
+      _ = μU.real (E1 j ∪ E2 j) := h4
+      _ ≤ μU.real (E1 j) + μU.real (E2 j) := h3
+  refine summable_of_eventually_le (fun j => ?_) (hsum1.add hsum2) ?_
+  · exact measureReal_nonneg
+  · exact Eventually.of_forall hpoint_le
+
+private lemma eventually_heightLogRatio_le_of_dyadic
+    {h : ℕ → ℕ} (hmono : Monotone h)
+    {a : ℝ} (ha : 0 < a)
+    (hdyad : ∀ᶠ j : ℕ in atTop, h (2 ^ j) < dyadicPow a j)
+    {η : ℝ} (hη : 0 < η) :
+    ∀ᶠ n : ℕ in atTop,
+      Real.log (max 1 (h n : ℝ)) / Real.log (n : ℝ) ≤ a + η := by
+  rcases eventually_atTop.mp hdyad with ⟨J0, hJ0⟩
+  obtain ⟨J, hJge⟩ := exists_nat_ge (max (a / η) (J0 : ℝ))
+  let K : ℕ := max J 1
+  have hKpos : 1 ≤ K := le_max_right _ _
+  have hKgeJ : J ≤ K := le_max_left _ _
+  have hKge_aη : a / η ≤ (K : ℝ) := by
+    have hmax : a / η ≤ max (a / η) (J0 : ℝ) := le_max_left _ _
+    have hle := le_trans hmax hJge
+    exact le_trans hle (by exact_mod_cast hKgeJ)
+  have hKgeJ0 : J0 ≤ K := by
+    have hmax : (J0 : ℝ) ≤ max (a / η) (J0 : ℝ) := le_max_right _ _
+    have hle : (J0 : ℝ) ≤ (J : ℝ) := le_trans hmax hJge
+    have hleNat : J0 ≤ J := by exact_mod_cast hle
+    exact le_trans hleNat hKgeJ
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hlog2nn : 0 ≤ Real.log 2 := hlog2pos.le
+  filter_upwards [eventually_ge_atTop (2 ^ (K + 1))] with n hn
+  have hn_ge_two : 2 ≤ n := by
+    have hpow_ge : 2 ≤ 2 ^ (K + 1) := by
+      have hpos : 0 < K + 1 := by omega
+      have h2 : (2 : ℕ) ^ 1 ≤ 2 ^ (K + 1) :=
+        Nat.pow_le_pow_right (by norm_num) (by omega)
+      simpa using h2
+    omega
+  have hnpos : n ≠ 0 := by omega
+  let j : ℕ := Nat.log2 n
+  have hpow_le : 2 ^ j ≤ n := Nat.log2_self_le hnpos
+  have hbound_pow : n < 2 ^ (j + 1) := ((Nat.log2_eq_iff hnpos).mp rfl).2
+  have hj_ge_K : K ≤ j := (Nat.le_log2 hnpos).mpr (by
+    exact le_trans (Nat.pow_le_pow_right (by norm_num) (Nat.le_succ K)) hn)
+  have hj1_ge_J0 : J0 ≤ j + 1 := le_trans hKgeJ0 (by omega)
+  have hhn_lt : h n < dyadicPow a (j + 1) := by
+    have hle_pow : n ≤ 2 ^ (j + 1) := le_of_lt hbound_pow
+    have hle_h : h n ≤ h (2 ^ (j + 1)) := hmono hle_pow
+    exact lt_of_le_of_lt hle_h (hJ0 (j + 1) hj1_ge_J0)
+  have hmax_le : max 1 (h n : ℝ) ≤ (dyadicPow a (j + 1) : ℝ) := by
+    have h1 : (1 : ℝ) ≤ (dyadicPow a (j + 1) : ℝ) := by
+      have : 1 ≤ dyadicPow a (j + 1) := Nat.succ_le_of_lt (dyadicPow_pos a (j + 1))
+      exact_mod_cast this
+    have h2 : (h n : ℝ) ≤ (dyadicPow a (j + 1) : ℝ) := by
+      exact_mod_cast (le_of_lt hhn_lt)
+    exact max_le h1 h2
+  have hmax_pos : 0 < max 1 (h n : ℝ) :=
+    lt_of_lt_of_le zero_lt_one (le_max_left _ _)
+  have hlog_max_le :
+      Real.log (max 1 (h n : ℝ)) ≤ Real.log (dyadicPow a (j + 1) : ℝ) :=
+    Real.log_le_log hmax_pos hmax_le
+  have hlog_dyadic_le :
+      Real.log (dyadicPow a (j + 1) : ℝ) ≤
+        Real.log 2 * (a * ((j + 1 : ℕ) : ℝ)) := by
+    have hcast : (dyadicPow a (j + 1) : ℝ) =
+        (2 : ℝ) ^ Nat.floor (a * ((j + 1 : ℕ) : ℝ)) := dyadicPow_cast a (j + 1)
+    rw [hcast, Real.log_pow]
+    have hfloor : (Nat.floor (a * ((j + 1 : ℕ) : ℝ)) : ℝ) ≤
+        a * ((j + 1 : ℕ) : ℝ) :=
+      Nat.floor_le (mul_nonneg ha.le (Nat.cast_nonneg _))
+    have hmul := mul_le_mul_of_nonneg_right hfloor hlog2nn
+    simpa [mul_comm] using hmul
+  have hlog_max_nn : 0 ≤ Real.log (max 1 (h n : ℝ)) :=
+    Real.log_nonneg (le_max_left _ _)
+  have hlog_n_ge : ((j : ℕ) : ℝ) * Real.log 2 ≤ Real.log (n : ℝ) := by
+    have hpos_pow : 0 < ((2 : ℝ) ^ j) := by positivity
+    have hpow_leR : ((2 : ℝ) ^ j) ≤ (n : ℝ) := by
+      have hnat : (2 ^ j : ℕ) ≤ n := hpow_le
+      exact_mod_cast hnat
+    have hlog_le := Real.log_le_log hpos_pow hpow_leR
+    rw [Real.log_pow] at hlog_le
+    simpa [mul_comm] using hlog_le
+  have hjpos : 0 < j := lt_of_lt_of_le (by omega : 0 < K) hj_ge_K
+  have hlog_n_pos : 0 < Real.log (n : ℝ) := by
+    have : 0 < (j : ℝ) * Real.log 2 := by
+      exact mul_pos (by exact_mod_cast hjpos) hlog2pos
+    linarith only [hlog_n_ge, this]
+  have hlog_n_nn : 0 ≤ Real.log (n : ℝ) := hlog_n_pos.le
+  let U : ℝ := Real.log 2 * (a * ((j + 1 : ℕ) : ℝ))
+  have hU_nn : 0 ≤ U := by
+    dsimp [U]
+    have h1 : 0 ≤ a * ((j + 1 : ℕ) : ℝ) :=
+      mul_nonneg ha.le (Nat.cast_nonneg _)
+    exact mul_nonneg hlog2nn h1
+  have h1 : Real.log (max 1 (h n : ℝ)) / Real.log (n : ℝ) ≤
+      U / Real.log (n : ℝ) := by
+    refine div_le_div_of_nonneg_right ?_ hlog_n_nn
+    exact hlog_max_le.trans hlog_dyadic_le
+  let Dlow : ℝ := (j : ℝ) * Real.log 2
+  have hDlow_pos : 0 < Dlow := by
+    dsimp [Dlow]
+    exact mul_pos (by exact_mod_cast hjpos) hlog2pos
+  have h2 : U / Real.log (n : ℝ) ≤ U / Dlow :=
+    div_le_div_of_nonneg_left hU_nn hDlow_pos hlog_n_ge
+  have hjne : (j : ℝ) ≠ 0 := by positivity
+  have h3 : U / Dlow = a + a / (j : ℝ) := by
+    dsimp [U, Dlow]
+    field_simp [hlog2pos.ne', hjne]
+    norm_num
+  have hj_real_pos : 0 < (j : ℝ) := by exact_mod_cast hjpos
+  have hKlej_real : (K : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj_ge_K
+  have hKposR : (0 : ℝ) < (K : ℝ) := by exact_mod_cast hKpos
+  have hdiv_le_eta : a / (j : ℝ) ≤ η := by
+    have hmul := mul_le_mul_of_nonneg_right hKge_aη hη.le
+    have hcancel : (a / η) * η = a := by field_simp [hη.ne']
+    rw [hcancel] at hmul
+    have hle : a ≤ η * (j : ℝ) := by
+      calc a ≤ (K : ℝ) * η := hmul
+        _ = η * (K : ℝ) := by ring
+        _ ≤ η * (j : ℝ) := mul_le_mul_of_nonneg_left hKlej_real hη.le
+    rw [div_le_iff₀ hj_real_pos]
+    simpa [mul_comm] using hle
+  have h4 : a + a / (j : ℝ) ≤ a + η := by
+    linarith only [hdiv_le_eta]
+  calc Real.log (max 1 (h n : ℝ)) / Real.log (n : ℝ)
+      ≤ U / Real.log (n : ℝ) := h1
+    _ ≤ U / Dlow := h2
+    _ = a + a / (j : ℝ) := h3
+    _ ≤ a + η := h4
+
+/-- **Upper half of the critical tree-height exponent.** At criticality, with finite mean
+and second moment of `ν`, for every `ε > 0`, almost surely
+`heightLogRatio (x n) n ≤ 1/2 + ε` eventually. This proves the limsup half of
+Question 1.5 of Blanc-Renaudie–Cazaux–Conchon-Kerjan–Lions–Singh (EJP 31 (2026), art. 23). -/
+theorem tbrwTrajectory_ae_heightLogRatio_upper
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (hν0 : ν 0 < 1)
+    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
+    (hcrit : ρ = 1 + 2 * (leafMean ν).toReal)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∀ᵐ x ∂(tbrwTrajectory ρ ν),
+      ∀ᶠ n : ℕ in atTop,
+        heightLogRatio (x n) n ≤ 1 / 2 + ε := by
+  classical
+  let m : ℝ := (leafMean ν).toReal
+  let m₂ : ℝ := (leafSecondMoment ν).toReal
+  have hmean : (leafMean ν).toReal = m := rfl
+  have hsecond : (leafSecondMoment ν).toReal = m₂ := rfl
+  have hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal :=
+    (summable_pmf_mul_natCast ν hmean_top).congr fun j => mul_comm _ _
+  have htsum_eq : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) = m := by
+    simpa [mul_comm] using tsum_pmf_mul_natCast_eq ν hmean
+  have hm_pos : 0 < m := by
+    obtain ⟨j0, hj0ne, hνj0⟩ := exists_pos_apply_of_ne_one hν0
+    have hνj0R : 0 < (ν j0).toReal :=
+      ENNReal.toReal_pos hνj0.ne' (PMF.apply_ne_top _ _)
+    have hj0R : 0 < (j0 : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hj0ne
+    have hterm : 0 < (ν j0).toReal * (j0 : ℝ) := mul_pos hνj0R hj0R
+    have hsum_pos : 0 < (∑' j : ℕ, (ν j).toReal * (j : ℝ)) :=
+      (summable_pmf_mul_natCast ν hmean_top).tsum_pos
+        (fun j => mul_nonneg ENNReal.toReal_nonneg (Nat.cast_nonneg j)) j0 hterm
+    have hsum_eq : (∑' j : ℕ, (ν j).toReal * (j : ℝ)) = m := by
+      simpa [m] using tsum_pmf_mul_natCast_eq ν hmean
+    linarith
+  have hcritm : ρ = 1 + 2 * m := hcrit
+  have hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by
+    rw [htsum_eq, hcritm]
+    linarith
+  obtain ⟨t, c1, hαt, ht1m, htsq, htge1, hc1pos, htc1, hc1m⟩ :=
+    exists_critical_height_parameters hm_pos hcritm
+  let δ : ℝ := ε / 8
+  have hδpos : 0 < δ := by dsimp [δ]; linarith
+  have htail_summ : Summable fun j : ℕ =>
+      (tbrwTrajectory ρ ν).real
+        {x : ℕ → TBRWState |
+          dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))} :=
+    dyadic_height_tail_summable ρ hρ ν hν0 hmean hsecond hmean_top hsecond_top
+      hm_pos hcritm hν_summ hρν hαt ht1m htsq htge1 hc1pos htc1 hc1m hδpos
+  let μ := tbrwTrajectory ρ ν
+  let S : ℕ → Set (ℕ → TBRWState) := fun j =>
+    {x | dyadicPow (1 / 2 + 4 * δ) j ≤ treeHeight (x (2 ^ j))}
+  have hENN_sum : (∑' j : ℕ, μ (S j)) ≠ ⊤ := by
+    have hcongr : (fun j : ℕ => μ (S j)) =
+        fun j => ENNReal.ofReal (μ.real (S j)) := by
+      funext j
+      rw [measureReal_def, ENNReal.ofReal_toReal (measure_ne_top _ _)]
+    rw [hcongr]
+    have hof : (∑' j : ℕ, ENNReal.ofReal (μ.real (S j))) =
+        ENNReal.ofReal (∑' j : ℕ, μ.real (S j)) :=
+      (ENNReal.ofReal_tsum_of_nonneg (fun j => measureReal_nonneg) htail_summ).symm
+    rw [hof]
+    exact ENNReal.ofReal_ne_top
+  have hae_not : ∀ᵐ x ∂μ, ∀ᶠ j : ℕ in atTop, x ∉ S j :=
+    ae_eventually_notMem hENN_sum
+  have hdyad : ∀ᵐ x ∂μ, ∀ᶠ j : ℕ in atTop,
+      treeHeight (x (2 ^ j)) < dyadicPow (1 / 2 + 4 * δ) j := by
+    filter_upwards [hae_not] with x hx
+    filter_upwards [hx] with j hj
+    exact Nat.lt_of_not_ge hj
+  have hmono_ae := tbrwTrajectory_ae_treeHeight_mono ρ ν
+  filter_upwards [hdyad, hmono_ae] with x hdyadx hmonox
+  have ha_pos : 0 < 1 / 2 + 4 * δ := by linarith only [hδpos]
+  have hη_pos : 0 < ε / 2 := by linarith only [hε]
+  have hbound := eventually_heightLogRatio_le_of_dyadic hmonox ha_pos hdyadx hη_pos
+  have hval : (1 / 2 + 4 * δ) + ε / 2 = 1 / 2 + ε := by
+    dsimp [δ]
+    ring
+  rw [hval] at hbound
+  exact hbound
 
 end EJP.P25_EJP1460
