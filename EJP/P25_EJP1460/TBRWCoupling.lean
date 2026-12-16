@@ -6447,5 +6447,162 @@ lemma nonroot_shifts_simBP_pi_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) {M : 
       fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν) = _
   rw [hG_eq, ← Measure.map_map hH_meas hF_meas, hbase, hH_law]
 
+
+/-- Deterministic occupation-time bound: before the `k`-th root loop, the number
+of times `< n` at which the walker has depth `< H` is at most
+`2 * ∑_{d < H+1} |Z_d(k)|` for the coupled branching process started at type `k`. -/
+theorem simTBRW_occupation_depth_lt_le
+    {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) {k H n : ℕ}
+    (hn : rootLoopCount (simTBRW U) n < k) :
+    ((Finset.range n).filter fun t => walkerDepth (simTBRW U t) < H).card
+      ≤ 2 * ∑ d ∈ Finset.range (H + 1), (simBP U k d).sum := by
+  classical
+  rcases simTrace_invariants hU n with
+    ⟨hinj, hpar, hroot, hchlen, hchspec, haddr_bd, hvis, hret⟩
+  have hbound := simTBRW_rootLoop_visits_bound hU k n hn
+  let S : Finset (List ℕ) :=
+    (Finset.range H).biUnion fun d => ((simBPTree U k d).map Prod.fst).toFinset
+  have hS_len_lt : ∀ w ∈ S, w.length < H := by
+    intro w hw
+    rw [Finset.mem_biUnion] at hw
+    rcases hw with ⟨d, hd, hmem⟩
+    rw [Finset.mem_range] at hd
+    rw [List.mem_toFinset, List.mem_map] at hmem
+    rcases hmem with ⟨p, hp, rfl⟩
+    have hlen := simBPTree_mem_length U k d p hp
+    omega
+  have hwalker_len : ∀ t : ℕ,
+      walkerDepth (simTBRW U t) =
+        ((simTrace U t).addr (simTrace U t).tbrw.2.2.val).length := by
+    intro t
+    simpa [simTBRW, walkerDepth] using
+      depthAux_eq_addr_length hU t (simTrace U t).tbrw.2.2
+  have hmap_mem : ∀ t ∈ (Finset.range n).filter fun t =>
+      walkerDepth (simTBRW U t) < H,
+      (simTrace U t).addr (simTrace U t).tbrw.2.2.val ∈ S := by
+    intro t ht
+    rw [Finset.mem_filter, Finset.mem_range] at ht
+    rcases ht with ⟨htn, htdepth⟩
+    set w := (simTrace U t).addr (simTrace U t).tbrw.2.2.val
+    have hlen_lt : w.length < H := by
+      have hlen : walkerDepth (simTBRW U t) = w.length := by
+        simpa [w] using hwalker_len t
+      omega
+    have hvis_pos : 0 < (simTrace U n).visits w := by
+      rw [hvis w, Finset.card_pos]
+      exact ⟨t, Finset.mem_filter.mpr ⟨Finset.mem_range.mpr htn, rfl⟩⟩
+    have hmem_tree : w ∈ (simBPTree U k w.length).map Prod.fst := by
+      by_contra hnot
+      have hzero := (hbound.2 w.length).2 w rfl hnot
+      rw [hzero] at hvis_pos
+      exact lt_irrefl _ hvis_pos
+    rw [Finset.mem_biUnion]
+    refine ⟨w.length, Finset.mem_range.mpr hlen_lt, ?_⟩
+    exact List.mem_toFinset.mpr hmem_tree
+  have hfiber : ∀ w ∈ S,
+      ((Finset.range n).filter fun t => walkerDepth (simTBRW U t) < H).filter
+          (fun t => (simTrace U t).addr (simTrace U t).tbrw.2.2.val = w) =
+        (Finset.range n).filter
+          (fun t => (simTrace U t).addr (simTrace U t).tbrw.2.2.val = w) := by
+    intro w hw
+    ext t
+    simp only [Finset.mem_filter, Finset.mem_range]
+    constructor
+    · intro h
+      exact ⟨h.1.1, h.2⟩
+    · rintro ⟨htn, htw⟩
+      refine ⟨⟨htn, ?_⟩, htw⟩
+      have hlen_lt := hS_len_lt w hw
+      have hlen := hwalker_len t
+      rw [htw] at hlen
+      omega
+  have hLHS_eq : ((Finset.range n).filter fun t =>
+        walkerDepth (simTBRW U t) < H).card =
+      ∑ w ∈ S, (simTrace U n).visits w := by
+    rw [Finset.card_eq_sum_card_fiberwise hmap_mem]
+    refine Finset.sum_congr rfl fun w hw => ?_
+    rw [hfiber w hw]
+    exact (hvis w).symm
+  have hdisj : Set.PairwiseDisjoint ↑(Finset.range H)
+      (fun d => ((simBPTree U k d).map Prod.fst).toFinset) := by
+    intro d₁ _ d₂ _ hne
+    dsimp only [Function.onFun]
+    rw [Finset.disjoint_left]
+    intro w hw1 hw2
+    rw [List.mem_toFinset, List.mem_map] at hw1 hw2
+    rcases hw1 with ⟨p₁, hp₁, rfl⟩
+    rcases hw2 with ⟨p₂, hp₂, heq⟩
+    have hlen1 := simBPTree_mem_length U k d₁ p₁ hp₁
+    have hlen2 := simBPTree_mem_length U k d₂ p₂ hp₂
+    rw [heq] at hlen2
+    omega
+  have hS_sum : ∑ w ∈ S, (simTrace U n).visits w =
+      ∑ d ∈ Finset.range H,
+        ((simBPTree U k d).map fun p => (simTrace U n).visits p.1).sum := by
+    dsimp only [S]
+    rw [Finset.sum_biUnion]
+    · refine Finset.sum_congr rfl fun d _ => ?_
+      have hnd : ((simBPTree U k d).map Prod.fst).Nodup := simBPTree_nodup U k d
+      rw [List.sum_toFinset _ hnd, List.map_map]
+      rfl
+    · intro d₁ hd₁ d₂ hd₂ hne
+      exact hdisj (Finset.mem_coe.mpr hd₁) (Finset.mem_coe.mpr hd₂) hne
+  have hvis_le_untop : ∑ w ∈ S, (simTrace U n).visits w ≤
+      ∑ d ∈ Finset.range H,
+        ((simBPTree U k d).map fun p =>
+          (urnZeroTime (U p.1) p.2).untopD 0).sum := by
+    rw [hS_sum]
+    refine Finset.sum_le_sum fun d _ => ?_
+    exact list_sum_map_le _ _ _ fun p hp => (hbound.2 d).1 p hp
+  have h_untop : ∀ d : ℕ,
+      ((simBPTree U k d).map fun p =>
+          (urnZeroTime (U p.1) p.2).untopD 0).sum =
+        (simBP U k d).sum + (simBP U k (d + 1)).sum := by
+    intro d
+    have h_eq : (simBPTree U k d).map (fun p =>
+        (urnZeroTime (U p.1) p.2).untopD 0) =
+        (simBPTree U k d).map (fun p => p.2 +
+          ((List.range (urnColorsAtZeroTime (U p.1) p.2)).map
+            fun m => urnDrawCountAtZeroTime (U p.1) p.2 (m + 1)).sum) := by
+      refine List.map_congr_left fun p _ => ?_
+      rw [urnZeroTime_untopD_eq (hU p.1).1 (hU p.1).2.1 (hU p.1).2.2 p.2]
+      rw [← List.sum_toFinset _ List.nodup_range, List.toFinset_range]
+    rw [h_eq, List.sum_map_add]
+    congr 1
+    have hbp_next : simBP U k (d + 1) =
+        ((simBPTree U k d).map fun p =>
+          (List.range (urnColorsAtZeroTime (U p.1) p.2)).map
+            fun m => urnDrawCountAtZeroTime (U p.1) p.2 (m + 1)).flatten := by
+      simp [simBP, simBPTree, List.flatMap_def, Function.comp_def]
+    rw [hbp_next, List.sum_flatten, List.map_map]
+    rfl
+  have hsum_eq :
+      ∑ d ∈ Finset.range H,
+          ((simBPTree U k d).map fun p =>
+            (urnZeroTime (U p.1) p.2).untopD 0).sum =
+        (∑ d ∈ Finset.range H, (simBP U k d).sum) +
+          ∑ d ∈ Finset.range H, (simBP U k (d + 1)).sum := by
+    simp_rw [h_untop, Finset.sum_add_distrib]
+  have hfirst_le : ∑ d ∈ Finset.range H, (simBP U k d).sum ≤
+      ∑ d ∈ Finset.range (H + 1), (simBP U k d).sum :=
+    Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono (Nat.le_succ H))
+      (fun _ _ _ => Nat.zero_le _)
+  have hsecond_le : ∑ d ∈ Finset.range H, (simBP U k (d + 1)).sum ≤
+      ∑ d ∈ Finset.range (H + 1), (simBP U k d).sum := by
+    rw [Finset.sum_range_succ' (f := fun d => (simBP U k d).sum)]
+    exact Nat.le_add_right _ _
+  calc ((Finset.range n).filter fun t =>
+          walkerDepth (simTBRW U t) < H).card
+      = ∑ w ∈ S, (simTrace U n).visits w := hLHS_eq
+    _ ≤ ∑ d ∈ Finset.range H,
+          ((simBPTree U k d).map fun p =>
+            (urnZeroTime (U p.1) p.2).untopD 0).sum := hvis_le_untop
+    _ = (∑ d ∈ Finset.range H, (simBP U k d).sum) +
+          ∑ d ∈ Finset.range H, (simBP U k (d + 1)).sum := hsum_eq
+    _ ≤ (∑ d ∈ Finset.range (H + 1), (simBP U k d).sum) +
+          ∑ d ∈ Finset.range (H + 1), (simBP U k d).sum :=
+        Nat.add_le_add hfirst_le hsecond_le
+    _ = 2 * ∑ d ∈ Finset.range (H + 1), (simBP U k d).sum := by ring
+
 end EJP.P25_EJP1460
 
