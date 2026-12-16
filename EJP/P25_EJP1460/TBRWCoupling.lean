@@ -2,6 +2,7 @@ module
 
 public import EJP.P25_EJP1460.BranchingProcess
 public import EJP.P25_EJP1460.TBRWTruncated
+public import EJP.P25_EJP1460.PartialResults
 public import Mathlib.Probability.ProductMeasure
 
 /-!
@@ -5496,7 +5497,7 @@ private lemma untopD_le_of_urnZeroTime_le {x : ℕ → UrnState × ℕ} {r v : �
   rw [hT'] at hle ⊢
   exact WithTop.coe_le_coe.mp hle
 
-private lemma urnZeroCount_le_self (x : ℕ → UrnState × ℕ) : ∀ n : ℕ, urnZeroCount x n ≤ n := by
+lemma urnZeroCount_le_self (x : ℕ → UrnState × ℕ) : ∀ n : ℕ, urnZeroCount x n ≤ n := by
   intro n
   induction n with
   | zero => simp
@@ -6189,6 +6190,259 @@ theorem nonroot_shift_bpTrunc_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) {M : 
           congr 1
           funext j
           exact simBPTrunc_law ρ hρ ν K 1
+  change Measure.map G (Measure.infinitePi
+      fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν) = _
+  rw [hG_eq, ← Measure.map_map hH_meas hF_meas, hbase, hH_law]
+
+
+private lemma simTBRW_treeHeight_le_succ (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
+    treeHeight (simTBRW U n) ≤ treeHeight (simTBRW U (n + 1)) := by
+  let j : ℕ :=
+    (U ((simTrace U n).addr (simTrace U n).tbrw.2.2.val)
+        ((simTrace U n).visits ((simTrace U n).addr (simTrace U n).tbrw.2.2.val) + 1)).1.colors -
+      (U ((simTrace U n).addr (simTrace U n).tbrw.2.2.val)
+        ((simTrace U n).visits ((simTrace U n).addr (simTrace U n).tbrw.2.2.val))).1.colors
+  have h := treeHeight_le_treeHeight_grow (simTBRW U n) j
+  have heq : treeHeight (grow (simTBRW U n) j) = treeHeight (simTBRW U (n + 1)) := by
+    rfl
+  rwa [heq] at h
+
+lemma simTBRW_treeHeight_mono (U : List ℕ → ℕ → UrnState × ℕ) :
+    Monotone fun n : ℕ => treeHeight (simTBRW U n) :=
+  monotone_nat_of_le_succ fun n => simTBRW_treeHeight_le_succ U n
+
+private lemma urnType_le_urnZeroTime_untopD {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) (w : List ℕ) (t : ℕ) :
+    t ≤ (urnZeroTime (U w) t).untopD 0 := by
+  by_cases ht : t = 0
+  · subst ht
+    simp
+  · have htpos : 1 ≤ t := by omega
+    have hfin := (hU w).2.2 t
+    obtain ⟨T, hT⟩ := WithTop.ne_top_iff_exists.mp hfin
+    have hT' : urnZeroTime (U w) t = (T : WithTop ℕ) := hT.symm
+    have hcnt := ((urnZeroTime_eq_coe_iff (U w)).mp hT').1
+    have hle : t ≤ T := by
+      rw [← hcnt]
+      exact urnZeroCount_le_self (U w) T
+    have hun : (urnZeroTime (U w) t).untopD 0 = T := by
+      rw [hT']
+      exact WithTop.untopD_coe 0 T
+    rwa [hun]
+
+/-- A positive-type particle in the simulated branching tree at depth `D` at the
+`k`-th root-loop time forces the TBRW tree height at that time to be at least `D`. -/
+theorem simBPTree_pos_type_treeHeight_ge {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) {k n0 D : ℕ} (hk : 1 ≤ k)
+    (hτ : rootLoopTime (simTBRW U) k = (n0 : WithTop ℕ))
+    {p : List ℕ × ℕ} (hp : p ∈ simBPTree U k D) (hp_pos : 1 ≤ p.2) :
+    D ≤ treeHeight (simTBRW U n0) := by
+  have hzt_le := urnZeroTime_le_visits_of_rootLoopTime hU hk hτ D p hp
+  have htype_le : p.2 ≤ (urnZeroTime (U p.1) p.2).untopD 0 :=
+    urnType_le_urnZeroTime_untopD hU p.1 p.2
+  have hvis_pos : 0 < (simTrace U n0).visits p.1 := by
+    have hpos : 0 < (urnZeroTime (U p.1) p.2).untopD 0 := lt_of_lt_of_le hp_pos htype_le
+    exact lt_of_lt_of_le hpos hzt_le
+  have hvis_eq := (simTrace_invariants hU n0).2.2.2.2.2.2.1 p.1
+  rw [hvis_eq, Finset.card_pos] at hvis_pos
+  obtain ⟨t, ht⟩ := hvis_pos
+  rw [Finset.mem_filter, Finset.mem_range] at ht
+  have haddr : (simTrace U t).addr (simTrace U t).tbrw.2.2.val = p.1 := ht.2
+  have hw_eq : walkerDepth (simTBRW U t) = D := by
+    change depthAux (simTrace U t).tbrw.2.1 (simTrace U t).tbrw.2.2 = D
+    rw [depthAux_eq_addr_length hU t, haddr]
+    exact simBPTree_mem_length U k D p hp
+  calc D = walkerDepth (simTBRW U t) := hw_eq.symm
+    _ ≤ treeHeight (simTBRW U t) := walkerDepth_le_treeHeight _
+    _ ≤ treeHeight (simTBRW U n0) := (simTBRW_treeHeight_mono U) ht.1.le
+
+private lemma exists_mem_of_flatMap_ne_nil_local {α β : Type*} {L : List α}
+    {f : α → List β} (h : L.flatMap f ≠ []) :
+    ∃ a ∈ L, f a ≠ [] := by
+  induction L with
+  | nil => simp at h
+  | cons a rest ih =>
+      by_cases ha : f a = []
+      · simp only [List.flatMap_cons, ha, List.nil_append] at h
+        obtain ⟨b, hb, hne⟩ := ih h
+        exact ⟨b, List.mem_cons_of_mem _ hb, hne⟩
+      · exact ⟨a, List.mem_cons_self, ha⟩
+
+/-- If generation `d+1` of the simulated branching tree is nonempty, some parent in
+generation `d` has positive draw-count type. -/
+lemma exists_pos_type_of_simBPTree_succ_nonempty {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) (k d : ℕ)
+    (hne : simBPTree U k (d + 1) ≠ []) :
+    ∃ p ∈ simBPTree U k d, 1 ≤ p.2 := by
+  classical
+  rw [simBPTree_succ_eq_flatMap_treeStep] at hne
+  obtain ⟨p, hp_mem, hstep_ne⟩ := exists_mem_of_flatMap_ne_nil_local hne
+  refine ⟨p, hp_mem, ?_⟩
+  rcases p with ⟨w, t⟩
+  by_contra hlt
+  have ht0 : t = 0 := by omega
+  subst ht0
+  apply hstep_ne
+  dsimp only [treeStep]
+  have hN0 : urnColorsAtZeroTime (U w) 0 = 0 :=
+    urnColorsAtZeroTime_zero_of_init (hU w).1
+  simp [hN0]
+
+
+private lemma exists_of_mem_of_sublistForall₂ {α β : Type*} {R : α → β → Prop}
+    {l₁ : List α} {l₂ : List β} (h : List.SublistForall₂ R l₁ l₂) {a : α}
+    (ha : a ∈ l₁) : ∃ b ∈ l₂, R a b := by
+  induction h with
+  | nil => simp at ha
+  | cons rab _ ih =>
+      rcases List.mem_cons.mp ha with rfl | ha'
+      · exact ⟨_, List.mem_cons_self, rab⟩
+      · obtain ⟨b, hb, hrab⟩ := ih ha'
+        exact ⟨b, List.mem_cons_of_mem _ hb, hrab⟩
+  | cons_right _ ih =>
+      obtain ⟨b, hb, hrab⟩ := ih ha
+      exact ⟨b, List.mem_cons_of_mem _ hb, hrab⟩
+
+/-- Nonemptiness of `simBP` is monotone in the starting type. -/
+lemma simBP_nonempty_mono_type {U : List ℕ → ℕ → UrnState × ℕ}
+    (hU : ValidUrnArray U) {i j d : ℕ} (hij : i ≤ j) (hne : simBP U i d ≠ []) :
+    simBP U j d ≠ [] := by
+  intro hnil
+  have hnilT : simBPTree U j d = [] := by
+    unfold simBP at hnil
+    exact List.map_eq_nil_iff.mp hnil
+  have hdom := simBPTree_sublistForall₂_of_le hU hij d
+  have htree_ne : simBPTree U i d ≠ [] := by
+    intro hnil_i
+    apply hne
+    unfold simBP
+    rw [hnil_i]
+    simp
+  obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ htree_ne
+  obtain ⟨q, hq, _⟩ := exists_of_mem_of_sublistForall₂ hdom hp
+  rw [hnilT] at hq
+  simp at hq
+
+/-- A particle in a root-child shifted subtree embeds into the original tree. -/
+lemma simBPTree_mem_prefix_root_child {U : List ℕ → ℕ → UrnState × ℕ}
+    {k c d : ℕ} (hc1 : 1 ≤ c) (hcN : c ≤ urnColorsAtZeroTime (U []) k)
+    {p : List ℕ × ℕ}
+    (hp : p ∈ simBPTree (shiftUrnArray [c] U) (urnDrawCountAtZeroTime (U []) k c) d) :
+    ([c] ++ p.1, p.2) ∈ simBPTree U k (d + 1) := by
+  classical
+  let m : ℕ := c - 1
+  have hc_eq : m + 1 = c := by omega
+  have hmN : m < urnColorsAtZeroTime (U []) k := by omega
+  have h := simBPTree_eq_flatMap_root U k d
+  rw [h, List.mem_flatMap]
+  have hroot : ([m + 1], urnDrawCountAtZeroTime (U []) k (m + 1)) ∈ simBPTree U k 1 := by
+    rw [simBPTree_one, List.mem_map]
+    exact ⟨m, List.mem_range.mpr hmN, rfl⟩
+  refine ⟨([m + 1], urnDrawCountAtZeroTime (U []) k (m + 1)), hroot, ?_⟩
+  have hp' : p ∈ simBPTree (shiftUrnArray [m + 1] U)
+      (urnDrawCountAtZeroTime (U []) k (m + 1)) d := by
+    simpa [hc_eq] using hp
+  simp only [prefixPairs, List.mem_map]
+  refine ⟨p, hp', ?_⟩
+  simp [hc_eq]
+
+/-- If at least `k` root loops occurred by time `n`, the `k`-th root-loop time is
+finite and at most `n`. -/
+lemma rootLoopTime_le_of_le_rootLoopCount {x : ℕ → TBRWState} {k n : ℕ}
+    (hk : k ≤ rootLoopCount x n) :
+    rootLoopTime x k ≠ ⊤ ∧ (rootLoopTime x k).untopD 0 ≤ n := by
+  classical
+  obtain ⟨t, htn, htc⟩ := exists_rootLoopCount_eq_of_le x n k hk
+  have hex : ∃ m, rootLoopCount x m = k := ⟨t, htc⟩
+  have hne : rootLoopTime x k ≠ ⊤ := by
+    unfold rootLoopTime
+    rw [dite_true' hex]
+    exact WithTop.coe_ne_top
+  obtain ⟨t0, ht0⟩ := WithTop.ne_top_iff_exists.mp hne
+  have hfind : Nat.find hex = t0 := by
+    have := ht0
+    unfold rootLoopTime at this
+    rw [dite_true' hex] at this
+    exact WithTop.coe_inj.mp this.symm
+  have hmin : Nat.find hex ≤ t := Nat.find_min' hex htc
+  have hun : (rootLoopTime x k).untopD 0 = t0 := by rw [← ht0]; rfl
+  exact ⟨hne, by rw [hun, ← hfind]; exact hmin.trans htn⟩
+
+
+/-- Joint law of `M` independent shifted full branching-process trajectories. -/
+lemma nonroot_shifts_simBP_pi_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) {M : ℕ}
+    (c : Fin M → ℕ) (hc : Function.Injective c) (k : ℕ) :
+    (Measure.infinitePi
+        fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν).map
+      (fun V => fun j : Fin M => simBP (nonrootShift (c j) V) k) =
+      Measure.pi (fun _ : Fin M => bpTrajectory ρ hρ ν k) := by
+  let β := {w : List ℕ // w ≠ []}
+  let X := ℕ → UrnState × ℕ
+  let α := Fin M × List ℕ
+  let f : α → β := fun p => ⟨c p.1 :: p.2, by simp⟩
+  have hf : Function.Injective f := by
+    rintro ⟨j, w⟩ ⟨j', w'⟩ h
+    have hval : c j :: w = c j' :: w' := congrArg Subtype.val h
+    rcases List.cons.inj hval with ⟨hcj, hw⟩
+    have hjj : j = j' := hc hcj
+    subst hjj
+    subst hw
+    rfl
+  let F : (β → X) → (α → X) := fun V p => V (f p)
+  let H : (α → X) → (Fin M → (ℕ → List ℕ)) :=
+    fun W j => simBP (fun w : List ℕ => W (j, w)) k
+  let G : (β → X) → (Fin M → (ℕ → List ℕ)) :=
+    fun V j => simBP (nonrootShift (c j) V) k
+  have hG_eq : G = H ∘ F := by
+    funext V j
+    simp only [G, H, F, Function.comp_apply]
+    congr 1
+  have hF_meas : Measurable F :=
+    Measurable.of_eval fun p => measurable_pi_apply (f p)
+  have hH_meas : Measurable H := by
+    refine Measurable.of_eval fun j => ?_
+    have har : Measurable fun W : α → X => fun w : List ℕ => W (j, w) :=
+      Measurable.of_eval fun w => measurable_pi_apply (j, w)
+    exact (measurable_simBP k).comp har
+  have hbase := infinitePi_map_comp_injective (μ := urnTrajectory ρ hρ ν) hf
+  have hH_law : Measure.map H (Measure.infinitePi fun _ : α => urnTrajectory ρ hρ ν) =
+      Measure.pi (fun _ : Fin M => bpTrajectory ρ hρ ν k) := by
+    let C := MeasurableEquiv.curry (Fin M) (List ℕ) X
+    let coord : (Fin M → (List ℕ → X)) → (Fin M → (ℕ → List ℕ)) :=
+      fun ω j => simBP (ω j) k
+    have hH_eq : H = coord ∘ C := by
+      funext W j
+      rfl
+    have hcoord_meas : Measurable coord := by
+      refine Measurable.of_eval fun j => ?_
+      exact (measurable_simBP k).comp (measurable_pi_apply j)
+    have hcurry : Measure.map C
+        (Measure.infinitePi fun _ : Fin M × List ℕ => urnTrajectory ρ hρ ν) =
+        Measure.pi (fun _ : Fin M => urnArrayMeasure ρ hρ ν) := by
+      have h := Measure.infinitePi_map_curry
+        (μ := fun (_ : Fin M) (_ : List ℕ) => urnTrajectory ρ hρ ν)
+      have hc : Measure.map C
+          (Measure.infinitePi fun _ : Fin M × List ℕ => urnTrajectory ρ hρ ν) =
+          Measure.infinitePi (fun _ : Fin M => urnArrayMeasure ρ hρ ν) := by
+        simpa [C, urnArrayMeasure] using h
+      rw [hc]
+      exact Measure.infinitePi_eq_pi (μ := fun _ : Fin M => urnArrayMeasure ρ hρ ν)
+    calc Measure.map H (Measure.infinitePi fun _ : α => urnTrajectory ρ hρ ν)
+        = Measure.map coord (Measure.map C
+            (Measure.infinitePi fun _ : α => urnTrajectory ρ hρ ν)) := by
+          rw [hH_eq, ← Measure.map_map hcoord_meas C.measurable]
+      _ = Measure.map coord (Measure.pi (fun _ : Fin M => urnArrayMeasure ρ hρ ν)) := by
+          rw [hcurry]
+      _ = Measure.pi (fun _ : Fin M => bpTrajectory ρ hρ ν k) := by
+          have hpi := Measure.pi_map_pi (μ := fun _ : Fin M => urnArrayMeasure ρ hρ ν)
+            (f := fun _ : Fin M => fun ar : List ℕ → X => simBP ar k)
+            (fun _ => (measurable_simBP k).aemeasurable)
+          have hcoord_eq : coord =
+              fun ω : Fin M → (List ℕ → X) => fun j : Fin M => simBP (ω j) k := rfl
+          rw [hcoord_eq, hpi]
+          congr 1
+          funext j
+          exact simBP_law ρ hρ ν k
   change Measure.map G (Measure.infinitePi
       fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν) = _
   rw [hG_eq, ← Measure.map_map hH_meas hF_meas, hbase, hH_law]

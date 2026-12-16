@@ -783,4 +783,115 @@ theorem critical_tsum_mul_urnMatrixPow_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF �
     rw [hden, div_self hν_pos.ne']
   simpa [hlam] using tsum_mul_urnMatrixPow_le hρ hν_summ hρν n i
 
+/-- Critical weighted row generating function bound: for `t ∈ (α, √ρ)`,
+`∑' k, k * M^d_{i,k} ≤ ENNReal.ofReal (C * t^i)` uniformly in `d`. -/
+theorem critical_tsum_mul_urnMatrixPow_le_geom {ρ t : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ C : ℝ, 0 < C ∧ 1 ≤ C ∧ ∀ (d i : ℕ),
+      (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν d i k) ≤
+        ENNReal.ofReal (C * t ^ i) := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hmpos : 0 < m := hν_pos
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  have hρν : m + 1 < ρ := by dsimp [m]; rw [hcrit]; linarith
+  have hden : 0 < ρ - 1 := by linarith
+  obtain ⟨K0, hK0⟩ := critical_one_step_bound (ρ := ρ) (m := m) hmpos hcrit ht1 ht2 hαt
+  let Bfix : ℝ := ρ ^ (K0 + 1) / (ρ - 1) ^ 2
+  have hBfix_nn : 0 ≤ Bfix := by
+    dsimp [Bfix]
+    positivity
+  let Blin : ℝ := 1 / (t - 1)
+  have htminus : 0 < t - 1 := by linarith
+  have hBlin_pos : 0 < Blin := by dsimp [Blin]; positivity
+  let C : ℝ := max Bfix (max 1 Blin)
+  have hC1 : 1 ≤ C := by
+    dsimp [C]
+    exact le_trans (le_max_left 1 Blin) (le_max_right _ _)
+  have hCpos : 0 < C := lt_of_lt_of_le zero_lt_one hC1
+  refine ⟨C, hCpos, hC1, ?_⟩
+  intro d
+  induction d with
+  | zero =>
+      intro i
+      rw [show (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν 0 i k) =
+          (i : ℝ≥0∞) by
+        rw [tsum_eq_single i]
+        · simp
+        · intro k hk
+          simp [show ¬ i = k from fun h => hk h.symm]]
+      have hi_le : (i : ℝ) ≤ Blin * t ^ i := by
+        have hbern := one_add_mul_le_pow (R := ℝ) (a := t - 1) (by linarith : (-2 : ℝ) ≤ t - 1) i
+        have ht_eq : 1 + (t - 1) = t := by ring
+        rw [ht_eq] at hbern
+        have hineq : (i : ℝ) * (t - 1) ≤ t ^ i := by linarith
+        dsimp [Blin]
+        rw [div_mul_eq_mul_div, one_mul, le_div_iff₀ htminus]
+        exact hineq
+      have hC_ge_B : Blin ≤ C := by
+        dsimp [C]
+        exact le_trans (le_max_right 1 Blin) (le_max_right _ _)
+      have hpow1 : 1 ≤ t ^ i := one_le_pow₀ ht1.le
+      have hiC : (i : ℝ) ≤ C * t ^ i := by
+        calc (i : ℝ) ≤ Blin * t ^ i := hi_le
+          _ ≤ C * t ^ i := mul_le_mul_of_nonneg_right hC_ge_B (pow_nonneg (by linarith) i)
+      rw [← ENNReal.ofReal_natCast i]
+      exact ENNReal.ofReal_le_ofReal hiC
+  | succ d ih =>
+      intro i
+      by_cases hi : i ≤ K0
+      · calc (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν (d + 1) i k)
+            ≤ ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1) ^ 2) :=
+              critical_tsum_mul_urnMatrixPow_le hρ hν_summ hν_pos hcrit (d + 1) i
+          _ ≤ ENNReal.ofReal Bfix := by
+              refine ENNReal.ofReal_le_ofReal ?_
+              dsimp [Bfix]
+              have hpow : ρ ^ (i + 1) ≤ ρ ^ (K0 + 1) :=
+                pow_le_pow_right₀ hρ1.le (by omega)
+              have hden_sq : 0 ≤ (ρ - 1) ^ 2 := sq_nonneg _
+              exact div_le_div_of_nonneg_right hpow hden_sq
+          _ ≤ ENNReal.ofReal (C * t ^ i) := by
+              refine ENNReal.ofReal_le_ofReal ?_
+              have hBfix_le : Bfix ≤ C := by
+                dsimp [C]
+                exact le_max_left _ _
+              have hpow1 : 1 ≤ t ^ i := one_le_pow₀ ht1.le
+              calc Bfix ≤ C := hBfix_le
+                _ = C * 1 := (mul_one C).symm
+                _ ≤ C * t ^ i := mul_le_mul_of_nonneg_left hpow1 hCpos.le
+      · simp only [not_le] at hi
+        simp_rw [urnMatrixPow_left_step ρ hρ ν d i]
+        calc (∑' k : ℕ, (k : ℝ≥0∞) *
+              ∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * urnMatrixPow ρ hρ ν d j k)
+            = ∑' k : ℕ, ∑' j : ℕ,
+                (k : ℝ≥0∞) * (urnMatrixEntry ρ hρ ν i j * urnMatrixPow ρ hρ ν d j k) := by
+              refine tsum_congr fun k => ?_
+              rw [ENNReal.tsum_mul_left]
+          _ = ∑' j : ℕ, ∑' k : ℕ,
+                (k : ℝ≥0∞) * (urnMatrixEntry ρ hρ ν i j * urnMatrixPow ρ hρ ν d j k) :=
+              tsum_comm
+          _ = ∑' j : ℕ, urnMatrixEntry ρ hρ ν i j *
+                (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν d j k) := by
+              refine tsum_congr fun j => ?_
+              rw [← ENNReal.tsum_mul_left]
+              refine tsum_congr fun k => ?_
+              ring
+          _ ≤ ∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * ENNReal.ofReal (C * t ^ j) := by
+              refine tsum_le_tsum fun j => ?_
+              exact mul_le_mul' le_rfl (ih j)
+          _ = ENNReal.ofReal C *
+                (∑' j : ℕ, urnMatrixEntry ρ hρ ν i j * ENNReal.ofReal (t ^ j)) := by
+              rw [← ENNReal.tsum_mul_left]
+              refine tsum_congr fun j => ?_
+              rw [ENNReal.ofReal_mul hCpos.le]
+              ring
+          _ ≤ ENNReal.ofReal C * ENNReal.ofReal (t ^ i) := by
+              gcongr
+              exact critical_row_geom hρ hν_summ hcrit ht1 ht2 hK0 hi
+          _ = ENNReal.ofReal (C * t ^ i) := by
+              rw [← ENNReal.ofReal_mul hCpos.le]
+
 end EJP.P25_EJP1460

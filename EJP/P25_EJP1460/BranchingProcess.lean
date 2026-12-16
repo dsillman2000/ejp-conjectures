@@ -203,6 +203,11 @@ and all offspring lists are concatenated. -/
     Measure (ℕ → List ℕ) :=
   trajFrom (bpStepPMF ρ hρ ν) [i]
 
+instance bpTrajectory_isProbabilityMeasure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    IsProbabilityMeasure (bpTrajectory ρ hρ ν i) := by
+  unfold bpTrajectory
+  infer_instance
+
 /-- One-step expected count of type `k` from state `s : List ℕ`. -/
 theorem bpStepPMF_count_expectation (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (s : List ℕ) (k : ℕ) :
@@ -422,6 +427,31 @@ private lemma list_sum_eq_tsum_mul_count (L : List ℕ) :
     | cons a rest ih => simp [ih]
   rw [h, list_map_sum_eq_tsum_count]
   refine tsum_congr fun k => mul_comm _ _
+/-- Expected value of the sum of types in generation `n`, started from type `i`. -/
+theorem bpTrajectory_sum_expectation (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n i : ℕ) :
+    ∫⁻ Z, ((Z n).sum : ℝ≥0∞) ∂(bpTrajectory ρ hρ ν i) =
+      ∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k := by
+  have hmeas : ∀ k : ℕ, Measurable fun Z : ℕ → List ℕ =>
+      ((Z n).count k : ℝ≥0∞) := fun k =>
+    (Measurable.of_discrete (f := fun L : List ℕ => (L.count k : ℝ≥0∞))).comp
+      (measurable_pi_apply n)
+  have hcongr : ∀ Z : ℕ → List ℕ,
+      ((Z n).sum : ℝ≥0∞) =
+        ∑' k : ℕ, (k : ℝ≥0∞) * ((Z n).count k : ℝ≥0∞) := fun Z =>
+    list_sum_eq_tsum_mul_count (Z n)
+  calc ∫⁻ Z, ((Z n).sum : ℝ≥0∞) ∂(bpTrajectory ρ hρ ν i)
+      = ∫⁻ Z, (∑' k : ℕ, (k : ℝ≥0∞) * ((Z n).count k : ℝ≥0∞))
+          ∂(bpTrajectory ρ hρ ν i) := lintegral_congr fun Z => hcongr Z
+    _ = ∑' k : ℕ, ∫⁻ Z, (k : ℝ≥0∞) * ((Z n).count k : ℝ≥0∞)
+          ∂(bpTrajectory ρ hρ ν i) := by
+        refine lintegral_tsum fun k => ?_
+        exact (measurable_const.mul (hmeas k)).aemeasurable
+    _ = ∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν n i k := by
+        refine tsum_congr fun k => ?_
+        have hk := lintegral_const_mul (μ := bpTrajectory ρ hρ ν i)
+          (r := (k : ℝ≥0∞)) (f := fun Z : ℕ → List ℕ => ((Z n).count k : ℝ≥0∞)) (hmeas k)
+        rw [hk, bpTrajectory_count_expectation]
+
 
 /-- Subcritical (`1 + 2 * νMean < ρ`): finite expected total progeny of `Z`. -/
 theorem subcritical_bp_expected_total_progeny_lt_top {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
