@@ -1,6 +1,7 @@
 module
 
 public import EJP.P25_EJP1460.BranchingProcess
+public import EJP.P25_EJP1460.TBRWTruncated
 public import Mathlib.Probability.ProductMeasure
 
 /-!
@@ -4496,6 +4497,691 @@ lemma rootStopIndex_le_of {U : List ℕ → ℕ → UrnState × ℕ} {M k : ℕ}
     (h : M ≤ rootPosCount U k) :
     rootStopIndex U M ≤ k :=
   urnStopIndex_le_of h
+
+
+/-! ### Type-truncated simulator `simBPTrunc` and its law -/
+
+/-- Offspring list of type `i`, truncated to types `≤ K`; particles of type `> K`
+produce no children. -/
+@[expose] noncomputable def truncOffspringList (K : ℕ) (x : ℕ → UrnState × ℕ) (i : ℕ) : List ℕ :=
+  if i ≤ K then (offspringList x i).filter (fun y => decide (y ≤ K)) else []
+
+private lemma measurable_truncOffspringList (K i : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => truncOffspringList K x i := by
+  have hfilter : Measurable fun L : List ℕ =>
+      (if i ≤ K then L.filter (fun y => decide (y ≤ K)) else []) :=
+    Measurable.of_discrete
+  exact hfilter.comp (measurable_offspringList i)
+
+private lemma urnTrajectory_map_truncOffspringList (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (K i : ℕ) :
+    (urnTrajectory ρ hρ ν).map (fun x => truncOffspringList K x i) =
+      (offspringPMFTrunc ρ hρ ν K i).toMeasure := by
+  classical
+  by_cases hi : i ≤ K
+  · have hfun : (fun x => truncOffspringList K x i) =
+        (fun cs : List ℕ => cs.filter (fun y => decide (y ≤ K))) ∘
+          (fun x => offspringList x i) := by
+      funext x
+      simp [truncOffspringList, hi]
+    have hmap1 : (urnTrajectory ρ hρ ν).map (fun x => offspringList x i) =
+        (offspringPMF ρ hρ ν i).toMeasure := by
+      have : IsProbabilityMeasure ((urnTrajectory ρ hρ ν).map
+          (fun x => offspringList x i)) := by
+        constructor
+        rw [Measure.map_apply (measurable_offspringList i) MeasurableSet.univ]
+        unfold urnTrajectory urnTrajectoryFrom
+        simp
+      unfold offspringPMF
+      rw [Measure.toPMF_toMeasure]
+    have hfilmeas : Measurable fun cs : List ℕ => cs.filter (fun y => decide (y ≤ K)) :=
+      Measurable.of_discrete
+    rw [hfun, ← Measure.map_map hfilmeas (measurable_offspringList i), hmap1]
+    unfold offspringPMFTrunc
+    rw [ite_eq_left hi]
+    exact PMF.toMeasure_map _ _ hfilmeas
+  · have hfun : (fun x => truncOffspringList K x i) = fun _ => ([] : List ℕ) := by
+      funext x
+      simp [truncOffspringList, hi]
+    rw [hfun, Measure.map_const, measure_univ, one_smul]
+    unfold offspringPMFTrunc
+    rw [ite_eq_right (by simp [hi]), PMF.toMeasure_pure]
+
+/-- Truncated branching tree at depth `d`: killed types `> K` and filters offspring `> K`. -/
+@[expose] noncomputable def simBPTreeTrunc (U : List ℕ → ℕ → UrnState × ℕ) (K k : ℕ) :
+    ℕ → List (List ℕ × ℕ)
+  | 0 => [([], k)]
+  | d + 1 => (simBPTreeTrunc U K k d).flatMap fun p =>
+      if p.2 ≤ K then
+        ((List.range (urnColorsAtZeroTime (U p.1) p.2)).map fun m =>
+          (p.1 ++ [m + 1], urnDrawCountAtZeroTime (U p.1) p.2 (m + 1))).filter
+          (fun q => decide (q.2 ≤ K))
+      else []
+
+/-- Type-truncated simulated branching process `Z_d^{(K)}`. -/
+@[expose] noncomputable def simBPTrunc (U : List ℕ → ℕ → UrnState × ℕ) (K k d : ℕ) : List ℕ :=
+  (simBPTreeTrunc U K k d).map Prod.snd
+
+private lemma simBPTreeTrunc_sublist (U : List ℕ → ℕ → UrnState × ℕ) (K k d : ℕ) :
+    (simBPTreeTrunc U K k d).Sublist (simBPTree U k d) := by
+  induction d with
+  | zero => simp [simBPTreeTrunc, simBPTree]
+  | succ d ih =>
+      let bTrunc : List ℕ × ℕ → List (List ℕ × ℕ) := fun p =>
+        if p.2 ≤ K then
+          ((List.range (urnColorsAtZeroTime (U p.1) p.2)).map fun m =>
+            (p.1 ++ [m + 1], urnDrawCountAtZeroTime (U p.1) p.2 (m + 1))).filter
+            (fun q => decide (q.2 ≤ K))
+        else []
+      let bFull : List ℕ × ℕ → List (List ℕ × ℕ) := fun p =>
+        (List.range (urnColorsAtZeroTime (U p.1) p.2)).map fun m =>
+          (p.1 ++ [m + 1], urnDrawCountAtZeroTime (U p.1) p.2 (m + 1))
+      have hleft : List.Sublist ((simBPTreeTrunc U K k d).flatMap bTrunc)
+          ((simBPTreeTrunc U K k d).flatMap bFull) := by
+        refine List.Sublist.flatMap_right _ fun p _ => ?_
+        dsimp only [bTrunc, bFull]
+        by_cases hp : p.2 ≤ K
+        · rw [ite_eq_left hp]
+          exact List.filter_sublist
+        · rw [ite_eq_right hp]
+          exact List.nil_sublist _
+      have hright : List.Sublist ((simBPTreeTrunc U K k d).flatMap bFull)
+          ((simBPTree U k d).flatMap bFull) :=
+        ih.flatMap bFull
+      have h := hleft.trans hright
+      simpa [simBPTreeTrunc, simBPTree, bTrunc, bFull] using h
+
+private lemma simBPTreeTrunc_mem_length (U : List ℕ → ℕ → UrnState × ℕ) (K k d : ℕ) :
+    ∀ p ∈ simBPTreeTrunc U K k d, p.1.length = d := by
+  intro p hp
+  exact simBPTree_mem_length U k d p ((simBPTreeTrunc_sublist U K k d).subset hp)
+
+private lemma simBPTreeTrunc_nodup (U : List ℕ → ℕ → UrnState × ℕ) (K k d : ℕ) :
+    ((simBPTreeTrunc U K k d).map Prod.fst).Nodup :=
+  (simBPTree_nodup U k d).sublist ((simBPTreeTrunc_sublist U K k d).map Prod.fst)
+
+private lemma simBPTreeTrunc_eq_of_eq_lt (U₁ U₂ : List ℕ → ℕ → UrnState × ℕ) (K k d : ℕ)
+    (heq : ∀ w : List ℕ, w.length < d → U₁ w = U₂ w) :
+    simBPTreeTrunc U₁ K k d = simBPTreeTrunc U₂ K k d := by
+  induction d with
+  | zero => rfl
+  | succ d ih =>
+      have ih' := ih fun w hw => heq w (Nat.lt_succ_of_lt hw)
+      simp only [simBPTreeTrunc, ih']
+      refine List.flatMap_congr fun p hp => ?_
+      have hlen : p.1.length = d := by
+        rw [← ih'] at hp
+        exact simBPTreeTrunc_mem_length U₁ K k d p hp
+      have hu : U₁ p.1 = U₂ p.1 := heq p.1 (by omega)
+      rw [hu]
+
+private lemma measurableSet_simBPTreeTrunc_eq (K k d : ℕ) (L : List (List ℕ × ℕ)) :
+    MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | simBPTreeTrunc U K k d = L} := by
+  induction d generalizing L with
+  | zero =>
+      by_cases hL : [([], k)] = L
+      · subst hL
+        have heq : {U : List ℕ → ℕ → UrnState × ℕ | simBPTreeTrunc U K k 0 = [([], k)]} =
+            Set.univ := by
+          ext U; simp [simBPTreeTrunc]
+        rw [heq]; exact MeasurableSet.univ
+      · have heq : {U : List ℕ → ℕ → UrnState × ℕ | simBPTreeTrunc U K k 0 = L} = ∅ := by
+          ext U; simp [simBPTreeTrunc, hL]
+        rw [heq]; exact MeasurableSet.empty
+  | succ d ih =>
+      let _ : MeasurableSpace (List (List ℕ × ℕ)) := ⊤
+      let stepFn : List (List ℕ × ℕ) →
+          (List ℕ → ℕ → UrnState × ℕ) → List (List ℕ × ℕ) :=
+        fun L₀ U => L₀.flatMap fun p =>
+          if p.2 ≤ K then
+            ((List.range (urnColorsAtZeroTime (U p.1) p.2)).map fun m =>
+              (p.1 ++ [m + 1], urnDrawCountAtZeroTime (U p.1) p.2 (m + 1))).filter
+              (fun q => decide (q.2 ≤ K))
+          else []
+      have hstep_meas : ∀ L₀, Measurable (stepFn L₀) := by
+        intro L₀
+        induction L₀ with
+        | nil =>
+            change Measurable (fun _ : List ℕ → ℕ → UrnState × ℕ => ([] : List (List ℕ × ℕ)))
+            exact measurable_const
+        | cons p rest ih_L =>
+            rcases p with ⟨w, type⟩
+            have hhead0 : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+                (List.range (urnColorsAtZeroTime (U w) type)).map fun m =>
+                  (w ++ [m + 1], urnDrawCountAtZeroTime (U w) type (m + 1)) := by
+              refine measurable_to_countable' fun M => ?_
+              have hset : {U : List ℕ → ℕ → UrnState × ℕ |
+                  ((List.range (urnColorsAtZeroTime (U w) type)).map fun m =>
+                    (w ++ [m + 1], urnDrawCountAtZeroTime (U w) type (m + 1))) = M} =
+                  {U | urnColorsAtZeroTime (U w) type = M.length} ∩
+                    ⋂ j : Fin M.length,
+                      {U | (w ++ [j.1 + 1], urnDrawCountAtZeroTime (U w) type (j.1 + 1)) = M[j]} := by
+                ext U
+                simp only [Set.mem_ofPred_eq, Set.mem_inter_iff, Set.mem_iInter]
+                constructor
+                · intro h
+                  have hlen : urnColorsAtZeroTime (U w) type = M.length := by
+                    have := congrArg List.length h
+                    simpa using this
+                  refine ⟨hlen, fun j => ?_⟩
+                  have hj : j.1 < urnColorsAtZeroTime (U w) type := by omega
+                  have helem := congrArg (fun K : List (List ℕ × ℕ) => K[j.1]?) h
+                  rw [List.getElem?_map, List.getElem?_range hj, Option.map_some,
+                    List.getElem?_eq_getElem j.isLt] at helem
+                  exact Option.some.inj helem
+                · rintro ⟨hlen, hj⟩
+                  refine List.ext_getElem (by simp [hlen]) fun m hm1 hm2 => ?_
+                  simp only [List.getElem_map, List.getElem_range]
+                  simpa using hj ⟨m, hm2⟩
+              change MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | _ = M}
+              rw [hset]
+              refine MeasurableSet.inter
+                (((measurable_urnColorsAtZeroTime'' type).comp (measurable_pi_apply w))
+                  (measurableSet_singleton M.length))
+                (MeasurableSet.iInter fun j => ?_)
+              by_cases hfst : w ++ [j.1 + 1] = M[j].1
+              · have hdraw : {U : List ℕ → ℕ → UrnState × ℕ |
+                    (w ++ [j.1 + 1], urnDrawCountAtZeroTime (U w) type (j.1 + 1)) = M[j]} =
+                    {U | urnDrawCountAtZeroTime (U w) type (j.1 + 1) = M[j].2} := by
+                  ext U; simp [Prod.ext_iff, hfst]
+                rw [hdraw]
+                exact ((measurable_urnDrawCountAtZeroTime'' (j.1 + 1) |> fun _ =>
+                  measurable_urnDrawCountAtZeroTime'' type (j.1 + 1)).comp (measurable_pi_apply w))
+                  (measurableSet_singleton M[j].2)
+              · have hempty : {U : List ℕ → ℕ → UrnState × ℕ |
+                    (w ++ [j.1 + 1], urnDrawCountAtZeroTime (U w) type (j.1 + 1)) = M[j]} = ∅ := by
+                  ext U
+                  simp only [Set.mem_ofPred_eq, Prod.ext_iff, Set.mem_empty_iff_false, iff_false,
+                    not_and]
+                  intro h
+                  exact absurd h hfst
+                rw [hempty]
+                exact MeasurableSet.empty
+            have hhead : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+                (if type ≤ K then
+                  ((List.range (urnColorsAtZeroTime (U w) type)).map fun m =>
+                    (w ++ [m + 1], urnDrawCountAtZeroTime (U w) type (m + 1))).filter
+                    (fun q => decide (q.2 ≤ K))
+                else []) := by
+              have hfilt : Measurable fun l : List (List ℕ × ℕ) =>
+                  if type ≤ K then l.filter (fun q => decide (q.2 ≤ K)) else [] :=
+                Measurable.of_discrete
+              exact hfilt.comp hhead0
+            have hcomb : Measurable fun p : List (List ℕ × ℕ) × List (List ℕ × ℕ) =>
+                p.1 ++ p.2 := Measurable.of_discrete
+            exact hcomb.comp (hhead.prodMk ih_L)
+      have hset : {U : List ℕ → ℕ → UrnState × ℕ | simBPTreeTrunc U K k (d + 1) = L} =
+          ⋃ L₀ : List (List ℕ × ℕ),
+            {U | simBPTreeTrunc U K k d = L₀} ∩ {U | stepFn L₀ U = L} := by
+        ext U
+        simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+        constructor
+        · intro h; exact ⟨simBPTreeTrunc U K k d, rfl, h⟩
+        · rintro ⟨L₀, h1, h2⟩; simpa [simBPTreeTrunc, stepFn, h1] using h2
+      rw [hset]
+      exact MeasurableSet.iUnion fun L₀ =>
+        (ih L₀).inter ((hstep_meas L₀) (measurableSet_singleton L))
+
+private lemma measurable_simBPTrunc (K k : ℕ) :
+    Measurable fun U : List ℕ → ℕ → UrnState × ℕ => simBPTrunc U K k := by
+  refine Measurable.of_eval fun d => ?_
+  refine measurable_to_countable' fun ys => ?_
+  have hset : {U : List ℕ → ℕ → UrnState × ℕ | simBPTrunc U K k d = ys} =
+      ⋃ L ∈ {L : List (List ℕ × ℕ) | L.map Prod.snd = ys},
+        {U | simBPTreeTrunc U K k d = L} := by
+    ext U
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, simBPTrunc]
+    constructor
+    · intro h; exact ⟨simBPTreeTrunc U K k d, h, rfl⟩
+    · rintro ⟨L, hL, hU⟩; rw [hU, hL]
+  change MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | simBPTrunc U K k d = ys}
+  rw [hset]
+  exact MeasurableSet.biUnion (Set.to_countable _) fun L _ =>
+    measurableSet_simBPTreeTrunc_eq K k d L
+
+private lemma infinitePi_flatMap_truncOffspringList_aux (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ) :
+    ∀ (n : ℕ) {ι : Type} [DecidableEq ι]
+      (L : List (ι × ℕ)), L.length = n → (L.map Prod.fst).Nodup → ∀ (ys : List ℕ),
+      (Measure.infinitePi fun _ : ι => urnTrajectory ρ hρ ν)
+          {U : ι → ℕ → UrnState × ℕ |
+            (L.flatMap fun ⟨w, type⟩ => truncOffspringList K (U w) type) = ys} =
+        bpStepPMFTrunc ρ hρ ν K (L.map Prod.snd) ys := by
+  intro n
+  induction n with
+  | zero =>
+    intro ι _ L hlen _ ys
+    obtain rfl : L = [] := List.length_eq_zero_iff.mp hlen
+    simp only [List.flatMap_nil, List.map_nil, bpStepPMFTrunc, PMF.pure_apply]
+    by_cases hys : [] = ys
+    · subst hys; simp
+    · have hempty : {U : ι → ℕ → UrnState × ℕ | ([] : List ℕ) = ys} = ∅ := by
+        ext _; simp [hys]
+      rw [hempty, measure_empty]
+      simp [Ne.symm hys]
+  | succ n ih =>
+    intro ι _ L hlen hnodup ys
+    rcases L with _ | ⟨⟨w₀, t₀⟩, rest⟩
+    · simp at hlen
+    · simp only [List.length_cons, Nat.succ.injEq] at hlen
+      simp only [List.map_cons, List.nodup_cons] at hnodup
+      rcases hnodup with ⟨hw₀_not_mem, hnodup_rest⟩
+      let φ : (ι → ℕ → UrnState × ℕ) →
+          ((ℕ → UrnState × ℕ) × ({w : ι // w ≠ w₀} → ℕ → UrnState × ℕ)) :=
+        fun U => (U w₀, fun w => U w.1)
+      have hφ_meas : Measurable φ :=
+        (measurable_pi_apply w₀).prodMk (Measurable.of_eval fun w => measurable_pi_apply w.1)
+      have hsplit := infinitePi_splitAt (urnTrajectory ρ hρ ν) w₀
+      let rest' : List ({w : ι // w ≠ w₀} × ℕ) :=
+        rest.attach.map fun ⟨q, hq⟩ =>
+          (⟨q.1, fun heq => hw₀_not_mem (heq ▸ List.mem_map_of_mem hq)⟩, q.2)
+      have hlen_rest' : rest'.length = n := by simp [rest', hlen]
+      have hnodup_rest' : (rest'.map Prod.fst).Nodup := by
+        have hmap : (rest'.map Prod.fst).map Subtype.val = rest.map Prod.fst := by
+          simp [rest', List.map_map, Function.comp_def, List.attach_map_val]
+        exact List.Nodup.of_map Subtype.val (hmap ▸ hnodup_rest)
+      have hsnd_rest' : rest'.map Prod.snd = rest.map Prod.snd := by
+        have h_snd : ∀ (R : List (ι × ℕ)) (hR : ∀ q ∈ R, q.1 ≠ w₀),
+            (R.attach.map fun ⟨q, hq⟩ =>
+              ((⟨q.1, hR q hq⟩ : {w : ι // w ≠ w₀}), q.2)).map Prod.snd = R.map Prod.snd := by
+          intro R hR
+          induction R with
+          | nil => rfl
+          | cons q R' ih_R =>
+            simp only [List.attach_cons, List.map_cons, List.map_map, Function.comp_def]
+            congr 1
+            have h := ih_R fun r hr => hR r (List.mem_cons_of_mem _ hr)
+            simpa [List.map_map, Function.comp_def] using h
+        exact h_snd rest fun q hq heq => hw₀_not_mem (heq ▸ List.mem_map_of_mem hq)
+      let S_prod : Set ((ℕ → UrnState × ℕ) × ({w : ι // w ≠ w₀} → ℕ → UrnState × ℕ)) :=
+        {q | truncOffspringList K q.1 t₀ ++
+          (rest'.flatMap fun ⟨w, type⟩ => truncOffspringList K (q.2 w) type) = ys}
+      have hpre : φ ⁻¹' S_prod =
+          {U : ι → ℕ → UrnState × ℕ |
+            (((w₀, t₀) :: rest).flatMap fun ⟨w, type⟩ => truncOffspringList K (U w) type) = ys} := by
+        ext U
+        simp only [Set.mem_preimage, Set.mem_ofPred_eq, S_prod, φ, List.flatMap_cons,
+          rest', List.flatMap_map]
+        have h_att : ∀ R : List (ι × ℕ),
+            R.attach.flatMap (fun a => truncOffspringList K (U a.1.1) a.1.2) =
+            R.flatMap (fun x => truncOffspringList K (U x.1) x.2) := by
+          intro R
+          induction R with
+          | nil => rfl
+          | cons q R' ih_R =>
+            simp only [List.attach_cons, List.flatMap_cons, List.flatMap_map]
+            simpa [Function.comp_def] using ih_R
+        rw [h_att rest]
+      have hS_meas : MeasurableSet S_prod := by
+        have hm1 : Measurable fun q : (ℕ → UrnState × ℕ) × ({w : ι // w ≠ w₀} → ℕ → UrnState × ℕ) =>
+            truncOffspringList K q.1 t₀ :=
+          (measurable_truncOffspringList K t₀).comp measurable_fst
+        have hm2 : ∀ R : List ({w : ι // w ≠ w₀} × ℕ),
+            Measurable fun q : (ℕ → UrnState × ℕ) × ({w : ι // w ≠ w₀} → ℕ → UrnState × ℕ) =>
+              R.flatMap fun ⟨w, type⟩ => truncOffspringList K (q.2 w) type := by
+          intro R
+          induction R with
+          | nil => exact measurable_const
+          | cons q R' ih_R =>
+            simp only [List.flatMap_cons]
+            have hq : Measurable fun x : (ℕ → UrnState × ℕ) × ({w : ι // w ≠ w₀} → ℕ → UrnState × ℕ) =>
+                truncOffspringList K (x.2 q.1) q.2 :=
+              (measurable_truncOffspringList K q.2).comp ((measurable_pi_apply q.1).comp measurable_snd)
+            exact (Measurable.of_discrete (f := fun p : List ℕ × List ℕ => p.1 ++ p.2)).comp
+              (hq.prodMk ih_R)
+        exact (Measurable.of_discrete (f := fun p : List ℕ × List ℕ => p.1 ++ p.2)).comp
+          (hm1.prodMk (hm2 rest')) (measurableSet_singleton ys)
+      rw [← hpre, ← Measure.map_apply hφ_meas hS_meas, hsplit, Measure.prod_apply hS_meas]
+      have hinner : ∀ x : ℕ → UrnState × ℕ,
+          (Measure.infinitePi fun _ : {w : ι // w ≠ w₀} => urnTrajectory ρ hρ ν)
+            (Prod.mk x ⁻¹' S_prod) =
+            ((bpStepPMFTrunc ρ hρ ν K (rest.map Prod.snd)).map fun rs => truncOffspringList K x t₀ ++ rs) ys := by
+        intro x
+        have hset : Prod.mk x ⁻¹' S_prod =
+            ⋃ rs ∈ {rs : List ℕ | truncOffspringList K x t₀ ++ rs = ys},
+              {U' : {w : ι // w ≠ w₀} → ℕ → UrnState × ℕ |
+                (rest'.flatMap fun ⟨w, type⟩ => truncOffspringList K (U' w) type) = rs} := by
+          ext U'
+          simp only [Set.mem_preimage, Set.mem_ofPred_eq, S_prod, Set.mem_iUnion, exists_prop]
+          exact ⟨fun h => ⟨_, h, rfl⟩, fun ⟨rs, hrs, hU'⟩ => by rw [hU', hrs]⟩
+        rw [hset, measure_biUnion (Set.to_countable _) _ _]
+        · simp_rw [ih rest' hlen_rest' hnodup_rest', hsnd_rest']
+          rw [tsum_subtype {rs : List ℕ | truncOffspringList K x t₀ ++ rs = ys}
+            (fun rs => bpStepPMFTrunc ρ hρ ν K (rest.map Prod.snd) rs), PMF.map_apply]
+          refine tsum_congr fun rs => ?_
+          simp only [Set.indicator_apply, Set.mem_ofPred_eq]
+          by_cases h1 : truncOffspringList K x t₀ ++ rs = ys
+          · simp [h1]
+          · simp [h1, eq_comm (a := ys)]
+        · intro r1 _ r2 _ hne
+          dsimp only [Function.onFun]
+          rw [Set.disjoint_left]
+          intro U' h1 h2
+          exact hne (h1.symm.trans h2)
+        · intro rs _
+          have hm_rest' : ∀ R : List ({w : ι // w ≠ w₀} × ℕ),
+              Measurable fun U' : {w : ι // w ≠ w₀} → ℕ → UrnState × ℕ =>
+                R.flatMap fun ⟨w, type⟩ => truncOffspringList K (U' w) type := by
+            intro R
+            induction R with
+            | nil => exact measurable_const
+            | cons q R' ih_R =>
+              simp only [List.flatMap_cons]
+              exact (Measurable.of_discrete (f := fun p : List ℕ × List ℕ => p.1 ++ p.2)).comp
+                (((measurable_truncOffspringList K q.2).comp (measurable_pi_apply q.1)).prodMk ih_R)
+          exact (hm_rest' rest') (measurableSet_singleton rs)
+      simp_rw [hinner]
+      have hmap_off : (urnTrajectory ρ hρ ν).map (fun x => truncOffspringList K x t₀) =
+          (offspringPMFTrunc ρ hρ ν K t₀).toMeasure :=
+        urnTrajectory_map_truncOffspringList ρ hρ ν K t₀
+      have hm_f : Measurable fun cs : List ℕ =>
+          ((bpStepPMFTrunc ρ hρ ν K (rest.map Prod.snd)).map fun rs => cs ++ rs) ys :=
+        Measurable.of_discrete
+      have hlint : ∫⁻ x, ((bpStepPMFTrunc ρ hρ ν K (rest.map Prod.snd)).map
+            (fun rs => truncOffspringList K x t₀ ++ rs)) ys ∂(urnTrajectory ρ hρ ν) =
+          ∫⁻ cs, ((bpStepPMFTrunc ρ hρ ν K (rest.map Prod.snd)).map (fun rs => cs ++ rs)) ys
+            ∂((urnTrajectory ρ hρ ν).map (fun x => truncOffspringList K x t₀)) :=
+        (lintegral_map hm_f (measurable_truncOffspringList K t₀)).symm
+      rw [hlint, hmap_off, lintegral_countable']
+      simp only [List.map_cons, bpStepPMFTrunc, PMF.bind_apply]
+      refine tsum_congr fun cs => ?_
+      rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton cs), mul_comm]
+
+private lemma infinitePi_flatMap_truncOffspringList {ι : Type} [DecidableEq ι]
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
+    (L : List (ι × ℕ)) (hnodup : (L.map Prod.fst).Nodup) (ys : List ℕ) :
+    (Measure.infinitePi fun _ : ι => urnTrajectory ρ hρ ν)
+        {U : ι → ℕ → UrnState × ℕ |
+          (L.flatMap fun ⟨w, type⟩ => truncOffspringList K (U w) type) = ys} =
+      bpStepPMFTrunc ρ hρ ν K (L.map Prod.snd) ys :=
+  infinitePi_flatMap_truncOffspringList_aux ρ hρ ν K L.length L rfl hnodup ys
+
+set_option maxHeartbeats 1000000 in
+/-- The simulated branching process `simBPTrunc U K k` has the exact law `bpTrajectory ρ hρ ν k`. -/
+theorem simBPTrunc_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K k : ℕ) :
+    (urnArrayMeasure ρ hρ ν).map (fun U => simBPTrunc U K k) = bpTrajectoryTrunc ρ hρ ν K k := by
+  unfold bpTrajectoryTrunc trajFrom
+  refine eq_trajMeasure_of_map_frestrictLe [k] (mcFamily (bpStepPMFTrunc ρ hρ ν K)) fun D => ?_
+  induction D with
+  | zero =>
+    have hL : ((urnArrayMeasure ρ hρ ν).map (fun U => simBPTrunc U K k)).map (Preorder.frestrictLe 0) =
+        Measure.dirac (fun _ : Finset.Iic 0 => [k]) := by
+      rw [Measure.map_map (Preorder.measurable_frestrictLe 0) (measurable_simBPTrunc K k)]
+      have hconst : (Preorder.frestrictLe 0 ∘ fun U : List ℕ → ℕ → UrnState × ℕ => simBPTrunc U K k) =
+          fun _ => (fun _ : Finset.Iic 0 => [k]) := by
+        ext U i
+        rcases i with ⟨i, hi⟩
+        have hi0 : i = 0 := Nat.le_zero.mp (Finset.mem_Iic.mp hi)
+        subst hi0
+        simp [simBPTrunc, simBPTreeTrunc]
+      rw [hconst, Measure.map_const, measure_univ, one_smul]
+    have hR : (Kernel.trajMeasure (X := fun _ => List ℕ) (Measure.dirac [k])
+          (mcFamily (bpStepPMFTrunc ρ hρ ν K))).map (Preorder.frestrictLe 0) =
+        Measure.dirac (fun _ : Finset.Iic 0 => [k]) := by
+      rw [Kernel.trajMeasure, Measure.map_dirac' (MeasurableEquiv.piUnique _).symm.measurable,
+        Measure.dirac_bind (Kernel.measurable _), Kernel.traj_map_frestrictLe_apply,
+        Kernel.partialTraj_self, Kernel.id_apply]
+      rfl
+    rw [hL, hR]
+  | succ D ih =>
+    let combine : (Π _ : Finset.Iic D, List ℕ) × List ℕ → Π _ : Finset.Iic (D + 1), List ℕ :=
+      fun p i => if h : i.1 ≤ D then p.1 ⟨i.1, Finset.mem_Iic.mpr h⟩ else p.2
+    have hcomb_meas : Measurable combine :=
+      Measurable.of_eval fun i => by
+        by_cases h : i.1 ≤ D
+        · simp only [combine, dite_true' h]
+          exact (measurable_pi_apply (⟨i.1, Finset.mem_Iic.mpr h⟩ : Finset.Iic D)).comp measurable_fst
+        · simp only [combine, dite_false' h]
+          exact measurable_snd
+    have hfrestrict : ∀ Z : ℕ → List ℕ,
+        combine (Preorder.frestrictLe D Z, Z (D + 1)) = Preorder.frestrictLe (D + 1) Z := by
+      intro Z; funext ⟨i, hi⟩
+      rw [Finset.mem_Iic] at hi
+      by_cases h : i ≤ D
+      · simp [combine, h]
+      · have hiD : i = D + 1 := by omega
+        subst hiD; simp [combine, h]
+    have hR : (Kernel.trajMeasure (X := fun _ => List ℕ) (Measure.dirac [k])
+          (mcFamily (bpStepPMFTrunc ρ hρ ν K))).map (Preorder.frestrictLe (D + 1)) =
+        (((Kernel.trajMeasure (X := fun _ => List ℕ) (Measure.dirac [k])
+          (mcFamily (bpStepPMFTrunc ρ hρ ν K))).map (Preorder.frestrictLe D)) ⊗ₘ
+            mcFamily (bpStepPMFTrunc ρ hρ ν K) D).map combine := by
+      rw [Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure,
+        Measure.map_map hcomb_meas ((Preorder.measurable_frestrictLe D).prodMk (measurable_pi_apply (D + 1)))]
+      congr 1; funext Z; exact (hfrestrict Z).symm
+    let pairFn : (List ℕ → ℕ → UrnState × ℕ) → (Π _ : Finset.Iic D, List ℕ) × List ℕ :=
+      fun U => (Preorder.frestrictLe D (simBPTrunc U K k), simBPTrunc U K k (D + 1))
+    have hm_pair : Measurable pairFn :=
+      ((Preorder.measurable_frestrictLe D).comp (measurable_simBPTrunc K k)).prodMk
+        ((measurable_pi_apply (D + 1)).comp (measurable_simBPTrunc K k))
+    have hL : ((urnArrayMeasure ρ hρ ν).map (fun U => simBPTrunc U K k)).map (Preorder.frestrictLe (D + 1)) =
+        ((urnArrayMeasure ρ hρ ν).map pairFn).map combine := by
+      rw [Measure.map_map (Preorder.measurable_frestrictLe (D + 1)) (measurable_simBPTrunc K k),
+        Measure.map_map hcomb_meas hm_pair]
+      congr 1; funext U; exact (hfrestrict (simBPTrunc U K k)).symm
+    have hpair : (urnArrayMeasure ρ hρ ν).map pairFn =
+        (((urnArrayMeasure ρ hρ ν).map (fun U => simBPTrunc U K k)).map (Preorder.frestrictLe D)) ⊗ₘ
+          mcFamily (bpStepPMFTrunc ρ hρ ν K) D := by
+      refine Measure.ext_of_singleton fun ⟨f, ys⟩ => ?_
+      rw [Measure.map_apply hm_pair (measurableSet_singleton (f, ys))]
+      have hcomp_apply :
+          ((((urnArrayMeasure ρ hρ ν).map (fun U => simBPTrunc U K k)).map (Preorder.frestrictLe D)) ⊗ₘ
+            mcFamily (bpStepPMFTrunc ρ hρ ν K) D) {(f, ys)} =
+          (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe D (simBPTrunc U K k) = f} *
+            bpStepPMFTrunc ρ hρ ν K (f ⟨D, Finset.mem_Iic.mpr le_rfl⟩) ys := by
+        rw [Measure.compProd_apply (measurableSet_singleton (f, ys))]
+        have hsing : ∀ x : Π _ : Finset.Iic D, List ℕ,
+            mcFamily (bpStepPMFTrunc ρ hρ ν K) D x (Prod.mk x ⁻¹' {(f, ys)}) =
+              Set.indicator {f} (fun _ => bpStepPMFTrunc ρ hρ ν K (f ⟨D, Finset.mem_Iic.mpr le_rfl⟩) ys) x := by
+          intro x
+          by_cases hx : x = f
+          · subst hx
+            have hpre : Prod.mk x ⁻¹' ({(x, ys)} : Set _) = {ys} := by ext y; simp
+            rw [hpre, Set.indicator_of_mem rfl, mcFamily, Kernel.comap_apply, mcKernel]
+            change (bpStepPMFTrunc ρ hρ ν K (x ⟨D, Finset.mem_Iic.mpr le_rfl⟩)).toMeasure {ys} = _
+            rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton ys)]
+          · have hpre : Prod.mk x ⁻¹' ({(f, ys)} : Set _) = ∅ := by ext y; simp [hx]
+            rw [hpre, Set.indicator_of_notMem hx, measure_empty]
+        simp_rw [hsing]
+        rw [lintegral_indicator (measurableSet_singleton f), lintegral_singleton,
+          Measure.map_map (Preorder.measurable_frestrictLe D) (measurable_simBPTrunc K k),
+          Measure.map_apply ((Preorder.measurable_frestrictLe D).comp (measurable_simBPTrunc K k))
+            (measurableSet_singleton f), mul_comm]
+        rfl
+      rw [hcomp_apply]
+      let φ : (List ℕ → ℕ → UrnState × ℕ) →
+          (({w : List ℕ // w.length < D} → ℕ → UrnState × ℕ) ×
+           ({w : List ℕ // ¬ w.length < D} → ℕ → UrnState × ℕ)) :=
+        fun U => (fun w => U w.1, fun w => U w.1)
+      let ψ : ({w : List ℕ // w.length < D} → ℕ → UrnState × ℕ) ×
+          ({w : List ℕ // ¬ w.length < D} → ℕ → UrnState × ℕ) →
+          (List ℕ → ℕ → UrnState × ℕ) :=
+        fun p w => if h : w.length < D then p.1 ⟨w, h⟩ else p.2 ⟨w, h⟩
+      have hψφ : ∀ U, ψ (φ U) = U := fun U => by
+        funext w; by_cases h : w.length < D <;> simp [ψ, φ, h]
+      have hm_φ : Measurable φ :=
+        (Measurable.of_eval fun w => measurable_pi_apply w.1).prodMk
+          (Measurable.of_eval fun w => measurable_pi_apply w.1)
+      have hm_ψ : Measurable ψ :=
+        Measurable.of_eval fun w => by
+          by_cases h : w.length < D
+          · simp only [ψ, dite_true' h]
+            exact (measurable_pi_apply (⟨w, h⟩ : {w : List ℕ // w.length < D})).comp measurable_fst
+          · simp only [ψ, dite_false' h]
+            exact (measurable_pi_apply (⟨w, h⟩ : {w : List ℕ // ¬ w.length < D})).comp measurable_snd
+      let dummy : ℕ → UrnState × ℕ := fun _ => (initialUrn, 0)
+      let U_of_lt : ({w : List ℕ // w.length < D} → ℕ → UrnState × ℕ) →
+          (List ℕ → ℕ → UrnState × ℕ) :=
+        fun u_lt => ψ (u_lt, fun _ => dummy)
+      have hm_U_of_lt : Measurable U_of_lt :=
+        hm_ψ.comp (measurable_id.prodMk measurable_const)
+      have hsimBP_lt : ∀ p d, d ≤ D → simBPTreeTrunc (ψ p) K k d = simBPTreeTrunc (U_of_lt p.1) K k d := by
+        intro p d hd
+        refine simBPTreeTrunc_eq_of_eq_lt _ _ K k d fun w hw => ?_
+        have hwD : w.length < D := lt_of_lt_of_le hw hd
+        simp [U_of_lt, ψ, dite_true' hwD]
+      let A_lt : Set ({w : List ℕ // w.length < D} → ℕ → UrnState × ℕ) :=
+        {u_lt | Preorder.frestrictLe D (simBPTrunc (U_of_lt u_lt) K k) = f}
+      have hm_A_lt : MeasurableSet A_lt :=
+        ((Preorder.measurable_frestrictLe D).comp ((measurable_simBPTrunc K k).comp hm_U_of_lt))
+          (measurableSet_singleton f)
+      have hpre_f : {U : List ℕ → ℕ → UrnState × ℕ | Preorder.frestrictLe D (simBPTrunc U K k) = f} =
+          φ ⁻¹' (A_lt ×ˢ Set.univ) := by
+        ext U
+        simp only [Set.mem_preimage, Set.mem_prod, Set.mem_univ, and_true, Set.mem_ofPred_eq, A_lt]
+        have heq : Preorder.frestrictLe D (simBPTrunc U K k) =
+            Preorder.frestrictLe D (simBPTrunc (U_of_lt (φ U).1) K k) := by
+          funext ⟨d, hd⟩
+          rw [Finset.mem_Iic] at hd
+          simp only [Preorder.frestrictLe_apply, simBPTrunc]
+          conv_lhs => rw [← hψφ U, hsimBP_lt (φ U) d hd]
+        rw [heq]
+      have hA_lt_eq : (urnArrayMeasure ρ hρ ν) {U | Preorder.frestrictLe D (simBPTrunc U K k) = f} =
+          (Measure.infinitePi fun _ : {w : List ℕ // w.length < D} => urnTrajectory ρ hρ ν) A_lt := by
+        rw [hpre_f, ← Measure.map_apply hm_φ (hm_A_lt.prod MeasurableSet.univ)]
+        unfold urnArrayMeasure
+        rw [infinitePi_split (urnTrajectory ρ hρ ν) (fun w : List ℕ => w.length < D),
+          Measure.prod_prod, measure_univ, mul_one]
+      let S_split : Set (({w : List ℕ // w.length < D} → ℕ → UrnState × ℕ) ×
+          ({w : List ℕ // ¬ w.length < D} → ℕ → UrnState × ℕ)) :=
+        ψ ⁻¹' (pairFn ⁻¹' {(f, ys)})
+      have hS_split_meas : MeasurableSet S_split :=
+        hm_ψ (hm_pair (measurableSet_singleton (f, ys)))
+      have hpre_pair : pairFn ⁻¹' {(f, ys)} = φ ⁻¹' S_split := by
+        ext U; simp [S_split, hψφ]
+      rw [hpre_pair, ← Measure.map_apply hm_φ hS_split_meas, hA_lt_eq]
+      unfold urnArrayMeasure
+      rw [infinitePi_split (urnTrajectory ρ hρ ν) (fun w : List ℕ => w.length < D),
+        Measure.prod_apply hS_split_meas]
+      have hsec : ∀ u_lt : {w : List ℕ // w.length < D} → ℕ → UrnState × ℕ,
+          (Measure.infinitePi fun _ : {w : List ℕ // ¬ w.length < D} => urnTrajectory ρ hρ ν)
+            (Prod.mk u_lt ⁻¹' S_split) =
+          A_lt.indicator (fun _ => bpStepPMFTrunc ρ hρ ν K (f ⟨D, Finset.mem_Iic.mpr le_rfl⟩) ys) u_lt := by
+        intro u_lt
+        by_cases hu : u_lt ∈ A_lt
+        · rw [Set.indicator_of_mem hu]
+          let L := simBPTreeTrunc (U_of_lt u_lt) K k D
+          have hL_snd : L.map Prod.snd = f ⟨D, Finset.mem_Iic.mpr le_rfl⟩ := by
+            have := congrArg (fun g : Π _ : Finset.Iic D, List ℕ =>
+              g ⟨D, Finset.mem_Iic.mpr le_rfl⟩) hu
+            simpa [A_lt, simBPTrunc, L] using this
+          have hL_nodup : (L.map Prod.fst).Nodup := simBPTreeTrunc_nodup (U_of_lt u_lt) K k D
+          have hL_len : ∀ q ∈ L, ¬ q.1.length < D := fun q hq => by
+            have := simBPTreeTrunc_mem_length (U_of_lt u_lt) K k D q hq
+            omega
+          let L' : List ({w : List ℕ // ¬ w.length < D} × ℕ) :=
+            L.attach.map fun ⟨q, hq⟩ => (⟨q.1, hL_len q hq⟩, q.2)
+          have hL'_nodup : (L'.map Prod.fst).Nodup := by
+            have hmap : (L'.map Prod.fst).map Subtype.val = L.map Prod.fst := by
+              have h_fst : ∀ (R : List (List ℕ × ℕ)) (hR : ∀ q ∈ R, ¬ q.1.length < D),
+                  ((R.attach.map fun ⟨q, hq⟩ =>
+                    ((⟨q.1, hR q hq⟩ : {w : List ℕ // ¬ w.length < D}), q.2)).map Prod.fst).map
+                    Subtype.val = R.map Prod.fst := by
+                intro R hR
+                induction R with
+                | nil => rfl
+                | cons q R' ih_R =>
+                  simp only [List.attach_cons, List.map_cons, List.map_map, Function.comp_def]
+                  congr 1
+                  have h := ih_R fun r hr => hR r (List.mem_cons_of_mem _ hr)
+                  simpa [List.map_map, Function.comp_def] using h
+              exact h_fst L hL_len
+            exact List.Nodup.of_map Subtype.val (hmap ▸ hL_nodup)
+          have hL'_snd : L'.map Prod.snd = L.map Prod.snd := by
+            have h_snd : ∀ (R : List (List ℕ × ℕ)) (hR : ∀ q ∈ R, ¬ q.1.length < D),
+                (R.attach.map fun ⟨q, hq⟩ =>
+                  ((⟨q.1, hR q hq⟩ : {w : List ℕ // ¬ w.length < D}), q.2)).map Prod.snd =
+                  R.map Prod.snd := by
+              intro R hR
+              induction R with
+              | nil => rfl
+              | cons q R' ih_R =>
+                simp only [List.attach_cons, List.map_cons, List.map_map, Function.comp_def]
+                congr 1
+                have h := ih_R fun r hr => hR r (List.mem_cons_of_mem _ hr)
+                simpa [List.map_map, Function.comp_def] using h
+            exact h_snd L hL_len
+          have hpre_sec : Prod.mk u_lt ⁻¹' S_split =
+              {u_ge : {w : List ℕ // ¬ w.length < D} → ℕ → UrnState × ℕ |
+                (L'.flatMap fun p => truncOffspringList K (u_ge p.1) p.2) = ys} := by
+            ext u_ge
+            simp only [Set.mem_preimage, Set.mem_singleton_iff, Prod.ext_iff, S_split,
+              Set.mem_ofPred_eq]
+            have hf_eq : Preorder.frestrictLe D (simBPTrunc (ψ (u_lt, u_ge)) K k) = f := by
+              funext ⟨d, hd⟩
+              rw [Finset.mem_Iic] at hd
+              simp only [Preorder.frestrictLe_apply, simBPTrunc]
+              rw [hsimBP_lt (u_lt, u_ge) d hd]
+              exact congrArg (fun g : Π _ : Finset.Iic D, List ℕ => g ⟨d, Finset.mem_Iic.mpr hd⟩) hu
+            have hbranch : ∀ (x : ℕ → UrnState × ℕ) (p : List ℕ × ℕ),
+                List.map Prod.snd
+                  (if p.2 ≤ K then
+                    ((List.range (urnColorsAtZeroTime (x) p.2)).map fun m =>
+                      (p.1 ++ [m + 1], urnDrawCountAtZeroTime (x) p.2 (m + 1))).filter
+                      (fun q => decide (q.2 ≤ K))
+                  else []) = truncOffspringList K x p.2 := by
+              intro x p
+              by_cases hpK : p.2 ≤ K
+              · unfold truncOffspringList offspringList
+                rw [ite_eq_left hpK, ite_eq_left hpK]
+                rw [List.filter_map]
+                conv_rhs => rw [List.filter_map]
+                simp only [List.map_map, Function.comp_def]
+              · rw [ite_eq_right hpK]
+                unfold truncOffspringList
+                rw [ite_eq_right hpK]
+                rfl
+            have hnext_eq : simBPTrunc (ψ (u_lt, u_ge)) K k (D + 1) =
+                L'.flatMap fun p => truncOffspringList K (u_ge p.1) p.2 := by
+              have hstep : simBPTrunc (ψ (u_lt, u_ge)) K k (D + 1) =
+                  (simBPTreeTrunc (ψ (u_lt, u_ge)) K k D).flatMap fun p =>
+                    truncOffspringList K (ψ (u_lt, u_ge) p.1) p.2 := by
+                unfold simBPTrunc
+                rw [simBPTreeTrunc]
+                simp only [List.map_flatMap]
+                refine List.flatMap_congr fun p hp => ?_
+                exact hbranch (ψ (u_lt, u_ge) p.1) p
+              rw [hstep, hsimBP_lt (u_lt, u_ge) D le_rfl]
+              have hatt : ∀ (R : List (List ℕ × ℕ)) (hR : ∀ q ∈ R, ¬ q.1.length < D),
+                  R.flatMap (fun p => truncOffspringList K (ψ (u_lt, u_ge) p.1) p.2) =
+                  (R.attach.map fun ⟨q, hq⟩ =>
+                    ((⟨q.1, hR q hq⟩ : {w : List ℕ // ¬ w.length < D}), q.2)).flatMap
+                    (fun p => truncOffspringList K (u_ge p.1) p.2) := by
+                intro R hR
+                induction R with
+                | nil => rfl
+                | cons q R' ih_R =>
+                  simp only [List.flatMap_cons, List.attach_cons, List.map_cons]
+                  rw [ih_R fun r hr => hR r (List.mem_cons_of_mem _ hr)]
+                  simp only [List.map_map, Function.comp_def]
+                  congr 1
+                  have hq_ge : ¬ q.1.length < D := hR q List.mem_cons_self
+                  have hψq : ψ (u_lt, u_ge) q.1 = u_ge ⟨q.1, hq_ge⟩ := by
+                    funext m
+                    simp [ψ, dite_false' hq_ge]
+                  rw [hψq]
+              exact hatt L hL_len
+            simp only [pairFn, hf_eq, true_and]
+            rw [hnext_eq]
+          rw [hpre_sec, infinitePi_flatMap_truncOffspringList ρ hρ ν K L' hL'_nodup ys, hL'_snd, hL_snd]
+        · rw [Set.indicator_of_notMem hu]
+          have hempty : Prod.mk u_lt ⁻¹' S_split = ∅ := by
+            ext u_ge
+            simp only [Set.mem_preimage, Set.mem_singleton_iff, Prod.ext_iff, S_split,
+              Set.mem_empty_iff_false, iff_false, not_and]
+            intro hf_eq _
+            apply hu
+            change Preorder.frestrictLe D (simBPTrunc (U_of_lt u_lt) K k) = f
+            rw [← hf_eq]
+            funext ⟨d, hd⟩
+            rw [Finset.mem_Iic] at hd
+            simp only [Preorder.frestrictLe_apply, simBPTrunc]
+            exact congrArg (List.map Prod.snd) (hsimBP_lt (u_lt, u_ge) d hd).symm
+          rw [hempty, measure_empty]
+      simp_rw [hsec]
+      rw [lintegral_indicator hm_A_lt, lintegral_const,
+        Measure.restrict_apply MeasurableSet.univ, Set.univ_inter, mul_comm]
+    rw [hL, hpair, ih, ← hR]
+
 
 end EJP.P25_EJP1460
 
