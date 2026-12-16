@@ -5,6 +5,8 @@ public import EJP.P25_EJP1460.TBRWCoupling
 public import Mathlib.Probability.Moments.Variance
 public import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.Algebra.Order.Group.CompleteLattice
+public import Mathlib.Probability.Moments.SubGaussian
+public import Mathlib.Probability.ProbabilityMassFunction.Integrals
 
 public section
 
@@ -10625,5 +10627,799 @@ private lemma goodMass_le_linear {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : �
         rw [expand, Nat.cast_add, Nat.cast_one]
         linarith
       exact hCle
+
+
+/-! #### Lemma 1 ingredients: breadth increments and their truncated sums -/
+
+private noncomputable def colorInc (x : ℕ → UrnState × ℕ) (s : ℕ) : ℕ :=
+  (x (s + 1)).1.colors - (x s).1.colors
+
+private noncomputable def truncInc (B j : ℕ) : ℝ :=
+  (min j B : ℕ)
+
+private noncomputable def incTruncSum (B : ℕ) (x : ℕ → UrnState × ℕ) (N : ℕ) : ℝ :=
+  ∑ s ∈ Finset.range N, truncInc B (colorInc x s)
+
+private noncomputable def prefixIncTruncSum (B N : ℕ)
+    (p : Π _ : Finset.Iic N, UrnState × ℕ) : ℝ :=
+  ∑ s ∈ Finset.range N,
+    if h : s + 1 ≤ N then
+      truncInc B
+        ((p ⟨s + 1, Finset.mem_Iic.mpr h⟩).1.colors -
+          (p ⟨s, Finset.mem_Iic.mpr (le_trans (Nat.le_succ s) h)⟩).1.colors)
+    else 0
+
+private lemma prefixIncTruncSum_restrictLe (B N : ℕ) (x : ℕ → UrnState × ℕ) :
+    prefixIncTruncSum B N (Preorder.frestrictLe N x) = incTruncSum B x N := by
+  unfold prefixIncTruncSum incTruncSum
+  refine Finset.sum_congr rfl fun s hs => ?_
+  have hsN : s < N := Finset.mem_range.mp hs
+  have hle : s + 1 ≤ N := Nat.succ_le_of_lt hsN
+  simp [hle, truncInc, colorInc, Preorder.frestrictLe_apply]
+
+private lemma measurable_incTruncSum (B N : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => incTruncSum B x N := by
+  have hpre : Measurable (Preorder.frestrictLe N : (ℕ → UrnState × ℕ) →
+      Π _ : Finset.Iic N, UrnState × ℕ) := Preorder.measurable_frestrictLe N
+  have hfun : Measurable fun p : Π _ : Finset.Iic N, UrnState × ℕ =>
+      prefixIncTruncSum B N p := Measurable.of_discrete
+  have hcomp : (fun x : ℕ → UrnState × ℕ =>
+      prefixIncTruncSum B N (Preorder.frestrictLe N x)) = fun x => incTruncSum B x N := by
+    funext x
+    exact prefixIncTruncSum_restrictLe B N x
+  rw [← hcomp]
+  exact hfun.comp hpre
+
+private lemma truncInc_nonneg (B j : ℕ) : 0 ≤ truncInc B j := by
+  unfold truncInc
+  exact Nat.cast_nonneg _
+
+private lemma truncInc_le_self (B j : ℕ) : truncInc B j ≤ (j : ℝ) := by
+  unfold truncInc
+  exact_mod_cast Nat.min_le_left j B
+
+private lemma truncInc_le_B (B j : ℕ) : truncInc B j ≤ (B : ℝ) := by
+  unfold truncInc
+  exact_mod_cast Nat.min_le_right j B
+
+private lemma incTruncSum_nonneg (B N : ℕ) (x : ℕ → UrnState × ℕ) :
+    0 ≤ incTruncSum B x N := by
+  unfold incTruncSum
+  exact Finset.sum_nonneg fun s _ => truncInc_nonneg B _
+
+private lemma incTruncSum_le_colorC {B N : ℕ} {x : ℕ → UrnState × ℕ}
+    (hstep : ∀ m, (x m).1.colors ≤ (x (m + 1)).1.colors)
+    (h0 : (x 0).1.colors = 1) :
+    incTruncSum B x N ≤ (colorC x N : ℝ) := by
+  have hge : ∀ n : ℕ, 1 ≤ (x n).1.colors := by
+    intro n
+    induction n with
+    | zero => omega
+    | succ n ih => exact le_trans ih (hstep n)
+  have hsum : (∑ s ∈ Finset.range N, colorInc x s) = (x N).1.colors - 1 := by
+    induction N with
+    | zero => simp [h0]
+    | succ N ih =>
+        rw [Finset.sum_range_succ, ih]
+        unfold colorInc
+        have hle := hstep N
+        have hgeN := hge N
+        omega
+  calc
+    incTruncSum B x N
+        ≤ ∑ s ∈ Finset.range N, (colorInc x s : ℝ) := by
+            unfold incTruncSum
+            exact Finset.sum_le_sum fun s _ => truncInc_le_self B (colorInc x s)
+    _ = ((∑ s ∈ Finset.range N, colorInc x s : ℕ) : ℝ) := by
+            push_cast
+            rfl
+    _ = (colorC x N : ℝ) := by
+            rw [hsum]
+            rfl
+
+
+private noncomputable def pmfTruncMGF (ν : PMF ℕ) (B : ℕ) (θ : ℝ) : ℝ :=
+  ∑' j : ℕ, (ν j).toReal * Real.exp (θ * truncInc B j)
+
+private lemma summable_pmfTruncMGF (ν : PMF ℕ) (B : ℕ) (θ : ℝ) :
+    Summable fun j : ℕ => (ν j).toReal * Real.exp (θ * truncInc B j) := by
+  let C : ℝ := Real.exp (|θ| * (B : ℝ))
+  have hCpos : 0 < C := Real.exp_pos _
+  refine Summable.of_nonneg_of_le
+    (fun j => mul_nonneg ENNReal.toReal_nonneg (Real.exp_pos _).le) ?_
+    ((summable_pmf_toReal ν).mul_right C)
+  intro j
+  refine mul_le_mul_of_nonneg_left ?_ ENNReal.toReal_nonneg
+  refine Real.exp_le_exp.mpr ?_
+  have hg0 : 0 ≤ truncInc B j := truncInc_nonneg B j
+  have hgB : truncInc B j ≤ (B : ℝ) := truncInc_le_B B j
+  have hθle : θ ≤ |θ| := le_abs_self θ
+  have hB0 : 0 ≤ (B : ℝ) := Nat.cast_nonneg B
+  by_cases hθ : 0 ≤ θ
+  · have h1 : θ * truncInc B j ≤ |θ| * truncInc B j :=
+      mul_le_mul_of_nonneg_right (le_abs_self θ) hg0
+    have h2 : |θ| * truncInc B j ≤ |θ| * (B : ℝ) :=
+      mul_le_mul_of_nonneg_left hgB (abs_nonneg θ)
+    linarith
+  · have hθneg : θ ≤ 0 := le_of_not_ge hθ
+    have h1 : θ * truncInc B j ≤ 0 := mul_nonpos_of_nonpos_of_nonneg hθneg hg0
+    have h2 : 0 ≤ |θ| * (B : ℝ) := mul_nonneg (abs_nonneg θ) hB0
+    linarith
+
+private lemma pmfTruncMGF_nonneg (ν : PMF ℕ) (B : ℕ) (θ : ℝ) :
+    0 ≤ pmfTruncMGF ν B θ := by
+  unfold pmfTruncMGF
+  exact tsum_nonneg fun j => mul_nonneg ENNReal.toReal_nonneg (Real.exp_pos _).le
+
+private lemma pmfTruncMGF_ENNReal (ν : PMF ℕ) (B : ℕ) (θ : ℝ) :
+    (∑' j : ℕ, ν j * ENNReal.ofReal (Real.exp (θ * truncInc B j)))
+      = ENNReal.ofReal (pmfTruncMGF ν B θ) := by
+  have hsumm := summable_pmfTruncMGF ν B θ
+  have hnonneg : ∀ j : ℕ,
+      0 ≤ (ν j).toReal * Real.exp (θ * truncInc B j) := fun j =>
+    mul_nonneg ENNReal.toReal_nonneg (Real.exp_pos _).le
+  have hterm : ∀ j : ℕ,
+      ν j * ENNReal.ofReal (Real.exp (θ * truncInc B j)) =
+        ENNReal.ofReal ((ν j).toReal * Real.exp (θ * truncInc B j)) := by
+    intro j
+    refine (?_ : ENNReal.ofReal ((ν j).toReal * Real.exp (θ * truncInc B j)) = _).symm
+    rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+      ENNReal.ofReal_toReal (PMF.apply_ne_top _ _)]
+  simp_rw [hterm]
+  rw [← ENNReal.ofReal_tsum_of_nonneg hnonneg hsumm]
+  rfl
+
+
+private lemma measurable_exp_incTruncSum (B N : ℕ) (θ : ℝ) :
+    Measurable fun x : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (Real.exp (θ * incTruncSum B x N)) := by
+  have h1 : Measurable fun x : ℕ → UrnState × ℕ => θ * incTruncSum B x N :=
+    measurable_const.mul (measurable_incTruncSum B N)
+  exact ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp h1)
+
+private lemma tsum_urnStepPMF_exp_inc (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (B : ℕ) (θ : ℝ) (s0 : UrnState × ℕ) :
+    (∑' s1 : UrnState × ℕ, urnStepPMF ρ hρ ν s0.1 s1 *
+        ENNReal.ofReal (Real.exp (θ * truncInc B (s1.1.colors - s0.1.colors))))
+      = ENNReal.ofReal (pmfTruncMGF ν B θ) := by
+  classical
+  rw [tsum_urnStepPMF_mul ρ hρ ν s0.1
+    (fun s1 => ENNReal.ofReal (Real.exp (θ * truncInc B (s1.1.colors - s0.1.colors))))]
+  have hinner : ∀ j : ℕ,
+      (∑ c : Fin (addColors j s0.1).colors,
+        urnDraw ρ hρ (addColors j s0.1) c *
+          ENNReal.ofReal (Real.exp (θ * truncInc B
+            ((addColors j s0.1, c.val).1.colors - s0.1.colors))))
+        = ENNReal.ofReal (Real.exp (θ * truncInc B j)) := by
+    intro j
+    have hcolor : (addColors j s0.1).colors - s0.1.colors = j := by
+      rw [addColors_colors, Nat.add_sub_cancel_left]
+    have hterm : ∀ c : Fin (addColors j s0.1).colors,
+        urnDraw ρ hρ (addColors j s0.1) c *
+          ENNReal.ofReal (Real.exp (θ * truncInc B
+            ((addColors j s0.1, c.val).1.colors - s0.1.colors)))
+        = urnDraw ρ hρ (addColors j s0.1) c *
+          ENNReal.ofReal (Real.exp (θ * truncInc B j)) := by
+      intro c
+      have hc : (addColors j s0.1, c.val).1.colors - s0.1.colors = j :=
+        hcolor
+      rw [hc]
+    rw [Finset.sum_congr rfl fun c _ => hterm c]
+    rw [← Finset.sum_mul]
+    have hsum : (∑ c : Fin (addColors j s0.1).colors,
+        urnDraw ρ hρ (addColors j s0.1) c) = 1 := by
+      have h := (urnDraw ρ hρ (addColors j s0.1)).tsum_coe
+      simpa only [tsum_fintype] using h
+    rw [hsum, one_mul]
+  simp_rw [hinner]
+  exact pmfTruncMGF_ENNReal ν B θ
+
+private lemma lintegral_exp_incTruncSum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (B N : ℕ) (θ : ℝ) (s0 : UrnState × ℕ) :
+    ∫⁻ x, ENNReal.ofReal (Real.exp (θ * incTruncSum B x N))
+        ∂(urnTrajectoryFrom ρ hρ ν s0)
+      = (ENNReal.ofReal (pmfTruncMGF ν B θ)) ^ N := by
+  classical
+  let step : UrnState × ℕ → PMF (UrnState × ℕ) :=
+    fun p => urnStepPMF ρ hρ ν p.1
+  induction N generalizing s0 with
+  | zero =>
+      rw [urnTrajectoryFrom_eq_trajFrom' hρ ν s0]
+      have hconst : (fun x : ℕ → UrnState × ℕ =>
+          ENNReal.ofReal (Real.exp (θ * incTruncSum B x 0))) = fun _ => 1 := by
+        funext x
+        simp [incTruncSum]
+      rw [hconst, lintegral_const, measure_univ, mul_one, pow_zero]
+  | succ N ih =>
+      rw [urnTrajectoryFrom_eq_trajFrom' hρ ν s0]
+      let F : (ℕ → UrnState × ℕ) → ℝ≥0∞ :=
+        fun x => ENNReal.ofReal (Real.exp (θ * incTruncSum B x (N + 1)))
+      have hmeasF : Measurable F := measurable_exp_incTruncSum B (N + 1) θ
+      rw [lintegral_trajFrom step s0 hmeasF]
+      have hinner : ∀ s1 : UrnState × ℕ,
+          ∫⁻ y, F (mcCons s0 y) ∂(trajFrom step s1) =
+            ENNReal.ofReal (Real.exp (θ * truncInc B (s1.1.colors - s0.1.colors))) *
+              (ENNReal.ofReal (pmfTruncMGF ν B θ)) ^ N := by
+        intro s1
+        have hae0 := trajFrom_ae_zero step s1
+        have hpt : ∀ᵐ y ∂(trajFrom step s1),
+            F (mcCons s0 y) =
+              ENNReal.ofReal (Real.exp (θ * truncInc B (s1.1.colors - s0.1.colors))) *
+                ENNReal.ofReal (Real.exp (θ * incTruncSum B y N)) := by
+          filter_upwards [hae0] with y hy
+          dsimp only [F]
+          have hinc0 : colorInc (mcCons s0 y) 0 = s1.1.colors - s0.1.colors := by
+            simp [colorInc, mcCons, hy]
+          have hsum_shift :
+              incTruncSum B (mcCons s0 y) (N + 1) =
+                truncInc B (colorInc (mcCons s0 y) 0) + incTruncSum B y N := by
+            unfold incTruncSum
+            rw [Finset.sum_range_succ', add_comm]
+            congr 1
+          rw [hsum_shift, hinc0]
+          rw [mul_add, Real.exp_add]
+          rw [ENNReal.ofReal_mul (Real.exp_pos _).le]
+        rw [lintegral_congr_ae hpt]
+        have hmeasN : Measurable fun y : ℕ → UrnState × ℕ =>
+            ENNReal.ofReal (Real.exp (θ * incTruncSum B y N)) :=
+          measurable_exp_incTruncSum B N θ
+        rw [lintegral_const_mul _ hmeasN]
+        rw [← urnTrajectoryFrom_eq_trajFrom' hρ ν s1, ih s1]
+      simp_rw [hinner]
+      have hfactor :
+          (∑' s1 : UrnState × ℕ,
+            step s0 s1 *
+              (ENNReal.ofReal (Real.exp (θ * truncInc B (s1.1.colors - s0.1.colors))) *
+                (ENNReal.ofReal (pmfTruncMGF ν B θ)) ^ N))
+            = (∑' s1 : UrnState × ℕ,
+                step s0 s1 *
+                  ENNReal.ofReal (Real.exp (θ * truncInc B (s1.1.colors - s0.1.colors)))) *
+              (ENNReal.ofReal (pmfTruncMGF ν B θ)) ^ N := by
+        rw [← ENNReal.tsum_mul_right]
+        refine tsum_congr fun s1 => ?_
+        ring
+      rw [hfactor]
+      have hstep_sum := tsum_urnStepPMF_exp_inc ρ hρ ν B θ s0
+      rw [hstep_sum, pow_succ']
+
+
+private noncomputable def pmfTruncMean (ν : PMF ℕ) (B : ℕ) : ℝ :=
+  ∑' j : ℕ, (ν j).toReal * truncInc B j
+
+private lemma summable_pmfTruncMean (ν : PMF ℕ) (B : ℕ) :
+    Summable fun j : ℕ => (ν j).toReal * truncInc B j := by
+  refine Summable.of_nonneg_of_le
+    (fun j => mul_nonneg ENNReal.toReal_nonneg (truncInc_nonneg B j)) ?_
+    ((summable_pmf_toReal ν).mul_right (B : ℝ))
+  intro j
+  exact mul_le_mul_of_nonneg_left (truncInc_le_B B j) ENNReal.toReal_nonneg
+
+private lemma pmfTruncMean_nonneg (ν : PMF ℕ) (B : ℕ) :
+    0 ≤ pmfTruncMean ν B := by
+  unfold pmfTruncMean
+  exact tsum_nonneg fun j => mul_nonneg ENNReal.toReal_nonneg (truncInc_nonneg B j)
+
+private lemma pmfTruncMGF_exp_le {ν : PMF ℕ} {B : ℕ} (s : ℝ) :
+    pmfTruncMGF ν B s ≤
+      Real.exp (s * pmfTruncMean ν B + s ^ 2 * (B : ℝ) ^ 2 / 8) := by
+  classical
+  let μ := ν.toMeasure
+  let g : ℕ → ℝ := fun j => truncInc B j
+  let E : ℝ := pmfTruncMean ν B
+  have hEeq : (∫ j, g j ∂μ) = E := by
+    have hint_g : Integrable g μ := by
+      refine Integrable.of_bound ?_ (B : ℝ) ?_
+      · exact Measurable.of_discrete.aestronglyMeasurable
+      · filter_upwards with j
+        have hg0 : 0 ≤ g j := truncInc_nonneg B j
+        have hgB : g j ≤ (B : ℝ) := truncInc_le_B B j
+        rw [Real.norm_eq_abs, abs_of_nonneg hg0]
+        exact hgB
+    rw [PMF.integral_eq_tsum ν g hint_g]
+    simp only [smul_eq_mul]
+    rfl
+  have hmeasg : AEMeasurable g μ :=
+    (Measurable.of_discrete (f := g)).aemeasurable
+  have hbg : ∀ᵐ j ∂μ, g j ∈ Set.Icc (0 : ℝ) (B : ℝ) := by
+    filter_upwards with j
+    exact ⟨truncInc_nonneg B j, truncInc_le_B B j⟩
+  have hSub0 := ProbabilityTheory.hasSubgaussianMGF_of_mem_Icc hmeasg hbg
+  have hSub : ProbabilityTheory.HasSubgaussianMGF (fun j => g j - E)
+      ((‖(B : ℝ) - 0‖₊ / 2) ^ 2) μ := by
+    simpa [hEeq] using hSub0
+  have hmgf_bound := hSub.mgf_le s
+  have hint_exp : Integrable (fun j => Real.exp (s * g j)) μ := by
+    refine Integrable.of_bound ?_ (Real.exp (|s| * (B : ℝ))) ?_
+    · exact (Real.measurable_exp.comp (measurable_const.mul
+        (Measurable.of_discrete (f := g)))).aestronglyMeasurable
+    · filter_upwards with j
+      have hg0 : 0 ≤ g j := truncInc_nonneg B j
+      have hgB : g j ≤ (B : ℝ) := truncInc_le_B B j
+      rw [Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+      refine Real.exp_le_exp.mpr ?_
+      have hB0 : 0 ≤ (B : ℝ) := Nat.cast_nonneg B
+      by_cases hs : 0 ≤ s
+      · have h1 : s * g j ≤ |s| * g j := mul_le_mul_of_nonneg_right (le_abs_self s) hg0
+        have h2 : |s| * g j ≤ |s| * (B : ℝ) := mul_le_mul_of_nonneg_left hgB (abs_nonneg s)
+        linarith
+      · have hsneg : s ≤ 0 := le_of_not_ge hs
+        have h1 : s * g j ≤ 0 := mul_nonpos_of_nonpos_of_nonneg hsneg hg0
+        have h2 : 0 ≤ |s| * (B : ℝ) := mul_nonneg (abs_nonneg s) hB0
+        linarith
+  have hcenter : ProbabilityTheory.mgf (fun j => g j - E) μ s =
+      Real.exp (-(s * E)) * pmfTruncMGF ν B s := by
+    unfold ProbabilityTheory.mgf
+    calc
+      (∫ j, Real.exp (s * (g j - E)) ∂μ)
+          = ∫ j, Real.exp (-(s * E)) * Real.exp (s * g j) ∂μ := by
+            refine integral_congr_ae (ae_of_all _ fun j => ?_)
+            dsimp only
+            rw [← Real.exp_add]
+            congr 1
+            ring
+      _ = Real.exp (-(s * E)) * ∫ j, Real.exp (s * g j) ∂μ :=
+            integral_const_mul _ _
+      _ = Real.exp (-(s * E)) * pmfTruncMGF ν B s := by
+            congr 1
+            rw [PMF.integral_eq_tsum ν (fun j => Real.exp (s * g j)) hint_exp]
+            unfold pmfTruncMGF
+            refine tsum_congr fun j => ?_
+            simp only [smul_eq_mul]
+            rfl
+  have hSub' : ProbabilityTheory.mgf (fun j => g j - E) μ s ≤
+      Real.exp ((B : ℝ) ^ 2 * s ^ 2 / 8) := by
+    have hnorm : ‖(B : ℝ) - 0‖₊ = (B : NNReal) := by
+      rw [sub_zero]
+      exact Real.nnNorm_natCast B
+    have h := hmgf_bound
+    rw [hnorm] at h
+    refine h.trans_eq ?_
+    congr 1
+    norm_num
+    ring
+  have hMGF_eq : pmfTruncMGF ν B s =
+      Real.exp (s * E) * ProbabilityTheory.mgf (fun j => g j - E) μ s := by
+    calc
+      pmfTruncMGF ν B s
+          = Real.exp (s * E) * (Real.exp (-(s * E)) * pmfTruncMGF ν B s) := by
+              rw [← mul_assoc, ← Real.exp_add, add_neg_cancel, Real.exp_zero, one_mul]
+      _ = Real.exp (s * E) * ProbabilityTheory.mgf (fun j => g j - E) μ s := by
+              rw [hcenter]
+  rw [hMGF_eq]
+  calc
+    Real.exp (s * E) * ProbabilityTheory.mgf (fun j => g j - E) μ s
+        ≤ Real.exp (s * E) * Real.exp ((B : ℝ) ^ 2 * s ^ 2 / 8) :=
+          mul_le_mul_of_nonneg_left hSub' (Real.exp_pos _).le
+    _ = Real.exp (s * E + s ^ 2 * (B : ℝ) ^ 2 / 8) := by
+          rw [← Real.exp_add]
+          congr 1
+          ring
+
+
+private lemma measurable_real_exp_incTruncSum (B N : ℕ) (θ : ℝ) :
+    Measurable fun x : ℕ → UrnState × ℕ =>
+      Real.exp (θ * incTruncSum B x N) :=
+  Real.measurable_exp.comp (measurable_const.mul (measurable_incTruncSum B N))
+
+private lemma mgf_neg_incTruncSum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (B N : ℕ) (lam : ℝ) :
+    ProbabilityTheory.mgf (fun x => -incTruncSum B x N)
+        (urnTrajectory ρ hρ ν) lam =
+      (pmfTruncMGF ν B (-lam)) ^ N := by
+  let μ := urnTrajectory ρ hρ ν
+  let X : (ℕ → UrnState × ℕ) → ℝ := fun x => -incTruncSum B x N
+  unfold ProbabilityTheory.mgf
+  have hcongr : (fun x : ℕ → UrnState × ℕ => Real.exp (lam * X x)) =
+      fun x => Real.exp ((-lam) * incTruncSum B x N) := by
+    funext x
+    congr 1
+    dsimp [X]
+    ring
+  rw [hcongr]
+  have hmeas : AEStronglyMeasurable
+      (fun x : ℕ → UrnState × ℕ => Real.exp ((-lam) * incTruncSum B x N)) μ :=
+    (measurable_real_exp_incTruncSum B N (-lam)).aestronglyMeasurable
+  rw [integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun x => (Real.exp_pos _).le) hmeas]
+  change (∫⁻ x, ENNReal.ofReal (Real.exp ((-lam) * incTruncSum B x N))
+      ∂(urnTrajectoryFrom ρ hρ ν (initialUrn, 0))).toReal = _
+  have hlint := lintegral_exp_incTruncSum ρ hρ ν B N (-lam) (initialUrn, 0)
+  rw [hlint, ENNReal.toReal_pow,
+    ENNReal.toReal_ofReal (pmfTruncMGF_nonneg ν B (-lam))]
+
+private lemma incTruncSum_lower_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (B N : ℕ) {a lam : ℝ} (hlam : 0 ≤ lam) :
+    (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+        incTruncSum B x N ≤ a * (N : ℝ)}
+      ≤ Real.exp (lam * a * (N : ℝ)) *
+          (pmfTruncMGF ν B (-lam)) ^ N := by
+  let μ := urnTrajectory ρ hρ ν
+  let X : (ℕ → UrnState × ℕ) → ℝ := fun x => -incTruncSum B x N
+  have hint : Integrable (fun x => Real.exp (lam * X x)) μ := by
+    refine Integrable.of_bound ?_ (1 : ℝ) ?_
+    · exact (measurable_real_exp_incTruncSum B N (-lam)).aestronglyMeasurable.congr
+        (ae_of_all _ fun x => by
+          dsimp [X]
+          rw [neg_mul, mul_neg])
+    · filter_upwards with x
+      have hsum0 : 0 ≤ incTruncSum B x N := incTruncSum_nonneg B N x
+      have hprod0 : 0 ≤ lam * incTruncSum B x N := mul_nonneg hlam hsum0
+      have hle : Real.exp (lam * X x) ≤ 1 := by
+        dsimp [X]
+        rw [show lam * (-incTruncSum B x N) = -(lam * incTruncSum B x N) by ring,
+          Real.exp_neg]
+        exact inv_le_one_of_one_le₀ (Real.one_le_exp hprod0)
+      rw [Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+      exact hle
+  have hcheb := ProbabilityTheory.measure_ge_le_exp_mul_mgf (μ := μ) (X := X)
+    (-(a * (N : ℝ))) hlam hint
+  have hset : {x : ℕ → UrnState × ℕ | incTruncSum B x N ≤ a * (N : ℝ)} =
+      {x : ℕ → UrnState × ℕ | -(a * (N : ℝ)) ≤ X x} := by
+    ext x
+    dsimp [X]
+    constructor <;> intro h <;> linarith
+  rw [hset]
+  refine hcheb.trans_eq ?_
+  rw [mgf_neg_incTruncSum ρ hρ ν B N lam]
+  ring_nf
+
+
+private lemma incTruncSum_lower_tail_exp (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    {B : ℕ} (hB : 0 < B) {a : ℝ} (ha : a < pmfTruncMean ν B) (N : ℕ) :
+    (urnTrajectory ρ hρ ν).real {x : ℕ → UrnState × ℕ |
+        incTruncSum B x N ≤ a * (N : ℝ)}
+      ≤ Real.exp (-(2 * (pmfTruncMean ν B - a) ^ 2 / ((B : ℝ) ^ 2)) * (N : ℝ)) := by
+  let Bℝ : ℝ := (B : ℝ)
+  let μt : ℝ := pmfTruncMean ν B
+  let δ : ℝ := μt - a
+  have hBpos : 0 < Bℝ := by
+    dsimp [Bℝ]
+    exact_mod_cast hB
+  have hδpos : 0 < δ := by
+    dsimp [δ, μt]
+    linarith
+  let lam : ℝ := 4 * δ / Bℝ ^ 2
+  have hlampos : 0 < lam := by
+    dsimp [lam]
+    positivity
+  have htail := incTruncSum_lower_tail_le ρ hρ ν B N (a := a) (lam := lam) hlampos.le
+  have hmgf := pmfTruncMGF_exp_le (ν := ν) (B := B) (-lam)
+  have hpow := pow_le_pow_left₀ (pmfTruncMGF_nonneg ν B (-lam)) hmgf N
+  have hmul := mul_le_mul_of_nonneg_left hpow
+    (Real.exp_pos (lam * a * (N : ℝ))).le
+  refine htail.trans (hmul.trans_eq ?_)
+  rw [← Real.exp_nat_mul, ← Real.exp_add]
+  congr 1
+  dsimp only [lam, δ, μt, Bℝ] at *
+  field_simp [hBpos.ne']
+  ring
+
+
+/-! #### Lemma 1: Hoeffding lower-envelope event for colour increments -/
+
+private noncomputable def geoCheck (q : ℝ) (N0 : ℕ) : ℕ → ℕ
+  | 0 => N0
+  | j + 1 => Nat.floor (q * (geoCheck q N0 j : ℝ))
+
+private lemma geoCheck_zero (q : ℝ) (N0 : ℕ) : geoCheck q N0 0 = N0 := rfl
+
+private lemma geoCheck_succ_eq (q : ℝ) (N0 j : ℕ) :
+    geoCheck q N0 (j + 1) = Nat.floor (q * (geoCheck q N0 j : ℝ)) := rfl
+
+private lemma geoCheck_succ_le (q : ℝ) (N0 j : ℕ) (hq0 : 0 ≤ q) :
+    (geoCheck q N0 (j + 1) : ℝ) ≤ q * (geoCheck q N0 j : ℝ) := by
+  rw [geoCheck_succ_eq]
+  exact Nat.floor_le (mul_nonneg hq0 (Nat.cast_nonneg _))
+
+private lemma geoCheck_ge_N0 (q : ℝ) (N0 j : ℕ) (hq1 : 1 ≤ q) :
+    N0 ≤ geoCheck q N0 j := by
+  induction j with
+  | zero => exact le_rfl
+  | succ j ih =>
+      have hstep : geoCheck q N0 j ≤ geoCheck q N0 (j + 1) := by
+        rw [geoCheck_succ_eq]
+        refine Nat.le_floor ?_
+        have hcast : (geoCheck q N0 j : ℝ) ≤ q * (geoCheck q N0 j : ℝ) := by
+          have hnn : 0 ≤ (geoCheck q N0 j : ℝ) := Nat.cast_nonneg _
+          nlinarith
+        exact hcast
+      exact le_trans ih hstep
+
+private lemma geoCheck_ge_qpow (q q' : ℝ) (hq'0 : 0 < q') (N0 j : ℕ)
+    (hq1 : 1 ≤ q) (hq'q : q' < q) (hN0big : 1 ≤ (N0 : ℝ) * (q - q')) :
+    (N0 : ℝ) * q' ^ j ≤ (geoCheck q N0 j : ℝ) := by
+  induction j with
+  | zero =>
+      simp [geoCheck]
+  | succ j ih =>
+      have hNj_ge_N0 : N0 ≤ geoCheck q N0 j := geoCheck_ge_N0 q N0 j hq1
+      have hdiff_nonneg : 0 ≤ q - q' := le_of_lt (sub_pos.mpr hq'q)
+      have hgap : 1 ≤ (geoCheck q N0 j : ℝ) * (q - q') := by
+        have hN0R : (N0 : ℝ) ≤ (geoCheck q N0 j : ℝ) := by exact_mod_cast hNj_ge_N0
+        have hN0nonneg : 0 ≤ (N0 : ℝ) := Nat.cast_nonneg _
+        nlinarith
+      have hfloor_gt : q' * (geoCheck q N0 j : ℝ) <
+          (geoCheck q N0 (j + 1) : ℝ) := by
+        rw [geoCheck_succ_eq]
+        have hsub := Nat.sub_one_lt_floor (q * (geoCheck q N0 j : ℝ))
+        have hmult : q * (geoCheck q N0 j : ℝ) - 1 ≥
+            q' * (geoCheck q N0 j : ℝ) := by
+          nlinarith
+        linarith
+      have hstep : q' * (geoCheck q N0 j : ℝ) ≤
+          (geoCheck q N0 (j + 1) : ℝ) := le_of_lt hfloor_gt
+      have hmul : q' * ((N0 : ℝ) * q' ^ j) ≤ q' * (geoCheck q N0 j : ℝ) :=
+        mul_le_mul_of_nonneg_left ih hq'0.le
+      calc
+        (N0 : ℝ) * q' ^ (j + 1) = q' * ((N0 : ℝ) * q' ^ j) := by rw [pow_succ]; ring
+        _ ≤ q' * (geoCheck q N0 j : ℝ) := hmul
+        _ ≤ (geoCheck q N0 (j + 1) : ℝ) := hstep
+
+
+private lemma incTruncSum_mono (B : ℕ) (x : ℕ → UrnState × ℕ) {N M : ℕ} (hNM : N ≤ M) :
+    incTruncSum B x N ≤ incTruncSum B x M := by
+  unfold incTruncSum
+  exact Finset.sum_le_sum_of_subset_of_nonneg
+    (Finset.range_subset_range.mpr hNM)
+    (fun s _ _ => truncInc_nonneg B (colorInc x s))
+
+private lemma colorC_lower_envelope_tail (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    {B : ℕ} (hB : 0 < B) {c₁ q : ℝ} (hc₁ : 0 < c₁) (hq1 : 1 < q)
+    (hμq : q * c₁ < pmfTruncMean ν B)
+    {N0 R2 : ℕ} (hN0pos : 1 ≤ N0)
+    (hN0big : 1 ≤ (N0 : ℝ) * (q - (1 + q) / 2))
+    (hN0rate : 1 ≤ (2 * (pmfTruncMean ν B - q * c₁) ^ 2 / ((B : ℝ) ^ 2)) *
+      (N0 : ℝ) * ((1 + q) / 2 - 1)) :
+    (urnTrajectory ρ hρ ν).real
+      {x : ℕ → UrnState × ℕ | ∃ r : ℕ,
+        N0 ≤ r ∧ r ≤ R2 ∧ colorC x r < c₁ * (r : ℝ)}
+      ≤ 2 * Real.exp (-(2 * (pmfTruncMean ν B - q * c₁) ^ 2 / ((B : ℝ) ^ 2)) *
+          (N0 : ℝ)) := by
+  classical
+  let μ := urnTrajectory ρ hρ ν
+  let q' : ℝ := (1 + q) / 2
+  have hq'1 : 1 < q' := by dsimp [q']; linarith
+  have hq'lt : q' < q := by dsimp [q']; linarith
+  have hq'0 : 0 < q' := lt_trans zero_lt_one hq'1
+  have hq1' : 1 ≤ q := le_of_lt hq1
+  let Nseq : ℕ → ℕ := geoCheck q N0
+  let κ : ℝ := 2 * (pmfTruncMean ν B - q * c₁) ^ 2 / ((B : ℝ) ^ 2)
+  have hBpos : 0 < (B : ℝ) := by exact_mod_cast hB
+  have hκpos : 0 < κ := by
+    dsimp [κ]
+    have hdiff : 0 < pmfTruncMean ν B - q * c₁ := by linarith
+    positivity
+  let E : ℕ → Set (ℕ → UrnState × ℕ) := fun j =>
+    {x | incTruncSum B x (Nseq j) ≤ (q * c₁) * (Nseq j : ℝ)}
+  let GoodPath : (ℕ → UrnState × ℕ) → Prop := fun x =>
+    x 0 = (initialUrn, 0) ∧
+      ∀ m : ℕ, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+        (x (m + 1)).2 < (x (m + 1)).1.colors
+  have hnull : μ {x : ℕ → UrnState × ℕ | ¬ GoodPath x} = 0 := by
+    rw [← ae_iff]
+    filter_upwards [urnTrajectory_ae_zero ρ hρ ν, urnTrajectory_ae_step ρ hρ ν]
+      with x hx0 hxstep
+    exact ⟨hx0, hxstep⟩
+  let Bad : Set (ℕ → UrnState × ℕ) :=
+    {x | ∃ r : ℕ, N0 ≤ r ∧ r ≤ R2 ∧ colorC x r < c₁ * (r : ℝ)}
+  have hsub : Bad ⊆ {x | ¬ GoodPath x} ∪ ⋃ j : ℕ, E j := by
+    intro x hx
+    by_cases hgood : GoodPath x
+    · right
+      rcases hx with ⟨r, hN0r, hrR2, hCr⟩
+      have hstep := hgood.2
+      have hx0 : (x 0).1.colors = 1 := by
+        rw [hgood.1]
+        rfl
+      -- find the first geometric checkpoint beyond r
+      have hgrowth : Tendsto (fun j : ℕ => (N0 : ℝ) * q' ^ j) atTop atTop := by
+        have hpow : Tendsto (fun j : ℕ => q' ^ j) atTop atTop :=
+          tendsto_pow_atTop_atTop_of_one_lt hq'1
+        have hN0posR : (0 : ℝ) < (N0 : ℝ) := by exact_mod_cast hN0pos
+        exact hpow.const_mul_atTop hN0posR
+      obtain ⟨J, hJ⟩ := eventually_atTop.mp
+        (hgrowth.eventually (eventually_ge_atTop (r : ℝ)))
+      have hJge : (r : ℝ) ≤ (N0 : ℝ) * q' ^ J := hJ J le_rfl
+      have hNJ : (r : ℝ) ≤ (Nseq J : ℝ) :=
+        hJge.trans (geoCheck_ge_qpow q q' hq'0 N0 J hq1' hq'lt hN0big)
+      -- find minimal j with r < Nseq (j+1)
+      have hex_future : ∃ j : ℕ, r < Nseq (j + 1) := by
+        have hleNat : r ≤ Nseq J := by exact_mod_cast hNJ
+        have hstrict : Nseq J < Nseq (J + 1) := by
+          have hqN : q' * (Nseq J : ℝ) < (Nseq (J + 1) : ℝ) := by
+            change q' * (geoCheck q N0 J : ℝ) < (geoCheck q N0 (J + 1) : ℝ)
+            rw [geoCheck_succ_eq]
+            have hgap : 1 ≤ (geoCheck q N0 J : ℝ) * (q - q') := by
+              have hN0le : (N0 : ℝ) ≤ (geoCheck q N0 J : ℝ) := by
+                exact_mod_cast geoCheck_ge_N0 q N0 J hq1'
+              have hdiff : 0 ≤ q - q' := le_of_lt (sub_pos.mpr hq'lt)
+              exact le_trans hN0big (mul_le_mul_of_nonneg_right hN0le hdiff)
+            have hsub := Nat.sub_one_lt_floor (q * (geoCheck q N0 J : ℝ))
+            have hmult : q * (geoCheck q N0 J : ℝ) - 1 ≥
+                q' * (geoCheck q N0 J : ℝ) := by
+              nlinarith
+            linarith
+          have hNseqJpos : 0 < (Nseq J : ℝ) := by
+            change 0 < (geoCheck q N0 J : ℝ)
+            have h0 : 0 < (N0 : ℝ) := by exact_mod_cast hN0pos
+            have hle : (N0 : ℝ) ≤ (geoCheck q N0 J : ℝ) := by
+              exact_mod_cast geoCheck_ge_N0 q N0 J hq1'
+            linarith
+          have hq'J_lt : (Nseq J : ℝ) < q' * (Nseq J : ℝ) := by
+            have := mul_lt_mul_of_pos_right hq'1 hNseqJpos
+            simpa using this
+          exact_mod_cast (lt_trans hq'J_lt hqN)
+        exact ⟨J, lt_of_le_of_lt hleNat hstrict⟩
+      let j := Nat.find hex_future
+      have hjprop : r < Nseq (j + 1) := Nat.find_spec hex_future
+      have hjmin : ∀ i < j, ¬ r < Nseq (i + 1) := fun i hi => Nat.find_min hex_future hi
+      have hNseqj_le : Nseq j ≤ r := by
+        by_cases hj0 : j = 0
+        · rw [hj0]
+          simpa [Nseq, geoCheck_zero] using hN0r
+        · have hjpos : 0 < j := Nat.pos_of_ne_zero hj0
+          have hprev := hjmin (j - 1) (Nat.sub_one_lt hjpos.ne')
+          have hprev' : Nseq ((j - 1) + 1) ≤ r := le_of_not_gt hprev
+          have heq : (j - 1) + 1 = j := Nat.sub_add_cancel (Nat.succ_le_of_lt hjpos)
+          simpa [heq] using hprev'
+      have hNstep_le : (Nseq (j + 1) : ℝ) ≤ q * (Nseq j : ℝ) := by
+        have hq0 : 0 ≤ q := le_trans zero_le_one hq1'
+        simpa [Nseq] using geoCheck_succ_le q N0 j hq0
+      have hc1r_lt : c₁ * (r : ℝ) < c₁ * (Nseq (j + 1) : ℝ) := by
+        refine mul_lt_mul_of_pos_left ?_ hc₁
+        exact_mod_cast hjprop
+      have hto_threshold :
+          c₁ * (Nseq (j + 1) : ℝ) ≤ (q * c₁) * (Nseq j : ℝ) := by
+        calc
+          c₁ * (Nseq (j + 1) : ℝ) ≤ c₁ * (q * (Nseq j : ℝ)) :=
+            mul_le_mul_of_nonneg_left hNstep_le hc₁.le
+          _ = (q * c₁) * (Nseq j : ℝ) := by ring
+      have htr_le_N : incTruncSum B x (Nseq j) ≤ incTruncSum B x r :=
+        incTruncSum_mono B x hNseqj_le
+      have htr_le_C : incTruncSum B x r ≤ (colorC x r : ℝ) :=
+        incTruncSum_le_colorC (B := B) (N := r) (x := x) (fun m => (hstep m).1) hx0
+      have hE : x ∈ E j := by
+        dsimp [E]
+        calc
+          incTruncSum B x (Nseq j) ≤ incTruncSum B x r := htr_le_N
+          _ ≤ (colorC x r : ℝ) := htr_le_C
+          _ ≤ c₁ * (r : ℝ) := le_of_lt hCr
+          _ ≤ c₁ * (Nseq (j + 1) : ℝ) := le_of_lt hc1r_lt
+          _ ≤ (q * c₁) * (Nseq j : ℝ) := hto_threshold
+      exact Set.mem_iUnion.mpr ⟨j, hE⟩
+    · exact Or.inl hgood
+  -- pointwise tail bound at each checkpoint
+  have htailE : ∀ j : ℕ,
+      μ (E j) ≤ ENNReal.ofReal (Real.exp (-(κ * (Nseq j : ℝ)))) := by
+    intro j
+    have htail := incTruncSum_lower_tail_exp ρ hρ ν hB (a := q * c₁) hμq (Nseq j)
+    have hreal : μ.real (E j) ≤ Real.exp (-(κ * (Nseq j : ℝ))) := by
+      simpa [E, κ] using htail
+    have hfin : μ (E j) ≠ ⊤ := measure_ne_top _ _
+    rw [← ENNReal.ofReal_toReal hfin]
+    exact ENNReal.ofReal_le_ofReal hreal
+  -- checkpoint lower growth and geometric summation
+  let r0 : ℝ := Real.exp (-(κ * (N0 : ℝ) * (q' - 1)))
+  have hr0pos : 0 < r0 := Real.exp_pos _
+  have hr0_nonneg : 0 ≤ r0 := hr0pos.le
+  have hN0posR : 0 < (N0 : ℝ) := by exact_mod_cast hN0pos
+  have hq'minus : 0 < q' - 1 := by linarith
+  have hexp_pos : 0 < κ * (N0 : ℝ) * (q' - 1) :=
+    mul_pos (mul_pos hκpos hN0posR) hq'minus
+  have hr0_lt_one : r0 < 1 := by
+    dsimp [r0]
+    rw [Real.exp_lt_one_iff]
+    linarith
+  have hr0_le_half : r0 ≤ 1 / 2 := by
+    have hexp1 : 2 ≤ Real.exp 1 := by linarith [Real.add_one_le_exp (1 : ℝ)]
+    have h1 : r0 ≤ Real.exp (-1) := by
+      dsimp [r0]
+      refine Real.exp_le_exp.mpr ?_
+      have hκ' : κ = 2 * (pmfTruncMean ν B - q * c₁) ^ 2 / ((B : ℝ) ^ 2) := rfl
+      rw [hκ']
+      dsimp only [q']
+      linarith [hN0rate]
+    have h2 : Real.exp (-1) ≤ 1 / 2 := by
+      rw [Real.exp_neg]
+      have hinv : (Real.exp 1)⁻¹ ≤ (2 : ℝ)⁻¹ :=
+        inv_anti₀ (by norm_num) hexp1
+      norm_num at hinv
+      simpa using hinv
+    linarith
+  have hgeom_eq : (∑' j : ℕ, r0 ^ j) = (1 - r0)⁻¹ :=
+    tsum_geometric_of_lt_one hr0_nonneg hr0_lt_one
+  have hgeom_le : (∑' j : ℕ, r0 ^ j) ≤ 2 := by
+    rw [hgeom_eq]
+    have hden : (1 / 2 : ℝ) ≤ 1 - r0 := by linarith
+    have hinv : (1 - r0)⁻¹ ≤ (1 / 2 : ℝ)⁻¹ :=
+      inv_anti₀ (by norm_num) hden
+    norm_num at hinv ⊢
+    exact hinv
+  have hsumm_geom : Summable fun j : ℕ => Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j :=
+    (summable_geometric_of_lt_one hr0_nonneg hr0_lt_one).mul_left _
+  have hgeom_nonneg : ∀ j : ℕ, 0 ≤ Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j := fun j =>
+    mul_nonneg (Real.exp_pos _).le (pow_nonneg hr0_nonneg j)
+  have hpow_linear : ∀ j : ℕ, (1 : ℝ) + (j : ℝ) * (q' - 1) ≤ q' ^ j := by
+    intro j
+    have h := one_add_mul_le_pow (R := ℝ) (a := q' - 1) (by linarith : (-2 : ℝ) ≤ q' - 1) j
+    have hbase : 1 + (q' - 1) = q' := by ring
+    rw [hbase] at h
+    exact h
+  have hterm_le : ∀ j : ℕ,
+      Real.exp (-(κ * (Nseq j : ℝ))) ≤
+        Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j := by
+    intro j
+    have hqpow := geoCheck_ge_qpow q q' hq'0 N0 j hq1' hq'lt hN0big
+    have hlin := hpow_linear j
+    have hN0nn : 0 ≤ (N0 : ℝ) := hN0posR.le
+    have hqminus_nn : 0 ≤ q' - 1 := hq'minus.le
+    have hNlower : (N0 : ℝ) * (1 + (j : ℝ) * (q' - 1)) ≤ (Nseq j : ℝ) := by
+      calc
+        (N0 : ℝ) * (1 + (j : ℝ) * (q' - 1)) ≤ (N0 : ℝ) * q' ^ j :=
+          mul_le_mul_of_nonneg_left hlin hN0nn
+        _ ≤ (Nseq j : ℝ) := hqpow
+    have hexp_le : -(κ * (Nseq j : ℝ)) ≤
+        -(κ * (N0 : ℝ)) * (1 + (j : ℝ) * (q' - 1)) := by
+      have : κ * ((N0 : ℝ) * (1 + (j : ℝ) * (q' - 1))) ≤ κ * (Nseq j : ℝ) :=
+        mul_le_mul_of_nonneg_left hNlower hκpos.le
+      nlinarith
+    have hprod_pos : 0 < Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j :=
+      mul_pos (Real.exp_pos _) (pow_pos hr0pos j)
+    rw [← Real.exp_log hprod_pos]
+    refine Real.exp_le_exp.mpr ?_
+    calc
+      -(κ * (Nseq j : ℝ))
+          ≤ -(κ * (N0 : ℝ)) * (1 + (j : ℝ) * (q' - 1)) := hexp_le
+      _ = -(κ * (N0 : ℝ)) - (κ * (N0 : ℝ) * (q' - 1)) * j := by ring
+      _ = -(κ * (N0 : ℝ)) + Real.log r0 * (j : ℝ) := by
+            dsimp only [r0]
+            rw [Real.log_exp]
+            ring
+      _ = -(κ * (N0 : ℝ)) + Real.log (r0 ^ j) := by
+            rw [Real.log_pow]
+            ring
+      _ = Real.log (Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j) := by
+            rw [Real.log_mul (Real.exp_pos _).ne' (pow_ne_zero j (ne_of_gt hr0pos))]
+            rw [Real.log_exp]
+  have hgeom_bound :
+      (∑' j : ℕ, ENNReal.ofReal (Real.exp (-(κ * (Nseq j : ℝ)))))
+        ≤ ENNReal.ofReal (2 * Real.exp (-(κ * (N0 : ℝ)))) := by
+    calc
+      (∑' j : ℕ, ENNReal.ofReal (Real.exp (-(κ * (Nseq j : ℝ)))))
+          ≤ ∑' j : ℕ, ENNReal.ofReal
+              (Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j) := by
+            refine tsum_le_tsum fun j => ?_
+            exact ENNReal.ofReal_le_ofReal (hterm_le j)
+      _ = ENNReal.ofReal (∑' j : ℕ,
+            Real.exp (-(κ * (N0 : ℝ))) * r0 ^ j) :=
+            (ENNReal.ofReal_tsum_of_nonneg hgeom_nonneg hsumm_geom).symm
+      _ = ENNReal.ofReal (Real.exp (-(κ * (N0 : ℝ))) * ∑' j : ℕ, r0 ^ j) := by
+            rw [tsum_mul_left]
+      _ ≤ ENNReal.ofReal (2 * Real.exp (-(κ * (N0 : ℝ)))) := by
+            refine ENNReal.ofReal_le_ofReal ?_
+            have h1 := mul_le_mul_of_nonneg_left hgeom_le (Real.exp_pos (-(κ * (N0 : ℝ)))).le
+            linarith
+  have hμBad : μ Bad ≤ ENNReal.ofReal (2 * Real.exp (-(κ * (N0 : ℝ)))) := by
+    calc
+      μ Bad ≤ μ ({x | ¬ GoodPath x} ∪ ⋃ j : ℕ, E j) := measure_mono hsub
+      _ ≤ μ {x | ¬ GoodPath x} + μ (⋃ j : ℕ, E j) := measure_union_le _ _
+      _ ≤ 0 + ∑' j : ℕ, μ (E j) := by
+            refine add_le_add ?_ (measure_iUnion_le E)
+            rw [hnull]
+      _ = ∑' j : ℕ, μ (E j) := zero_add _
+      _ ≤ ∑' j : ℕ, ENNReal.ofReal (Real.exp (-(κ * (Nseq j : ℝ)))) := by
+            refine tsum_le_tsum fun j => htailE j
+      _ ≤ ENNReal.ofReal (2 * Real.exp (-(κ * (N0 : ℝ)))) := hgeom_bound
+  rw [measureReal_def]
+  calc
+    (μ Bad).toReal ≤ (ENNReal.ofReal (2 * Real.exp (-(κ * (N0 : ℝ))))).toReal :=
+      ENNReal.toReal_mono ENNReal.ofReal_ne_top hμBad
+    _ = 2 * Real.exp (-(κ * (N0 : ℝ))) :=
+      ENNReal.toReal_ofReal (by positivity)
+    _ = 2 * Real.exp (-(2 * (pmfTruncMean ν B - q * c₁) ^ 2 / ((B : ℝ) ^ 2)) *
+          (N0 : ℝ)) := by
+      simp only [κ]
+      congr 1
+      ring_nf
 
 end EJP.P25_EJP1460
