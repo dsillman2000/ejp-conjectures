@@ -1,0 +1,24 @@
+EJP/P25_EJP1460/TBRWSurvivalUpper.lean
+  s_904bc91ddd3967::t_8707ba5fae0b02 14351-14352
+  s_904bc91ddd3967::t_02949ac053dbb0 14277-14282
+  s_904bc91ddd3967::t_6c6ee904255c9c 14274-14276
+  s_904bc91ddd3967::t_c83668bf220418 14283-14285,14348-14350
+  s_904bc91ddd3967::t_8779071053733a 14353-14355
+  s_904bc91ddd3967::t_1f3b57b5fb91ba 13774-14273,14286-14347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "28ff8b7e33dcc0157bac16b7c81ef9a3c4d78242",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
