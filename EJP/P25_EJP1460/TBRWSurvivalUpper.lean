@@ -11597,4 +11597,650 @@ private lemma nonroot_joinRoot_simBP_succ_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν 
           simp [offspringList, N, y, List.map_map, Function.comp_def]
         rw [hlist, ← fin_sum_eq_list_sum_range N (fun m => t ^ y m)]
 
+
+/-! #### Lemma 3 ingredients: seen colours and new-colour lower probability -/
+
+private noncomputable def prefixSeenNonzero (r : ℕ)
+    (p : Π _ : Finset.Iic r, UrnState × ℕ) : Finset ℕ :=
+  ((Finset.Icc 1 r).image fun m =>
+    if h : m ≤ r then (p ⟨m, Finset.mem_Iic.mpr h⟩).2 else 0).filter fun i => i ≠ 0
+
+private lemma prefixSeenNonzero_restrictLe (x : ℕ → UrnState × ℕ) (r : ℕ) :
+    prefixSeenNonzero r (Preorder.frestrictLe r x) = urnSeenNonzero x r := by
+  classical
+  unfold prefixSeenNonzero urnSeenNonzero
+  ext i
+  simp only [Finset.mem_filter, Finset.mem_image, Finset.mem_Icc, Preorder.frestrictLe_apply]
+  constructor
+  · rintro ⟨⟨m, ⟨hm1, hmr⟩, hmeq⟩, hne⟩
+    have hle : m ≤ r := hmr
+    simp only [hle, dite_true] at hmeq
+    exact ⟨⟨m, ⟨hm1, hmr⟩, hmeq⟩, hne⟩
+  · rintro ⟨⟨m, ⟨hm1, hmr⟩, hmeq⟩, hne⟩
+    refine ⟨⟨m, ⟨hm1, hmr⟩, ?_⟩, hne⟩
+    simp [hmr, hmeq]
+
+private lemma urnSeenNonzero_succ_def (x : ℕ → UrnState × ℕ) (r : ℕ) :
+    urnSeenNonzero x (r + 1) =
+      if (x (r + 1)).2 = 0 then urnSeenNonzero x r
+      else insert (x (r + 1)).2 (urnSeenNonzero x r) := by
+  classical
+  unfold urnSeenNonzero
+  have hIcc : Finset.Icc 1 (r + 1) = insert (r + 1) (Finset.Icc 1 r) := by
+    ext m
+    simp only [Finset.mem_Icc, Finset.mem_insert]
+    constructor
+    · intro ⟨h1, h2⟩
+      by_cases h : m = r + 1
+      · exact Or.inl h
+      · exact Or.inr ⟨h1, by omega⟩
+    · rintro (rfl | ⟨h1, h2⟩) <;> omega
+  rw [hIcc, Finset.image_insert, Finset.filter_insert]
+  by_cases hd : (x (r + 1)).2 = 0
+  · have hnot : ¬ (x (r + 1)).2 ≠ 0 := by omega
+    rw [ite_eq_right hnot, ite_eq_left hd]
+  · rw [ite_eq_left hd, ite_eq_right hd]
+
+private lemma urnSeenNonzero_succ_card (x : ℕ → UrnState × ℕ) (r : ℕ) :
+    (urnSeenNonzero x (r + 1)).card =
+      (urnSeenNonzero x r).card +
+        if (x (r + 1)).2 ≠ 0 ∧ (x (r + 1)).2 ∉ urnSeenNonzero x r then 1 else 0 := by
+  classical
+  rw [urnSeenNonzero_succ_def]
+  by_cases hd0 : (x (r + 1)).2 = 0
+  · simp [hd0]
+  · rw [ite_eq_right hd0]
+    by_cases hmem : (x (r + 1)).2 ∈ urnSeenNonzero x r
+    · rw [Finset.insert_eq_of_mem hmem]
+      have hcond : ¬ ((x (r + 1)).2 ≠ 0 ∧ (x (r + 1)).2 ∉ urnSeenNonzero x r) := by
+        intro h; exact h.2 hmem
+      simp [hcond]
+    · rw [Finset.card_insert_of_notMem hmem]
+      have hcond : (x (r + 1)).2 ≠ 0 ∧ (x (r + 1)).2 ∉ urnSeenNonzero x r := ⟨hd0, hmem⟩
+      simp [hcond]
+
+
+private lemma sum_urnDraw_new_ge (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) (j : ℕ)
+    (S : Finset ℕ) {M : ℕ}
+    (h2M : 2 * M ≤ (addColors j u).colors - 1)
+    (hzM : S.card < M)
+    (hρC : ρ ≤ (((addColors j u).colors - 1 : ℕ) : ℝ)) :
+    ENNReal.ofReal (1 / 4 : ℝ) ≤
+      ∑ c : Fin (addColors j u).colors,
+        urnDraw ρ hρ (addColors j u) c *
+          (if c.val ≠ 0 ∧ c.val ∉ S then (1 : ℝ≥0∞) else 0) := by
+  classical
+  let N := (addColors j u).colors
+  let Cj := N - 1
+  let P : Fin N → Prop := fun c => c.val ≠ 0 ∧ c.val ∉ S
+  have hN1 : 1 ≤ N := (addColors j u).one_le
+  let zfin : Fin N := ⟨0, by omega⟩
+  let A : Finset (Fin N) := Finset.univ.filter fun c : Fin N => c.val ≠ 0
+  let B : Finset (Fin N) := A.filter fun c : Fin N => c.val ∈ S
+  let newC : Finset (Fin N) := Finset.univ.filter P
+  have hAeq : A = Finset.univ.erase zfin := by
+    ext c
+    simp only [A, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_erase]
+    constructor
+    · intro hc
+      refine ⟨?_, trivial⟩
+      intro hcz
+      apply hc
+      rw [hcz]
+    · intro hc hval
+      exact hc.1 (Fin.ext (by simpa [zfin] using hval))
+  have hAcard : A.card = Cj := by
+    rw [hAeq, Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ,
+      Fintype.card_fin]
+  have hBcard : B.card ≤ S.card := by
+    have hinj : Function.Injective (fun c : Fin N => c.val) := Fin.val_injective
+    rw [← Finset.card_image_of_injective B hinj]
+    refine Finset.card_le_card ?_
+    intro x hx
+    rcases Finset.mem_image.mp hx with ⟨c, hc, rfl⟩
+    exact (Finset.mem_filter.mp hc).2
+  have hnewC_eq : newC = A \ B := by
+    ext c
+    simp only [newC, B, A, Finset.mem_filter, Finset.mem_sdiff, Finset.mem_univ, true_and]
+    tauto
+  have hnewCard' : Cj - S.card ≤ newC.card := by
+    rw [hnewC_eq]
+    have hcard : (A \ B).card + B.card = A.card :=
+      Finset.card_sdiff_add_card_eq_card (Finset.filter_subset _ _)
+    have hle : B.card ≤ S.card := hBcard
+    omega
+  have hMpos : 0 < M := lt_of_le_of_lt (Nat.zero_le _) hzM
+  have hCjpos : 0 < Cj := by omega
+  have hnewhalf : (Cj : ℝ) / 2 ≤ (newC.card : ℝ) := by
+    have hleNat : S.card ≤ Cj - S.card := by
+      have : 2 * S.card < 2 * M := Nat.mul_lt_mul_of_pos_left hzM (by norm_num)
+      omega
+    have h2 : Cj ≤ 2 * newC.card := by omega
+    have h2R : (Cj : ℝ) ≤ 2 * (newC.card : ℝ) := by exact_mod_cast h2
+    linarith
+  have hρCj : ρ ≤ (Cj : ℝ) := hρC
+  have hden : 0 < ρ + (Cj : ℝ) := by linarith
+  have hsum_eq :
+      (∑ c : Fin N, urnDraw ρ hρ (addColors j u) c *
+          (if P c then (1 : ℝ≥0∞) else 0))
+        = ENNReal.ofReal ((newC.card : ℝ) / (ρ + (Cj : ℝ))) := by
+    have hsum_filter :
+        (∑ c : Fin N, urnDraw ρ hρ (addColors j u) c *
+            (if P c then (1 : ℝ≥0∞) else 0))
+          = ∑ c ∈ newC, urnDraw ρ hρ (addColors j u) c := by
+      rw [Finset.sum_filter]
+      refine Finset.sum_congr rfl fun c _ => ?_
+      by_cases hc : P c
+      · rw [ite_eq_left hc, mul_one, ite_eq_left hc]
+      · rw [ite_eq_right hc, mul_zero, ite_eq_right hc]
+    rw [hsum_filter]
+    have hterm : ∀ c ∈ newC, urnDraw ρ hρ (addColors j u) c =
+        ENNReal.ofReal (1 / (ρ + (Cj : ℝ))) := by
+      intro c hc
+      have hcP : P c := by simpa [newC] using hc
+      have hcne : c.val ≠ 0 := hcP.1
+      have hdraw := urnDraw_nonroot ρ hρ (addColors j u) c hcne
+      have htot : urnTotal ρ (addColors j u) = ENNReal.ofReal (ρ + (Cj : ℝ)) := by
+        rw [urnTotal_eq_ofReal ρ hρ (addColors j u)]
+      rw [hdraw, htot, one_div]
+      simpa [one_div] using (ENNReal.ofReal_inv_of_pos hden).symm
+    rw [Finset.sum_congr rfl hterm, Finset.sum_const, nsmul_eq_mul]
+    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
+    congr 1
+    field_simp [hden.ne']
+  change ENNReal.ofReal (1 / 4 : ℝ) ≤
+    ∑ c : Fin N, urnDraw ρ hρ (addColors j u) c *
+      (if P c then (1 : ℝ≥0∞) else 0)
+  rw [hsum_eq]
+  refine ENNReal.ofReal_le_ofReal ?_
+  calc (1 / 4 : ℝ) = ((Cj : ℝ) / 2) / (2 * (Cj : ℝ)) := by
+        field_simp [show (Cj : ℝ) ≠ 0 by positivity]
+        norm_num
+    _ ≤ (newC.card : ℝ) / (ρ + (Cj : ℝ)) := by
+        refine div_le_div₀ (by positivity) hnewhalf (by positivity) ?_
+        linarith
+
+
+private lemma urnStepPMF_new_prob_ge (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (u : UrnState)
+    (S : Finset ℕ) {M : ℕ} (hzM : S.card < M)
+    (h2M : 2 * M ≤ u.colors - 1) (hρC : ρ ≤ ((u.colors - 1 : ℕ) : ℝ)) :
+    ENNReal.ofReal (1 / 4 : ℝ) ≤
+      ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' *
+        (if s'.2 ≠ 0 ∧ s'.2 ∉ S then (1 : ℝ≥0∞) else 0) := by
+  classical
+  let F : UrnState × ℕ → ℝ≥0∞ := fun s' =>
+    if s'.2 ≠ 0 ∧ s'.2 ∉ S then (1 : ℝ≥0∞) else 0
+  have hstep := tsum_urnStepPMF_mul ρ hρ ν u F
+  change ENNReal.ofReal (1 / 4 : ℝ) ≤
+    ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' * F s'
+  rw [hstep]
+  have hinner : ∀ j : ℕ, ENNReal.ofReal (1 / 4 : ℝ) ≤
+      ∑ c : Fin (addColors j u).colors,
+        urnDraw ρ hρ (addColors j u) c * F (addColors j u, c.val) := by
+    intro j
+    have h2Mj : 2 * M ≤ (addColors j u).colors - 1 := by
+      rw [addColors_colors]
+      have hu1 := u.one_le
+      omega
+    have hρCj : ρ ≤ (((addColors j u).colors - 1 : ℕ) : ℝ) := by
+      rw [addColors_colors]
+      have : ((u.colors + j - 1 : ℕ) : ℝ) = ((u.colors - 1 : ℕ) : ℝ) + (j : ℝ) := by
+        have hu1 := u.one_le
+        rw [show u.colors + j - 1 = (u.colors - 1) + j by omega, Nat.cast_add]
+      rw [this]
+      have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg j
+      linarith
+    exact sum_urnDraw_new_ge ρ hρ u j S h2Mj hzM hρCj
+  calc (∑' j : ℕ, ν j *
+        ∑ c : Fin (addColors j u).colors,
+          urnDraw ρ hρ (addColors j u) c * F (addColors j u, c.val))
+      ≥ ∑' j : ℕ, ν j * ENNReal.ofReal (1 / 4 : ℝ) := by
+        refine tsum_le_tsum fun j => ?_
+        exact mul_le_mul_right (hinner j) (ν j)
+    _ = ENNReal.ofReal (1 / 4 : ℝ) := by
+        rw [ENNReal.tsum_mul_right, ν.tsum_coe, one_mul]
+
+
+private lemma urnStepPMF_seen_weighted_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (u : UrnState) (S : Finset ℕ) {M : ℕ} (hzM : S.card < M)
+    (h2M : 2 * M ≤ u.colors - 1) (hρC : ρ ≤ ((u.colors - 1 : ℕ) : ℝ)) :
+    (∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' *
+        ENNReal.ofReal ((1 / 2 : ℝ) ^
+          (S.card + if s'.2 ≠ 0 ∧ s'.2 ∉ S then 1 else 0)))
+      ≤ ENNReal.ofReal ((7 / 8 : ℝ) * (1 / 2 : ℝ) ^ S.card) := by
+  classical
+  let half : ℝ≥0∞ := ENNReal.ofReal (1 / 2 : ℝ)
+  have hhalf : half = ENNReal.ofReal (1 / 2 : ℝ) := rfl
+  have hhalf_sum : half + half = 1 := by
+    rw [hhalf, ← ENNReal.ofReal_add (by norm_num : (0 : ℝ) ≤ 1 / 2)
+      (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+    norm_num
+  let newP : UrnState × ℕ → Prop := fun s' => s'.2 ≠ 0 ∧ s'.2 ∉ S
+  let B : UrnState × ℕ → ℝ≥0∞ := fun s' => if newP s' then 1 else 0
+  let q : UrnState × ℕ → ℝ≥0∞ := fun s' => if newP s' then half else 1
+  let P : ℝ≥0∞ := ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' * B s'
+  let Q : ℝ≥0∞ := ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' * q s'
+  have hPge : ENNReal.ofReal (1 / 4 : ℝ) ≤ P := by
+    simpa [P, B, newP] using urnStepPMF_new_prob_ge ρ hρ ν u S hzM h2M hρC
+  have hQeq : Q + half * P = 1 := by
+    have hsumP : half * P =
+        ∑' s' : UrnState × ℕ,
+          urnStepPMF ρ hρ ν u s' * (half * B s') := by
+      dsimp only [P]
+      rw [← ENNReal.tsum_mul_left (a := half)]
+      refine tsum_congr fun s' => ?_
+      ring
+    calc Q + half * P
+        = (∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' * q s') +
+          (∑' s' : UrnState × ℕ,
+            urnStepPMF ρ hρ ν u s' * (half * B s')) := by
+            rw [show Q = ∑' s' : UrnState × ℕ,
+              urnStepPMF ρ hρ ν u s' * q s' from rfl, hsumP]
+      _ = ∑' s' : UrnState × ℕ,
+            (urnStepPMF ρ hρ ν u s' * q s' +
+              urnStepPMF ρ hρ ν u s' * (half * B s')) :=
+            (tsum_add).symm
+      _ = ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' := by
+            refine tsum_congr fun s' => ?_
+            by_cases hnew : newP s'
+            · have hq : q s' = half := ite_eq_left hnew
+              have hB : B s' = 1 := ite_eq_left hnew
+              rw [hq, hB, mul_one, ← mul_add, hhalf_sum, mul_one]
+            · have hq : q s' = 1 := ite_eq_right hnew
+              have hB : B s' = 0 := ite_eq_right hnew
+              rw [hq, hB, mul_one, mul_zero, mul_zero, add_zero]
+      _ = 1 := (urnStepPMF ρ hρ ν u).tsum_coe
+  have hhalfPge : ENNReal.ofReal (1 / 8 : ℝ) ≤ half * P := by
+    calc ENNReal.ofReal (1 / 8 : ℝ)
+        = half * ENNReal.ofReal (1 / 4 : ℝ) := by
+            rw [hhalf, ← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+            norm_num
+      _ ≤ half * P := mul_le_mul_right hPge half
+  have hQle : Q ≤ 1 - ENNReal.ofReal (1 / 8 : ℝ) := by
+    refine ENNReal.le_sub_of_add_le_right ENNReal.ofReal_ne_top ?_
+    calc Q + ENNReal.ofReal (1 / 8 : ℝ)
+        ≤ Q + half * P := by
+          have h := add_le_add_left hhalfPge Q
+          simpa [add_comm] using h
+      _ = 1 := hQeq
+  have hsub : (1 : ℝ≥0∞) - ENNReal.ofReal (1 / 8 : ℝ) = ENNReal.ofReal (7 / 8 : ℝ) := by
+    rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub (1 : ℝ) (by norm_num : (0 : ℝ) ≤ 1 / 8)]
+    norm_num
+  have hQle' : Q ≤ ENNReal.ofReal (7 / 8 : ℝ) := by rwa [hsub] at hQle
+  let a : ℝ := (1 / 2 : ℝ) ^ S.card
+  have ha0 : 0 ≤ a := pow_nonneg (by norm_num) _
+  have hWeq : (∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' *
+        ENNReal.ofReal ((1 / 2 : ℝ) ^
+          (S.card + if s'.2 ≠ 0 ∧ s'.2 ∉ S then 1 else 0)))
+      = ENNReal.ofReal a * Q := by
+    have hpt : ∀ s' : UrnState × ℕ,
+        ENNReal.ofReal ((1 / 2 : ℝ) ^
+          (S.card + if newP s' then 1 else 0))
+          = ENNReal.ofReal a * q s' := by
+      intro s'
+      by_cases hnew : newP s'
+      · have hq : q s' = half := ite_eq_left hnew
+        rw [hq, ite_eq_left hnew, pow_add, pow_one]
+        dsimp [a, half]
+        rw [ENNReal.ofReal_mul (by positivity)]
+      · have hq : q s' = 1 := ite_eq_right hnew
+        rw [hq, ite_eq_right hnew, add_zero, mul_one]
+    calc (∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' *
+          ENNReal.ofReal ((1 / 2 : ℝ) ^
+            (S.card + if s'.2 ≠ 0 ∧ s'.2 ∉ S then 1 else 0)))
+        = ∑' s' : UrnState × ℕ,
+            urnStepPMF ρ hρ ν u s' * (ENNReal.ofReal a * q s') := by
+            refine tsum_congr fun s' => ?_
+            rw [hpt s']
+      _ = ENNReal.ofReal a * ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν u s' * q s' := by
+            rw [← ENNReal.tsum_mul_left (a := ENNReal.ofReal a)]
+            refine tsum_congr fun s' => ?_
+            ring
+      _ = ENNReal.ofReal a * Q := rfl
+  rw [hWeq]
+  calc ENNReal.ofReal a * Q
+      ≤ ENNReal.ofReal a * ENNReal.ofReal (7 / 8 : ℝ) :=
+        mul_le_mul_right hQle' _
+    _ = ENNReal.ofReal ((7 / 8 : ℝ) * (1 / 2 : ℝ) ^ S.card) := by
+        rw [← ENNReal.ofReal_mul ha0]
+        congr 1
+        dsimp [a]
+        ring
+
+
+private noncomputable def prefixSeenWeight (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (p : Π _ : Finset.Iic r, UrnState × ℕ) : ℝ≥0∞ := by
+  classical
+  exact if prefixGoodColor R0 c1 p ∧ (prefixSeenNonzero r p).card < M then
+    ENNReal.ofReal ((1 / 2 : ℝ) ^ (prefixSeenNonzero r p).card)
+  else 0
+
+private noncomputable def seenWeight (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (x : ℕ → UrnState × ℕ) : ℝ≥0∞ :=
+  prefixSeenWeight R0 c1 M r (Preorder.frestrictLe r x)
+
+private noncomputable def prefixSeenStepWeight (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (p : Π _ : Finset.Iic r, UrnState × ℕ) (s' : UrnState × ℕ) : ℝ≥0∞ := by
+  classical
+  exact if prefixGoodColor R0 c1 p ∧ (prefixSeenNonzero r p).card < M then
+    ENNReal.ofReal ((1 / 2 : ℝ) ^ ((prefixSeenNonzero r p).card +
+      if s'.2 ≠ 0 ∧ s'.2 ∉ prefixSeenNonzero r p then 1 else 0))
+  else 0
+
+private lemma measurable_prefixSeenWeight (R0 : ℕ) (c1 : ℝ) (M r : ℕ) :
+    Measurable fun p : Π _ : Finset.Iic r, UrnState × ℕ =>
+      prefixSeenWeight R0 c1 M r p :=
+  Measurable.of_discrete
+
+private lemma measurable_seenWeight (R0 : ℕ) (c1 : ℝ) (M r : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => seenWeight R0 c1 M r x :=
+  (measurable_prefixSeenWeight R0 c1 M r).comp (Preorder.measurable_frestrictLe r)
+
+private noncomputable def seenWeightDirect (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (x : ℕ → UrnState × ℕ) : ℝ≥0∞ := by
+  classical
+  exact if goodColor x R0 c1 r ∧ (urnSeenNonzero x r).card < M then
+    ENNReal.ofReal ((1 / 2 : ℝ) ^ (urnSeenNonzero x r).card)
+  else 0
+
+private lemma seenWeight_eq_direct (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (x : ℕ → UrnState × ℕ) :
+    seenWeight R0 c1 M r x = seenWeightDirect R0 c1 M r x := by
+  classical
+  unfold seenWeight seenWeightDirect prefixSeenWeight
+  rw [prefixSeenNonzero_restrictLe, prefixGoodColor_restrictLe]
+
+private lemma seenWeight_succ_le_step (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (x : ℕ → UrnState × ℕ) :
+    seenWeight R0 c1 M (r + 1) x ≤
+      prefixSeenStepWeight R0 c1 M r (Preorder.frestrictLe r x) (x (r + 1)) := by
+  classical
+  rw [seenWeight_eq_direct]
+  unfold seenWeightDirect prefixSeenStepWeight
+  simp only [prefixSeenNonzero_restrictLe x r, prefixGoodColor_restrictLe x R0 r c1]
+  by_cases hnext : goodColor x R0 c1 (r + 1) ∧ (urnSeenNonzero x (r + 1)).card < M
+  · rw [ite_eq_left hnext]
+    have hgoodr : goodColor x R0 c1 r := by
+      intro s hRs hsr
+      exact hnext.1 s hRs (le_trans hsr (Nat.le_succ r))
+    have hcardle : (urnSeenNonzero x r).card ≤ (urnSeenNonzero x (r + 1)).card := by
+      have hmono := urnSeenNonzero_mono x (Nat.le_succ r)
+      exact Finset.card_le_card hmono
+    have hcondr : goodColor x R0 c1 r ∧ (urnSeenNonzero x r).card < M :=
+      ⟨hgoodr, lt_of_le_of_lt hcardle hnext.2⟩
+    rw [ite_eq_left hcondr]
+    refine ENNReal.ofReal_le_ofReal ?_
+    rw [urnSeenNonzero_succ_card x r]
+  · rw [ite_eq_right hnext]
+    exact bot_le
+
+
+private lemma lintegral_seenWeight_succ_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (R0 M r : ℕ) (c1 : ℝ) (hR0r : R0 ≤ r)
+    (h2M : (2 * (M : ℝ)) ≤ c1 * (r : ℝ))
+    (hρc : ρ ≤ c1 * (r : ℝ)) :
+    ∫⁻ x, seenWeight R0 c1 M (r + 1) x ∂(urnTrajectory ρ hρ ν)
+      ≤ ENNReal.ofReal (7 / 8 : ℝ) *
+          ∫⁻ x, seenWeight R0 c1 M r x ∂(urnTrajectory ρ hρ ν) := by
+  classical
+  let step : UrnState × ℕ → PMF (UrnState × ℕ) :=
+    fun p => urnStepPMF ρ hρ ν p.1
+  let s₀ : UrnState × ℕ := (initialUrn, 0)
+  let F : (Π _ : Finset.Iic r, UrnState × ℕ) → (UrnState × ℕ) → ℝ≥0∞ :=
+    fun p s' => prefixSeenStepWeight R0 c1 M r p s'
+  have hFmeas : Measurable fun q :
+      (Π _ : Finset.Iic r, UrnState × ℕ) × (UrnState × ℕ) => F q.1 q.2 :=
+    Measurable.of_discrete
+  have hnext := lintegral_trajFrom_next step s₀ r hFmeas
+  have htraj := urnTrajectory_eq_trajFrom' hρ ν
+  rw [htraj]
+  calc ∫⁻ x, seenWeight R0 c1 M (r + 1) x ∂(trajFrom step s₀)
+      ≤ ∫⁻ x, F (Preorder.frestrictLe r x) (x (r + 1))
+          ∂(trajFrom step s₀) :=
+        lintegral_mono fun x => seenWeight_succ_le_step R0 c1 M r x
+    _ = ∫⁻ x, (∑' s' : UrnState × ℕ, step (x r) s' *
+          F (Preorder.frestrictLe r x) s') ∂(trajFrom step s₀) := by
+        rw [hnext]
+    _ ≤ ∫⁻ x, ENNReal.ofReal (7 / 8 : ℝ) * seenWeight R0 c1 M r x
+          ∂(trajFrom step s₀) := by
+        refine lintegral_mono fun x => ?_
+        by_cases hcond : prefixGoodColor R0 c1 (Preorder.frestrictLe r x) ∧
+            (prefixSeenNonzero r (Preorder.frestrictLe r x)).card < M
+        · let p := Preorder.frestrictLe r x
+          let S := prefixSeenNonzero r p
+          let z := S.card
+          have hstep_eq : step (x r) = urnStepPMF ρ hρ ν (x r).1 := rfl
+          rw [hstep_eq]
+          have hprelast : p ⟨r, Finset.mem_Iic.mpr le_rfl⟩ = x r := by
+            simp [p, Preorder.frestrictLe_apply]
+          have hgoodPrefix := hcond.1
+          have hgoodC : c1 * (r : ℝ) ≤ (colorC x r : ℝ) := by
+            have h := hgoodPrefix r le_rfl hR0r
+            have hxeval : (p ⟨r, Finset.mem_Iic.mpr le_rfl⟩).1.colors = (x r).1.colors := by
+              rw [hprelast]
+            -- prefixGoodColor gives colors-1
+            dsimp [p] at h
+            simp only [colorC] at h ⊢
+            exact h
+          have h2Mreal : (2 * (M : ℝ)) ≤ (colorC x r : ℝ) :=
+            le_trans h2M hgoodC
+          have h2Mnat : 2 * M ≤ colorC x r := by exact_mod_cast h2Mreal
+          have h2Mcolors : 2 * M ≤ (x r).1.colors - 1 := by
+            simpa [colorC] using h2Mnat
+          have hρC : ρ ≤ (((x r).1.colors - 1 : ℕ) : ℝ) := by
+            have h := le_trans hρc hgoodC
+            simpa [colorC] using h
+          have hzM : S.card < M := hcond.2
+          have hS : S = urnSeenNonzero x r := prefixSeenNonzero_restrictLe x r
+          have hstepWeight := urnStepPMF_seen_weighted_le ρ hρ ν (x r).1 S hzM h2Mcolors hρC
+          have hF_eq : ∀ s' : UrnState × ℕ,
+              F (Preorder.frestrictLe r x) s' =
+                ENNReal.ofReal ((1 / 2 : ℝ) ^
+                  (S.card + if s'.2 ≠ 0 ∧ s'.2 ∉ S then 1 else 0)) := by
+            intro s'
+            unfold F prefixSeenStepWeight
+            rw [ite_eq_left hcond]
+          have hsum_eq : (∑' s' : UrnState × ℕ, step (x r) s' *
+                F (Preorder.frestrictLe r x) s') =
+              ∑' s' : UrnState × ℕ, urnStepPMF ρ hρ ν (x r).1 s' *
+                ENNReal.ofReal ((1 / 2 : ℝ) ^
+                  (S.card + if s'.2 ≠ 0 ∧ s'.2 ∉ S then 1 else 0)) := by
+            refine tsum_congr fun s' => ?_
+            rw [hstep_eq, hF_eq s']
+          rw [hsum_eq]
+          refine hstepWeight.trans_eq ?_
+          have hweight_eq : seenWeight R0 c1 M r x =
+              ENNReal.ofReal ((1 / 2 : ℝ) ^ S.card) := by
+            rw [seenWeight_eq_direct]
+            unfold seenWeightDirect
+            have hgoodx : goodColor x R0 c1 r := by
+              rw [← prefixGoodColor_restrictLe x R0 r c1]
+              exact hcond.1
+            have hcardeq : (urnSeenNonzero x r).card = S.card := by rw [hS]
+            have hcondx : goodColor x R0 c1 r ∧ (urnSeenNonzero x r).card < M :=
+              ⟨hgoodx, by rw [hcardeq]; exact hcond.2⟩
+            rw [ite_eq_left hcondx, hcardeq]
+          rw [hweight_eq]
+          rw [show ENNReal.ofReal ((7 / 8 : ℝ) * (1 / 2 : ℝ) ^ S.card) =
+              ENNReal.ofReal (7 / 8 : ℝ) *
+                ENNReal.ofReal ((1 / 2 : ℝ) ^ S.card) from by
+            rw [ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 7 / 8)]]
+        · have hFzero : ∀ s' : UrnState × ℕ,
+              F (Preorder.frestrictLe r x) s' = 0 := by
+            intro s'
+            have hnot : ¬ (prefixGoodColor R0 c1 (Preorder.frestrictLe r x) ∧
+                (prefixSeenNonzero r (Preorder.frestrictLe r x)).card < M) := hcond
+            unfold F prefixSeenStepWeight
+            rw [ite_eq_right hnot]
+          simp_rw [hFzero, mul_zero]
+          rw [tsum_zero]
+          exact bot_le
+    _ = ENNReal.ofReal (7 / 8 : ℝ) *
+          ∫⁻ x, seenWeight R0 c1 M r x ∂(trajFrom step s₀) := by
+        rw [lintegral_const_mul _ (measurable_seenWeight R0 c1 M r)]
+
+
+private lemma measurable_urnSeenNonzero_card (r : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ => (urnSeenNonzero x r).card := by
+  have hcomp : (fun x : ℕ → UrnState × ℕ => (urnSeenNonzero x r).card) =
+      (fun p : Π _ : Finset.Iic r, UrnState × ℕ => (prefixSeenNonzero r p).card) ∘
+        (Preorder.frestrictLe r) := by
+    funext x
+    simp [prefixSeenNonzero_restrictLe]
+  rw [hcomp]
+  exact (Measurable.of_discrete (f := fun p : Π _ : Finset.Iic r, UrnState × ℕ =>
+    (prefixSeenNonzero r p).card)).comp (Preorder.measurable_frestrictLe r)
+
+private lemma measurableSet_goodColor (R : ℕ) (c1 : ℝ) (r : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | goodColor x R c1 r} := by
+  have hpre : MeasurableSet (goodInd R c1 r ⁻¹' {1}) :=
+    (measurable_goodInd R c1 r) (measurableSet_singleton (1 : ℝ≥0∞))
+  convert hpre using 1
+  ext x
+  unfold goodInd goodSet
+  by_cases hx : goodColor x R c1 r <;> simp [hx]
+
+private lemma seenWeight_le_one (R0 : ℕ) (c1 : ℝ) (M r : ℕ)
+    (x : ℕ → UrnState × ℕ) :
+    seenWeight R0 c1 M r x ≤ 1 := by
+  classical
+  rw [seenWeight_eq_direct]
+  unfold seenWeightDirect
+  by_cases h : goodColor x R0 c1 r ∧ (urnSeenNonzero x r).card < M
+  · rw [ite_eq_left h]
+    rw [← ENNReal.ofReal_one]
+    refine ENNReal.ofReal_le_ofReal ?_
+    exact pow_le_one₀ (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num : (1 / 2 : ℝ) ≤ 1)
+  · rw [ite_eq_right h]
+    exact bot_le
+
+private lemma lintegral_seenWeight_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (R0 : ℕ) (c1 : ℝ) (M r : ℕ) :
+    ∫⁻ x, seenWeight R0 c1 M r x ∂(urnTrajectory ρ hρ ν) ≤ 1 := by
+  calc ∫⁻ x, seenWeight R0 c1 M r x ∂(urnTrajectory ρ hρ ν)
+      ≤ ∫⁻ _x : ℕ → UrnState × ℕ, (1 : ℝ≥0∞) ∂(urnTrajectory ρ hρ ν) :=
+        lintegral_mono fun x => seenWeight_le_one R0 c1 M r x
+    _ = 1 := by rw [lintegral_one, measure_univ]
+
+private lemma lintegral_seenWeight_chain_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (R0 M S n : ℕ) (c1 : ℝ)
+    (hR0 : ∀ r, S ≤ r → r < S + n → R0 ≤ r)
+    (h2M : ∀ r, S ≤ r → r < S + n → (2 * (M : ℝ)) ≤ c1 * (r : ℝ))
+    (hρc : ∀ r, S ≤ r → r < S + n → ρ ≤ c1 * (r : ℝ)) :
+    ∫⁻ x, seenWeight R0 c1 M (S + n) x ∂(urnTrajectory ρ hρ ν)
+      ≤ (ENNReal.ofReal (7 / 8 : ℝ)) ^ n *
+          ∫⁻ x, seenWeight R0 c1 M S x ∂(urnTrajectory ρ hρ ν) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      have hih := ih
+        (fun r hr hrlt => hR0 r hr (by omega))
+        (fun r hr hrlt => h2M r hr (by omega))
+        (fun r hr hrlt => hρc r hr (by omega))
+      have hlast := lintegral_seenWeight_succ_le ρ hρ ν R0 M (S + n) c1
+        (hR0 (S + n) (by omega) (by omega))
+        (h2M (S + n) (by omega) (by omega))
+        (hρc (S + n) (by omega) (by omega))
+      have hstep : (∫⁻ x, seenWeight R0 c1 M (S + (n + 1)) x
+            ∂(urnTrajectory ρ hρ ν))
+          ≤ ENNReal.ofReal (7 / 8 : ℝ) *
+            ∫⁻ x, seenWeight R0 c1 M (S + n) x ∂(urnTrajectory ρ hρ ν) := by
+        simpa [Nat.add_assoc] using hlast
+      calc ∫⁻ x, seenWeight R0 c1 M (S + (n + 1)) x ∂(urnTrajectory ρ hρ ν)
+          ≤ ENNReal.ofReal (7 / 8 : ℝ) *
+              ∫⁻ x, seenWeight R0 c1 M (S + n) x ∂(urnTrajectory ρ hρ ν) := hstep
+        _ ≤ ENNReal.ofReal (7 / 8 : ℝ) *
+              ((ENNReal.ofReal (7 / 8 : ℝ)) ^ n *
+                ∫⁻ x, seenWeight R0 c1 M S x ∂(urnTrajectory ρ hρ ν)) :=
+              mul_le_mul_right hih _
+        _ = (ENNReal.ofReal (7 / 8 : ℝ)) ^ (n + 1) *
+                ∫⁻ x, seenWeight R0 c1 M S x ∂(urnTrajectory ρ hρ ν) := by
+              rw [pow_succ]
+              ring
+
+private lemma urnSeenNonzero_lt_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (R0 M S R : ℕ) (c1 : ℝ) (hM : 0 < M) (hSR : S ≤ R)
+    (hR0 : ∀ r, S ≤ r → r < R → R0 ≤ r)
+    (h2M : ∀ r, S ≤ r → r < R → (2 * (M : ℝ)) ≤ c1 * (r : ℝ))
+    (hρc : ∀ r, S ≤ r → r < R → ρ ≤ c1 * (r : ℝ)) :
+    (urnTrajectory ρ hρ ν).real
+        {x : ℕ → UrnState × ℕ |
+          goodColor x R0 c1 R ∧ (urnSeenNonzero x R).card < M}
+      ≤ (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ (R - S) := by
+  classical
+  let μ := urnTrajectory ρ hρ ν
+  let E : Set (ℕ → UrnState × ℕ) :=
+    {x | goodColor x R0 c1 R ∧ (urnSeenNonzero x R).card < M}
+  have hEmeas : MeasurableSet E :=
+    (measurableSet_goodColor R0 c1 R).inter
+      ((measurable_urnSeenNonzero_card R)
+        (MeasurableSet.of_discrete (s := {n : ℕ | n < M})))
+  let n := R - S
+  have hSRn : S + n = R := Nat.add_sub_of_le hSR
+  have hchain : ∫⁻ x, seenWeight R0 c1 M R x ∂μ
+      ≤ (ENNReal.ofReal (7 / 8 : ℝ)) ^ n *
+          ∫⁻ x, seenWeight R0 c1 M S x ∂μ := by
+    have h := lintegral_seenWeight_chain_le ρ hρ ν R0 M S n c1
+      (fun r hr hrlt => hR0 r hr (by rw [hSRn] at hrlt; exact hrlt))
+      (fun r hr hrlt => h2M r hr (by rw [hSRn] at hrlt; exact hrlt))
+      (fun r hr hrlt => hρc r hr (by rw [hSRn] at hrlt; exact hrlt))
+    rwa [hSRn] at h
+  have hInt : ∫⁻ x, seenWeight R0 c1 M R x ∂μ ≤
+      (ENNReal.ofReal (7 / 8 : ℝ)) ^ n := by
+    calc ∫⁻ x, seenWeight R0 c1 M R x ∂μ
+        ≤ (ENNReal.ofReal (7 / 8 : ℝ)) ^ n *
+            ∫⁻ x, seenWeight R0 c1 M S x ∂μ := hchain
+      _ ≤ (ENNReal.ofReal (7 / 8 : ℝ)) ^ n * 1 :=
+            mul_le_mul_right (lintegral_seenWeight_le_one ρ hρ ν R0 c1 M S) _
+      _ = (ENNReal.ofReal (7 / 8 : ℝ)) ^ n := mul_one _
+  let c : ℝ := (1 / 2 : ℝ) ^ (M - 1)
+  have hc_nonneg : 0 ≤ c := pow_nonneg (by norm_num) _
+  have hpoint : ∀ x : ℕ → UrnState × ℕ,
+      E.indicator (fun _ => ENNReal.ofReal c) x ≤ seenWeight R0 c1 M R x := by
+    intro x
+    by_cases hx : x ∈ E
+    · rw [Set.indicator_of_mem hx]
+      rw [seenWeight_eq_direct]
+      unfold seenWeightDirect
+      have hcond : goodColor x R0 c1 R ∧ (urnSeenNonzero x R).card < M := hx
+      rw [ite_eq_left hcond]
+      refine ENNReal.ofReal_le_ofReal ?_
+      have hcard : (urnSeenNonzero x R).card ≤ M - 1 := by omega
+      exact pow_le_pow_of_le_one (by norm_num : (0 : ℝ) ≤ 1 / 2)
+        (by norm_num : (1 / 2 : ℝ) ≤ 1) hcard
+    · rw [Set.indicator_of_notMem hx]
+      exact bot_le
+  have hconst_le : ENNReal.ofReal c * μ E ≤
+      ∫⁻ x, seenWeight R0 c1 M R x ∂μ := by
+    calc ENNReal.ofReal c * μ E
+        = ∫⁻ x, E.indicator (fun _ => ENNReal.ofReal c) x ∂μ := by
+          rw [lintegral_indicator_const hEmeas (ENNReal.ofReal c), mul_comm]
+      _ ≤ ∫⁻ x, seenWeight R0 c1 M R x ∂μ := lintegral_mono hpoint
+  have hInt_le_c_ge : ENNReal.ofReal c * μ E ≤
+      (ENNReal.ofReal (7 / 8 : ℝ)) ^ n :=
+    hconst_le.trans hInt
+  -- solve for μ E via toReal
+  have hcpos : 0 < c := pow_pos (by norm_num) _
+  have hfin : μ E ≠ ⊤ := measure_ne_top _ _
+  have hpowfinite : (ENNReal.ofReal (7 / 8 : ℝ)) ^ n ≠ ⊤ := by
+    refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_
+    exact pow_le_one₀ bot_le (ENNReal.ofReal_le_one.mpr (by norm_num))
+  have hrealMul : c * (μ E).toReal ≤ (7 / 8 : ℝ) ^ n := by
+    have hto := ENNReal.toReal_mono hpowfinite hInt_le_c_ge
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hc_nonneg,
+      ENNReal.toReal_pow, ENNReal.toReal_ofReal (by norm_num : (0 : ℝ) ≤ 7 / 8)] at hto
+    exact hto
+  have hbound : (μ E).toReal ≤ (7 / 8 : ℝ) ^ n / c := by
+    rw [le_div_iff₀ hcpos]
+    linarith
+  have hdiv : (7 / 8 : ℝ) ^ n / c = (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ n := by
+    dsimp [c]
+    have hc2 : (1 / 2 : ℝ) ^ (M - 1) = ((2 : ℝ) ^ (M - 1))⁻¹ := by
+      rw [show (1 / 2 : ℝ) = (2 : ℝ)⁻¹ by norm_num, inv_pow]
+    rw [hc2, div_inv_eq_mul, mul_comm]
+  change (μ E).toReal ≤ (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ (R - S)
+  calc (μ E).toReal ≤ (7 / 8 : ℝ) ^ n / c := hbound
+    _ = (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ n := hdiv
+    _ = (2 : ℝ) ^ (M - 1) * (7 / 8 : ℝ) ^ (R - S) := by rw [show n = R - S from rfl]
+
 end EJP.P25_EJP1460

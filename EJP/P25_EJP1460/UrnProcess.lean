@@ -1876,7 +1876,8 @@ private lemma urnDraw_nonroot_sum_mul (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) (
   rw [Finset.sum_congr rfl hrest, Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ c₀),
     Finset.card_fin, nsmul_eq_mul, ← mul_assoc, mul_one_div]
 
-private lemma urnTotal_eq_ofReal (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) :
+/-- The total urn weight in `ℝ≥0∞` is `ofReal (ρ + (colors - 1))`. -/
+lemma urnTotal_eq_ofReal (ρ : ℝ) (hρ : 0 < ρ) (u : UrnState) :
     urnTotal ρ u = ENNReal.ofReal (ρ + (u.colors - 1 : ℕ)) := by
   have h1 := urnTotal_addColors ρ 0 ⟨1, le_rfl⟩
   have hu : urnTotal ρ u = ENNReal.ofReal ρ + ((u.colors - 1 : ℕ) : ℝ≥0∞) := by
