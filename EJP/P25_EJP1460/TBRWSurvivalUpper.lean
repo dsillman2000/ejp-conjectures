@@ -11422,4 +11422,179 @@ private lemma colorC_lower_envelope_tail (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
       congr 1
       ring_nf
 
+
+/-! #### Lemma 4 ingredients: conditional nonroot branching survival -/
+
+private lemma measurable_nonrootShift_map (c : ℕ) :
+    Measurable fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+      nonrootShift c V :=
+  Measurable.of_eval fun w => measurable_pi_apply (⟨c :: w, by simp⟩ : {w : List ℕ // w ≠ []})
+
+private lemma shiftUrnArray_joinRoot (x : ℕ → UrnState × ℕ)
+    (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) (c : ℕ) :
+    shiftUrnArray [c] (joinRoot x V) = nonrootShift c V := by
+  funext w n
+  simp [shiftUrnArray, joinRoot, nonrootShift]
+
+private lemma nonrootShift_urnArray_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (c : ℕ) :
+    (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν).map
+      (fun V => fun w : List ℕ => V ⟨c :: w, by simp⟩) =
+      urnArrayMeasure ρ hρ ν := by
+  let f : List ℕ → {w : List ℕ // w ≠ []} := fun w => ⟨c :: w, by simp⟩
+  have hf : Function.Injective f := by
+    intro w₁ w₂ h
+    have hv : c :: w₁ = c :: w₂ := congrArg Subtype.val h
+    exact (List.cons.inj hv).2
+  simpa [f, urnArrayMeasure] using
+    (infinitePi_map_comp_injective (μ := urnTrajectory ρ hρ ν) (f := f) hf)
+
+private lemma nonrootShift_simBP_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (c k : ℕ) :
+    (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν).map
+      (fun V => simBP (nonrootShift c V) k) =
+      bpTrajectory ρ hρ ν k := by
+  let μnr := Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} =>
+    urnTrajectory ρ hρ ν
+  have hcomp : (fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+      simBP (nonrootShift c V) k) =
+      (fun U : List ℕ → ℕ → UrnState × ℕ => simBP U k) ∘
+        (fun V => nonrootShift c V) := rfl
+  rw [hcomp, ← Measure.map_map (measurable_simBP k) (measurable_nonrootShift_map c)]
+  have hlaw : μnr.map (fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+      nonrootShift c V) = urnArrayMeasure ρ hρ ν := by
+    change μnr.map (fun V => fun w : List ℕ => V ⟨c :: w, by simp⟩) = _
+    exact nonrootShift_urnArray_law ρ hρ ν c
+  rw [hlaw, simBP_law]
+
+private lemma nonrootShift_simBP_nonempty_measure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (c k d : ℕ) :
+    (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν)
+        {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          simBP (nonrootShift c V) k d ≠ []} =
+      ENNReal.ofReal (survReal ρ hρ ν d k) := by
+  let μnr := Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} =>
+    urnTrajectory ρ hρ ν
+  let μbp := bpTrajectory ρ hρ ν k
+  have hmeasSet : MeasurableSet {Z : ℕ → List ℕ | Z d ≠ []} := by
+    have hset : {Z : ℕ → List ℕ | Z d ≠ []} =
+        {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+      ext Z
+      simp [List.length_eq_zero_iff]
+    rw [hset]
+    exact measurableSet_bpLength_ne_zero d
+  have hmeas : Measurable fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+      simBP (nonrootShift c V) k :=
+    (measurable_simBP k).comp (measurable_nonrootShift_map c)
+  have hevent : {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+      simBP (nonrootShift c V) k d ≠ []} =
+      (fun V => simBP (nonrootShift c V) k) ⁻¹' {Z : ℕ → List ℕ | Z d ≠ []} := rfl
+  rw [hevent, ← Measure.map_apply hmeas hmeasSet, nonrootShift_simBP_law ρ hρ ν c k]
+  have hreal : μbp.real {Z : ℕ → List ℕ | Z d ≠ []} = survReal ρ hρ ν d k :=
+    (survReal_eq_measureReal hρ ν d k).symm
+  have hE : survFullE ρ hρ ν d [k] = μbp {Z : ℕ → List ℕ | Z d ≠ []} := by
+    unfold survFullE μbp bpTrajectory
+    have hset : {Z : ℕ → List ℕ | Z d ≠ []} =
+        {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+      ext Z
+      simp [List.length_eq_zero_iff]
+    rw [hset, measure_set_length_ne_zero_eq_lint]
+  have hfin : μbp {Z : ℕ → List ℕ | Z d ≠ []} ≠ ⊤ := by
+    rw [← hE]
+    exact survFullE_ne_top ρ hρ ν d [k]
+  rw [← ENNReal.ofReal_toReal hfin]
+  exact congrArg ENNReal.ofReal hreal
+
+private lemma exists_mem_of_flatMap_ne_nil {α β : Type*} {L : List α}
+    {f : α → List β} (h : L.flatMap f ≠ []) :
+    ∃ a ∈ L, f a ≠ [] := by
+  induction L with
+  | nil => simp at h
+  | cons a rest ih =>
+      by_cases ha : f a = []
+      · simp only [List.flatMap_cons, ha, List.nil_append] at h
+        obtain ⟨b, hb, hne⟩ := ih h
+        exact ⟨b, List.mem_cons_of_mem _ hb, hne⟩
+      · exact ⟨a, List.mem_cons_self, ha⟩
+
+private lemma fin_sum_eq_list_sum_range (N : ℕ) (f : ℕ → ℝ) :
+    (∑ m : Fin N, f m.val) = ((List.range N).map f).sum := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+      rw [Fin.sum_univ_castSucc]
+      simp only [Fin.val_castSucc, Fin.val_last]
+      rw [ih]
+      simp [List.range_succ]
+
+private lemma nonroot_joinRoot_simBP_succ_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    {t C : ℝ} (ht : 0 ≤ t) (hC : 0 ≤ C)
+    (hsurv : ∀ (D k : ℕ), 2 ≤ D →
+      survReal ρ hρ ν D k ≤ C * t ^ k * Real.log (D : ℝ) / (D : ℝ))
+    (x : ℕ → UrnState × ℕ) (k d : ℕ) (hd : 2 ≤ d) :
+    (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν)
+        {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          simBP (joinRoot x V) k (d + 1) ≠ []} ≤
+      ENNReal.ofReal (C * Real.log (d : ℝ) / (d : ℝ) *
+        ((offspringList x k).map fun y => t ^ y).sum) := by
+  classical
+  let μnr := Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} =>
+    urnTrajectory ρ hρ ν
+  let N := urnColorsAtZeroTime x k
+  let y : ℕ → ℕ := fun m => urnDrawCountAtZeroTime x k (m + 1)
+  have hdpos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast (by omega : 0 < d)
+  have hlog_nonneg : 0 ≤ Real.log (d : ℝ) := Real.log_nonneg (by exact_mod_cast (by omega : 1 ≤ d))
+  have hterm_nonneg : ∀ m : Fin N, 0 ≤ C * t ^ y m.val * Real.log (d : ℝ) / (d : ℝ) := by
+    intro m
+    have htpow : 0 ≤ t ^ y m.val := pow_nonneg ht _
+    have hcd : 0 ≤ C * Real.log (d : ℝ) / (d : ℝ) := div_nonneg (mul_nonneg hC hlog_nonneg) hdpos.le
+    calc 0 ≤ (C * Real.log (d : ℝ) / (d : ℝ)) * t ^ y m.val := mul_nonneg hcd htpow
+      _ = C * t ^ y m.val * Real.log (d : ℝ) / (d : ℝ) := by ring
+  have hsub : {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+      simBP (joinRoot x V) k (d + 1) ≠ []} ⊆
+      ⋃ m : Fin N, {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+        simBP (nonrootShift (m.val + 1) V) (y m.val) d ≠ []} := by
+    intro V hV
+    have hflat : (List.range N).flatMap (fun m =>
+        simBP (shiftUrnArray [m + 1] (joinRoot x V)) (y m) d) ≠ [] := by
+      have hdecomp := simBP_succ_eq_flatMap_root (joinRoot x V) k d
+      have hV' : simBP (joinRoot x V) k (d + 1) ≠ [] := by
+        simpa using hV
+      rw [hdecomp] at hV'
+      simpa [N, y, joinRoot] using hV'
+    obtain ⟨m, hm, hne⟩ := exists_mem_of_flatMap_ne_nil hflat
+    have hmN : m < N := List.mem_range.mp hm
+    refine Set.mem_iUnion.mpr ⟨⟨m, hmN⟩, ?_⟩
+    have hshift : shiftUrnArray [m + 1] (joinRoot x V) = nonrootShift (m + 1) V :=
+      shiftUrnArray_joinRoot x V (m + 1)
+    simpa [hshift] using hne
+  have hNnonempty : ∀ m : Fin N, 0 ≤ Real.log (d : ℝ) / (d : ℝ) * t ^ y m.val := by
+    intro m
+    exact mul_nonneg (div_nonneg hlog_nonneg hdpos.le) (pow_nonneg ht _)
+  calc μnr {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+        simBP (joinRoot x V) k (d + 1) ≠ []}
+      ≤ μnr (⋃ m : Fin N, {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          simBP (nonrootShift (m.val + 1) V) (y m.val) d ≠ []}) := measure_mono hsub
+    _ ≤ ∑' m : Fin N, μnr {V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ |
+          simBP (nonrootShift (m.val + 1) V) (y m.val) d ≠ []} := measure_iUnion_le _
+    _ = ∑ m : Fin N, ENNReal.ofReal (survReal ρ hρ ν d (y m.val)) := by
+        rw [tsum_fintype]
+        refine Finset.sum_congr rfl fun m _ => ?_
+        exact nonrootShift_simBP_nonempty_measure ρ hρ ν (m.val + 1) (y m.val) d
+    _ ≤ ∑ m : Fin N, ENNReal.ofReal (C * t ^ y m.val * Real.log (d : ℝ) / (d : ℝ)) := by
+        refine Finset.sum_le_sum fun m _ => ENNReal.ofReal_le_ofReal (hsurv d (y m.val) hd)
+    _ = ENNReal.ofReal (∑ m : Fin N, C * t ^ y m.val * Real.log (d : ℝ) / (d : ℝ)) :=
+        (ENNReal.ofReal_sum_of_nonneg (fun m _ => hterm_nonneg m)).symm
+    _ = ENNReal.ofReal (C * Real.log (d : ℝ) / (d : ℝ) *
+          ∑ m : Fin N, t ^ y m.val) := by
+        congr 1
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun m _ => ?_
+        ring
+    _ = ENNReal.ofReal (C * Real.log (d : ℝ) / (d : ℝ) *
+          ((offspringList x k).map fun y => t ^ y).sum) := by
+        congr 2
+        have hlist : (offspringList x k).map (fun y : ℕ => t ^ y) =
+            (List.range N).map (fun m => t ^ y m) := by
+          simp [offspringList, N, y, List.map_map, Function.comp_def]
+        rw [hlist, ← fin_sum_eq_list_sum_range N (fun m => t ^ y m)]
+
 end EJP.P25_EJP1460

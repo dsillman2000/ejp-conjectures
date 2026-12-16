@@ -5920,7 +5920,10 @@ private lemma simBPTree_eq_flatMap_root (U : List ℕ → ℕ → UrnState × �
       rw [flatMap_treeStep_prefixPairs]
       rw [simBPTree_succ_eq_flatMap_treeStep]
 
-private lemma simBP_succ_eq_flatMap_root (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
+/-- Root decomposition of the simulated branching process: the generation-`d+1`
+population is the union of the depth-`d` subtrees rooted at the children of the
+root urn at its `k`-th zero time. -/
+lemma simBP_succ_eq_flatMap_root (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
     simBP U k (d + 1) =
       (List.range (urnColorsAtZeroTime (U []) k)).flatMap fun m =>
         simBP (shiftUrnArray [m + 1] U)
@@ -6072,7 +6075,9 @@ lemma sum_filter_pos_simBPTrunc_le {U : List ℕ → ℕ → UrnState × ℕ}
     _ ≤ n := simBP_pos_sum_le_of_rootLoopCount hU hk hcount
 
 
-private lemma infinitePi_map_comp_injective {α β X : Type*} [MeasurableSpace X]
+/-- Pushforward of an infinite product under restricting along an injective map
+of indices. -/
+lemma infinitePi_map_comp_injective {α β X : Type*} [MeasurableSpace X]
     {μ : Measure X} [IsProbabilityMeasure μ]
     {f : α → β} (hf : Function.Injective f) :
     (Measure.infinitePi fun _ : β => μ).map (fun U : β → X => fun a => U (f a)) =
