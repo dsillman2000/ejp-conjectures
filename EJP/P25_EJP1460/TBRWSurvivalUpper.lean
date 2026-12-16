@@ -4,6 +4,7 @@ public import EJP.P25_EJP1460.TBRWTruncated
 public import EJP.P25_EJP1460.TBRWCoupling
 public import EJP.P25_EJP1460.PartialResults
 public import EJP.P25_EJP1460.Conjectures
+public import EJP.P25_EJP1460.TBRWFourier
 public import Mathlib.Probability.Moments.Variance
 public import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.Algebra.Order.Group.CompleteLattice
