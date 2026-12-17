@@ -1359,7 +1359,7 @@ lemma urnColorCount_mono (x : ℕ → UrnState × ℕ) (i : ℕ) :
 
 /-- A.e. properties of `urnTrajectory` used for monotonicity of the survival probability:
 the initial state, monotone colors, and finite zero times. -/
-def UrnGood (x : ℕ → UrnState × ℕ) : Prop :=
+@[expose] def UrnGood (x : ℕ → UrnState × ℕ) : Prop :=
   x 0 = (initialUrn, 0) ∧
   (∀ m, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
     (x (m + 1)).2 < (x (m + 1)).1.colors) ∧

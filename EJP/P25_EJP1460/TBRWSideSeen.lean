@@ -746,4 +746,225 @@ lemma urnSeenSide_lt_tail_le (b : Bool) (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     _ = (2 : ℝ) ^ (M - 1) * (15 / 16 : ℝ) ^ (R - S) := by rw [show n = R - S from rfl]
 
 
+lemma le_urnZeroTime_untopD_of_urnGood {x : ℕ → UrnState × ℕ} (hx : UrnGood x) (m : ℕ) :
+    m ≤ (urnZeroTime x m).untopD 0 := by
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · simp [urnZeroTime_zero]
+  · have hfin : urnZeroTime x m ≠ ⊤ := hx.2.2 m hm
+    obtain ⟨T, hT⟩ := WithTop.ne_top_iff_exists.mp hfin
+    have hT' : urnZeroTime x m = (T : WithTop ℕ) := hT.symm
+    have hcnt : urnZeroCount x T = m := ((urnZeroTime_eq_coe_iff x).mp hT').1
+    have hle : m ≤ T := by
+      rw [← hcnt]
+      exact urnZeroCount_le_self x T
+    have hun : (urnZeroTime x m).untopD 0 = T := by
+      rw [hT']
+      exact WithTop.untopD_coe 0 T
+    rwa [hun]
+
+lemma colorCount_pos_le_urnColorsAtZeroTime_of_urnGood {x : ℕ → UrnState × ℕ}
+    (hx : UrnGood x) {m i : ℕ} (hpos : 0 < urnColorCount x m i) :
+    i ≤ urnColorsAtZeroTime x m := by
+  classical
+  let T := (urnZeroTime x m).untopD 0
+  have hmT : m ≤ T := le_urnZeroTime_untopD_of_urnGood hx m
+  have hposT : 0 < urnColorCount x T i :=
+    lt_of_lt_of_le hpos (urnColorCount_mono x i hmT)
+  unfold urnColorCount at hposT
+  rw [Finset.card_pos] at hposT
+  obtain ⟨s, hs⟩ := hposT
+  simp only [Finset.mem_filter, Finset.mem_Icc] at hs
+  have hs1 : 1 ≤ s := hs.1.1
+  have hsT : s ≤ T := hs.1.2
+  have hdraw : (x s).2 = i := hs.2
+  have hlt : (x s).2 < (x s).1.colors := by
+    have h := (hx.2.1 (s - 1)).2
+    have heq : s - 1 + 1 = s := by omega
+    rwa [heq] at h
+  have hmono : ∀ a b : ℕ, a ≤ b → (x a).1.colors ≤ (x b).1.colors := by
+    intro a b hab
+    induction hab with
+    | refl => exact le_rfl
+    | step _ ih => exact ih.trans (hx.2.1 _).1
+  have hcol := hmono s T hsT
+  unfold urnColorsAtZeroTime
+  change i ≤ (x T).1.colors - 1
+  omega
+
+lemma urnSeenSide_subset_rootSideColors {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    (b : Bool) (m : ℕ) :
+    urnSeenSide b x m ⊆ rootSideColors x b m := by
+  intro i hi
+  rw [mem_urnSeenSide] at hi
+  rcases hi with ⟨hne, hcol, t, ht1, htm, hdraw⟩
+  have hpos : 0 < urnColorCount x m i := by
+    unfold urnColorCount
+    rw [Finset.card_pos]
+    exact ⟨t, by simp [Finset.mem_filter, Finset.mem_Icc, ht1, htm, hdraw]⟩
+  have hle := colorCount_pos_le_urnColorsAtZeroTime_of_urnGood hx hpos
+  simp only [rootSideColors, Finset.mem_filter, Finset.mem_Icc]
+  exact ⟨⟨by omega, hle⟩, hcol⟩
+
+/-- Children on side `b` with bounded positive multiplicity. -/
+noncomputable def boundedSideChildren (x : ℕ → UrnState × ℕ) (b : Bool) (m Y0 : ℕ) :
+    Finset ℕ := by
+  classical
+  exact (rootSideColors x b m).filter fun c =>
+    1 ≤ urnColorCount x m c ∧ urnColorCount x m c ≤ Y0
+
+/-- Deterministic pigeonhole: if side `b` has seen at least `c0 * m` distinct
+colours, then at least `(c0 / 2) * m` side children have multiplicity in `[1, Y0]`
+whenever `2 ≤ c0 * (Y0 + 1)`. -/
+lemma card_boundedSideChildren_ge {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    (b : Bool) (m Y0 : ℕ) {c0 : ℝ} (_hc0 : 0 < c0) (_hc0_le : c0 ≤ 1)
+    (hY0 : 2 ≤ c0 * ((Y0 : ℝ) + 1))
+    (hseen : c0 * (m : ℝ) ≤ ((urnSeenSide b x m).card : ℝ)) :
+    c0 / 2 * (m : ℝ) ≤ ((boundedSideChildren x b m Y0).card : ℝ) := by
+  classical
+  let R := rootSideColors x b m
+  let Active := R.filter fun c => 1 ≤ urnColorCount x m c
+  let Bound := boundedSideChildren x b m Y0
+  let Large := Active.filter fun c => ¬ urnColorCount x m c ≤ Y0
+  have hseen_sub : urnSeenSide b x m ⊆ Active := by
+    intro i hi
+    have hiR := urnSeenSide_subset_rootSideColors hx b m hi
+    rw [mem_urnSeenSide] at hi
+    rcases hi with ⟨hne, hcol, t, ht1, htm, hdraw⟩
+    have hpos : 1 ≤ urnColorCount x m i := by
+      unfold urnColorCount
+      have hnon : (Finset.Icc 1 m).filter (fun s => (x s).2 = i) |>.Nonempty :=
+        ⟨t, by simp [Finset.mem_filter, Finset.mem_Icc, ht1, htm, hdraw]⟩
+      exact Finset.card_pos.mpr hnon
+    exact Finset.mem_filter.mpr ⟨hiR, hpos⟩
+  have hActive_card : c0 * (m : ℝ) ≤ (Active.card : ℝ) :=
+    le_trans hseen (by exact_mod_cast Finset.card_le_card hseen_sub)
+  have hsum_le : (∑ c ∈ Active, (urnColorCount x m c : ℝ)) ≤ (m : ℝ) := by
+    have hnat : ∑ c ∈ Active, urnColorCount x m c ≤ m := by
+      let D : Finset ℕ := (Finset.Icc 1 m).filter fun s => (x s).2 ∈ Active
+      have hD : D.card = ∑ c ∈ Active, urnColorCount x m c := by
+        have hfib := Finset.card_eq_sum_card_fiberwise
+          (f := fun s : ℕ => (x s).2) (s := D) (t := Active)
+          (fun s hs => (Finset.mem_filter.mp hs).2)
+        rw [hfib]
+        refine Finset.sum_congr rfl fun c hc => ?_
+        unfold urnColorCount
+        congr 1
+        ext s
+        simp only [D, Finset.mem_filter, Finset.mem_Icc]
+        constructor
+        · rintro ⟨⟨hsI, _⟩, hdraw⟩
+          exact ⟨hsI, hdraw⟩
+        · rintro ⟨hsI, hdraw⟩
+          have hmem : (x s).2 ∈ Active := by rw [hdraw]; exact hc
+          exact ⟨⟨hsI, hmem⟩, hdraw⟩
+      rw [← hD]
+      calc D.card ≤ (Finset.Icc 1 m).card := Finset.card_le_card (Finset.filter_subset _ _)
+        _ = m := by rw [Nat.card_Icc]; simp
+    exact_mod_cast hnat
+  have hActive_sum_split :
+      (∑ c ∈ Active, (urnColorCount x m c : ℝ)) =
+        (∑ c ∈ Bound, (urnColorCount x m c : ℝ)) +
+          (∑ c ∈ Large, (urnColorCount x m c : ℝ)) := by
+    have hpartition : Active = Bound ∪ Large := by
+      ext c
+      simp only [Active, Bound, Large, boundedSideChildren, R, Finset.mem_filter,
+        Finset.mem_union]
+      constructor
+      · rintro ⟨hR, hy⟩
+        by_cases hle : urnColorCount x m c ≤ Y0
+        · exact Or.inl ⟨hR, hy, hle⟩
+        · exact Or.inr ⟨⟨hR, hy⟩, hle⟩
+      · rintro (⟨hR, hy, _⟩ | ⟨⟨hR, hy⟩, _⟩)
+        · exact ⟨hR, hy⟩
+        · exact ⟨hR, hy⟩
+    have hdisj : Disjoint Bound Large := by
+      rw [Finset.disjoint_left]
+      intro c h1 h2
+      have h1' := (Finset.mem_filter.mp h1).2.2
+      have h2' := (Finset.mem_filter.mp h2).2
+      exact h2' h1'
+    rw [hpartition, Finset.sum_union hdisj]
+  have hBound_sum_le : (∑ c ∈ Bound, (urnColorCount x m c : ℝ)) ≤ (m : ℝ) := by
+    have hnn : 0 ≤ ∑ c ∈ Large, (urnColorCount x m c : ℝ) :=
+      Finset.sum_nonneg fun c _ => Nat.cast_nonneg _
+    linarith
+  have hLarge_sum_ge :
+      (Large.card : ℝ) * ((Y0 : ℝ) + 1) ≤
+        ∑ c ∈ Large, (urnColorCount x m c : ℝ) := by
+    have hterm : ∀ c ∈ Large, ((Y0 : ℝ) + 1) ≤ (urnColorCount x m c : ℝ) := by
+      intro c hc
+      have hnot := (Finset.mem_filter.mp hc).2
+      have hgt : Y0 < urnColorCount x m c := Nat.lt_of_not_ge hnot
+      have hnat : Y0 + 1 ≤ urnColorCount x m c := by omega
+      exact_mod_cast hnat
+    calc (Large.card : ℝ) * ((Y0 : ℝ) + 1)
+        = ∑ _c ∈ Large, ((Y0 : ℝ) + 1) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ ∑ c ∈ Large, (urnColorCount x m c : ℝ) := Finset.sum_le_sum hterm
+  have hpartition_card : Active.card = Bound.card + Large.card := by
+    have hpartition : Active = Bound ∪ Large := by
+      ext c
+      simp only [Active, Bound, Large, boundedSideChildren, R, Finset.mem_filter,
+        Finset.mem_union]
+      constructor
+      · rintro ⟨hR, hy⟩
+        by_cases hle : urnColorCount x m c ≤ Y0
+        · exact Or.inl ⟨hR, hy, hle⟩
+        · exact Or.inr ⟨⟨hR, hy⟩, hle⟩
+      · rintro (⟨hR, hy, _⟩ | ⟨⟨hR, hy⟩, _⟩)
+        · exact ⟨hR, hy⟩
+        · exact ⟨hR, hy⟩
+    have hdisj : Disjoint Bound Large := by
+      rw [Finset.disjoint_left]
+      intro c h1 h2
+      have h1' := (Finset.mem_filter.mp h1).2.2
+      have h2' := (Finset.mem_filter.mp h2).2
+      exact h2' h1'
+    rw [hpartition, Finset.card_union_of_disjoint hdisj]
+  have hLarge_sum_le : (∑ c ∈ Large, (urnColorCount x m c : ℝ)) ≤ (m : ℝ) := by
+    have hBound_nn : 0 ≤ ∑ c ∈ Bound, (urnColorCount x m c : ℝ) :=
+      Finset.sum_nonneg fun c _ => Nat.cast_nonneg _
+    linarith [hActive_sum_split, hsum_le, hBound_nn]
+  have hLarge_le : ((Large.card : ℝ) * ((Y0 : ℝ) + 1)) ≤ (m : ℝ) :=
+    le_trans hLarge_sum_ge hLarge_sum_le
+  have hY0pos : 0 < (Y0 : ℝ) + 1 := by positivity
+  have hLarge_card_le : (Large.card : ℝ) ≤ c0 / 2 * (m : ℝ) := by
+    have h1 : (Large.card : ℝ) ≤ (m : ℝ) / ((Y0 : ℝ) + 1) := by
+      rw [le_div_iff₀ hY0pos]
+      linarith
+    have h2 : (m : ℝ) / ((Y0 : ℝ) + 1) ≤ c0 / 2 * (m : ℝ) := by
+      have hm0 : 0 ≤ (m : ℝ) := Nat.cast_nonneg _
+      have hRe : 1 / ((Y0 : ℝ) + 1) ≤ c0 / 2 := by
+        rw [div_le_div_iff₀ hY0pos (by norm_num : (0 : ℝ) < 2)]
+        nlinarith
+      calc (m : ℝ) / ((Y0 : ℝ) + 1) = (1 / ((Y0 : ℝ) + 1)) * (m : ℝ) := by ring
+        _ ≤ (c0 / 2) * (m : ℝ) := mul_le_mul_of_nonneg_right hRe hm0
+    exact le_trans h1 h2
+  have hcard_real : (Active.card : ℝ) = (Bound.card : ℝ) + (Large.card : ℝ) := by
+    exact_mod_cast hpartition_card
+  nlinarith
+
+/-- If `M ≤ #boundedSideChildren`, there is an injective enumeration of `M` bounded
+active side children. -/
+lemma exists_injective_boundedSideChildren {x : ℕ → UrnState × ℕ}
+    (b : Bool) (m Y0 M : ℕ)
+    (hM : M ≤ (boundedSideChildren x b m Y0).card) :
+    ∃ c : Fin M → ℕ, Function.Injective c ∧ ∀ j : Fin M,
+      c j ∈ rootSideColors x b m ∧
+        1 ≤ urnColorCount x m (c j) ∧ urnColorCount x m (c j) ≤ Y0 := by
+  classical
+  obtain ⟨t, ht_sub, ht_card⟩ :=
+    Finset.exists_subset_card_eq (s := boundedSideChildren x b m Y0) hM
+  let e : t ≃ Fin M := (Finset.equivFin t).trans (finCongr ht_card)
+  refine ⟨fun j => (e.symm j).1, ?_, ?_⟩
+  · intro j j' h
+    have h' : (e.symm j).1 = (e.symm j').1 := h
+    have heq : e.symm j = e.symm j' := Subtype.ext h'
+    exact e.symm.injective heq
+  · intro j
+    have hmem : (e.symm j).1 ∈ t := (e.symm j).2
+    have hbound := ht_sub hmem
+    simp only [boundedSideChildren, Finset.mem_filter] at hbound
+    exact ⟨hbound.1, hbound.2.1, hbound.2.2⟩
+
 end EJP.P25_EJP1460
