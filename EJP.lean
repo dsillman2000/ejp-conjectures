@@ -124,3 +124,4 @@ import EJP.P25_EJP1460.TBRWTruncated
 import EJP.P25_EJP1460.TBRWSurvivalUpper
 import EJP.P25_EJP1460.TBRWVolumeWindow
 import EJP.P25_EJP1460.TBRWVolumeTransfer
+import EJP.P25_EJP1460.TBRWCharFunDecay
