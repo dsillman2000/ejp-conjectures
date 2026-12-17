@@ -1,0 +1,33 @@
+EJP.lean
+  s_3085614ba3c588::t_28e1cc34fc5130 130-135
+EJP/P25_EJP1460/TBRWSide.lean
+  s_3085614ba3c588::t_b4beef4e075530 1-560
+EJP/P25_EJP1460/TBRWSideProbability.lean
+  s_3085614ba3c588::t_440373a072b1e8 1-1565
+EJP/P25_EJP1460/TBRWSideSeen.lean
+  s_3085614ba3c588::t_2e5708766f6607 1-749
+EJP/P25_EJP1460/TBRWSideSum.lean
+  s_3085614ba3c588::t_273a0e668760a1 1-378
+EJP/P25_EJP1460/TBRWSubtree.lean
+  s_3085614ba3c588::t_6a0cc268f109cc 1-297
+EJP/P25_EJP1460/TBRWSurvivalUpper.lean
+  s_3085614ba3c588::t_f529bed6b8b267 8154,8157,8170,8177,9253,9258,9262,9282,9286,9294,9603,9704,9707,10090,10095,10098,10225,10229,10233,10246,10251,10340,10347,10453,10552,10561,10570,10894,11174,11436,11441,11447,11459,11631,11652,12091,12102,12169,12787,12878,13789,16056,18540,19836
+EJP/P25_EJP1460/TBRWZeroSide.lean
+  s_3085614ba3c588::t_7dea31817a0ad1 1-1283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c096033a4e4dc0e76955c98b14cc4ab766f860bf",
+  "prompts": {},
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
