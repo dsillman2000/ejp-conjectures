@@ -168,18 +168,20 @@ lemma measurableSet_urnGood :
   rw [hset]
   exact (h0.inter hstep).inter hzero
 
-/-- Root-good event for the Step 5C union bound: root validity plus the uniform
-side-seen lower bound on `[m_min, R2]`. -/
+/-- Root-good event for the Step 5C union bound: root validity, an extra root
+predicate (used for the Step 3B good-root event), and the uniform side-seen lower
+bound on `[m_min, R2]`. -/
 @[expose] def depthRootGood (b : Bool) (m_min R2 : ℕ) (c0 : ℝ)
-    (x : ℕ → UrnState × ℕ) : Prop :=
-  UrnGood x ∧
+    (Extra : (ℕ → UrnState × ℕ) → Prop) (x : ℕ → UrnState × ℕ) : Prop :=
+  UrnGood x ∧ Extra x ∧
     ∀ m ∈ Finset.Icc m_min R2,
       c0 * (m : ℝ) ≤ ((urnSeenSide b x m).card : ℝ)
 
-lemma measurableSet_depthRootGood (b : Bool) (m_min R2 : ℕ) (c0 : ℝ) :
-    MeasurableSet {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x} := by
+lemma measurableSet_depthRootGood (b : Bool) (m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x} := by
   classical
-  have hseen : ∃ S : Finset ℕ, S = Finset.Icc m_min R2 := ⟨_, rfl⟩
   let S := Finset.Icc m_min R2
   have hcond : MeasurableSet {x : ℕ → UrnState × ℕ |
       ∀ m ∈ S, c0 * (m : ℝ) ≤ ((urnSeenSide b x m).card : ℝ)} := by
@@ -195,12 +197,12 @@ lemma measurableSet_depthRootGood (b : Bool) (m_min R2 : ℕ) (c0 : ℝ) :
       (measurable_of_countable (fun n : ℕ => (n : ℝ))).comp
         (measurable_urnSeenSide_card b m.1)
     exact measurableSet_le measurable_const hcard
-  have hset : {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x} =
-      {x | UrnGood x} ∩ {x | ∀ m ∈ S,
+  have hset : {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x} =
+      {x | UrnGood x} ∩ {x | Extra x} ∩ {x | ∀ m ∈ S,
         c0 * (m : ℝ) ≤ ((urnSeenSide b x m).card : ℝ)} := by
-    ext x; simp [depthRootGood, S]
+    ext x; simp [depthRootGood, S, and_assoc]
   rw [hset]
-  exact measurableSet_urnGood.inter hcond
+  exact (measurableSet_urnGood.inter hExtra).inter hcond
 
 
 lemma zeroSide_reconstructZeroSide (b : Bool)
@@ -304,21 +306,23 @@ lemma measurableSet_rootVisitCount_eq (b : Bool) (t m : ℕ) :
         exact measurable_pi_apply q.1.1))
   exact hpre.preimage hZmeas
 
-/-- Candidate compressed times without the internal `zeroSide` application,
-so the same `Finset` can be evaluated on a `zeroSide` array. -/
+/-- Candidate compressed times with a measurable root-dependent stopping
+threshold `kFun`, evaluated on a `zeroSide` array. -/
 @[expose] noncomputable def candTimesZ (b : Bool)
-    (Z : List ℕ → ℕ → UrnState × ℕ) (n k H m_min : ℕ) : Finset ℕ := by
+    (Z : List ℕ → ℕ → UrnState × ℕ) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min : ℕ) : Finset ℕ := by
   classical
   exact (Finset.range (n + 1)).filter fun t =>
-    rootLoopCount (simTBRW Z) t < k ∧
+    rootLoopCount (simTBRW Z) t < kFun (Z []) ∧
     walkerDepth (simTBRW Z t) < H ∧
     ¬ isSide b ((simTrace Z t).addr (simTrace Z t).tbrw.2.2.val) ∧
     m_min ≤ rootVisitCount Z t
 
-lemma mem_candTimesZ {b : Bool} {Z : List ℕ → ℕ → UrnState × ℕ} {n k H m_min t : ℕ} :
-    t ∈ candTimesZ b Z n k H m_min ↔
+lemma mem_candTimesZ {b : Bool} {Z : List ℕ → ℕ → UrnState × ℕ} {n H m_min t : ℕ}
+    {kFun : (ℕ → UrnState × ℕ) → ℕ} :
+    t ∈ candTimesZ b Z n kFun H m_min ↔
       t ≤ n ∧
-      rootLoopCount (simTBRW Z) t < k ∧
+      rootLoopCount (simTBRW Z) t < kFun (Z []) ∧
       walkerDepth (simTBRW Z t) < H ∧
       ¬ isSide b ((simTrace Z t).addr (simTrace Z t).tbrw.2.2.val) ∧
       m_min ≤ rootVisitCount Z t := by
@@ -332,21 +336,23 @@ lemma mem_candTimesZ {b : Bool} {Z : List ℕ → ℕ → UrnState × ℕ} {n k 
     exact ⟨by omega, h1, h2, h3, h4⟩
 
 lemma candTimes_eq_candTimesZ (b : Bool) (U : List ℕ → ℕ → UrnState × ℕ)
-    (n k H m_min : ℕ) :
-    candTimes b U n k H m_min =
-      candTimesZ b (zeroSide b U) n k H m_min := by
+    (n : ℕ) (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min : ℕ) :
+    candTimes b U n (kFun (U [])) H m_min =
+      candTimesZ b (zeroSide b U) n kFun H m_min := by
   classical
   unfold candTimes candTimesZ
-  rfl
+  rw [zeroSide_root]
 
-lemma measurable_candTimesZ_mem (b : Bool) (n k H m_min t : ℕ) :
+lemma measurable_candTimesZ_mem (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (hkFun : Measurable kFun)
+    (H m_min t : ℕ) :
     MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      t ∈ candTimesZ b Z n k H m_min} := by
+      t ∈ candTimesZ b Z n kFun H m_min} := by
   classical
   have hset : {Z : List ℕ → ℕ → UrnState × ℕ |
-      t ∈ candTimesZ b Z n k H m_min} =
+      t ∈ candTimesZ b Z n kFun H m_min} =
       {Z | t ≤ n} ∩
-      {Z | rootLoopCount (simTBRW Z) t < k} ∩
+      {Z | rootLoopCount (simTBRW Z) t < kFun (Z [])} ∩
       {Z | walkerDepth (simTBRW Z t) < H} ∩
       {Z | ¬ isSide b ((simTrace Z t).addr (simTrace Z t).tbrw.2.2.val)} ∩
       {Z | m_min ≤ rootVisitCount Z t} := by
@@ -357,11 +363,13 @@ lemma measurable_candTimesZ_mem (b : Bool) (n k H m_min t : ℕ) :
   have h1 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ | t ≤ n} :=
     measurableSet_le measurable_const measurable_const
   have h2 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      rootLoopCount (simTBRW Z) t < k} := by
+      rootLoopCount (simTBRW Z) t < kFun (Z [])} := by
     have hm : Measurable fun Z : List ℕ → ℕ → UrnState × ℕ =>
         rootLoopCount (simTBRW Z) t :=
       (measurable_rootLoopCount t).comp measurable_simTBRW
-    exact measurableSet_lt hm measurable_const
+    have hkfZ : Measurable fun Z : List ℕ → ℕ → UrnState × ℕ => kFun (Z []) :=
+      hkFun.comp (measurable_pi_apply ([] : List ℕ))
+    exact measurableSet_lt hm hkfZ
   have h3 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
       walkerDepth (simTBRW Z t) < H} := by
     have hwd : Measurable fun s : TBRWState => walkerDepth s :=
@@ -379,27 +387,32 @@ lemma measurable_candTimesZ_mem (b : Bool) (n k H m_min t : ℕ) :
     measurableSet_simTrace_pred t (p := fun st : SimState => m_min ≤ st.visits [])
   exact (((h1.inter h2).inter h3).inter h4).inter h5
 
-@[expose] noncomputable def depthQ (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t m : ℕ) : Set ((ℕ → UrnState × ℕ) × RestRowSpace b) := by
+@[expose] noncomputable def depthQ (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop) (t m : ℕ) :
+    Set ((ℕ → UrnState × ℕ) × RestRowSpace b) := by
   classical
   exact {p | let Z := reconstructZeroSide b p
-    p.1 ∈ {x | depthRootGood b m_min R2 c0 x} ∧
-    t ∈ candTimesZ b Z n k H m_min ∧
+    p.1 ∈ {x | depthRootGood b m_min R2 c0 Extra x} ∧
+    t ∈ candTimesZ b Z n kFun H m_min ∧
     rootVisitCount Z t = m ∧
     n = t + 2 * ((n - t) / 2)}
 
-lemma measurableSet_depthQ (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t m : ℕ) :
-    MeasurableSet (depthQ b n k H m_min R2 c0 t m) := by
+lemma measurableSet_depthQ (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (hkFun : Measurable kFun)
+    (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) (t m : ℕ) :
+    MeasurableSet (depthQ b n kFun H m_min R2 c0 Extra t m) := by
   classical
   have hZmeas : Measurable fun p : (ℕ → UrnState × ℕ) × RestRowSpace b =>
       reconstructZeroSide b p := measurable_reconstructZeroSide b
   have h1 : MeasurableSet {p : (ℕ → UrnState × ℕ) × RestRowSpace b |
-      p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x}} :=
-    measurable_fst (measurableSet_depthRootGood b m_min R2 c0)
+      p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x}} :=
+    measurable_fst (measurableSet_depthRootGood b m_min R2 c0 Extra hExtra)
   have h2 : MeasurableSet {p : (ℕ → UrnState × ℕ) × RestRowSpace b |
-      t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min} :=
-    (measurable_candTimesZ_mem b n k H m_min t).preimage hZmeas
+      t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min} :=
+    (measurable_candTimesZ_mem b n kFun hkFun H m_min t).preimage hZmeas
   have h3 : MeasurableSet {p : (ℕ → UrnState × ℕ) × RestRowSpace b |
       rootVisitCount (reconstructZeroSide b p) t = m} := by
     have hZside : (fun p : (ℕ → UrnState × ℕ) × RestRowSpace b =>
@@ -429,63 +442,70 @@ lemma measurableSet_depthQ (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
         simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
         exact hpar
       rw [hu]; exact MeasurableSet.empty
-  have hset : depthQ b n k H m_min R2 c0 t m =
-      {p | p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x}} ∩
-      {p | t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min} ∩
+  have hset : depthQ b n kFun H m_min R2 c0 Extra t m =
+      {p | p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x}} ∩
+      {p | t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min} ∩
       {p | rootVisitCount (reconstructZeroSide b p) t = m} ∩
       {p | n = t + 2 * ((n - t) / 2)} := by
     ext p
-    change (depthRootGood b m_min R2 c0 p.1 ∧
-      t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min ∧
+    change (depthRootGood b m_min R2 c0 Extra p.1 ∧
+      t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min ∧
       rootVisitCount (reconstructZeroSide b p) t = m ∧
       n = t + 2 * ((n - t) / 2)) ↔
-      (((depthRootGood b m_min R2 c0 p.1 ∧
-        t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min) ∧
+      (((depthRootGood b m_min R2 c0 Extra p.1 ∧
+        t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min) ∧
         rootVisitCount (reconstructZeroSide b p) t = m) ∧
         n = t + 2 * ((n - t) / 2))
     tauto
   rw [hset]
   exact ((h1.inter h2).inter h3).inter h4
 
-lemma depthQ_disjoint_fixed_t (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t : ℕ) {m m' : ℕ} (hne : m ≠ m') :
-    Disjoint (depthQ b n k H m_min R2 c0 t m)
-      (depthQ b n k H m_min R2 c0 t m') := by
+lemma depthQ_disjoint_fixed_t (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop) (t : ℕ) {m m' : ℕ} (hne : m ≠ m') :
+    Disjoint (depthQ b n kFun H m_min R2 c0 Extra t m)
+      (depthQ b n kFun H m_min R2 c0 Extra t m') := by
   classical
   rw [Set.disjoint_left]
   intro p hp hp'
   simp only [depthQ, Set.mem_ofPred_eq] at hp hp'
   exact hne (hp.2.2.1.symm.trans hp'.2.2.1)
 
-@[expose] noncomputable def depthRootCandSet (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t : ℕ) : Set ((ℕ → UrnState × ℕ) × RestRowSpace b) := by
+@[expose] noncomputable def depthRootCandSet (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop) (t : ℕ) :
+    Set ((ℕ → UrnState × ℕ) × RestRowSpace b) := by
   classical
-  exact {p | p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x} ∧
-    t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min}
+  exact {p | p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x} ∧
+    t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min}
 
-lemma measurableSet_depthRootCandSet (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t : ℕ) :
-    MeasurableSet (depthRootCandSet b n k H m_min R2 c0 t) := by
+lemma measurableSet_depthRootCandSet (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (hkFun : Measurable kFun)
+    (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) (t : ℕ) :
+    MeasurableSet (depthRootCandSet b n kFun H m_min R2 c0 Extra t) := by
   classical
   have hZmeas : Measurable fun p : (ℕ → UrnState × ℕ) × RestRowSpace b =>
       reconstructZeroSide b p := measurable_reconstructZeroSide b
   have h1 : MeasurableSet {p : (ℕ → UrnState × ℕ) × RestRowSpace b |
-      p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x}} :=
-    measurable_fst (measurableSet_depthRootGood b m_min R2 c0)
+      p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x}} :=
+    measurable_fst (measurableSet_depthRootGood b m_min R2 c0 Extra hExtra)
   have h2 : MeasurableSet {p : (ℕ → UrnState × ℕ) × RestRowSpace b |
-      t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min} :=
-    (measurable_candTimesZ_mem b n k H m_min t).preimage hZmeas
-  have hset : depthRootCandSet b n k H m_min R2 c0 t =
-      {p | p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 x}} ∩
-      {p | t ∈ candTimesZ b (reconstructZeroSide b p) n k H m_min} := by
+      t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min} :=
+    (measurable_candTimesZ_mem b n kFun hkFun H m_min t).preimage hZmeas
+  have hset : depthRootCandSet b n kFun H m_min R2 c0 Extra t =
+      {p | p.1 ∈ {x : ℕ → UrnState × ℕ | depthRootGood b m_min R2 c0 Extra x}} ∩
+      {p | t ∈ candTimesZ b (reconstructZeroSide b p) n kFun H m_min} := by
     ext p; simp [depthRootCandSet]
   rw [hset]
   exact h1.inter h2
 
-lemma depthQ_subset_depthRootCandSet (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t m : ℕ) :
-    depthQ b n k H m_min R2 c0 t m ⊆
-      depthRootCandSet b n k H m_min R2 c0 t := by
+lemma depthQ_subset_depthRootCandSet (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop) (t m : ℕ) :
+    depthQ b n kFun H m_min R2 c0 Extra t m ⊆
+      depthRootCandSet b n kFun H m_min R2 c0 Extra t := by
   classical
   intro p hp
   simp only [depthQ, depthRootCandSet, Set.mem_ofPred_eq] at hp ⊢
@@ -493,17 +513,18 @@ lemma depthQ_subset_depthRootCandSet (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ
 
 lemma exists_boundedSideChildren_of_rootGood {x : ℕ → UrnState × ℕ}
     (b : Bool) (m_min R2 Y0 M : ℕ) {c0 : ℝ}
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
     (hc0 : 0 < c0) (hc0le : c0 ≤ 1)
     (hY0 : 2 ≤ c0 * ((Y0 : ℝ) + 1))
     (hM : (M : ℝ) ≤ c0 / 2 * (m_min : ℝ))
     {m : ℕ} (hm : m ∈ Finset.Icc m_min R2)
-    (hx : depthRootGood b m_min R2 c0 x) :
+    (hx : depthRootGood b m_min R2 c0 Extra x) :
     ∃ (c : Fin M → ℕ) (_hc : Function.Injective c),
       (∀ j, c j ∈ rootSideColors x b m) ∧
       (∀ j, 1 ≤ urnColorCount x m (c j) ∧ urnColorCount x m (c j) ≤ Y0) := by
   classical
   have hxgood : UrnGood x := hx.1
-  have hseen : c0 * (m : ℝ) ≤ ((urnSeenSide b x m).card : ℝ) := hx.2 m hm
+  have hseen : c0 * (m : ℝ) ≤ ((urnSeenSide b x m).card : ℝ) := hx.2.2 m hm
   have hcard := card_boundedSideChildren_ge hxgood b m Y0 hc0 hc0le hY0 hseen
   have hm_ge : (m_min : ℝ) ≤ (m : ℝ) := by
     exact_mod_cast (Finset.mem_Icc.mp hm).1
@@ -519,17 +540,22 @@ lemma exists_boundedSideChildren_of_rootGood {x : ℕ → UrnState × ℕ}
   refine ⟨c, hc_inj, fun j => (hc_prop j).1, fun j => ?_⟩
   exact ⟨(hc_prop j).2.1, (hc_prop j).2.2⟩
 
-@[expose] noncomputable def depthSideEvent (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ)
-    (t m : ℕ) : Set (List ℕ → ℕ → UrnState × ℕ) := by
+@[expose] noncomputable def depthSideEvent (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop) (t m : ℕ) :
+    Set (List ℕ → ℕ → UrnState × ℕ) := by
   classical
   exact {U | ((U [], fun q : RestIdx b => U q.1.1) ∈
-      depthQ b n k H m_min R2 c0 t m) ∧
+      depthQ b n kFun H m_min R2 c0 Extra t m) ∧
     sideBpTotalFromSideRows (U []) b m
       (fun p : SideIdx b => U p.1.1) = (((n - t) / 2 : ℕ) : ℤ)}
 
 lemma depthSideEvent_measure_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
-    (b : Bool) (n k H m_min R2 Y0 M : ℕ) (c0 : ℝ)
+    (b : Bool) (n : ℕ) (kFun : (ℕ → UrnState × ℕ) → ℕ)
+    (hkFun : Measurable kFun) (H m_min R2 Y0 M : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x})
     (hc0 : 0 < c0) (hc0le : c0 ≤ 1)
     (hY0 : 2 ≤ c0 * ((Y0 : ℝ) + 1))
     (hM : (M : ℝ) ≤ c0 / 2 * (m_min : ℝ))
@@ -546,71 +572,77 @@ lemma depthSideEvent_measure_le
     let μroot := urnTrajectory ρ hρ ν
     let μRest : Measure (RestRowSpace b) :=
       Measure.infinitePi fun _ : RestIdx b => urnTrajectory ρ hρ ν
-    μU.real (depthSideEvent b n k H m_min R2 c0 t m) ≤
+    μU.real (depthSideEvent b n kFun H m_min R2 c0 Extra t m) ≤
       Breal * (μroot.prod μRest).real
-        (depthQ b n k H m_min R2 c0 t m) := by
+        (depthQ b n kFun H m_min R2 c0 Extra t m) := by
   classical
   intro μU μroot μRest
-  have hGood : ∀ x, depthRootGood b m_min R2 c0 x →
+  have hGood : ∀ x, depthRootGood b m_min R2 c0 Extra x →
       ∃ (c : Fin M → ℕ) (_hc : Function.Injective c),
         (∀ j, c j ∈ rootSideColors x b m) ∧
         (∀ j, 1 ≤ urnColorCount x m (c j) ∧
           urnColorCount x m (c j) ≤ Y0) := by
     intro x hx
-    exact exists_boundedSideChildren_of_rootGood b m_min R2 Y0 M hc0 hc0le hY0 hM hm hx
-  have hQgood : ∀ x R, (x, R) ∈ depthQ b n k H m_min R2 c0 t m →
-      depthRootGood b m_min R2 c0 x := by
+    exact exists_boundedSideChildren_of_rootGood b m_min R2 Y0 M Extra hc0 hc0le hY0 hM hm hx
+  have hQgood : ∀ x R, (x, R) ∈ depthQ b n kFun H m_min R2 c0 Extra t m →
+      depthRootGood b m_min R2 c0 Extra x := by
     intro x R hp
     exact hp.1
   have h := measureReal_side_atom_inter_le ρ hρ ν b m M
     (((n - t) / 2 : ℕ) : ℤ) hB_nonneg
-    (depthRootGood b m_min R2 c0)
+    (fun x => depthRootGood b m_min R2 c0 Extra x)
     hGood hUniform
-    (depthQ b n k H m_min R2 c0 t m)
-    (measurableSet_depthQ b n k H m_min R2 c0 t m)
+    (depthQ b n kFun H m_min R2 c0 Extra t m)
+    (measurableSet_depthQ b n kFun hkFun H m_min R2 c0 Extra hExtra t m)
     hQgood
   simpa [depthSideEvent, μU, μroot, μRest] using h
 
 lemma sum_depthQ_real_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
-    (b : Bool) (n k H m_min R2 : ℕ) (c0 : ℝ) (t : ℕ) :
+    (b : Bool) (n : ℕ) (kFun : (ℕ → UrnState × ℕ) → ℕ)
+    (hkFun : Measurable kFun) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) (t : ℕ) :
     let μroot := urnTrajectory ρ hρ ν
     let μRest : Measure (RestRowSpace b) :=
       Measure.infinitePi fun _ : RestIdx b => urnTrajectory ρ hρ ν
     let μprod := μroot.prod μRest
-    ∑ m ∈ Finset.Icc m_min R2, μprod.real (depthQ b n k H m_min R2 c0 t m) ≤
-      μprod.real (depthRootCandSet b n k H m_min R2 c0 t) := by
+    ∑ m ∈ Finset.Icc m_min R2, μprod.real (depthQ b n kFun H m_min R2 c0 Extra t m) ≤
+      μprod.real (depthRootCandSet b n kFun H m_min R2 c0 Extra t) := by
   classical
   intro μroot μRest μprod
   let s := Finset.Icc m_min R2
   let f : {m // m ∈ s} → Set ((ℕ → UrnState × ℕ) × RestRowSpace b) :=
-    fun i => depthQ b n k H m_min R2 c0 t i.1
+    fun i => depthQ b n kFun H m_min R2 c0 Extra t i.1
   have hdisj : Pairwise (Function.onFun Disjoint f) := by
     intro i j hij
     have hval : i.1 ≠ j.1 := by
       intro hval
       exact hij (Subtype.ext hval)
-    exact depthQ_disjoint_fixed_t b n k H m_min R2 c0 t hval
+    exact depthQ_disjoint_fixed_t b n kFun H m_min R2 c0 Extra t hval
   have hmeas : ∀ i, MeasurableSet (f i) := fun i =>
-    measurableSet_depthQ b n k H m_min R2 c0 t i.1
+    measurableSet_depthQ b n kFun hkFun H m_min R2 c0 Extra hExtra t i.1
   have hunion := measureReal_iUnion_fintype (μ := μprod) hdisj hmeas
-  have hsum_eq : (∑ m ∈ s, μprod.real (depthQ b n k H m_min R2 c0 t m)) =
+  have hsum_eq : (∑ m ∈ s, μprod.real (depthQ b n kFun H m_min R2 c0 Extra t m)) =
       ∑ i : {m // m ∈ s}, μprod.real (f i) := by
-    rw [← Finset.sum_attach s (fun m => μprod.real (depthQ b n k H m_min R2 c0 t m))]
+    rw [← Finset.sum_attach s (fun m => μprod.real (depthQ b n kFun H m_min R2 c0 Extra t m))]
     rfl
   rw [hsum_eq]
-  have hsub : (⋃ i : {m // m ∈ s}, f i) ⊆ depthRootCandSet b n k H m_min R2 c0 t := by
+  have hsub : (⋃ i : {m // m ∈ s}, f i) ⊆ depthRootCandSet b n kFun H m_min R2 c0 Extra t := by
     intro p hp
     rcases Set.mem_iUnion.mp hp with ⟨i, hi⟩
-    exact depthQ_subset_depthRootCandSet b n k H m_min R2 c0 t i.1 hi
+    exact depthQ_subset_depthRootCandSet b n kFun H m_min R2 c0 Extra t i.1 hi
   calc ∑ i : {m // m ∈ s}, μprod.real (f i)
       = μprod.real (⋃ i : {m // m ∈ s}, f i) := hunion.symm
-    _ ≤ μprod.real (depthRootCandSet b n k H m_min R2 c0 t) :=
+    _ ≤ μprod.real (depthRootCandSet b n kFun H m_min R2 c0 Extra t) :=
         measureReal_mono hsub
 
 theorem depth_side_union_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
-    (b : Bool) (n k H m_min R2 Y0 : ℕ) (c0 : ℝ) (M : ℕ)
+    (b : Bool) (n : ℕ) (kFun : (ℕ → UrnState × ℕ) → ℕ)
+    (hkFun : Measurable kFun) (H m_min R2 Y0 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) (M : ℕ)
     (hc0 : 0 < c0) (hc0le : c0 ≤ 1)
     (hY0 : 2 ≤ c0 * ((Y0 : ℝ) + 1))
     (hM : (M : ℝ) ≤ c0 / 2 * (m_min : ℝ))
@@ -628,40 +660,40 @@ theorem depth_side_union_le
       Measure.infinitePi fun _ : RestIdx b => urnTrajectory ρ hρ ν
     let μprod := μroot.prod μRest
     μU.real (⋃ t ∈ Finset.range (n + 1),
-        ⋃ m ∈ Finset.Icc m_min R2, depthSideEvent b n k H m_min R2 c0 t m) ≤
+        ⋃ m ∈ Finset.Icc m_min R2, depthSideEvent b n kFun H m_min R2 c0 Extra t m) ≤
       Breal * ∑ t ∈ Finset.range (n + 1),
-        μprod.real (depthRootCandSet b n k H m_min R2 c0 t) := by
+        μprod.real (depthRootCandSet b n kFun H m_min R2 c0 Extra t) := by
   classical
   intro μU μroot μRest μprod
   let s := Finset.Icc m_min R2
   let T := Finset.range (n + 1)
   have hE_le : ∀ t m, m ∈ s →
-      μU.real (depthSideEvent b n k H m_min R2 c0 t m) ≤
-        Breal * μprod.real (depthQ b n k H m_min R2 c0 t m) := by
+      μU.real (depthSideEvent b n kFun H m_min R2 c0 Extra t m) ≤
+        Breal * μprod.real (depthQ b n kFun H m_min R2 c0 Extra t m) := by
     intro t m hm
-    have h := depthSideEvent_measure_le ρ hρ ν b n k H m_min R2 Y0 M c0
-      hc0 hc0le hY0 hM hB_nonneg hUniform t m hm
+    have h := depthSideEvent_measure_le ρ hρ ν b n kFun hkFun H m_min R2 Y0 M c0
+      Extra hExtra hc0 hc0le hY0 hM hB_nonneg hUniform t m hm
     simpa [μU, μroot, μRest, μprod] using h
-  calc μU.real (⋃ t ∈ T, ⋃ m ∈ s, depthSideEvent b n k H m_min R2 c0 t m)
-      ≤ ∑ t ∈ T, μU.real (⋃ m ∈ s, depthSideEvent b n k H m_min R2 c0 t m) :=
+  calc μU.real (⋃ t ∈ T, ⋃ m ∈ s, depthSideEvent b n kFun H m_min R2 c0 Extra t m)
+      ≤ ∑ t ∈ T, μU.real (⋃ m ∈ s, depthSideEvent b n kFun H m_min R2 c0 Extra t m) :=
         measureReal_biUnion_finset_le T (fun t => ⋃ m ∈ s,
-          depthSideEvent b n k H m_min R2 c0 t m)
-    _ ≤ ∑ t ∈ T, ∑ m ∈ s, μU.real (depthSideEvent b n k H m_min R2 c0 t m) := by
+          depthSideEvent b n kFun H m_min R2 c0 Extra t m)
+    _ ≤ ∑ t ∈ T, ∑ m ∈ s, μU.real (depthSideEvent b n kFun H m_min R2 c0 Extra t m) := by
         refine Finset.sum_le_sum fun t _ => ?_
         exact measureReal_biUnion_finset_le s (fun m =>
-          depthSideEvent b n k H m_min R2 c0 t m)
-    _ ≤ ∑ t ∈ T, ∑ m ∈ s, Breal * μprod.real (depthQ b n k H m_min R2 c0 t m) := by
+          depthSideEvent b n kFun H m_min R2 c0 Extra t m)
+    _ ≤ ∑ t ∈ T, ∑ m ∈ s, Breal * μprod.real (depthQ b n kFun H m_min R2 c0 Extra t m) := by
         refine Finset.sum_le_sum fun t _ => ?_
         refine Finset.sum_le_sum fun m hm => ?_
         exact hE_le t m hm
-    _ = ∑ t ∈ T, Breal * ∑ m ∈ s, μprod.real (depthQ b n k H m_min R2 c0 t m) := by
+    _ = ∑ t ∈ T, Breal * ∑ m ∈ s, μprod.real (depthQ b n kFun H m_min R2 c0 Extra t m) := by
         refine Finset.sum_congr rfl fun t _ => ?_
         rw [Finset.mul_sum]
-    _ ≤ ∑ t ∈ T, Breal * μprod.real (depthRootCandSet b n k H m_min R2 c0 t) := by
+    _ ≤ ∑ t ∈ T, Breal * μprod.real (depthRootCandSet b n kFun H m_min R2 c0 Extra t) := by
         refine Finset.sum_le_sum fun t _ => ?_
         exact mul_le_mul_of_nonneg_left
-          (sum_depthQ_real_le ρ hρ ν b n k H m_min R2 c0 t) hB_nonneg
-    _ = Breal * ∑ t ∈ T, μprod.real (depthRootCandSet b n k H m_min R2 c0 t) := by
+          (sum_depthQ_real_le ρ hρ ν b n kFun hkFun H m_min R2 c0 Extra hExtra t) hB_nonneg
+    _ = Breal * ∑ t ∈ T, μprod.real (depthRootCandSet b n kFun H m_min R2 c0 Extra t) := by
         rw [Finset.mul_sum]
 
 lemma urnArrayMeasure_map_root_rest (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (b : Bool) :
@@ -760,23 +792,24 @@ lemma sideBpTotal_eq_div_of_two_mul {n t : ℕ} {a : ℤ}
 
 lemma mem_depthSideEvent_union_of_good
     {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
-    (b : Bool) {n k H m_min R2 : ℕ} {c0 : ℝ}
+    (b : Bool) {n H m_min R2 : ℕ} {kFun : (ℕ → UrnState × ℕ) → ℕ} {c0 : ℝ}
+    {Extra : (ℕ → UrnState × ℕ) → Prop}
     (hclosed : ¬ isSide b ((simTrace U n).addr (simTrace U n).tbrw.2.2.val))
-    (hrootLoop : rootLoopCount (simTBRW U) n < k)
+    (hrootLoop : rootLoopCount (simTBRW U) n < kFun (U []))
     (hdepth : walkerDepth (simTBRW U n) < H)
     (hm_min : m_min ≤ rootVisitCount U n)
     (hm_R2 : rootVisitCount U n ≤ R2)
-    (hgood : depthRootGood b m_min R2 c0 (U [])) :
+    (hgood : depthRootGood b m_min R2 c0 Extra (U [])) :
     U ∈ ⋃ t ∈ Finset.range (n + 1),
-        ⋃ m ∈ Finset.Icc m_min R2, depthSideEvent b n k H m_min R2 c0 t m := by
+        ⋃ m ∈ Finset.Icc m_min R2, depthSideEvent b n kFun H m_min R2 c0 Extra t m := by
   classical
   let t := zTime U b n
   let m := rootVisitCount U n
   have ht_le : t ≤ n := zTime_le_n hU b n hclosed
   have hm_mem : m ∈ Finset.Icc m_min R2 :=
     Finset.mem_Icc.mpr ⟨hm_min, hm_R2⟩
-  have hev := event_mem_candTimes hU b hclosed hrootLoop hdepth hm_min
-  have hcand : t ∈ candTimes b U n k H m_min := hev.1
+  have hev := event_mem_candTimes hU b hclosed (k := kFun (U [])) hrootLoop hdepth hm_min
+  have hcand : t ∈ candTimes b U n (kFun (U [])) H m_min := hev.1
   have htime := hev.2
   have hroot_m : rootVisitCount (zeroSide b U) t = m :=
     rootVisitCount_zeroSide_correspond hU b hclosed
@@ -790,10 +823,10 @@ lemma mem_depthSideEvent_union_of_good
       reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1) :=
     zeroSide_eq_reconstructZeroSide (U := U) b
   have hQ : ((U [], fun q : RestIdx b => U q.1.1) ∈
-      depthQ b n k H m_min R2 c0 t m) := by
-    change depthRootGood b m_min R2 c0 (U []) ∧
+      depthQ b n kFun H m_min R2 c0 Extra t m) := by
+    change depthRootGood b m_min R2 c0 Extra (U []) ∧
       t ∈ candTimesZ b (reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1))
-        n k H m_min ∧
+        n kFun H m_min ∧
       rootVisitCount (reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1)) t = m ∧
       n = t + 2 * ((n - t) / 2)
     refine ⟨hgood, ?_, ?_, hdiv.2⟩
@@ -806,8 +839,284 @@ lemma mem_depthSideEvent_union_of_good
       (fun p : SideIdx b => U p.1.1) = (((n - t) / 2 : ℕ) : ℤ) := by
     rw [← sideBpTotal_eq_sideRows U b m]
     exact hdiv.1
-  have hmem : U ∈ depthSideEvent b n k H m_min R2 c0 t m := ⟨hQ, hside⟩
+  have hmem : U ∈ depthSideEvent b n kFun H m_min R2 c0 Extra t m := ⟨hQ, hside⟩
   simp only [Set.mem_iUnion, exists_prop]
   refine ⟨t, Finset.mem_range.mpr (by omega), m, hm_mem, hmem⟩
+
+lemma measurableSet_urnZeroTime_le_coe_local (k T : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)} := by
+  have hset : {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)} =
+      ⋃ n ∈ Finset.range (T + 1), {x : ℕ → UrnState × ℕ |
+        urnZeroTime x k = (n : WithTop ℕ)} := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_range]
+    constructor
+    · intro hle
+      have hne : urnZeroTime x k ≠ ⊤ := ne_top_of_le_ne_top WithTop.coe_ne_top hle
+      obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hne
+      have hle' : n ≤ T := WithTop.coe_le_coe.mp (by rw [hn]; exact hle)
+      exact ⟨n, Nat.lt_succ_of_le hle', hn.symm⟩
+    · rintro ⟨n, hnlt, hτ⟩
+      rw [hτ]
+      exact WithTop.coe_le_coe.mpr (Nat.lt_succ_iff.mp hnlt)
+  rw [hset]
+  exact Finset.measurableSet_biUnion _ fun n _ => measurableSet_urnZeroTime_eq k n
+
+lemma measurableSet_urnZeroTime_urnStopIndex_le_local (M T : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ |
+      urnZeroTime x (urnStopIndex x M) ≤ (T : WithTop ℕ)} := by
+  have hset : {x : ℕ → UrnState × ℕ |
+      urnZeroTime x (urnStopIndex x M) ≤ (T : WithTop ℕ)} =
+      ⋃ k : ℕ, ({x : ℕ → UrnState × ℕ | urnStopIndex x M = k} ∩
+        {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)}) := by
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+    constructor
+    · intro hle
+      exact ⟨urnStopIndex x M, rfl, hle⟩
+    · rintro ⟨k, hk, hle⟩
+      rw [hk]
+      exact hle
+  rw [hset]
+  exact MeasurableSet.iUnion fun k =>
+    ((measurable_urnStopIndex M) (measurableSet_singleton k)).inter
+      (measurableSet_urnZeroTime_le_coe_local k T)
+
+/-- Step 3B root-good predicate: the root-urn envelope is good and the
+`M`-th-colour stopping time occurs no later than `R2`. -/
+@[expose] def depthStep3BGood (R0 : ℕ) (c1 : ℝ) (R2 M : ℕ)
+    (x : ℕ → UrnState × ℕ) : Prop :=
+  goodColor x R0 c1 R2 ∧
+    urnZeroTime x (urnStopIndex x M) ≤ (R2 : WithTop ℕ)
+
+lemma measurableSet_depthStep3BGood (R0 : ℕ) (c1 : ℝ) (R2 M : ℕ) :
+    MeasurableSet {x : ℕ → UrnState × ℕ | depthStep3BGood R0 c1 R2 M x} :=
+  (measurableSet_goodColor R0 c1 R2).inter
+    (measurableSet_urnZeroTime_urnStopIndex_le_local M R2)
+
+/-- Root-dependent stopping threshold `urnStopIndex · M`. -/
+@[expose] noncomputable def depthStopKFun (M : ℕ)
+    (x : ℕ → UrnState × ℕ) : ℕ :=
+  urnStopIndex x M
+
+lemma measurable_depthStopKFun (M : ℕ) : Measurable (depthStopKFun M) :=
+  measurable_urnStopIndex M
+
+lemma lintegral_finset_sum_ennreal {α ι : Type*} [MeasurableSpace α]
+    (μ : Measure α) (s : Finset ι) (f : ι → α → ℝ≥0∞)
+    (hf : ∀ i ∈ s, Measurable (f i)) :
+    ∫⁻ a, (∑ i ∈ s, f i a) ∂μ = ∑ i ∈ s, ∫⁻ a, f i a ∂μ := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert a s ha ih =>
+      have hfa : Measurable (f a) :=
+        hf a (Finset.mem_insert_self a s)
+      have hfs : ∀ i ∈ s, Measurable (f i) :=
+        fun i hi => hf i (Finset.mem_insert_of_mem hi)
+      have hfun : (fun x => ∑ i ∈ insert a s, f i x) =
+          fun x => f a x + ∑ i ∈ s, f i x := by
+        funext x; rw [Finset.sum_insert ha]
+      rw [hfun, lintegral_add_left hfa, ih hfs, Finset.sum_insert ha]
+
+lemma measurableSet_depthRootCandPreimage (b : Bool) (n : ℕ)
+    (kFun : (ℕ → UrnState × ℕ) → ℕ) (hkFun : Measurable kFun)
+    (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) (t : ℕ) :
+    MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+      depthRootGood b m_min R2 c0 Extra (U []) ∧
+      t ∈ candTimes b U n (kFun (U [])) H m_min} := by
+  classical
+  have hroot : Measurable fun U : List ℕ → ℕ → UrnState × ℕ => U [] :=
+    measurable_pi_apply ([] : List ℕ)
+  have hgood : MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+      depthRootGood b m_min R2 c0 Extra (U [])} :=
+    hroot (measurableSet_depthRootGood b m_min R2 c0 Extra hExtra)
+  have hZmeas : Measurable fun U : List ℕ → ℕ → UrnState × ℕ => zeroSide b U := by
+    have h : (fun U : List ℕ → ℕ → UrnState × ℕ => zeroSide b U) =
+        fun U => reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1) := by
+      funext U; exact zeroSide_eq_reconstructZeroSide (U := U) b
+    rw [h]
+    exact (measurable_reconstructZeroSide b).comp
+      (Measurable.prodMk (measurable_pi_apply ([] : List ℕ)) (by
+        refine Measurable.of_eval fun q => ?_
+        exact measurable_pi_apply q.1.1))
+  have hcand : MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+      t ∈ candTimes b U n (kFun (U [])) H m_min} := by
+    have hset : {U : List ℕ → ℕ → UrnState × ℕ |
+        t ∈ candTimes b U n (kFun (U [])) H m_min} =
+        {U | t ∈ candTimesZ b (zeroSide b U) n kFun H m_min} := by
+      ext U
+      simp only [Set.mem_ofPred_eq]
+      rw [candTimes_eq_candTimesZ b U n kFun H m_min]
+    rw [hset]
+    exact (measurable_candTimesZ_mem b n kFun hkFun H m_min t).preimage hZmeas
+  exact hgood.inter hcand
+
+lemma measureReal_depthRootCandSet_eq_preimage
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (b : Bool) (n : ℕ) (kFun : (ℕ → UrnState × ℕ) → ℕ)
+    (hkFun : Measurable kFun) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) (t : ℕ) :
+    let μU := urnArrayMeasure ρ hρ ν
+    let μroot := urnTrajectory ρ hρ ν
+    let μRest : Measure (RestRowSpace b) :=
+      Measure.infinitePi fun _ : RestIdx b => urnTrajectory ρ hρ ν
+    ((μroot.prod μRest).real
+        (depthRootCandSet b n kFun H m_min R2 c0 Extra t)) =
+      μU.real {U : List ℕ → ℕ → UrnState × ℕ |
+        depthRootGood b m_min R2 c0 Extra (U []) ∧
+        t ∈ candTimes b U n (kFun (U [])) H m_min} := by
+  classical
+  intro μU μroot μRest
+  have hmap := urnArrayMeasure_map_root_rest ρ hρ ν b
+  have hroot_meas : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      (U [], fun q : RestIdx b => U q.1.1) := by
+    refine Measurable.prodMk (measurable_pi_apply ([] : List ℕ)) ?_
+    refine Measurable.of_eval fun q => ?_
+    exact measurable_pi_apply q.1.1
+  have hmeas := measurableSet_depthRootCandSet b n kFun hkFun H m_min R2 c0 Extra hExtra t
+  have hpre : (fun U : List ℕ → ℕ → UrnState × ℕ =>
+        (U [], fun q : RestIdx b => U q.1.1)) ⁻¹'
+      (depthRootCandSet b n kFun H m_min R2 c0 Extra t) =
+      {U : List ℕ → ℕ → UrnState × ℕ |
+        depthRootGood b m_min R2 c0 Extra (U []) ∧
+        t ∈ candTimes b U n (kFun (U [])) H m_min} := by
+    ext U
+    simp only [Set.mem_preimage, Set.mem_ofPred_eq, depthRootCandSet]
+    constructor
+    · rintro ⟨hgood, hcand⟩
+      have hZ : zeroSide b U =
+          reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1) :=
+        zeroSide_eq_reconstructZeroSide (U := U) b
+      refine ⟨hgood, ?_⟩
+      rw [candTimes_eq_candTimesZ b U n kFun H m_min]
+      rwa [← hZ] at hcand
+    · rintro ⟨hgood, hcand⟩
+      have hZ : zeroSide b U =
+          reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1) :=
+        zeroSide_eq_reconstructZeroSide (U := U) b
+      refine ⟨hgood, ?_⟩
+      rw [candTimes_eq_candTimesZ b U n kFun H m_min] at hcand
+      rwa [hZ] at hcand
+  -- measure via map
+  calc (μroot.prod μRest).real
+        (depthRootCandSet b n kFun H m_min R2 c0 Extra t)
+      = (μU.map (fun U : List ℕ → ℕ → UrnState × ℕ =>
+          (U [], fun q : RestIdx b => U q.1.1))).real
+          (depthRootCandSet b n kFun H m_min R2 c0 Extra t) := by rw [hmap]
+    _ = (μU ((fun U : List ℕ → ℕ → UrnState × ℕ =>
+          (U [], fun q : RestIdx b => U q.1.1)) ⁻¹'
+          (depthRootCandSet b n kFun H m_min R2 c0 Extra t))).toReal := by
+        rw [measureReal_def, Measure.map_apply hroot_meas hmeas]
+    _ = μU.real {U : List ℕ → ℕ → UrnState × ℕ |
+        depthRootGood b m_min R2 c0 Extra (U []) ∧
+        t ∈ candTimes b U n (kFun (U [])) H m_min} := by
+        rw [hpre, measureReal_def]
+
+theorem sum_depthRootCandSet_real_eq_lintegral
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (b : Bool) (n : ℕ) (kFun : (ℕ → UrnState × ℕ) → ℕ)
+    (hkFun : Measurable kFun) (H m_min R2 : ℕ) (c0 : ℝ)
+    (Extra : (ℕ → UrnState × ℕ) → Prop)
+    (hExtra : MeasurableSet {x : ℕ → UrnState × ℕ | Extra x}) :
+    let μU := urnArrayMeasure ρ hρ ν
+    let μroot := urnTrajectory ρ hρ ν
+    let μRest : Measure (RestRowSpace b) :=
+      Measure.infinitePi fun _ : RestIdx b => urnTrajectory ρ hρ ν
+    let μprod := μroot.prod μRest
+    (∑ t ∈ Finset.range (n + 1),
+        μprod.real (depthRootCandSet b n kFun H m_min R2 c0 Extra t)) =
+      (∫⁻ U : List ℕ → ℕ → UrnState × ℕ,
+        ({U | depthRootGood b m_min R2 c0 Extra (U [])}.indicator (fun _ => (1 : ℝ≥0∞)) U) *
+          ((candTimes b U n (kFun (U [])) H m_min).card : ℝ≥0∞)
+        ∂μU).toReal := by
+  classical
+  intro μU μroot μRest μprod
+  let T := Finset.range (n + 1)
+  let G : Set (List ℕ → ℕ → UrnState × ℕ) :=
+    {U | depthRootGood b m_min R2 c0 Extra (U [])}
+  let S : ℕ → Set (List ℕ → ℕ → UrnState × ℕ) := fun t =>
+    {U | depthRootGood b m_min R2 c0 Extra (U []) ∧
+      t ∈ candTimes b U n (kFun (U [])) H m_min}
+  have hSmeas : ∀ t, MeasurableSet (S t) := fun t =>
+    measurableSet_depthRootCandPreimage b n kFun hkFun H m_min R2 c0 Extra hExtra t
+  have hpre_eq : ∀ t, μprod.real
+        (depthRootCandSet b n kFun H m_min R2 c0 Extra t) = μU.real (S t) := by
+    intro t
+    have h := measureReal_depthRootCandSet_eq_preimage ρ hρ ν b n kFun hkFun
+      H m_min R2 c0 Extra hExtra t
+    simpa [μU, μroot, μRest, μprod, S] using h
+  have hsum_pre : (∑ t ∈ T, μprod.real
+        (depthRootCandSet b n kFun H m_min R2 c0 Extra t)) =
+      ∑ t ∈ T, μU.real (S t) := by
+    refine Finset.sum_congr rfl fun t _ => hpre_eq t
+  have hsum_toReal : (∑ t ∈ T, μU.real (S t)) =
+      (∑ t ∈ T, μU (S t)).toReal := by
+    simp only [measureReal_def]
+    rw [ENNReal.toReal_sum (fun t _ => measure_ne_top μU (S t))]
+  have hint : (∫⁻ U : List ℕ → ℕ → UrnState × ℕ,
+        (∑ t ∈ T, (S t).indicator (fun _ => (1 : ℝ≥0∞)) U) ∂μU) =
+      ∑ t ∈ T, μU (S t) := by
+    rw [lintegral_finset_sum_ennreal μU T
+      (fun t U => (S t).indicator (fun _ => (1 : ℝ≥0∞)) U)
+      (fun t _ => measurable_const.indicator (hSmeas t))]
+    refine Finset.sum_congr rfl fun t _ => ?_
+    exact lintegral_indicator_one (hSmeas t)
+  have hpoint : (fun U : List ℕ → ℕ → UrnState × ℕ =>
+        ∑ t ∈ T, (S t).indicator (fun _ => (1 : ℝ≥0∞)) U) =
+      fun U => G.indicator (fun _ => (1 : ℝ≥0∞)) U *
+        ((candTimes b U n (kFun (U [])) H m_min).card : ℝ≥0∞) := by
+    funext U
+    let C := candTimes b U n (kFun (U [])) H m_min
+    have hsub : C ⊆ T := by
+      intro t ht
+      exact Finset.mem_range.mpr
+        (Nat.lt_succ_of_le (mem_candTimes.mp ht).1)
+    have hfilter : T.filter (fun t => t ∈ C) = C := by
+      ext t
+      simp only [Finset.mem_filter]
+      constructor
+      · rintro ⟨_, ht⟩; exact ht
+      · intro ht; exact ⟨hsub ht, ht⟩
+    by_cases hG : U ∈ G
+    · have hterm : ∀ t ∈ T,
+          (S t).indicator (fun _ => (1 : ℝ≥0∞)) U =
+            if t ∈ C then (1 : ℝ≥0∞) else 0 := by
+        intro t _
+        rw [Set.indicator_apply]
+        by_cases ht : t ∈ C
+        · have hmemS : U ∈ S t := ⟨hG, ht⟩
+          rw [ite_eq_left hmemS, ite_eq_left ht]
+        · have hnotS : U ∉ S t := fun h => ht h.2
+          rw [ite_eq_right hnotS, ite_eq_right ht]
+      rw [Finset.sum_congr rfl hterm]
+      rw [Finset.sum_boole]
+      rw [hfilter]
+      rw [Set.indicator_of_mem hG]
+      simp [C]
+    · have hterm : ∀ t ∈ T,
+          (S t).indicator (fun _ => (1 : ℝ≥0∞)) U = 0 := by
+        intro t _
+        rw [Set.indicator_apply]
+        have hnotS : U ∉ S t := fun h => hG h.1
+        rw [ite_eq_right hnotS]
+      rw [Finset.sum_eq_zero hterm]
+      rw [Set.indicator_of_notMem hG]
+      simp
+  calc (∑ t ∈ T, μprod.real
+        (depthRootCandSet b n kFun H m_min R2 c0 Extra t))
+      = ∑ t ∈ T, μU.real (S t) := hsum_pre
+    _ = (∑ t ∈ T, μU (S t)).toReal := hsum_toReal
+    _ = (∫⁻ U : List ℕ → ℕ → UrnState × ℕ,
+          (∑ t ∈ T, (S t).indicator (fun _ => (1 : ℝ≥0∞)) U) ∂μU).toReal := by
+        rw [hint]
+    _ = (∫⁻ U : List ℕ → ℕ → UrnState × ℕ,
+          ({U | depthRootGood b m_min R2 c0 Extra (U [])}.indicator (fun _ => (1 : ℝ≥0∞)) U) *
+            ((candTimes b U n (kFun (U [])) H m_min).card : ℝ≥0∞)
+          ∂μU).toReal := by
+        rw [hpoint]
 
 end EJP.P25_EJP1460
