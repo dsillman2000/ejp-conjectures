@@ -1,0 +1,22 @@
+EJP/P25_EJP1460/TBRWCharFunDecay.lean
+  s_904bc91ddd3967::t_fd0a4ae5f51125 1-318,335
+  s_904bc91ddd3967::t_999d57f8ecd59b 319-334,336-616
+EJP.lean
+  s_904bc91ddd3967::t_ab149d61a02ec8 127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c380b14eb29a913850a4327d102f261c6509535",
+  "prompts": {},
+  "sessions": {
+    "s_904bc91ddd3967": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d908408eaffedEjJ6ftjPn4tTF",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
