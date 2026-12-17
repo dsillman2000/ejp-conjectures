@@ -1,0 +1,19 @@
+EJP/P25_EJP1460/TBRWSideSeen.lean
+  s_3085614ba3c588::t_11131847f013b8 749-969
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5827806679e0c7c53061ed87bea0b89eb4bc481",
+  "prompts": {},
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
