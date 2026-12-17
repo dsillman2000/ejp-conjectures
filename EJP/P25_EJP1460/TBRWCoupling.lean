@@ -3475,7 +3475,7 @@ private lemma lintegral_urnArrayMeasure_fresh {ρ : ℝ} (hρ : 0 < ρ) (ν : PM
 
 /-! #### Measurability of simulator cylinders -/
 
-private lemma measurableSet_simTrace_pred (n : ℕ) (p : SimState → Prop) :
+lemma measurableSet_simTrace_pred (n : ℕ) (p : SimState → Prop) :
     MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | p (simTrace U n)} := by
   have hset : {U : List ℕ → ℕ → UrnState × ℕ | p (simTrace U n)} =
       ⋃ seq ∈ {seq : List (ℕ × ℕ) | p (simTraceList seq)}, {U | simData U n = seq} := by
