@@ -127,3 +127,9 @@ import EJP.P25_EJP1460.TBRWVolumeTransfer
 import EJP.P25_EJP1460.TBRWCharFunDecay
 import EJP.P25_EJP1460.TBRWAperiodicity
 import EJP.P25_EJP1460.TBRWProductFourier
+import EJP.P25_EJP1460.TBRWSide
+import EJP.P25_EJP1460.TBRWSubtree
+import EJP.P25_EJP1460.TBRWSideSum
+import EJP.P25_EJP1460.TBRWZeroSide
+import EJP.P25_EJP1460.TBRWSideProbability
+import EJP.P25_EJP1460.TBRWSideSeen

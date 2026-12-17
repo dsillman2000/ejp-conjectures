@@ -132,14 +132,14 @@ infinitely often. -/
     (∀ k : ℕ, urnZeroTime (U w) k ≠ ⊤)
 
 /-- Number of steps `< n` that move from `w` to `w`'s parent (for `w ≠ []`). -/
-private noncomputable def simReturns (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (n : ℕ) : ℕ := by
+@[expose] noncomputable def simReturns (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (n : ℕ) : ℕ := by
   classical
   exact ((Finset.range n).filter fun m =>
     let st := simTrace U m
     st.addr st.tbrw.2.2.val = w ∧ (U w (st.visits w + 1)).2 = 0).card
 
 /-- Number of steps `< n` that move into `w` from `w.dropLast` (for `w ≠ []`). -/
-private noncomputable def simEntries (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (n : ℕ) : ℕ := by
+@[expose] noncomputable def simEntries (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (n : ℕ) : ℕ := by
   classical
   exact ((Finset.range n).filter fun m =>
     let st := simTrace U m
@@ -147,7 +147,7 @@ private noncomputable def simEntries (U : List ℕ → ℕ → UrnState × ℕ) 
     st.addr st.tbrw.2.2.val = w.dropLast ∧ st'.addr st'.tbrw.2.2.val = w).card
 
 /-- Structural invariants of `simTrace U n` under `ValidUrnArray U`. -/
-private lemma simTrace_invariants {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) :
+lemma simTrace_invariants {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) :
     ∀ n : ℕ,
       let st := simTrace U n
       (∀ u < st.tbrw.1 + 1, ∀ u' < st.tbrw.1 + 1, st.addr u = st.addr u' → u = u') ∧
@@ -472,7 +472,7 @@ private lemma grow_parent_castLE (s : TBRWState) (j : ℕ) :
   · rfl
   · exact absurd s.2.2.isLt h
 
-private lemma simTrace_step_addr {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
+lemma simTrace_step_addr {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
     (n : ℕ) :
     let st := simTrace U n
     let w_n := st.addr st.tbrw.2.2.val
@@ -572,7 +572,7 @@ private lemma simTrace_step_addr {U : List ℕ → ℕ → UrnState × ℕ} (hU 
 /-- Tree-prefix balance for `simReturns` and `simEntries`: for any `w ≠ []`,
 `simReturns U w n ≤ simEntries U w n`, and if the walker at step `n` is in the
 subtree of `w` (`w <+: addr`), then `simReturns U w n + 1 ≤ simEntries U w n`. -/
-private lemma simReturns_le_simEntries {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
+lemma simReturns_le_simEntries {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
     {w : List ℕ} (hw : w ≠ []) :
     ∀ n : ℕ,
       simReturns U w n ≤ simEntries U w n ∧
@@ -700,7 +700,7 @@ private lemma simReturns_le_simEntries {U : List ℕ → ℕ → UrnState × ℕ
         · rw [ite_false' hnot_ent, add_zero]
           exact ⟨hle, fun h => absurd h hpref'⟩
 
-private lemma simEntries_le_urnColorCount {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
+lemma simEntries_le_urnColorCount {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U)
     (w' : List ℕ) (m : ℕ) :
     ∀ n : ℕ, simEntries U (w' ++ [m + 1]) n ≤
       urnColorCount (U w') ((simTrace U n).visits w') (m + 1) := by
@@ -783,7 +783,7 @@ private lemma simEntries_le_urnColorCount {U : List ℕ → ℕ → UrnState × 
     · rw [ite_false' (fun h => hw h.1), ite_false' hw, add_zero, add_zero]
       exact ih
 
-private lemma simTBRW_rootLoopCount_eq {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) :
+lemma simTBRW_rootLoopCount_eq {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) :
     ∀ n : ℕ, rootLoopCount (simTBRW U) n = urnZeroCount (U []) ((simTrace U n).visits []) := by
   intro n
   induction n with
@@ -874,7 +874,7 @@ theorem simTBRW_rootLoopCount_le_urnZeroCount
       ≤ (Finset.range n).card := Finset.card_le_card (Finset.filter_subset _ _)
     _ = n := Finset.card_range n
 
-private lemma simBPTree_mem_length (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
+lemma simBPTree_mem_length (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
     ∀ p ∈ simBPTree U k d, p.1.length = d := by
   induction d with
   | zero =>
@@ -888,7 +888,7 @@ private lemma simBPTree_mem_length (U : List ℕ → ℕ → UrnState × ℕ) (k
     rcases hp with ⟨⟨w, type⟩, hmem, m, _, rfl⟩
     simp [ih _ hmem]
 
-private lemma simBPTree_nodup (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
+lemma simBPTree_nodup (U : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ) :
     ((simBPTree U k d).map Prod.fst).Nodup := by
   induction d with
   | zero => simp [simBPTree]
@@ -925,7 +925,7 @@ private lemma simBPTree_nodup (U : List ℕ → ℕ → UrnState × ℕ) (k d : 
       have hinj := ih.getElem_inj_iff.mp hget_eq
       omega
 
-private lemma urnZeroTime_untopD_eq {u : ℕ → UrnState × ℕ}
+lemma urnZeroTime_untopD_eq {u : ℕ → UrnState × ℕ}
     (_hu0 : u 0 = (initialUrn, 0))
     (hu_step : ∀ n, (u (n + 1)).1.colors ≥ (u n).1.colors ∧ (u (n + 1)).2 < (u (n + 1)).1.colors)
     (hu_fin : ∀ c, urnZeroTime u c ≠ ⊤) (type : ℕ) :
@@ -991,14 +991,14 @@ private lemma urnZeroTime_untopD_eq {u : ℕ → UrnState × ℕ}
   conv_lhs => rw [hT_eq]
   exact congrArg₂ (· + ·) h1 h2
 
-private lemma simBPTree_eq_nil_of_le (U : List ℕ → ℕ → UrnState × ℕ) (k D : ℕ)
+lemma simBPTree_eq_nil_of_le (U : List ℕ → ℕ → UrnState × ℕ) (k D : ℕ)
     (hD : simBPTree U k D = []) : ∀ d, D ≤ d → simBPTree U k d = [] := by
   intro d hd
   induction hd with
   | refl => exact hD
   | step _ ih => simp [simBPTree, ih]
 
-private lemma rootLoopCount_step_le (x : ℕ → TBRWState) (n : ℕ) :
+lemma rootLoopCount_step_le (x : ℕ → TBRWState) (n : ℕ) :
     rootLoopCount x (n + 1) ≤ rootLoopCount x n + 1 := by
   unfold rootLoopCount
   rw [Finset.range_add_one, Finset.filter_insert]
@@ -1009,7 +1009,7 @@ private lemma rootLoopCount_step_le (x : ℕ → TBRWState) (n : ℕ) :
   · rw [ite_false' h]
     omega
 
-private lemma exists_rootLoopCount_eq_of_le (x : ℕ → TBRWState) (B k : ℕ)
+lemma exists_rootLoopCount_eq_of_le (x : ℕ → TBRWState) (B k : ℕ)
     (hk : k ≤ rootLoopCount x B) : ∃ n ≤ B, rootLoopCount x n = k := by
   induction B with
   | zero =>
@@ -1032,7 +1032,7 @@ private lemma urnZeroTime_untopD_spec
   rw [huntop]
   exact (urnZeroTime_eq_coe_iff (U w)).mp ht.symm
 
-private lemma simTBRW_rootLoop_visits_bound
+lemma simTBRW_rootLoop_visits_bound
     {U : List ℕ → ℕ → UrnState × ℕ} (hU : ValidUrnArray U) (k : ℕ) :
     ∀ n : ℕ, rootLoopCount (simTBRW U) n < k →
       (simTrace U n).visits [] < (urnZeroTime (U []) k).untopD 0 ∧
@@ -1242,7 +1242,7 @@ private lemma simTBRW_rootLoop_visits_bound
 
 /-- Under a valid urn array, every non-root vertex has an address of the form
 `w ++ [m + 1]`. -/
-private lemma simTrace_addr_nonroot_append (U : List ℕ → ℕ → UrnState × ℕ) :
+lemma simTrace_addr_nonroot_append (U : List ℕ → ℕ → UrnState × ℕ) :
     ∀ n : ℕ, ∀ u : ℕ, u < (simTrace U n).tbrw.1 + 1 → u ≠ 0 →
       ∃ w : List ℕ, ∃ m : ℕ, (simTrace U n).addr u = w ++ [m + 1] := by
   intro n
@@ -1267,7 +1267,7 @@ private lemma simTrace_addr_nonroot_append (U : List ℕ → ℕ → UrnState ×
 
 /-- Under a valid urn array, the depth of every vertex equals the length of its
 Ulam–Harris address. -/
-private lemma depthAux_eq_addr_length {U : List ℕ → ℕ → UrnState × ℕ}
+lemma depthAux_eq_addr_length {U : List ℕ → ℕ → UrnState × ℕ}
     (hU : ValidUrnArray U) (n : ℕ) :
     ∀ u : Fin ((simTrace U n).tbrw.1 + 1),
       depthAux (simTrace U n).tbrw.2.1 u = ((simTrace U n).addr u.val).length := by
@@ -1596,7 +1596,7 @@ theorem ae_validUrnArray {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
   rw [← hmap] at hae
   exact ae_of_ae_map (measurable_pi_apply w).aemeasurable hae
 
-private lemma infinitePi_split {ι Ω : Type*} [MeasurableSpace Ω]
+lemma infinitePi_split {ι Ω : Type*} [MeasurableSpace Ω]
     (μ : Measure Ω) [IsProbabilityMeasure μ] (P : ι → Prop) [DecidablePred P] :
     (Measure.infinitePi fun _ : ι => μ).map
         (fun U : ι → Ω =>
@@ -1684,7 +1684,7 @@ private lemma infinitePi_split {ι Ω : Type*} [MeasurableSpace Ω]
   dsimp only
   exact congrArg₂ (· * ·) heT heF
 
-private lemma infinitePi_splitAt {ι Ω : Type*} [DecidableEq ι] [MeasurableSpace Ω]
+lemma infinitePi_splitAt {ι Ω : Type*} [DecidableEq ι] [MeasurableSpace Ω]
     (μ : Measure Ω) [IsProbabilityMeasure μ] (w₀ : ι) :
     (Measure.infinitePi fun _ : ι => μ).map
         (fun U : ι → Ω => (U w₀, (fun w : {w : ι // w ≠ w₀} => U w.1))) =
@@ -1742,7 +1742,7 @@ private lemma eq_trajMeasure_of_map_frestrictLe {S : Type*} [MeasurableSpace S]
 
 /-! #### Law of `simBP` -/
 
-private lemma measurableSet_urnZeroTime_eq_top'' (k : ℕ) :
+lemma measurableSet_urnZeroTime_eq_top'' (k : ℕ) :
     MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroTime x k = ⊤} := by
   have hset : {x : ℕ → UrnState × ℕ | urnZeroTime x k = ⊤} =
       ⋂ n : ℕ, {x : ℕ → UrnState × ℕ | urnZeroTime x k = (n : WithTop ℕ)}ᶜ := by
@@ -1756,7 +1756,7 @@ private lemma measurableSet_urnZeroTime_eq_top'' (k : ℕ) :
   rw [hset]
   exact MeasurableSet.iInter fun n => (measurableSet_urnZeroTime_eq k n).compl
 
-private lemma measurable_urnZeroTime_untopD'' (r : ℕ) :
+lemma measurable_urnZeroTime_untopD'' (r : ℕ) :
     Measurable (fun x : ℕ → UrnState × ℕ => (urnZeroTime x r).untopD 0) := by
   refine measurable_to_countable' fun m => ?_
   by_cases hm : m = 0
@@ -1788,7 +1788,7 @@ private lemma measurable_urnZeroTime_untopD'' (r : ℕ) :
     rw [hset]
     exact measurableSet_urnZeroTime_eq r m
 
-private lemma measurable_urnColorsAtZeroTime'' (r : ℕ) :
+lemma measurable_urnColorsAtZeroTime'' (r : ℕ) :
     Measurable (fun x : ℕ → UrnState × ℕ => urnColorsAtZeroTime x r) := by
   refine measurable_to_countable' fun m => ?_
   have hset : {x : ℕ → UrnState × ℕ | urnColorsAtZeroTime x r = m} =
@@ -1922,7 +1922,7 @@ lemma measurable_simBP (k : ℕ) :
   rw [hset]
   exact MeasurableSet.biUnion (Set.to_countable _) fun L _ => measurableSet_simBPTree_eq k d L
 
-private lemma simBPTree_eq_of_eq_lt (U₁ U₂ : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ)
+lemma simBPTree_eq_of_eq_lt (U₁ U₂ : List ℕ → ℕ → UrnState × ℕ) (k d : ℕ)
     (heq : ∀ w : List ℕ, w.length < d → U₁ w = U₂ w) :
     simBPTree U₁ k d = simBPTree U₂ k d := by
   induction d with
@@ -2420,7 +2420,7 @@ private lemma validUrnArray_truncUrnArray {U : List ℕ → ℕ → UrnState × 
     rw [dite_true' hex]
     exact WithTop.coe_ne_top
 
-private lemma simTrace_visits_le (U : List ℕ → ℕ → UrnState × ℕ) :
+lemma simTrace_visits_le (U : List ℕ → ℕ → UrnState × ℕ) :
     ∀ n : ℕ, ∀ addr : List ℕ, (simTrace U n).visits addr ≤ n := by
   intro n
   induction n with
@@ -3214,7 +3214,7 @@ private lemma simTrace_children_length_prefix {U : List ℕ → ℕ → UrnState
   simpa [truncUrnArray, hle] using hinv
 
 /-- The visit counter at a fixed address is nondecreasing in time. -/
-private lemma simTrace_visits_mono (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) (w : List ℕ) :
+lemma simTrace_visits_mono (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) (w : List ℕ) :
     (simTrace U n).visits w ≤ (simTrace U (n + 1)).visits w := by
   set st := simTrace U n with hst
   have hstep : simTrace U (n + 1) = simStep U st := rfl
@@ -3552,7 +3552,7 @@ private def simCombine {n : ℕ} (σ : Π _ : Finset.Iic n, SimState) (st' : Sim
   fun i => if h : i.1 ≤ n then σ ⟨i.1, Finset.mem_Iic.mpr h⟩ else st'
 
 /-- Monotonicity of the visit counter over a time interval. -/
-private lemma simTrace_visits_mono_le (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (i : ℕ) :
+lemma simTrace_visits_mono_le (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (i : ℕ) :
     ∀ {n : ℕ}, i ≤ n → (simTrace U i).visits w ≤ (simTrace U n).visits w := by
   intro n h
   induction n, h using Nat.le_induction with
@@ -5235,7 +5235,7 @@ private lemma prefix_dropLast_iff {w x : List ℕ} (hw : w ≠ []) :
   · rintro ⟨h, hne⟩
     exact prefix_dropLast_of_prefix_ne h hne
 
-private lemma simEntries_eq_simReturns_add_indicator {U : List ℕ → ℕ → UrnState × ℕ}
+lemma simEntries_eq_simReturns_add_indicator {U : List ℕ → ℕ → UrnState × ℕ}
     (hU : ValidUrnArray U) {w : List ℕ} (hw : w ≠ []) :
     ∀ n : ℕ,
       simEntries U w n = simReturns U w n +
@@ -5374,7 +5374,7 @@ private lemma simEntries_eq_simReturns_add_indicator {U : List ℕ → ℕ → U
       have hpre := ih
       omega
 
-private lemma simEntries_eq_urnColorCount {U : List ℕ → ℕ → UrnState × ℕ}
+lemma simEntries_eq_urnColorCount {U : List ℕ → ℕ → UrnState × ℕ}
     (hU : ValidUrnArray U) (w' : List ℕ) (m : ℕ) :
     ∀ n : ℕ, simEntries U (w' ++ [m + 1]) n =
       urnColorCount (U w') ((simTrace U n).visits w') (m + 1) := by
@@ -6211,7 +6211,7 @@ lemma simTBRW_treeHeight_mono (U : List ℕ → ℕ → UrnState × ℕ) :
     Monotone fun n : ℕ => treeHeight (simTBRW U n) :=
   monotone_nat_of_le_succ fun n => simTBRW_treeHeight_le_succ U n
 
-private lemma urnType_le_urnZeroTime_untopD {U : List ℕ → ℕ → UrnState × ℕ}
+lemma urnType_le_urnZeroTime_untopD {U : List ℕ → ℕ → UrnState × ℕ}
     (hU : ValidUrnArray U) (w : List ℕ) (t : ℕ) :
     t ≤ (urnZeroTime (U w) t).untopD 0 := by
   by_cases ht : t = 0

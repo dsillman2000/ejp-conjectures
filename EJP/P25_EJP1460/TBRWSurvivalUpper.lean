@@ -8151,10 +8151,10 @@ private lemma urnTrajectory_ae_draw_outside_finset {ρ : ℝ} (hρ : 0 < ρ)
   rw [hset]
   exact hBad_zero
 
-private def urnSeenNonzero (x : ℕ → UrnState × ℕ) (t : ℕ) : Finset ℕ :=
+def urnSeenNonzero (x : ℕ → UrnState × ℕ) (t : ℕ) : Finset ℕ :=
   ((Finset.Icc 1 t).image fun m => (x m).2).filter fun i => i ≠ 0
 
-private lemma mem_urnSeenNonzero {x : ℕ → UrnState × ℕ} {t i : ℕ} :
+lemma mem_urnSeenNonzero {x : ℕ → UrnState × ℕ} {t i : ℕ} :
     i ∈ urnSeenNonzero x t ↔
       i ≠ 0 ∧ ∃ m : ℕ, 1 ≤ m ∧ m ≤ t ∧ (x m).2 = i := by
   classical
@@ -8167,14 +8167,14 @@ private lemma mem_urnSeenNonzero {x : ℕ → UrnState × ℕ} {t i : ℕ} :
   · rintro ⟨hne, m, hm1, hmt, hdraw⟩
     exact ⟨⟨m, Finset.mem_Icc.mpr ⟨hm1, hmt⟩, hdraw⟩, hne⟩
 
-private lemma urnSeenNonzero_mono (x : ℕ → UrnState × ℕ) {t t' : ℕ} (ht : t ≤ t') :
+lemma urnSeenNonzero_mono (x : ℕ → UrnState × ℕ) {t t' : ℕ} (ht : t ≤ t') :
     urnSeenNonzero x t ⊆ urnSeenNonzero x t' := by
   intro i hi
   rw [mem_urnSeenNonzero] at hi ⊢
   obtain ⟨hne, m, hm1, hmt, hdraw⟩ := hi
   exact ⟨hne, m, hm1, le_trans hmt ht, hdraw⟩
 
-private lemma mem_urnSeenNonzero_of_draw {x : ℕ → UrnState × ℕ} {m t i : ℕ}
+lemma mem_urnSeenNonzero_of_draw {x : ℕ → UrnState × ℕ} {m t i : ℕ}
     (hm1 : 1 ≤ m) (hmt : m ≤ t) (hdraw : (x m).2 = i) (hne : i ≠ 0) :
     i ∈ urnSeenNonzero x t := by
   rw [mem_urnSeenNonzero]
@@ -9250,16 +9250,16 @@ private lemma measurable_activeChildAt (k j : ℕ) :
       (positiveChildIdxListFromOffspring l).getD j 0)).comp (measurable_offspringList k)
 
 
-private noncomputable def joinRoot (x : ℕ → UrnState × ℕ)
+@[expose] noncomputable def joinRoot (x : ℕ → UrnState × ℕ)
     (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :
     List ℕ → ℕ → UrnState × ℕ :=
   fun w => if h : w = [] then x else V ⟨w, h⟩
 
-private noncomputable def splitRoot (U : List ℕ → ℕ → UrnState × ℕ) :
+noncomputable def splitRoot (U : List ℕ → ℕ → UrnState × ℕ) :
     (ℕ → UrnState × ℕ) × ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :=
   (U [], fun w => U w.1)
 
-private lemma measurable_joinRoot :
+lemma measurable_joinRoot :
     Measurable fun p : (ℕ → UrnState × ℕ) ×
         ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) =>
       joinRoot p.1 p.2 := by
@@ -9279,11 +9279,11 @@ private lemma measurable_joinRoot :
     rw [hfun]
     exact (measurable_pi_apply (⟨w, hw⟩ : {w : List ℕ // w ≠ []})).comp measurable_snd
 
-private lemma measurable_splitRoot : Measurable splitRoot :=
+lemma measurable_splitRoot : Measurable splitRoot :=
   (measurable_pi_apply ([] : List ℕ)).prodMk
     (Measurable.of_eval fun w => measurable_pi_apply w.1)
 
-private lemma splitRoot_joinRoot (x : ℕ → UrnState × ℕ)
+lemma splitRoot_joinRoot (x : ℕ → UrnState × ℕ)
     (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :
     splitRoot (joinRoot x V) = (x, V) := by
   refine Prod.ext ?_ ?_
@@ -9291,7 +9291,7 @@ private lemma splitRoot_joinRoot (x : ℕ → UrnState × ℕ)
   · funext w
     simp [splitRoot, joinRoot, w.2]
 
-private lemma joinRoot_splitRoot (U : List ℕ → ℕ → UrnState × ℕ) :
+lemma joinRoot_splitRoot (U : List ℕ → ℕ → UrnState × ℕ) :
     joinRoot (splitRoot U).1 (splitRoot U).2 = U := by
   funext w
   by_cases hw : w = []
@@ -9600,7 +9600,7 @@ theorem eventually_rootLoopCount_ge_rootStopIndex_le {m m₂ t ρ κ k1 a C c : 
 
 /-- Conditional-expectation identity one step ahead on `trajFrom`, with the integrand
 allowed to depend on the whole finite prefix up to time `r` and on the state at time `r+1`. -/
-private theorem lintegral_trajFrom_next {S : Type*} [Countable S] [MeasurableSpace S]
+theorem lintegral_trajFrom_next {S : Type*} [Countable S] [MeasurableSpace S]
     [DiscreteMeasurableSpace S]
     (step : S → PMF S) (s₀ : S) (r : ℕ)
     {F : (Π _ : Finset.Iic r, S) → S → ℝ≥0∞}
@@ -9701,10 +9701,10 @@ private noncomputable def prefixNextColorA (t : ℝ) (r : ℕ)
   ∑ c ∈ Finset.Icc 1 (s'.1.colors - 1),
     t ^ (prefixColorCount r p c + if s'.2 = c then 1 else 0)
 
-private noncomputable def colorC (x : ℕ → UrnState × ℕ) (r : ℕ) : ℕ :=
+@[expose] noncomputable def colorC (x : ℕ → UrnState × ℕ) (r : ℕ) : ℕ :=
   (x r).1.colors - 1
 
-private noncomputable def colorA (t : ℝ) (x : ℕ → UrnState × ℕ) (r : ℕ) : ℝ :=
+noncomputable def colorA (t : ℝ) (x : ℕ → UrnState × ℕ) (r : ℕ) : ℝ :=
   ∑ c ∈ Finset.Icc 1 (colorC x r), t ^ urnColorCount x r c
 
 private lemma prefixColorCount_restrictLe (x : ℕ → UrnState × ℕ) (r c : ℕ) :
@@ -10087,15 +10087,15 @@ private lemma tsum_urnStepPMF_prefixNextColorA_le
     _ = ENNReal.ofReal ((1 + (t - 1) / (ρ + (C : ℝ))) * (A + m)) := rfl
 
 
-private noncomputable def prefixGoodColor {r : ℕ} (R : ℕ) (c₁ : ℝ)
+@[expose] noncomputable def prefixGoodColor {r : ℕ} (R : ℕ) (c₁ : ℝ)
     (p : Π _ : Finset.Iic r, UrnState × ℕ) : Prop :=
   ∀ (s : ℕ) (hs : s ≤ r), R ≤ s →
     c₁ * (s : ℝ) ≤ (((p ⟨s, Finset.mem_Iic.mpr hs⟩).1.colors - 1 : ℕ) : ℝ)
 
-private noncomputable def goodColor (x : ℕ → UrnState × ℕ) (R : ℕ) (c₁ : ℝ) (r : ℕ) : Prop :=
+@[expose] noncomputable def goodColor (x : ℕ → UrnState × ℕ) (R : ℕ) (c₁ : ℝ) (r : ℕ) : Prop :=
   ∀ s : ℕ, R ≤ s → s ≤ r → c₁ * (s : ℝ) ≤ (colorC x s : ℝ)
 
-private lemma prefixGoodColor_restrictLe (x : ℕ → UrnState × ℕ) (R r : ℕ) (c₁ : ℝ) :
+lemma prefixGoodColor_restrictLe (x : ℕ → UrnState × ℕ) (R r : ℕ) (c₁ : ℝ) :
     prefixGoodColor R c₁ (r := r) (Preorder.frestrictLe r x) ↔ goodColor x R c₁ r := by
   constructor
   · intro h s hRs hsr
@@ -10222,15 +10222,15 @@ private lemma lintegral_colorA_succ_good_le
     simp [hind0]
 
 
-private noncomputable def goodSet (R : ℕ) (c₁ : ℝ) (r : ℕ) :
+noncomputable def goodSet (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     Set (ℕ → UrnState × ℕ) :=
   {x | goodColor x R c₁ r}
 
-private noncomputable def goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
+noncomputable def goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     (ℕ → UrnState × ℕ) → ℝ≥0∞ :=
   (goodSet R c₁ r).indicator (fun _ => (1 : ℝ≥0∞))
 
-private lemma measurable_goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
+lemma measurable_goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     Measurable (goodInd R c₁ r) := by
   have hset : MeasurableSet (goodSet R c₁ r) := by
     have heq : goodSet R c₁ r =
@@ -10243,12 +10243,12 @@ private lemma measurable_goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     exact (Preorder.measurable_frestrictLe r) (MeasurableSet.of_discrete)
   exact measurable_const.indicator hset
 
-private lemma goodColor_mono {x : ℕ → UrnState × ℕ} {R : ℕ} {c₁ : ℝ} {r r' : ℕ}
+lemma goodColor_mono {x : ℕ → UrnState × ℕ} {R : ℕ} {c₁ : ℝ} {r r' : ℕ}
     (hrr : r ≤ r') (h : goodColor x R c₁ r') : goodColor x R c₁ r := by
   intro s hRs hsr
   exact h s hRs (le_trans hsr hrr)
 
-private lemma goodInd_antitone (R : ℕ) (c₁ : ℝ) {r r' : ℕ} (hrr : r ≤ r')
+lemma goodInd_antitone (R : ℕ) (c₁ : ℝ) {r r' : ℕ} (hrr : r ≤ r')
     (x : ℕ → UrnState × ℕ) : goodInd R c₁ r' x ≤ goodInd R c₁ r x := by
   by_cases h : goodColor x R c₁ r'
   · have h' : goodColor x R c₁ r := goodColor_mono hrr h
@@ -10337,14 +10337,14 @@ private lemma lintegral_colorA_succ_le
   exact mul_le_mul_of_nonneg_right hcoef_le hAm_nonneg
 
 
-private lemma goodInd_le_one (R : ℕ) (c₁ : ℝ) (r : ℕ) (x : ℕ → UrnState × ℕ) :
+lemma goodInd_le_one (R : ℕ) (c₁ : ℝ) (r : ℕ) (x : ℕ → UrnState × ℕ) :
     goodInd R c₁ r x ≤ 1 := by
   by_cases h : goodColor x R c₁ r
   · rw [goodInd, Set.indicator_of_mem (show x ∈ goodSet R c₁ r from h)]
   · rw [goodInd, Set.indicator_of_notMem (show x ∉ goodSet R c₁ r from h)]
     exact bot_le
 
-private lemma lintegral_goodInd_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma lintegral_goodInd_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     ∫⁻ x, goodInd R c₁ r x ∂(urnTrajectory ρ hρ ν) ≤ 1 := by
   have h1 : ∫⁻ x, goodInd R c₁ r x ∂(urnTrajectory ρ hρ ν) ≤
@@ -10450,7 +10450,7 @@ private lemma lintegral_colorA_le_pow {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {
               push_cast
               ring
 
-private lemma goodMass_succ_le {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
+lemma goodMass_succ_le {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
     (hmean : (leafMean ν).toReal = m) (hmean_top : leafMean ν ≠ ⊤)
     (hm_nonneg : 0 ≤ m) {t : ℝ} (ht : 1 ≤ t) {R r : ℕ} {c₁ : ℝ}
     (hc₁ : 0 < c₁) (hrpos : 1 ≤ r) (hRr : R ≤ r) :
@@ -10549,7 +10549,7 @@ private lemma goodMass_succ_le {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ
             ENNReal.ofReal m) := rfl
 
 
-private lemma goodMass_le_colorMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma goodMass_le_colorMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (t : ℝ) (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     ∫⁻ x, ENNReal.ofReal (colorA t x r) * goodInd R c₁ r x ∂(urnTrajectory ρ hρ ν)
       ≤ ∫⁻ x, ENNReal.ofReal (colorA t x r) ∂(urnTrajectory ρ hρ ν) := by
@@ -10558,7 +10558,7 @@ private lemma goodMass_le_colorMass (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (ENNReal.ofReal (colorA t x r))
   simpa using h
 
-private lemma goodMass_base_le {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
+lemma goodMass_base_le {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
     (hmean : (leafMean ν).toReal = m) (hmean_top : leafMean ν ≠ ⊤)
     (hm_nonneg : 0 ≤ m) {t : ℝ} (ht : 1 ≤ t) (R : ℕ) (c₁ : ℝ) :
     ∫⁻ x, ENNReal.ofReal (colorA t x R) * goodInd R c₁ R x ∂(urnTrajectory ρ hρ ν)
@@ -10567,7 +10567,7 @@ private lemma goodMass_base_le {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ
   (goodMass_le_colorMass ρ hρ ν t R c₁ R).trans
     (lintegral_colorA_le_pow hρ ν hmean hmean_top hm_nonneg ht R)
 
-private lemma goodMass_le_linear {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
+lemma goodMass_le_linear {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
     (hmean : (leafMean ν).toReal = m) (hmean_top : leafMean ν ≠ ⊤)
     (hm_nonneg : 0 ≤ m) {t : ℝ} (ht : 1 ≤ t) {R : ℕ} (hR1 : 1 ≤ R)
     {c₁ C : ℝ} (hc₁ : 0 < c₁)
@@ -10891,7 +10891,7 @@ private lemma lintegral_exp_incTruncSum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
       rw [hstep_sum, pow_succ']
 
 
-private noncomputable def pmfTruncMean (ν : PMF ℕ) (B : ℕ) : ℝ :=
+noncomputable def pmfTruncMean (ν : PMF ℕ) (B : ℕ) : ℝ :=
   ∑' j : ℕ, (ν j).toReal * truncInc B j
 
 private lemma summable_pmfTruncMean (ν : PMF ℕ) (B : ℕ) :
@@ -11171,7 +11171,7 @@ private lemma incTruncSum_mono (B : ℕ) (x : ℕ → UrnState × ℕ) {N M : �
     (Finset.range_subset_range.mpr hNM)
     (fun s _ _ => truncInc_nonneg B (colorInc x s))
 
-private lemma colorC_lower_envelope_tail (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma colorC_lower_envelope_tail (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     {B : ℕ} (hB : 0 < B) {c₁ q : ℝ} (hc₁ : 0 < c₁) (hq1 : 1 < q)
     (hμq : q * c₁ < pmfTruncMean ν B)
     {N0 R2 : ℕ} (hN0pos : 1 ≤ N0)
@@ -11433,18 +11433,18 @@ private lemma colorC_lower_envelope_tail (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
 
 /-! #### Lemma 4 ingredients: conditional nonroot branching survival -/
 
-private lemma measurable_nonrootShift_map (c : ℕ) :
+lemma measurable_nonrootShift_map (c : ℕ) :
     Measurable fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
       nonrootShift c V :=
   Measurable.of_eval fun w => measurable_pi_apply (⟨c :: w, by simp⟩ : {w : List ℕ // w ≠ []})
 
-private lemma shiftUrnArray_joinRoot (x : ℕ → UrnState × ℕ)
+lemma shiftUrnArray_joinRoot (x : ℕ → UrnState × ℕ)
     (V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) (c : ℕ) :
     shiftUrnArray [c] (joinRoot x V) = nonrootShift c V := by
   funext w n
   simp [shiftUrnArray, joinRoot, nonrootShift]
 
-private lemma nonrootShift_urnArray_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (c : ℕ) :
+lemma nonrootShift_urnArray_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (c : ℕ) :
     (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν).map
       (fun V => fun w : List ℕ => V ⟨c :: w, by simp⟩) =
       urnArrayMeasure ρ hρ ν := by
@@ -11456,7 +11456,7 @@ private lemma nonrootShift_urnArray_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
   simpa [f, urnArrayMeasure] using
     (infinitePi_map_comp_injective (μ := urnTrajectory ρ hρ ν) (f := f) hf)
 
-private lemma nonrootShift_simBP_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (c k : ℕ) :
+lemma nonrootShift_simBP_law (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (c k : ℕ) :
     (Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} => urnTrajectory ρ hρ ν).map
       (fun V => simBP (nonrootShift c V) k) =
       bpTrajectory ρ hρ ν k := by
@@ -11628,7 +11628,7 @@ private lemma prefixSeenNonzero_restrictLe (x : ℕ → UrnState × ℕ) (r : �
     refine ⟨⟨m, ⟨hm1, hmr⟩, ?_⟩, hne⟩
     simp [hmr, hmeq]
 
-private lemma urnSeenNonzero_succ_def (x : ℕ → UrnState × ℕ) (r : ℕ) :
+lemma urnSeenNonzero_succ_def (x : ℕ → UrnState × ℕ) (r : ℕ) :
     urnSeenNonzero x (r + 1) =
       if (x (r + 1)).2 = 0 then urnSeenNonzero x r
       else insert (x (r + 1)).2 (urnSeenNonzero x r) := by
@@ -11649,7 +11649,7 @@ private lemma urnSeenNonzero_succ_def (x : ℕ → UrnState × ℕ) (r : ℕ) :
     rw [ite_eq_right hnot, ite_eq_left hd]
   · rw [ite_eq_left hd, ite_eq_right hd]
 
-private lemma urnSeenNonzero_succ_card (x : ℕ → UrnState × ℕ) (r : ℕ) :
+lemma urnSeenNonzero_succ_card (x : ℕ → UrnState × ℕ) (r : ℕ) :
     (urnSeenNonzero x (r + 1)).card =
       (urnSeenNonzero x r).card +
         if (x (r + 1)).2 ≠ 0 ∧ (x (r + 1)).2 ∉ urnSeenNonzero x r then 1 else 0 := by
@@ -12088,7 +12088,7 @@ private lemma lintegral_seenWeight_succ_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF �
         rw [lintegral_const_mul _ (measurable_seenWeight R0 c1 M r)]
 
 
-private lemma measurable_urnSeenNonzero_card (r : ℕ) :
+lemma measurable_urnSeenNonzero_card (r : ℕ) :
     Measurable fun x : ℕ → UrnState × ℕ => (urnSeenNonzero x r).card := by
   have hcomp : (fun x : ℕ → UrnState × ℕ => (urnSeenNonzero x r).card) =
       (fun p : Π _ : Finset.Iic r, UrnState × ℕ => (prefixSeenNonzero r p).card) ∘
@@ -12099,7 +12099,7 @@ private lemma measurable_urnSeenNonzero_card (r : ℕ) :
   exact (Measurable.of_discrete (f := fun p : Π _ : Finset.Iic r, UrnState × ℕ =>
     (prefixSeenNonzero r p).card)).comp (Preorder.measurable_frestrictLe r)
 
-private lemma measurableSet_goodColor (R : ℕ) (c1 : ℝ) (r : ℕ) :
+lemma measurableSet_goodColor (R : ℕ) (c1 : ℝ) (r : ℕ) :
     MeasurableSet {x : ℕ → UrnState × ℕ | goodColor x R c1 r} := by
   have hpre : MeasurableSet (goodInd R c1 r ⁻¹' {1}) :=
     (measurable_goodInd R c1 r) (measurableSet_singleton (1 : ℝ≥0∞))
@@ -12166,7 +12166,7 @@ private lemma lintegral_seenWeight_chain_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF 
               rw [pow_succ]
               ring
 
-private lemma urnSeenNonzero_lt_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma urnSeenNonzero_lt_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (R0 M S R : ℕ) (c1 : ℝ) (hM : 0 < M) (hSR : S ≤ R)
     (hR0 : ∀ r, S ≤ r → r < R → R0 ≤ r)
     (h2M : ∀ r, S ≤ r → r < R → (2 * (M : ℝ)) ≤ c1 * (r : ℝ))
@@ -12784,7 +12784,7 @@ private lemma lintegral_colorC_dev_sq_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
             ring
 
 
-private lemma colorC_exceed_checkpoint_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma colorC_exceed_checkpoint_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
     (hsecond : (leafSecondMoment ν).toReal = m₂)
     (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
@@ -12875,7 +12875,7 @@ private lemma sum_fin_pow_half_le (K : ℕ) :
         norm_num
 
 
-private lemma colorC_upper_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma colorC_upper_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
     (hsecond : (leafSecondMoment ν).toReal = m₂)
     (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
@@ -13786,7 +13786,7 @@ private lemma offspringList_map_pow_eq_colorA (x : ℕ → UrnState × ℕ) (t :
   rw [offspringList_map_sum_pow]
   simp [urnWeightedA, urnDrawCountAtZeroTime, urnColorsAtZeroTime, colorA, colorC]
 
-private lemma colorA_mono_of_step {x : ℕ → UrnState × ℕ}
+lemma colorA_mono_of_step {x : ℕ → UrnState × ℕ}
     (hstep : ∀ m : ℕ, (x m).1.colors ≤ (x (m + 1)).1.colors)
     {t : ℝ} (ht : 1 ≤ t) : Monotone fun r : ℕ => colorA t x r := by
   apply monotone_nat_of_le_succ
@@ -16053,7 +16053,7 @@ private lemma lintegral_nonrootShift_simBP_sum (ρ : ℝ) (hρ : 0 < ρ) (ν : P
     _ = ∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν d y k :=
           bpTrajectory_sum_expectation ρ hρ ν d y
 
-private lemma lintegral_simBP_joinRoot_range_sum_le
+lemma lintegral_simBP_joinRoot_range_sum_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     {t C' : ℝ} (ht : 1 ≤ t) (hC' : 0 ≤ C')
     (hrow : ∀ (d i : ℕ),
@@ -18537,7 +18537,7 @@ private lemma lintegral_occupation_cond_le
 
 
 set_option maxHeartbeats 2000000 in
-private lemma lintegral_occupation_le
+lemma lintegral_occupation_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
@@ -19833,7 +19833,7 @@ private theorem dyadic_occupation_expectation_tendsto_zero
   simpa [H, n] using hsqueeze
 
 
-private lemma sum_measureReal_walkerDepth_eq_lintegral
+lemma sum_measureReal_walkerDepth_eq_lintegral
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (n H : ℕ) :
     (∑ t ∈ Finset.range n,
       (tbrwTrajectory ρ ν).real
