@@ -705,7 +705,8 @@ private lemma urnTrajectoryFrom_all_zero_draws_pos {ρ : ℝ} (hρ : 0 < ρ) {ν
       exact ih (addColors j u) 0
     exact ENNReal.mul_pos hstep_pos.ne' hint_pos.ne'
 
-private lemma offspringPMF_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+/-- There is an all-zero offspring list of a type-`i` particle with positive probability. -/
+lemma offspringPMF_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
     ∃ cs : List ℕ, (∀ c ∈ cs, c = 0) ∧ 0 < offspringPMF ρ hρ ν i cs := by
   classical
   have hpos := urnTrajectoryFrom_all_zero_draws_pos hρ (ν := ν) i initialUrn 0
@@ -840,7 +841,8 @@ lemma offspringPMF_zero_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
       exact not_lt_of_ge hle hsum
     simp [PMF.pure_apply, hcs, h0]
 
-private lemma bpStepPMF_all_zeros_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+/-- If every type in `s` is `0`, one branching step sends `s` to `[]` surely. -/
+lemma bpStepPMF_all_zeros_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     {s : List ℕ} (hs : ∀ c ∈ s, c = 0) :
     bpStepPMF ρ hρ ν s = PMF.pure [] := by
   induction s with
@@ -857,7 +859,8 @@ private lemma bpStepPMF_all_zeros_eq_pure (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF �
     · intro a ha
       simp [ha]
 
-private lemma bpStepPMF_to_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
+/-- From any state there is an all-zero next state of positive probability. -/
+lemma bpStepPMF_to_all_zeros_pos (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
     ∃ s₁ : List ℕ, (∀ c ∈ s₁, c = 0) ∧ 0 < bpStepPMF ρ hρ ν s s₁ := by
   induction s with
   | nil => exact ⟨[], fun _ hc => by simp at hc, by simp [bpStepPMF]⟩
