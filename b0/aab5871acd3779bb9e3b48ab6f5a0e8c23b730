@@ -1,0 +1,58 @@
+wiki/formalization/repository-map/_index.md
+  s_3085614ba3c588::t_d533d26e531ea0 21
+AGENTS.md
+  s_3085614ba3c588::t_1d65937a99e34d 21
+  s_0986236aa8761d::t_3b4df61cc201e7 45-58
+EJP/P25_EJP1460/TBRWWalkerDepthConclusion.lean
+  s_3085614ba3c588::t_583e842b928e15 250
+  s_3085614ba3c588::t_08d6689a9a57b9 1-18,47-79,81-82,86-164,167-168,171-229,234-235,237-243,247,671,766
+  s_3085614ba3c588::t_4b2f52d8df9857 294-296,303,305,313
+  s_3085614ba3c588::t_34f8d3cdd7b5e9 299-302,304,306-312
+  s_3085614ba3c588::t_ab0391a31099bc 349-395,398-406,414-440,442-472,478-553,555,557-574,577-660
+  s_3085614ba3c588::t_cbb64be770c3c8 575-576
+  s_3085614ba3c588::t_2f9cff4e75e275 251-293,297-298,314-348
+  s_3085614ba3c588::t_e0df1319acb714 396-397,407-409,411-413,441
+  s_3085614ba3c588::t_3b135cf91ef8e6 19-46
+  s_3085614ba3c588::t_1661f5735b662a 410,473-477,554,556
+  s_3085614ba3c588::t_85274c37fb76d7 661-670
+  s_3085614ba3c588::t_9731ad851d7bdf 80,83-85,165-166,169-170,230-233,236,244-246,248-249
+  s_3085614ba3c588::t_317a26cd87b141 672-683,694-739,742-745,748-765
+  s_3085614ba3c588::t_07c211bce0b114 684-693,740-741,746-747
+README.md
+  s_3085614ba3c588::t_eb7aaf4ba849d4 18
+wiki/_index.md
+  s_3085614ba3c588::t_321b1d72bede94 18
+EJP.lean
+  s_3085614ba3c588::t_1f3571c8ce031e 138
+EJP/P25_EJP1460/Conjectures.lean
+  s_3085614ba3c588::t_8c5f121991a64d 36-39,55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b0aab5871acd3779bb9e3b48ab6f5a0e8c23b730",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_0986236aa8761d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d798c793affd5brO8DST1dWaT4",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    },
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
