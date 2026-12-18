@@ -18,7 +18,7 @@ conventions around one article.
 | --- | --- | --- | --- |
 | Eichhorn–Hermann–Seiler, *The offended voter model*, EJP 31 (2026), paper 4, arXiv:2502.18619 | `EJP/P25_EJP1465` | Conjectures 4.1 and corrected 4.2 | **Open**; conditional proof from `External.DiscreteMatrixFreedmanStatement` (`conj_4_1_and_4_2_of_freedman`); the literal printed 4.2 is refuted (`literal_conj_4_2_false`) |
 | Moumeni, *Quantitative merging for time inhomogeneous Markov chains in non-decreasing environments via functional inequalities*, EJP 31 (2026), paper 6, DOI 10.1214/25-EJP1456 | `EJP/P25_EJP1456` | Question 2.4 (sharp spatial exponent) | Lower bound proved for the repaired normalization at `η = 1/4` (`question_2_4_sharp`); the printed `η → 0` dependence remains open |
-| Blanc-Renaudie–Cazaux–Conchon-Kerjan–Lions–Singh, *A phase transition for the biased tree-builder random walk*, EJP 31 (2026), article 23, arXiv:2412.20852 | `EJP/P25_EJP1460` | Question 1.5 (critical exponent `1/2`) | **Partially resolved** (Question 1.5): tree-height exponent proved almost surely (`question_1_5_tree_height_proved`, `TBRWSurvivalUpper.lean`); walker-depth exponent and both sharp `√n` forms remain open. Theorem 1.1 almost-sure recurrence formalized unconditionally in both recurrent regimes (`*_of_critical`, `*_of_subcritical`, unified `*_of_ge`); transience and positive recurrence not formalized; statements `Question_1_5_*` in `Conjectures.lean` |
+| Blanc-Renaudie–Cazaux–Conchon-Kerjan–Lions–Singh, *A phase transition for the biased tree-builder random walk*, EJP 31 (2026), article 23, arXiv:2412.20852 | `EJP/P25_EJP1460` | Question 1.5 (critical exponent `1/2`) | **Partially resolved** (Question 1.5): tree-height exponent proved almost surely (`question_1_5_tree_height_proved`, `TBRWSurvivalUpper.lean`) and walker-depth exponent proved in probability (`question_1_5_walker_depth_proved`, `TBRWWalkerDepthConclusion.lean`); both sharp `√n` forms remain open. Theorem 1.1 almost-sure recurrence formalized unconditionally in both recurrent regimes (`*_of_critical`, `*_of_subcritical`, unified `*_of_ge`); transience and positive recurrence not formalized; statements `Question_1_5_*` in `Conjectures.lean` |
 
 When adding a paper, create `EJP/P25_EJP<id>/` (the `<id>` from DOI `10.1214/25-EJP<id>`),
 add its imports to `EJP.lean`, and add a row here and in `README.md`. One Lake library
@@ -41,6 +41,20 @@ add its imports to `EJP.lean`, and add a row here and in `README.md`. One Lake l
 - Verify every change with `make build`. Run `make smoke` for changes under
   `EJP/P25_EJP1465/` or to the executable. CI runs `lean-action` on push and pull request;
   keep it green.
+
+## Editing Lean code
+
+- **Always use the file edit tools** (targeted `edit`/`oldString`→`newString` edits) when
+  changing a specific region of Lean code, a specific theorem, a proof, a definition, or
+  a doc comment. This is not optional.
+- **Do not use Python, `sed`, `awk`, `perl`, shell redirection, or any other programmatic
+  text-rewriting tool** to modify Lean source files, and avoid them for the rest of the
+  repository as well. They may be used only when a genuinely bulk or mechanical change
+  cannot reasonably be expressed as targeted edits; when that exception is used, state why
+  and review the resulting diff carefully. In practice these tools should seldom be used,
+  if at all.
+- Never rewrite an entire Lean file to change one region; locate the exact text and make
+  the smallest targeted edit that accomplishes the change.
 
 ## Lean conventions
 
