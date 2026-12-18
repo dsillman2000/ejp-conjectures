@@ -1610,4 +1610,23 @@ lemma walkerDepth_lt_of_depthLogRatio_lt {s : TBRWState} {n : ℕ} {a : ℝ}
       rw [Real.rpow_def_of_pos hnpos, mul_comm]
       exact hexp
 
+lemma measureReal_tbrwTrajectory_preimage
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    {S : Set (ℕ → TBRWState)} (hS : MeasurableSet S) :
+    (tbrwTrajectory ρ ν).real S =
+      (urnArrayMeasure ρ hρ ν).real (simTBRW ⁻¹' S) := by
+  rw [measureReal_def, measureReal_def]
+  congr 1
+  rw [← simTBRW_law ρ hρ ν]
+  exact Measure.map_apply measurable_simTBRW hS
+
+lemma tendsto_nat_log2_atTop : Tendsto (fun n : ℕ => Nat.log2 n) atTop atTop := by
+  rw [tendsto_atTop_atTop]
+  intro k
+  refine ⟨2 ^ k, fun n hn => ?_⟩
+  have hnpos : 0 < n := by
+    have : 0 < 2 ^ k := pow_pos (by norm_num) k
+    omega
+  exact (Nat.le_log2 (Nat.ne_of_gt hnpos)).mpr hn
+
 end EJP.P25_EJP1460
