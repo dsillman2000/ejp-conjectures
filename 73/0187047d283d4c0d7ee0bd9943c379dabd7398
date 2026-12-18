@@ -1,0 +1,26 @@
+EJP/P25_EJP1460/TBRWWalkerDepthFinal.lean
+  s_3085614ba3c588::t_d46e29a6ffd985 1524
+  s_3085614ba3c588::t_232fe3229c96af 1575-1578,1581
+  s_3085614ba3c588::t_183d45bd463d76 1523,1525-1574,1579-1580,1582-1612
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "730187047d283d4c0d7ee0bd9943c379dabd7398",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
