@@ -8180,7 +8180,7 @@ lemma mem_urnSeenNonzero_of_draw {x : ℕ → UrnState × ℕ} {m t i : ℕ}
   rw [mem_urnSeenNonzero]
   exact ⟨hne, m, hm1, hmt, hdraw⟩
 
-private lemma urnPosCount_eq_card_posIdx (x : ℕ → UrnState × ℕ) (k : ℕ) :
+lemma urnPosCount_eq_card_posIdx (x : ℕ → UrnState × ℕ) (k : ℕ) :
     urnPosCount x k =
       ((Finset.range (urnColorsAtZeroTime x k)).filter
         fun m => 1 ≤ urnDrawCountAtZeroTime x k (m + 1)).card := by
@@ -8200,7 +8200,7 @@ private lemma urnPosCount_eq_card_posIdx (x : ℕ → UrnState × ℕ) (k : ℕ)
     simp [Finset.mem_filter]
   rw [← List.toFinset_card_of_nodup hnodup, hto]
 
-private lemma card_seen_le_urnPosCount_of_good {x : ℕ → UrnState × ℕ}
+lemma card_seen_le_urnPosCount_of_good {x : ℕ → UrnState × ℕ}
     (hstep : ∀ m : ℕ, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
       (x (m + 1)).2 < (x (m + 1)).1.colors)
     (hzero : ∀ k : ℕ, 1 ≤ k → urnZeroTime x k ≠ ⊤)
@@ -10222,11 +10222,11 @@ private lemma lintegral_colorA_succ_good_le
     simp [hind0]
 
 
-noncomputable def goodSet (R : ℕ) (c₁ : ℝ) (r : ℕ) :
+@[expose] noncomputable def goodSet (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     Set (ℕ → UrnState × ℕ) :=
   {x | goodColor x R c₁ r}
 
-noncomputable def goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
+@[expose] noncomputable def goodInd (R : ℕ) (c₁ : ℝ) (r : ℕ) :
     (ℕ → UrnState × ℕ) → ℝ≥0∞ :=
   (goodSet R c₁ r).indicator (fun _ => (1 : ℝ≥0∞))
 
@@ -10270,7 +10270,7 @@ private lemma measurable_colorA (t : ℝ) (r : ℕ) :
   rw [← hcomp]
   exact hA.comp hpre
 
-private lemma measurable_colorA_prod (t : ℝ) (r : ℕ) :
+lemma measurable_colorA_prod (t : ℝ) (r : ℕ) :
     Measurable fun x : ℕ → UrnState × ℕ => ENNReal.ofReal (colorA t x r) :=
   ENNReal.measurable_ofReal.comp (measurable_colorA t r)
 
@@ -13638,7 +13638,7 @@ private lemma nozero_color_avoid_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ
   simpa [Event, Rrel, c, hindex] using hbound
 
 
-private lemma exists_urnZeroCount_eq_of_le {x : ℕ → UrnState × ℕ} {k N : ℕ}
+lemma exists_urnZeroCount_eq_of_le {x : ℕ → UrnState × ℕ} {k N : ℕ}
     (hk : 1 ≤ k) (hle : k ≤ urnZeroCount x N) :
     ∃ n ≤ N, urnZeroCount x n = k := by
   induction N with
@@ -13658,7 +13658,7 @@ private lemma exists_urnZeroCount_eq_of_le {x : ℕ → UrnState × ℕ} {k N : 
         · rw [hsucc, ite_eq_right hd, add_zero] at hle
           omega
 
-private lemma urnZeroTime_rootStopIndex_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+lemma urnZeroTime_rootStopIndex_tail_le (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
@@ -13896,7 +13896,7 @@ private lemma measurableSet_simBP_rootStopIndex_ne_nil (M H : ℕ) :
       (measurableSet_simBP_ne_nil k H)
 
 
-private lemma urnZeroTime_untopD_le_coe {x : ℕ → UrnState × ℕ} {r v : ℕ}
+lemma urnZeroTime_untopD_le_coe {x : ℕ → UrnState × ℕ} {r v : ℕ}
     (hfin : urnZeroTime x r ≠ ⊤)
     (hle : urnZeroTime x r ≤ (v : WithTop ℕ)) :
     (urnZeroTime x r).untopD 0 ≤ v := by
@@ -13905,7 +13905,7 @@ private lemma urnZeroTime_untopD_le_coe {x : ℕ → UrnState × ℕ} {r v : ℕ
   rw [hT'] at hle ⊢
   exact WithTop.coe_le_coe.mp hle
 
-private lemma urnArrayMeasure_simBP_rootStopIndex_nonempty_le
+lemma urnArrayMeasure_simBP_rootStopIndex_nonempty_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
@@ -14190,7 +14190,7 @@ private lemma urnArrayMeasure_simBP_rootStopIndex_nonempty_le
   linarith
 
 
-private lemma exists_pmfTruncMean_gt {ν : PMF ℕ} {m c : ℝ}
+lemma exists_pmfTruncMean_gt {ν : PMF ℕ} {m c : ℝ}
     (hmean : (leafMean ν).toReal = m) (hmean_top : leafMean ν ≠ ⊤) (hc : c < m) :
     ∃ B : ℕ, 0 < B ∧ c < pmfTruncMean ν B := by
   have hsumm : Summable fun j : ℕ => (ν j).toReal * (j : ℝ) :=
@@ -14221,7 +14221,7 @@ private lemma exists_pmfTruncMean_gt {ν : PMF ℕ} {m c : ℝ}
       _ = pmfTruncMean ν (N + 1) := rfl
   exact lt_of_lt_of_le hN hpartial_le
 
-private lemma summable_of_eventually_le_of_eventually_nonneg {f g : ℕ → ℝ}
+lemma summable_of_eventually_le_of_eventually_nonneg {f g : ℕ → ℝ}
     (hg : Summable g) (hle : ∀ᶠ j in atTop, f j ≤ g j)
     (hnn : ∀ᶠ j in atTop, 0 ≤ f j) : Summable f := by
   rcases eventually_atTop.mp hle with ⟨N1, h1⟩
@@ -14235,7 +14235,7 @@ private lemma summable_of_eventually_le_of_eventually_nonneg {f g : ℕ → ℝ}
     · exact h1 (k + N) (by omega)
   exact (summable_nat_add_iff N).mp hfshift
 
-private lemma eventually_floor_add_le {a b : ℝ} (ha : 0 ≤ a) (hab : a < b) (k : ℕ) :
+lemma eventually_floor_add_le {a b : ℝ} (ha : 0 ≤ a) (hab : a < b) (k : ℕ) :
     ∀ᶠ j : ℕ in atTop,
       Nat.floor (a * (j : ℝ)) + k ≤ Nat.floor (b * (j : ℝ)) := by
   have hd : 0 < b - a := sub_pos.mpr hab
@@ -14255,7 +14255,7 @@ private lemma eventually_floor_add_le {a b : ℝ} (ha : 0 ≤ a) (hab : a < b) (
     linarith
   exact_mod_cast hreal
 
-private lemma summable_of_eventually_le {f g : ℕ → ℝ} (hf : ∀ j, 0 ≤ f j)
+lemma summable_of_eventually_le {f g : ℕ → ℝ} (hf : ∀ j, 0 ≤ f j)
     (hg : Summable g) (hev : ∀ᶠ j in atTop, f j ≤ g j) : Summable f := by
   rcases eventually_atTop.mp hev with ⟨N, hN⟩
   have hgshift : Summable fun k : ℕ => g (k + N) :=
@@ -14266,7 +14266,7 @@ private lemma summable_of_eventually_le {f g : ℕ → ℝ} (hf : ∀ j, 0 ≤ f
   exact (summable_nat_add_iff N).mp hfshift
 
 
-private lemma two_mul_add_one_le_two_pow (k : ℕ) (hk : 3 ≤ k) :
+lemma two_mul_add_one_le_two_pow (k : ℕ) (hk : 3 ≤ k) :
     2 * k + 1 ≤ 2 ^ k := by
   induction k, hk using Nat.le_induction with
   | base => norm_num
@@ -14279,7 +14279,7 @@ private lemma two_mul_add_one_le_two_pow (k : ℕ) (hk : 3 ≤ k) :
         _ ≤ 2 ^ k + 2 ^ k := Nat.add_le_add ih hpow2
         _ = 2 ^ (k + 1) := by ring
 
-private lemma sq_le_two_pow (k : ℕ) (hk : 4 ≤ k) : k ^ 2 ≤ 2 ^ k := by
+lemma sq_le_two_pow (k : ℕ) (hk : 4 ≤ k) : k ^ 2 ≤ 2 ^ k := by
   induction k, hk using Nat.le_induction with
   | base => norm_num
   | succ k hk ih =>
@@ -14289,7 +14289,7 @@ private lemma sq_le_two_pow (k : ℕ) (hk : 4 ≤ k) : k ^ 2 ≤ 2 ^ k := by
         _ ≤ 2 ^ k + 2 ^ k := Nat.add_le_add ih hlin
         _ = 2 ^ (k + 1) := by ring
 
-private lemma eventually_mul_nat_le_pow2_floor {a C : ℝ} (ha : 0 < a) (hC : 0 < C) :
+lemma eventually_mul_nat_le_pow2_floor {a C : ℝ} (ha : 0 < a) (hC : 0 < C) :
     ∀ᶠ j : ℕ in atTop, C * (j : ℝ) ≤ (2 : ℝ) ^ (Nat.floor (a * (j : ℝ))) := by
   obtain ⟨N0, hN0⟩ := exists_nat_ge (1 / a)
   let N : ℕ := max N0 1
@@ -14375,21 +14375,21 @@ private lemma eventually_mul_nat_le_pow2_floor {a C : ℝ} (ha : 0 < a) (hC : 0 
     exact h1.trans h2
   exact hCj.trans (hDk.trans hpow)
 
-private lemma real_pow_eq_exp_log_mul {x : ℝ} (hx : 0 < x) (n : ℕ) :
+lemma real_pow_eq_exp_log_mul {x : ℝ} (hx : 0 < x) (n : ℕ) :
     x ^ n = Real.exp (Real.log x * (n : ℝ)) := by
   rw [← Real.rpow_natCast, Real.rpow_def_of_pos hx]
 
-private noncomputable def dyadicPow (a : ℝ) (j : ℕ) : ℕ :=
+@[expose] noncomputable def dyadicPow (a : ℝ) (j : ℕ) : ℕ :=
   2 ^ Nat.floor (a * (j : ℝ))
 
-private lemma dyadicPow_pos (a : ℝ) (j : ℕ) : 0 < dyadicPow a j :=
+lemma dyadicPow_pos (a : ℝ) (j : ℕ) : 0 < dyadicPow a j :=
   pow_pos (by norm_num) _
 
-private lemma dyadicPow_cast (a : ℝ) (j : ℕ) :
+lemma dyadicPow_cast (a : ℝ) (j : ℕ) :
     (dyadicPow a j : ℝ) = (2 : ℝ) ^ Nat.floor (a * (j : ℝ)) := by
   simp [dyadicPow]
 
-private lemma dyadicPow_ge_exp_pred {a : ℝ} (_ha : 0 ≤ a) (j : ℕ) :
+lemma dyadicPow_ge_exp_pred {a : ℝ} (_ha : 0 ≤ a) (j : ℕ) :
     Real.exp (Real.log 2 * (a * (j : ℝ) - 1)) ≤ (dyadicPow a j : ℝ) := by
   have hlog : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
   have hfloor : a * (j : ℝ) - 1 < (Nat.floor (a * (j : ℝ)) : ℝ) :=
@@ -14397,7 +14397,7 @@ private lemma dyadicPow_ge_exp_pred {a : ℝ} (_ha : 0 ≤ a) (j : ℕ) :
   rw [dyadicPow_cast, real_pow_eq_exp_log_mul (by norm_num : (0 : ℝ) < 2)]
   exact Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hfloor.le hlog)
 
-private lemma inv_dyadicPow_le_exp_log {a : ℝ} (ha : 0 ≤ a) (j : ℕ) :
+lemma inv_dyadicPow_le_exp_log {a : ℝ} (ha : 0 ≤ a) (j : ℕ) :
     ((dyadicPow a j : ℕ) : ℝ)⁻¹ ≤
       Real.exp (Real.log 2) * Real.exp (-(Real.log 2 * a) * (j : ℝ)) := by
   have hlow := dyadicPow_ge_exp_pred ha j
@@ -14408,7 +14408,7 @@ private lemma inv_dyadicPow_le_exp_log {a : ℝ} (ha : 0 ≤ a) (j : ℕ) :
   rw [harg, Real.exp_add] at hinv
   exact hinv
 
-private lemma summable_exp_neg_mul {c : ℝ} (hc : 0 < c) :
+lemma summable_exp_neg_mul {c : ℝ} (hc : 0 < c) :
     Summable fun j : ℕ => Real.exp (-c * (j : ℝ)) := by
   have hq0 : 0 ≤ Real.exp (-c) := (Real.exp_pos _).le
   have hq1 : Real.exp (-c) < 1 := by
@@ -14420,7 +14420,7 @@ private lemma summable_exp_neg_mul {c : ℝ} (hc : 0 < c) :
   congr 1
   ring
 
-private lemma summable_nat_mul_exp_neg {c : ℝ} (hc : 0 < c) :
+lemma summable_nat_mul_exp_neg {c : ℝ} (hc : 0 < c) :
     Summable fun j : ℕ => (j : ℝ) * Real.exp (-c * (j : ℝ)) := by
   have hq0 : 0 ≤ Real.exp (-c) := (Real.exp_pos _).le
   have hq1 : Real.exp (-c) < 1 := by
@@ -14435,7 +14435,7 @@ private lemma summable_nat_mul_exp_neg {c : ℝ} (hc : 0 < c) :
     rw [Real.exp_nat_mul]
   rw [hqpow, pow_one, mul_comm (j : ℝ) (-c)]
 
-private lemma summable_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
+lemma summable_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
     Summable fun j : ℕ => ((dyadicPow a j : ℕ) : ℝ)⁻¹ := by
   let q : ℝ := Real.exp (-(Real.log 2 * a))
   have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
@@ -14458,7 +14458,7 @@ private lemma summable_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
         Real.log 2 + (j : ℝ) * (-(Real.log 2 * a)) := by ring
     rw [harg, Real.exp_add, Real.exp_nat_mul]
 
-private lemma summable_nat_mul_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
+lemma summable_nat_mul_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
     Summable fun j : ℕ => (j : ℝ) * ((dyadicPow a j : ℕ) : ℝ)⁻¹ := by
   let q : ℝ := Real.exp (-(Real.log 2 * a))
   have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
@@ -14497,7 +14497,7 @@ private lemma summable_nat_mul_inv_dyadicPow {a : ℝ} (ha : 0 < a) :
       ≤ (j : ℝ) * (Real.exp (Real.log 2) * q ^ j) := hstep
     _ = Real.exp (Real.log 2) * ((j : ℝ) * q ^ j) := by ring
 
-private lemma eventually_dyadicPow_ge_mul_dyadicPow {a b C : ℝ}
+lemma eventually_dyadicPow_ge_mul_dyadicPow {a b C : ℝ}
     (ha : 0 ≤ a) (hab : a < b) :
     ∀ᶠ j : ℕ in atTop,
       C * (dyadicPow a j : ℝ) ≤ (dyadicPow b j : ℝ) := by
@@ -14518,7 +14518,7 @@ private lemma eventually_dyadicPow_ge_mul_dyadicPow {a b C : ℝ}
         rw [dyadicPow_cast, pow_add, mul_comm]
     _ ≤ (2 : ℝ) ^ Nat.floor (b * (j : ℝ)) := hpow
 
-private lemma summable_two_pow_dyadicPow_mul_rpow {a b r : ℝ}
+lemma summable_two_pow_dyadicPow_mul_rpow {a b r : ℝ}
     (ha : 0 < a) (hab : a < b) (hr0 : 0 < r) (hr1 : r < 1) :
     Summable fun j : ℕ =>
       (2 : ℝ) ^ (dyadicPow a j) * r ^ (dyadicPow b j) := by
@@ -14585,7 +14585,7 @@ private lemma summable_two_pow_dyadicPow_mul_rpow {a b r : ℝ}
     (fun j => mul_nonneg (pow_nonneg (by norm_num) _) (pow_nonneg hr0.le _))
     hgeom hev_bound
 
-private lemma summable_exp_neg_const_mul_log_ratio_dyadic {c a b : ℝ}
+lemma summable_exp_neg_const_mul_log_ratio_dyadic {c a b : ℝ}
     (hc : 0 < c) (ha : 0 < a) (hab : a < b) :
     Summable fun j : ℕ =>
       Real.exp (-c * Real.log
@@ -14690,7 +14690,7 @@ private lemma summable_exp_neg_const_mul_log_ratio_dyadic {c a b : ℝ}
   exact summable_of_eventually_le (fun j => (Real.exp_pos _).le)
     (summable_exp_neg_mul (mul_pos hc hKpos)) hev_bound
 
-private lemma eventually_mul_dyadicPow_le_dyadicPow {a b c : ℝ}
+lemma eventually_mul_dyadicPow_le_dyadicPow {a b c : ℝ}
     (ha : 0 ≤ a) (hb : 0 ≤ b) (habc : a + b < c) :
     ∀ᶠ j : ℕ in atTop,
       dyadicPow a j * dyadicPow b j ≤ dyadicPow c j := by
@@ -14708,7 +14708,7 @@ private lemma eventually_mul_dyadicPow_le_dyadicPow {a b c : ℝ}
   have hle := Nat.pow_le_pow_right (by norm_num : 0 < 2) (hsum_floor.trans hj)
   simpa [dyadicPow, pow_add] using hle
 
-private lemma eventually_const_mul_dyadicPow_le_mul_of_gt {a b c C : ℝ}
+lemma eventually_const_mul_dyadicPow_le_mul_of_gt {a b c C : ℝ}
     (ha : 0 ≤ a) (hb : 0 ≤ b) (hc0 : 0 ≤ c) (hC : 0 < C) (hc : c < a + b) :
     ∀ᶠ j : ℕ in atTop,
       C * (dyadicPow c j : ℝ) ≤ (dyadicPow a j : ℝ) * (dyadicPow b j : ℝ) := by
@@ -14756,7 +14756,7 @@ private lemma eventually_const_mul_dyadicPow_le_mul_of_gt {a b c C : ℝ}
     _ ≤ Real.exp (L2 * ((a + b) * (j : ℝ)) - 2 * L2) := Real.exp_le_exp.mpr hexp_le
     _ ≤ (dyadicPow a j : ℝ) * (dyadicPow b j : ℝ) := hlower
 
-private lemma exists_critical_height_parameters {m ρ : ℝ}
+lemma exists_critical_height_parameters {m ρ : ℝ}
     (hm : 0 < m) (hcrit : ρ = 1 + 2 * m) :
     ∃ t c1 : ℝ,
       ρ / (1 + m) < t ∧ t < 1 + m ∧ t ^ 2 < ρ ∧ 1 ≤ t ∧
@@ -14797,7 +14797,7 @@ private lemma exists_critical_height_parameters {m ρ : ℝ}
   have hc1m : c1 < m := by dsimp [c1]; linarith
   exact ⟨t, c1, hαt, ht1m, htsq, le_of_lt ht_gt_one, hc1pos, htc1, hc1m⟩
 
-private theorem dyadic_rootLoopCount_tail_summable
+theorem dyadic_rootLoopCount_tail_summable
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (hν0 : ν 0 < 1)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
     (hsecond : (leafSecondMoment ν).toReal = m₂)
@@ -16593,7 +16593,7 @@ private lemma measurableSet_F1b (M D n : ℕ) :
 
 
 set_option maxHeartbeats 1000000 in
-private lemma measureReal_F1b_le
+lemma measureReal_F1b_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
     (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
@@ -16992,7 +16992,7 @@ private lemma measureReal_F1b_le
         rfl
 
 
-private theorem dyadic_F1a_summable
+theorem dyadic_F1a_summable
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (hν0 : ν 0 < 1)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
     (hsecond : (leafSecondMoment ν).toReal = m₂)
@@ -17017,7 +17017,7 @@ private theorem dyadic_F1a_summable
     hmean_top hsecond_top hm hcrit hν_summ hρν hαt ht1m htsq htge1
     hc1pos htc1 hc1m haMpos haM_lt_aR haR_lt_aR2 haR2_lt_aD
 
-private lemma one_sub_pow_le_exp_neg_mul {x : ℝ} (_hx0 : 0 ≤ x) (hx1 : x ≤ 1) (M : ℕ) :
+lemma one_sub_pow_le_exp_neg_mul {x : ℝ} (_hx0 : 0 ≤ x) (hx1 : x ≤ 1) (M : ℕ) :
     (1 - x) ^ M ≤ Real.exp (-((M : ℝ) * x)) := by
   have hbase : 1 - x ≤ Real.exp (-x) := by
     have h := Real.add_one_le_exp (-x)
@@ -17030,7 +17030,7 @@ private lemma one_sub_pow_le_exp_neg_mul {x : ℝ} (_hx0 : 0 ≤ x) (hx1 : x ≤
     ring
   linarith
 
-private lemma eventually_const_mul_nat_sq_le_exp_mul {b C : ℝ} (hb : 0 < b) (_hC : 0 ≤ C) :
+lemma eventually_const_mul_nat_sq_le_exp_mul {b C : ℝ} (hb : 0 < b) (_hC : 0 ≤ C) :
     ∀ᶠ j : ℕ in atTop,
       C * (j : ℝ) ^ 2 ≤ Real.exp (b * (j : ℝ)) := by
   have hb2 : 0 < b / 2 := by positivity
@@ -17296,7 +17296,7 @@ private theorem dyadic_F2_summable
 
 
 set_option maxHeartbeats 3000000 in
-private theorem dyadic_F1b_summable
+theorem dyadic_F1b_summable
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (_hν0 : ν 0 < 1)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
     (hsecond : (leafSecondMoment ν).toReal = m₂)
@@ -18432,7 +18432,7 @@ private lemma measurable_natCast_ennreal : Measurable (fun n : ℕ => (n : ℝ�
   measurable_of_countable _
 
 set_option maxHeartbeats 1000000 in
-private lemma lintegral_occupation_cond_le
+lemma lintegral_occupation_cond_le
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
     {t C' : ℝ} (ht : 1 ≤ t) (hCge1 : 1 ≤ C')
     (hrow : ∀ (d i : ℕ),
@@ -18926,7 +18926,7 @@ lemma lintegral_occupation_le
         ENNReal.ofReal (n : ℝ) * μU E1set := by
         exact add_le_add (add_le_add hfirst_bound le_rfl) le_rfl
 set_option maxHeartbeats 3000000 in
-private theorem dyadic_upper_qual_measure_tendsto_zero
+theorem dyadic_upper_qual_measure_tendsto_zero
     (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (_hν0 : ν 0 < 1)
     {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
     (hsecond : (leafSecondMoment ν).toReal = m₂)

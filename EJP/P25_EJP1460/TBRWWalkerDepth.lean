@@ -1119,4 +1119,382 @@ theorem sum_depthRootCandSet_real_eq_lintegral
           ∂μU).toReal := by
         rw [hpoint]
 
+lemma measurable_simBP_range_sum_local (k D : ℕ) :
+    Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      ∑ d ∈ Finset.range D, (simBP U k d).sum := by
+  have hG : Measurable fun Z : ℕ → List ℕ =>
+      ∑ d ∈ Finset.range D, (Z d).sum := by
+    have hEq : (fun Z : ℕ → List ℕ => ∑ d ∈ Finset.range D, (Z d).sum) =
+        fun Z => (Finset.range D).sum (fun d => (Z d).sum) := rfl
+    rw [hEq]
+    exact Finset.measurable_sum _ fun d _ =>
+      (Measurable.of_discrete (f := fun L : List ℕ => L.sum)).comp
+        (measurable_pi_apply d)
+  exact hG.comp (measurable_simBP k)
+
+lemma measurable_simBP_rootStopIndex_range_sum_local (M D : ℕ) :
+    Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      ∑ d ∈ Finset.range D, (simBP U (rootStopIndex U M) d).sum := by
+  classical
+  let g : (List ℕ → ℕ → UrnState × ℕ) → ℕ := fun U =>
+    ∑ d ∈ Finset.range D, (simBP U (rootStopIndex U M) d).sum
+  have hg : Measurable g := by
+    refine measurable_to_countable' (f := g) (fun m => ?_)
+    have hset : {U : List ℕ → ℕ → UrnState × ℕ | g U = m} =
+        ⋃ k : ℕ, ({U : List ℕ → ℕ → UrnState × ℕ | rootStopIndex U M = k} ∩
+          {U | ∑ d ∈ Finset.range D, (simBP U k d).sum = m}) := by
+      ext U
+      simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
+      constructor
+      · intro h
+        exact ⟨rootStopIndex U M, rfl, h⟩
+      · rintro ⟨k, hk, h⟩
+        simpa [g, hk] using h
+    change MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | g U = m}
+    rw [hset]
+    refine MeasurableSet.iUnion fun k => ?_
+    exact (measurable_rootStopIndex M (measurableSet_singleton k)).inter
+      ((measurable_simBP_range_sum_local k D) (measurableSet_singleton m))
+  exact hg
+
+lemma measurableSet_mem_candTimes_rootStop (b : Bool) (n M H m_min t : ℕ) :
+    MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+      t ∈ candTimes b U n (rootStopIndex U M) H m_min} := by
+  classical
+  have hkf := measurable_candTimesZ_mem b n (depthStopKFun M)
+    (measurable_depthStopKFun M) H m_min t
+  have hZmeas : Measurable fun U : List ℕ → ℕ → UrnState × ℕ => zeroSide b U := by
+    have h : (fun U : List ℕ → ℕ → UrnState × ℕ => zeroSide b U) =
+        fun U => reconstructZeroSide b (U [], fun q : RestIdx b => U q.1.1) := by
+      funext U; exact zeroSide_eq_reconstructZeroSide (U := U) b
+    rw [h]
+    exact (measurable_reconstructZeroSide b).comp
+      (Measurable.prodMk (measurable_pi_apply ([] : List ℕ)) (by
+        refine Measurable.of_eval fun q => ?_
+        exact measurable_pi_apply q.1.1))
+  have hset : {U : List ℕ → ℕ → UrnState × ℕ |
+      t ∈ candTimes b U n (rootStopIndex U M) H m_min} =
+      {U | t ∈ candTimesZ b (zeroSide b U) n (depthStopKFun M) H m_min} := by
+    ext U
+    simp only [Set.mem_ofPred_eq]
+    have hks : rootStopIndex U M = depthStopKFun M (U []) := rfl
+    rw [hks, candTimes_eq_candTimesZ b U n (depthStopKFun M) H m_min]
+  rw [hset]
+  exact hkf.preimage hZmeas
+
+lemma measurable_candTimes_card_rootStop (b : Bool) (n M H m_min : ℕ) :
+    Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      (candTimes b U n (rootStopIndex U M) H m_min).card := by
+  classical
+  have hEq : (fun U : List ℕ → ℕ → UrnState × ℕ =>
+      (candTimes b U n (rootStopIndex U M) H m_min).card) =
+      fun U => ∑ t ∈ Finset.range (n + 1),
+        if t ∈ candTimes b U n (rootStopIndex U M) H m_min then 1 else 0 := by
+    funext U
+    let C := candTimes b U n (rootStopIndex U M) H m_min
+    have hsub : C ⊆ Finset.range (n + 1) := by
+      intro t ht
+      exact Finset.mem_range.mpr (Nat.lt_succ_of_le (mem_candTimes.mp ht).1)
+    have hfilter : (Finset.range (n + 1)).filter (fun t => t ∈ C) = C := by
+      ext t
+      simp only [Finset.mem_filter]
+      exact ⟨fun h => h.2, fun h => ⟨hsub h, h⟩⟩
+    calc C.card = ∑ t ∈ C, 1 := by rw [Finset.card_eq_sum_ones]
+      _ = ∑ t ∈ (Finset.range (n + 1)).filter (fun t => t ∈ C), 1 := by
+          rw [hfilter]
+      _ = ∑ t ∈ Finset.range (n + 1), if t ∈ C then (1 : ℕ) else 0 := by
+          rw [Finset.sum_filter]
+  rw [hEq]
+  refine Finset.measurable_sum _ fun t _ => ?_
+  exact Measurable.ite (measurableSet_mem_candTimes_rootStop b n M H m_min t)
+    measurable_const measurable_const
+
+set_option maxHeartbeats 1000000 in
+/-- Candidate-cardinality integral bound on the Step 3B good-root event. -/
+lemma lintegral_candTimes_good_le
+    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (b : Bool)
+    (n H m_min R2 M_hi R0 : ℕ) (c0 c1 C' Cmass : ℝ)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {m : ℝ} (hmean : (leafMean ν).toReal = m) (hmean_top : leafMean ν ≠ ⊤)
+    (hm : 0 < m)
+    {t : ℝ} (ht : 1 ≤ t) (hCge1 : 1 ≤ C')
+    (hrow : ∀ (d i : ℕ),
+      (∑' k : ℕ, (k : ℝ≥0∞) * urnMatrixPow ρ hρ ν d i k) ≤
+        ENNReal.ofReal (C' * t ^ i))
+    (hR0R2 : R0 ≤ R2) (hR01 : 1 ≤ R0)
+    (hc1 : 0 < c1) (hη : (t - 1) / c1 < 1)
+    (hCmass_nn : 0 ≤ Cmass)
+    (hCmass_big : 2 * m ≤ (1 - (t - 1) / c1) * Cmass)
+    (hCmass_base : (R0 : ℝ) * m * (1 + (t - 1) / ρ) ^ R0 ≤ Cmass * (R0 : ℝ)) :
+    let μU := urnArrayMeasure ρ hρ ν
+    (∫⁻ U : List ℕ → ℕ → UrnState × ℕ,
+      ({U | depthRootGood b m_min R2 c0
+          (depthStep3BGood R0 c1 R2 M_hi) (U [])}.indicator
+            (fun _ => (1 : ℝ≥0∞)) U) *
+        ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞)
+      ∂μU)
+      ≤ ENNReal.ofReal
+          (1 + 2 * C' * (1 + 1 / c1) * (((H + 1 : ℕ)) : ℝ) *
+            (Cmass * (R2 : ℝ))) := by
+  classical
+  intro μU
+  let μroot := urnTrajectory ρ hρ ν
+  let μnr := Measure.infinitePi fun _ : {w : List ℕ // w ≠ []} =>
+    urnTrajectory ρ hρ ν
+  have hprob_root : IsProbabilityMeasure μroot := by
+    dsimp [μroot]; infer_instance
+  have hprob_nr : IsProbabilityMeasure μnr := by
+    dsimp [μnr]; infer_instance
+  let G : Set (List ℕ → ℕ → UrnState × ℕ) :=
+    {U | depthRootGood b m_min R2 c0 (depthStep3BGood R0 c1 R2 M_hi) (U [])}
+  have hGmeas : MeasurableSet G := by
+    change MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
+      depthRootGood b m_min R2 c0 (depthStep3BGood R0 c1 R2 M_hi) (U [])}
+    have hroot_eval : Measurable fun U : List ℕ → ℕ → UrnState × ℕ => U [] :=
+      measurable_pi_apply ([] : List ℕ)
+    exact hroot_eval (measurableSet_depthRootGood b m_min R2 c0
+      (depthStep3BGood R0 c1 R2 M_hi)
+      (measurableSet_depthStep3BGood R0 c1 R2 M_hi))
+  let S : (List ℕ → ℕ → UrnState × ℕ) → ℕ := fun U =>
+    ∑ d ∈ Finset.range (H + 1),
+      (simBP U (rootStopIndex U M_hi) d).sum
+  have hSmeas : Measurable S :=
+    measurable_simBP_rootStopIndex_range_sum_local M_hi (H + 1)
+  have hSenn : Measurable fun U : List ℕ → ℕ → UrnState × ℕ => (S U : ℝ≥0∞) :=
+    (measurable_of_countable (fun k : ℕ => (k : ℝ≥0∞))).comp hSmeas
+  have hcardNat : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      (candTimes b U n (rootStopIndex U M_hi) H m_min).card :=
+    measurable_candTimes_card_rootStop b n M_hi H m_min
+  have hcardENN : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+      ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞) :=
+    (measurable_of_countable (fun k : ℕ => (k : ℝ≥0∞))).comp hcardNat
+  let gfun : (List ℕ → ℕ → UrnState × ℕ) → ℝ≥0∞ :=
+    G.indicator (fun _ => (1 : ℝ≥0∞))
+  have hgfun : Measurable gfun := measurable_const.indicator hGmeas
+  have hpoint : ∀ᵐ U ∂μU,
+      gfun U * ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞) ≤
+        gfun U * (1 + 2 * (S U : ℝ≥0∞)) := by
+    filter_upwards [ae_validUrnArray (ρ := ρ) hρ (ν := ν) hν_summ hρν] with U hU
+    by_cases hGU : U ∈ G
+    · rw [show gfun U = 1 from Set.indicator_of_mem hGU _]
+      rw [one_mul, one_mul]
+      have hcard := card_candTimes_le_bp hU b n (rootStopIndex U M_hi) H m_min
+      have hsumzero : (∑ d ∈ Finset.range (H + 1),
+            (simBP (zeroSide b U) (rootStopIndex U M_hi) d).sum) ≤ S U := by
+        refine Finset.sum_le_sum fun d _ => ?_
+        exact simBP_zeroSide_sum_le (U := U) b (rootStopIndex U M_hi) d
+      have hcard_le : (candTimes b U n (rootStopIndex U M_hi) H m_min).card ≤
+          1 + 2 * S U := by
+        by_cases hk : rootStopIndex U M_hi = 0
+        · have hle0 := hcard
+          rw [ite_eq_left hk] at hle0
+          have hzero : (candTimes b U n (rootStopIndex U M_hi) H m_min).card = 0 := by omega
+          omega
+        · rw [ite_eq_right hk] at hcard
+          omega
+      calc ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞)
+          ≤ ((1 + 2 * S U : ℕ) : ℝ≥0∞) := by exact_mod_cast hcard_le
+        _ = 1 + 2 * (S U : ℝ≥0∞) := by push_cast; ring
+    · have hnotnorm : G.indicator (fun _ => (1 : ℝ≥0∞)) U = 0 :=
+        Set.indicator_of_notMem hGU _
+      rw [show gfun U = 0 from hnotnorm, zero_mul, zero_mul]
+  have hle_major : ∫⁻ U, gfun U *
+        ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞) ∂μU ≤
+      ∫⁻ U, gfun U * (1 + 2 * (S U : ℝ≥0∞)) ∂μU :=
+    lintegral_mono_ae hpoint
+  have hmajor_eq : ∫⁻ U, gfun U * (1 + 2 * (S U : ℝ≥0∞)) ∂μU =
+      ∫⁻ U, gfun U ∂μU + 2 * ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU := by
+    have hfun : (fun U : List ℕ → ℕ → UrnState × ℕ =>
+        gfun U * (1 + 2 * (S U : ℝ≥0∞))) =
+        fun U => gfun U + 2 * (gfun U * (S U : ℝ≥0∞)) := by
+      funext U
+      calc gfun U * (1 + 2 * (S U : ℝ≥0∞))
+          = gfun U * 1 + gfun U * (2 * (S U : ℝ≥0∞)) := by rw [mul_add]
+        _ = gfun U + 2 * (gfun U * (S U : ℝ≥0∞)) := by
+            rw [mul_one, mul_left_comm]
+    rw [hfun]
+    have hgS : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
+        gfun U * (S U : ℝ≥0∞) := hgfun.mul hSenn
+    have h1 : ∫⁻ U, (gfun U + 2 * (gfun U * (S U : ℝ≥0∞))) ∂μU =
+        ∫⁻ U, gfun U ∂μU + ∫⁻ U, 2 * (gfun U * (S U : ℝ≥0∞)) ∂μU := by
+      simpa only [Pi.add_apply] using lintegral_add_left hgfun
+        (fun U : List ℕ → ℕ → UrnState × ℕ => 2 * (gfun U * (S U : ℝ≥0∞)))
+    have h2 : ∫⁻ U, 2 * (gfun U * (S U : ℝ≥0∞)) ∂μU =
+        2 * ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU := by
+      simpa only [Pi.mul_apply] using
+        lintegral_const_mul (μ := μU) (r := (2 : ℝ≥0∞))
+          (f := fun U : List ℕ → ℕ → UrnState × ℕ => gfun U * (S U : ℝ≥0∞)) hgS
+    rw [h1, h2]
+  have hgfun_int : ∫⁻ U, gfun U ∂μU = μU G := lintegral_indicator_one hGmeas
+  have hmuG_le : μU G ≤ 1 := by
+    calc μU G ≤ μU Set.univ := measure_mono (Set.subset_univ G)
+      _ = 1 := measure_univ
+  -- the side-sum integral after pushforward
+  let Fjoin : ((ℕ → UrnState × ℕ) ×
+      ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ)) → ℝ≥0∞ :=
+    fun p => gfun (joinRoot p.1 p.2) * (S (joinRoot p.1 p.2) : ℝ≥0∞)
+  have hFjoin_meas : Measurable Fjoin :=
+    (hgfun.comp measurable_joinRoot).mul
+      ((hSenn.comp measurable_joinRoot))
+  have hjoin_prod : (μroot.prod μnr).map
+      (fun p : (ℕ → UrnState × ℕ) ×
+        ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) => joinRoot p.1 p.2) = μU := by
+    let fr : (List ℕ → ℕ → UrnState × ℕ) →
+        (ℕ → UrnState × ℕ) × ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) :=
+      fun U => (U [], fun w => U w.1)
+    have hfr : Measurable fr := by
+      refine Measurable.prodMk (measurable_pi_apply ([] : List ℕ)) ?_
+      refine Measurable.of_eval fun w => ?_
+      exact measurable_pi_apply w.1
+    have hsplit : μU.map fr = μroot.prod μnr := by
+      simpa [fr, μU, μroot, μnr] using urnArrayMeasure_map_split_root (ρ := ρ) hρ ν
+    have hjoin_split : ∀ U : List ℕ → ℕ → UrnState × ℕ,
+        joinRoot (U []) (fun w : {w : List ℕ // w ≠ []} => U w.1) = U := by
+      intro U
+      funext w
+      by_cases hw : w = []
+      · subst hw; simp [joinRoot]
+      · simp [joinRoot, hw]
+    calc (μroot.prod μnr).map (fun p => joinRoot p.1 p.2)
+        = (μU.map fr).map (fun p => joinRoot p.1 p.2) := by rw [hsplit]
+      _ = μU.map ((fun p => joinRoot p.1 p.2) ∘ fr) :=
+          Measure.map_map measurable_joinRoot hfr
+      _ = μU := by
+          have hcomp : (fun p => joinRoot p.1 p.2) ∘ fr = id := by
+            funext U; exact hjoin_split U
+          rw [hcomp, Measure.map_id]
+  have hIS_eq_prod : ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU =
+      ∫⁻ p, Fjoin p ∂(μroot.prod μnr) := by
+    rw [← hjoin_prod]
+    exact lintegral_map (μ := μroot.prod μnr)
+      (f := fun U : List ℕ → ℕ → UrnState × ℕ => gfun U * (S U : ℝ≥0∞))
+      (g := fun p : (ℕ → UrnState × ℕ) ×
+        ({w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ) => joinRoot p.1 p.2)
+      (hgfun.mul hSenn) measurable_joinRoot
+  let weightA : ℝ := (((H + 1 : ℕ)) : ℝ) * C' * (1 + 1 / c1)
+  have hweightA_nn : 0 ≤ weightA := by
+    have hHnn : 0 ≤ (((H + 1 : ℕ)) : ℝ) := Nat.cast_nonneg _
+    have hc1inv : 0 ≤ 1 / c1 := by positivity
+    dsimp [weightA]
+    positivity
+  have hgoodMass_bound :
+      ∫⁻ x : ℕ → UrnState × ℕ,
+        ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x ∂μroot
+        ≤ ENNReal.ofReal (Cmass * (R2 : ℝ)) := by
+    have hbase := goodMass_base_le (ρ := ρ) hρ ν (m := m) hmean hmean_top hm.le ht R0 c1
+    have hbase_bound :
+        ∫⁻ x : ℕ → UrnState × ℕ,
+          ENNReal.ofReal (colorA t x R0) * goodInd R0 c1 R0 x ∂μroot
+          ≤ ENNReal.ofReal (Cmass * (R0 : ℝ)) :=
+      hbase.trans (ENNReal.ofReal_le_ofReal hCmass_base)
+    exact goodMass_le_linear (ρ := ρ) hρ ν (m := m) hmean hmean_top hm.le ht hR01
+      hc1 hη hCmass_nn hCmass_big hbase_bound R2 hR0R2
+  have hinner_ae : ∀ᵐ x ∂μroot,
+      ∫⁻ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+          Fjoin (x, V) ∂μnr ≤
+        ENNReal.ofReal weightA *
+          (ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x) := by
+    filter_upwards [urnTrajectory_ae_good (ρ := ρ) hρ (ν := ν) hν_summ hρν]
+      with x hxgood
+    by_cases hxG : depthRootGood b m_min R2 c0
+        (depthStep3BGood R0 c1 R2 M_hi) x
+    · have hxColor : goodColor x R0 c1 R2 := hxG.2.1.1
+      have hxLe : urnZeroTime x (urnStopIndex x M_hi) ≤ (R2 : WithTop ℕ) :=
+        hxG.2.1.2
+      have hjoinG : ∀ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+          gfun (joinRoot x V) = 1 := by
+        intro V
+        have hmem : joinRoot x V ∈ G := by
+          show depthRootGood b m_min R2 c0 (depthStep3BGood R0 c1 R2 M_hi)
+            (joinRoot x V [])
+          simpa [joinRoot] using hxG
+        exact Set.indicator_of_mem hmem _
+      have hF_eq : ∀ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+          Fjoin (x, V) = (((∑ d ∈ Finset.range (H + 1),
+            (simBP (joinRoot x V) (urnStopIndex x M_hi) d).sum : ℕ)) : ℝ≥0∞) := by
+        intro V
+        dsimp [Fjoin]
+        rw [hjoinG V, one_mul]
+        rfl
+      calc ∫⁻ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+            Fjoin (x, V) ∂μnr
+          = ∫⁻ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+              (((∑ d ∈ Finset.range (H + 1),
+                (simBP (joinRoot x V) (urnStopIndex x M_hi) d).sum : ℕ)) : ℝ≥0∞)
+              ∂μnr := by
+              refine lintegral_congr fun V => hF_eq V
+        _ ≤ ENNReal.ofReal (weightA * colorA t x R2) :=
+              lintegral_occupation_cond_le (ρ := ρ) hρ ν (t := t) ht hCge1 hrow x
+                hR0R2 hc1 hxgood hxColor hxLe
+        _ = ENNReal.ofReal weightA *
+              (ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x) := by
+              have hgoodInd : goodInd R0 c1 R2 x = 1 := by
+                unfold goodInd goodSet
+                exact Set.indicator_of_mem (show goodColor x R0 c1 R2 from hxColor) _
+              rw [hgoodInd, mul_one, ENNReal.ofReal_mul hweightA_nn]
+    · have hzero : ∀ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+          Fjoin (x, V) = 0 := by
+        intro V
+        have hnotmem : joinRoot x V ∉ G := by
+          intro hmem
+          apply hxG
+          have hroot : (joinRoot x V) [] = x := by simp [joinRoot]
+          exact hmem
+        dsimp [Fjoin, gfun]
+        rw [Set.indicator_of_notMem hnotmem, zero_mul]
+      have hzeroInt : ∫⁻ V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ,
+          Fjoin (x, V) ∂μnr = 0 := by
+        have hfun : (fun V : {w : List ℕ // w ≠ []} → ℕ → UrnState × ℕ =>
+            Fjoin (x, V)) = fun _ => 0 := by
+          funext V; exact hzero V
+        rw [hfun]; simp
+      rw [hzeroInt]
+      exact bot_le
+  have hIS_bound : ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU ≤
+      ENNReal.ofReal (weightA * (Cmass * (R2 : ℝ))) := by
+    calc ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU
+        = ∫⁻ p, Fjoin p ∂(μroot.prod μnr) := hIS_eq_prod
+      _ = ∫⁻ x, ∫⁻ V, Fjoin (x, V) ∂μnr ∂μroot := by
+          rw [lintegral_prod _ hFjoin_meas.aemeasurable]
+      _ ≤ ∫⁻ x, ENNReal.ofReal weightA *
+            (ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x) ∂μroot :=
+          lintegral_mono_ae hinner_ae
+      _ = ENNReal.ofReal weightA *
+            ∫⁻ x, ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x ∂μroot := by
+          rw [lintegral_const_mul (r := ENNReal.ofReal weightA)
+            (f := fun x => ENNReal.ofReal (colorA t x R2) * goodInd R0 c1 R2 x)
+            ((measurable_colorA_prod t R2).mul (measurable_goodInd R0 c1 R2))]
+      _ ≤ ENNReal.ofReal weightA * ENNReal.ofReal (Cmass * (R2 : ℝ)) :=
+          mul_le_mul' le_rfl hgoodMass_bound
+      _ = ENNReal.ofReal (weightA * (Cmass * (R2 : ℝ))) := by
+          rw [← ENNReal.ofReal_mul hweightA_nn]
+  have hstep :
+      ∫⁻ U, gfun U *
+          ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞) ∂μU ≤
+        (1 : ℝ≥0∞) + 2 * ENNReal.ofReal (weightA * (Cmass * (R2 : ℝ))) := by
+    calc ∫⁻ U, gfun U *
+          ((candTimes b U n (rootStopIndex U M_hi) H m_min).card : ℝ≥0∞) ∂μU
+        ≤ ∫⁻ U, gfun U * (1 + 2 * (S U : ℝ≥0∞)) ∂μU := hle_major
+      _ = ∫⁻ U, gfun U ∂μU + 2 * ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU := hmajor_eq
+      _ = μU G + 2 * ∫⁻ U, gfun U * (S U : ℝ≥0∞) ∂μU := by rw [hgfun_int]
+      _ ≤ 1 + 2 * ENNReal.ofReal (weightA * (Cmass * (R2 : ℝ))) :=
+          add_le_add hmuG_le
+            (mul_le_mul' le_rfl hIS_bound)
+  have hfinal_eq : (1 : ℝ≥0∞) + 2 * ENNReal.ofReal (weightA * (Cmass * (R2 : ℝ))) =
+      ENNReal.ofReal (1 + 2 * C' * (1 + 1 / c1) * (((H + 1 : ℕ)) : ℝ) *
+        (Cmass * (R2 : ℝ))) := by
+    have hprod_nn : 0 ≤ weightA * (Cmass * (R2 : ℝ)) :=
+      mul_nonneg hweightA_nn (mul_nonneg hCmass_nn (Nat.cast_nonneg R2))
+    have h2nonneg : (0 : ℝ) ≤ 2 * (weightA * (Cmass * (R2 : ℝ))) := by positivity
+    rw [show (1 : ℝ≥0∞) = ENNReal.ofReal 1 by norm_num]
+    rw [show (2 : ℝ≥0∞) = ENNReal.ofReal 2 by norm_num]
+    rw [← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2)]
+    rw [← ENNReal.ofReal_add zero_le_one h2nonneg]
+    congr 1
+    dsimp [weightA]
+    ring
+  rw [← hfinal_eq]
+  exact hstep
+
 end EJP.P25_EJP1460
