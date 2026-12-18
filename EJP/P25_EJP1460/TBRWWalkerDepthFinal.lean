@@ -1520,4 +1520,94 @@ lemma dyadicPow_succ_le {b : ℝ} (hb : 0 ≤ b) (j : ℕ) :
     linarith
   exact mul_le_mul_of_nonneg_left this hb
 
+lemma rpow_lt_four_dyadicPow {a : ℝ} (ha0 : 0 < a) (ha1 : a < 1)
+    {j n : ℕ} (hn_upper : n < 2 ^ (j + 1)) :
+    (n : ℝ) ^ a < (4 * dyadicPow a j : ℕ) := by
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hpow2pos : (0 : ℝ) < ((2 ^ (j + 1) : ℕ) : ℝ) := by positivity
+  have h1 : (n : ℝ) ^ a < ((2 ^ (j + 1) : ℕ) : ℝ) ^ a := by
+    apply Real.rpow_lt_rpow (Nat.cast_nonneg n)
+    · exact_mod_cast hn_upper
+    · exact ha0
+  have hncast : (((2 ^ (j + 1) : ℕ)) : ℝ) =
+      Real.exp (Real.log 2 * ((j + 1 : ℕ) : ℝ)) := by
+    have hnat : (((2 ^ (j + 1) : ℕ)) : ℝ) = (2 : ℝ) ^ (j + 1) := by
+      norm_num [Nat.cast_pow]
+    rw [hnat]
+    exact real_pow_eq_exp_log_mul (by norm_num : (0 : ℝ) < 2) (j + 1)
+  have h2 : (((2 ^ (j + 1) : ℕ)) : ℝ) ^ a =
+      Real.exp (Real.log 2 * ((j + 1 : ℕ) : ℝ) * a) := by
+    rw [Real.rpow_def_of_pos hpow2pos, hncast, Real.log_exp]
+  have hunit : (4 : ℝ) = Real.exp (2 * Real.log 2) := by
+    have hlog4 : Real.log (4 : ℝ) = 2 * Real.log 2 := by
+      rw [show (4 : ℝ) = (2 : ℝ) ^ 2 by norm_num, Real.log_pow]
+      norm_num
+    rw [← Real.exp_log (by norm_num : (0 : ℝ) < 4), hlog4]
+  have hfloor_gt : a * (j : ℝ) - 1 < (Nat.floor (a * (j : ℝ)) : ℝ) :=
+    Nat.sub_one_lt_floor _
+  have hcastj : ((j + 1 : ℕ) : ℝ) = (j : ℝ) + 1 := by push_cast; ring
+  have harg_lt : Real.log 2 * ((j + 1 : ℕ) : ℝ) * a <
+      2 * Real.log 2 + Real.log 2 * (Nat.floor (a * (j : ℝ)) : ℝ) := by
+    have hkey : ((j + 1 : ℕ) : ℝ) * a <
+        2 + (Nat.floor (a * (j : ℝ)) : ℝ) := by
+      rw [hcastj]
+      nlinarith [hfloor_gt, ha1]
+    have hmul := mul_lt_mul_of_pos_left hkey hlog2pos
+    nlinarith
+  have h3 : (((2 ^ (j + 1) : ℕ)) : ℝ) ^ a <
+      Real.exp (2 * Real.log 2) *
+        Real.exp (Real.log 2 * (Nat.floor (a * (j : ℝ)) : ℝ)) := by
+    rw [h2, ← Real.exp_add]
+    apply Real.exp_lt_exp.mpr
+    linarith
+  have hdyad : (dyadicPow a j : ℝ) =
+      Real.exp (Real.log 2 * (Nat.floor (a * (j : ℝ)) : ℝ)) := by
+    have hcast := dyadicPow_cast a j
+    rw [hcast]
+    exact real_pow_eq_exp_log_mul (by norm_num : (0 : ℝ) < 2) _
+  have h4 : (4 : ℝ) * (dyadicPow a j : ℝ) =
+      Real.exp (2 * Real.log 2) *
+        Real.exp (Real.log 2 * (Nat.floor (a * (j : ℝ)) : ℝ)) := by
+    rw [hunit, hdyad]
+  have hnat : ((4 * dyadicPow a j : ℕ) : ℝ) = 4 * (dyadicPow a j : ℝ) := by
+    push_cast; ring
+  rw [hnat]
+  calc (n : ℝ) ^ a < (((2 ^ (j + 1) : ℕ)) : ℝ) ^ a := h1
+    _ < Real.exp (2 * Real.log 2) *
+        Real.exp (Real.log 2 * (Nat.floor (a * (j : ℝ)) : ℝ)) := h3
+    _ = 4 * (dyadicPow a j : ℝ) := h4.symm
+
+lemma walkerDepth_lt_of_depthLogRatio_lt {s : TBRWState} {n : ℕ} {a : ℝ}
+    (hn : 1 < n)
+    (h : depthLogRatio s n < a) :
+    (walkerDepth s : ℝ) < (n : ℝ) ^ a := by
+  have hnpos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
+  have hnne : (n : ℝ) ≠ 1 := by
+    have : (1 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+    linarith
+  have hlogpos : 0 < Real.log (n : ℝ) := Real.log_pos (by
+    have : (1 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+    exact this)
+  cases Nat.eq_zero_or_pos (walkerDepth s) with
+  | inl hzero =>
+      rw [hzero]
+      push_cast
+      exact Real.rpow_pos_of_pos hnpos a
+  | inr hpos =>
+      have hdepth1 : (1 : ℝ) ≤ (max 1 (walkerDepth s : ℝ)) := le_max_left _ _
+      have hmax : max 1 (walkerDepth s : ℝ) = (walkerDepth s : ℝ) := by
+        have : (1 : ℝ) ≤ (walkerDepth s : ℝ) := by exact_mod_cast hpos
+        exact max_eq_right this
+      unfold depthLogRatio at h
+      rw [hmax] at h
+      have hmul : Real.log (walkerDepth s : ℝ) < a * Real.log (n : ℝ) := by
+        have := (div_lt_iff₀ hlogpos).mp h
+        nlinarith
+      have hwdpos : (0 : ℝ) < (walkerDepth s : ℝ) := by exact_mod_cast hpos
+      have hexp : Real.exp (Real.log (walkerDepth s : ℝ)) <
+          Real.exp (a * Real.log (n : ℝ)) := Real.exp_lt_exp.mpr hmul
+      rw [Real.exp_log hwdpos] at hexp
+      rw [Real.rpow_def_of_pos hnpos, mul_comm]
+      exact hexp
+
 end EJP.P25_EJP1460
