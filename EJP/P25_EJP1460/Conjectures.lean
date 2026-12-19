@@ -32,7 +32,7 @@ unavailable as well.
 The primary statements are therefore the exponent forms, which are robust to
 logarithmic corrections: `log max(1, height) / log n → 1/2`, in probability for the
 walker and almost surely for the tree. The almost-sure tree-height exponent form
-(`Question_1_5_tree_height`) is proved in `TBRWSurvivalUpper.lean` as
+(`Question_1_5_tree_height`) is proved in `TBRWTreeHeight.lean` as
 `question_1_5_tree_height_proved`, and the in-probability walker-depth exponent form
 (`Question_1_5_walker_depth`) is proved in `TBRWWalkerDepthConclusion.lean` as
 `question_1_5_walker_depth_proved`; the two sharp `√n` bounds remain open
@@ -64,7 +64,7 @@ walker's distance from the root has exponent `1/2` in probability:
 
 /-- **Question 1.5, tree height, exponent form.** At the critical bias, the tree
 height has exponent `1/2` almost surely: `log max(1, treeHeight) / log n → 1/2`
-almost surely. Proved in `TBRWSurvivalUpper.lean` as
+almost surely. Proved in `TBRWTreeHeight.lean` as
 `question_1_5_tree_height_proved`. -/
 @[expose] def Question_1_5_tree_height : Prop :=
   ∀ (ν : PMF ℕ), ν 0 < 1 → leafMean ν ≠ ∞ → leafSecondMoment ν ≠ ∞ →

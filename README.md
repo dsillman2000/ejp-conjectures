@@ -63,7 +63,10 @@ For a single module, use Lake directly, for example
 ## Layout
 
 - `EJP/Lib/` — reusable finite-graph, probability and random-walk library; imports no
-  paper module and mentions no paper-specific constants.
+  paper module and mentions no paper-specific constants. The probability layer includes
+  `PMF.lean`, `Expect.lean`, `Fourier.lean` (Fourier inversion and anti-concentration),
+  `Concentration.lean` (Paley–Zygmund, weighted Chebyshev, Hoeffding MGF bounds), and
+  `CountableMarkov.lean` (countable-state discrete-time Markov trajectories).
 - `EJP/P25_EJP<id>/` — one directory per paper: `Defs.lean`, `Conjectures.lean` (the
   open problem as `Prop`-valued definitions), `PartialResults.lean` (proved fragments),
   and topic modules for the development.

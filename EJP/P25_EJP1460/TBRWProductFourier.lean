@@ -21,12 +21,9 @@ Combines the uniform small-`θ` decay and the aperiodicity bound on `[θ₀, π]
 for the subtree local-time characteristic functions into a single-cutoff product
 integral bound `O((log M)^26 / M²)`.
 
-Main results:
-- `product_charFun_integral_bound`: an abstract product Fourier integral bound
-  assuming small-`θ` decay `1 - φ_y(θ)² ≥ c₅ √θ / (-log θ)^12` on `(0, θ₀]`
-  and aperiodicity `φ_y(θ) ≤ 1 - c₆` on `[θ₀, π]`;
-- `bpTotalSum_product_charFun_integral_bound`: the specialization to
-  `φ_y(θ) = ‖E_y[e^{i θ Ṽ}]‖`.
+The abstract product bound `product_charFun_integral_bound` is in
+`EJP.Lib.Probability.Fourier`. The main result here is its specialization
+`bpTotalSum_product_charFun_integral_bound` to `φ_y(θ) = ‖E_y[e^{i θ Ṽ}]‖`.
 -/
 
 

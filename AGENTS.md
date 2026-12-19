@@ -63,7 +63,9 @@ add its imports to `EJP.lean`, and add a row here and in `README.md`. One Lake l
 - `#eval` in a module file needs `meta import` for each module whose IR the interpreter
   must execute; `supportInterpreter` in the lakefile does not fix `lake env lean`.
 - `EJP/Lib/**` is reusable and must not import any `EJP/P25_*/**`, mention
-  paper-specific constants, or assume a particular paper's notation. Paper modules import
+  paper-specific constants, or assume a particular paper's notation. Generic probability
+  infrastructure lives in `EJP/Lib/Probability/` (`PMF`, `Expect`, `Fourier`,
+  `Concentration`, `CountableMarkov`, and related modules). Paper modules import
   Lib, and modules of different papers do not import each other.
 - Keep imports tight (`Mathlib.Data.Sym.Sym2`, not `import Mathlib`).
 - Per-paper layout: `Defs.lean` for the definitions, `Conjectures.lean` for the

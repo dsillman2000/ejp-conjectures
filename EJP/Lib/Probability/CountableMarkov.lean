@@ -17,7 +17,7 @@ Reusable `Kernel.trajMeasure` wrapper for any countable discrete-state Markov ch
 
 public section
 
-namespace EJP.P25_EJP1460
+namespace EJP.Lib.Probability
 
 open scoped BigOperators ENNReal
 open MeasureTheory ProbabilityTheory
@@ -512,4 +512,177 @@ theorem lintegral_trajFrom_shift_stopping (step : S → PMF S) (s₀ : S)
 
 end MarkovChain
 
-end EJP.P25_EJP1460
+/-- Conditional-expectation identity one step ahead on `trajFrom`, with the integrand
+allowed to depend on the whole finite prefix up to time `r` and on the state at time `r+1`. -/
+theorem lintegral_trajFrom_next {S : Type*} [Countable S] [MeasurableSpace S]
+    [DiscreteMeasurableSpace S]
+    (step : S → PMF S) (s₀ : S) (r : ℕ)
+    {F : (Π _ : Finset.Iic r, S) → S → ℝ≥0∞}
+    (hF : Measurable fun p : (Π _ : Finset.Iic r, S) × S => F p.1 p.2) :
+    ∫⁻ x, F (Preorder.frestrictLe r x) (x (r + 1)) ∂(trajFrom step s₀) =
+      ∫⁻ x, (∑' s', step (x r) s' *
+        F (Preorder.frestrictLe r x) s') ∂(trajFrom step s₀) := by
+  classical
+  have hpre : ∀ s' : S, Measurable fun x : ℕ → S =>
+      F (Preorder.frestrictLe r x) s' := by
+    intro s'
+    have h1 : Measurable fun x : ℕ → S =>
+        (Preorder.frestrictLe r x, s') :=
+      (Preorder.measurable_frestrictLe r).prodMk measurable_const
+    exact hF.comp h1
+  have hnextEq : ∀ x : ℕ → S,
+      F (Preorder.frestrictLe r x) (x (r + 1)) =
+        ∑' s', F (Preorder.frestrictLe r x) s' *
+          (if x (r + 1) = s' then (1 : ℝ≥0∞) else 0) := by
+    intro x
+    rw [tsum_eq_single (x (r + 1)) (fun s' hs' => by
+      have hne : x (r + 1) ≠ s' := Ne.symm hs'
+      simp [hne])]
+    simp
+  have hRHS : (fun x : ℕ → S => ∑' s', step (x r) s' *
+      F (Preorder.frestrictLe r x) s') =
+      fun x => ∑' s', F (Preorder.frestrictLe r x) s' * step (x r) s' := by
+    funext x
+    refine tsum_congr fun s' => mul_comm _ _
+  rw [lintegral_congr fun x => hnextEq x]
+  simp_rw [hRHS]
+  have hmeasTerm : ∀ s' : S, Measurable fun x : ℕ → S =>
+      F (Preorder.frestrictLe r x) s' * (if x (r + 1) = s' then (1 : ℝ≥0∞) else 0) := by
+    intro s'
+    refine (hpre s').mul ?_
+    exact (Measurable.of_discrete
+      (f := fun y : S => if y = s' then (1 : ℝ≥0∞) else 0)).comp (measurable_pi_apply (r + 1))
+  have hmeasTerm2 : ∀ s' : S, Measurable fun x : ℕ → S =>
+      F (Preorder.frestrictLe r x) s' * step (x r) s' := by
+    intro s'
+    refine (hpre s').mul ?_
+    exact (Measurable.of_discrete (f := fun y : S => step y s')).comp (measurable_pi_apply r)
+  rw [lintegral_tsum (fun s' => (hmeasTerm s').aemeasurable),
+    lintegral_tsum (fun s' => (hmeasTerm2 s').aemeasurable)]
+  refine tsum_congr fun s' => ?_
+  let h : (Π _ : Finset.Iic r, S) → ℝ≥0∞ := fun p => F p s'
+  let K : S → S → ℝ≥0∞ := fun _ y => if y = s' then 1 else 0
+  have hh : Measurable h := by
+    have : h = fun p => F p s' := rfl
+    rw [this]
+    exact hF.comp (measurable_id.prodMk measurable_const)
+  have hK : Measurable fun p : S × S => K p.1 p.2 := by
+    exact Measurable.of_discrete
+  have hpair := lintegral_trajFrom_pair step r s₀ hh hK
+  -- rewrite both sides of hpair to our terms
+  have hleft : ∫⁻ x, h (Preorder.frestrictLe r x) * K (x r) (x (r + 1))
+        ∂(trajFrom step s₀) =
+      ∫⁻ x, F (Preorder.frestrictLe r x) s' *
+        (if x (r + 1) = s' then (1 : ℝ≥0∞) else 0) ∂(trajFrom step s₀) := by
+    refine lintegral_congr fun x => ?_
+    simp [h, K]
+  have hinner : ∀ x : ℕ → S,
+      (∑' y : S, step (x r) y * K (x r) y) = step (x r) s' := by
+    intro x
+    rw [tsum_eq_single s' (fun y hy => by simp [K, hy])]
+    simp [K]
+  have hright : ∫⁻ x, h (Preorder.frestrictLe r x) *
+        (∑' y : S, step (x r) y * K (x r) y) ∂(trajFrom step s₀) =
+      ∫⁻ x, F (Preorder.frestrictLe r x) s' * step (x r) s'
+        ∂(trajFrom step s₀) := by
+    refine lintegral_congr fun x => ?_
+    simp [h, hinner x]
+  rw [hleft, hright] at hpair
+  exact hpair
+
+/-- Measurability of a finite-coordinate cylinder in a discrete trajectory space. -/
+lemma trajectoryCylinder_measurable {S : Type*} [MeasurableSpace S]
+    [DiscreteMeasurableSpace S] (m : ℕ) (s : ℕ → S) :
+    MeasurableSet {x : ℕ → S | ∀ k ∈ Finset.Icc 1 m, x k = s k} := by
+  have hEq : {x : ℕ → S | ∀ k ∈ Finset.Icc 1 m, x k = s k} =
+      ⋂ k ∈ Finset.Icc 1 m, {x : ℕ → S | x k = s k} := by
+    ext x
+    simp
+  rw [hEq]
+  exact Finset.measurableSet_biInter _ fun k _ =>
+    (measurable_pi_apply (X := fun _ : ℕ => S) k) (measurableSet_singleton (s k))
+
+/-- Every finite-coordinate cylinder with positive one-step transition
+probabilities has positive `trajFrom` measure. -/
+lemma trajFrom_cylinder_pos {S : Type*} [Countable S] [MeasurableSpace S]
+    [DiscreteMeasurableSpace S] (step : S → PMF S) :
+    ∀ (m : ℕ) (s : ℕ → S),
+      (∀ k < m, 0 < step (s k) (s (k + 1))) →
+      0 < (trajFrom step (s 0)) {x : ℕ → S | ∀ k ∈ Finset.Icc 1 m, x k = s k} := by
+  intro m
+  induction m with
+  | zero =>
+    intro s _
+    have hset : {x : ℕ → S | ∀ k ∈ Finset.Icc 1 0, x k = s k} = Set.univ := by
+      ext x
+      simp
+    rw [hset, measure_univ]
+    norm_num
+  | succ m ih =>
+    intro s hstep
+    let C : Set (ℕ → S) := {x | ∀ k ∈ Finset.Icc 1 (m + 1), x k = s k}
+    have hCm : MeasurableSet C := trajectoryCylinder_measurable (m + 1) s
+    have hμC : (trajFrom step (s 0)) C =
+        ∫⁻ x, C.indicator (fun _ => (1 : ℝ≥0∞)) x ∂(trajFrom step (s 0)) :=
+      (lintegral_indicator_one hCm).symm
+    rw [hμC, lintegral_trajFrom step (s 0) (measurable_const.indicator hCm)]
+    let t : ℕ → S := fun k => s (k + 1)
+    have hstep_t : ∀ k < m, 0 < step (t k) (t (k + 1)) := by
+      intro k hk
+      exact hstep (k + 1) (by omega)
+    have hinner_pos : 0 <
+        ∫⁻ y, C.indicator (fun _ => (1 : ℝ≥0∞)) (mcCons (s 0) y) ∂(trajFrom step (s 1)) := by
+      let Cm : Set (ℕ → S) := {y | ∀ k ∈ Finset.Icc 1 m, y k = t k}
+      have hCmm : MeasurableSet Cm := trajectoryCylinder_measurable m t
+      have hcongr : ∫⁻ y, C.indicator (fun _ => (1 : ℝ≥0∞)) (mcCons (s 0) y)
+            ∂(trajFrom step (s 1)) =
+          ∫⁻ y, Cm.indicator (fun _ => (1 : ℝ≥0∞)) y ∂(trajFrom step (s 1)) := by
+        refine lintegral_congr_ae ?_
+        filter_upwards [trajFrom_ae_zero step (s 1)] with y hy0
+        have hmem_iff : mcCons (s 0) y ∈ C ↔ y ∈ Cm := by
+          constructor
+          · intro hC k hk
+            rw [Finset.mem_Icc] at hk
+            have hk1 : k + 1 ∈ Finset.Icc 1 (m + 1) :=
+              Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+            have hval := hC (k + 1) hk1
+            change y k = s (k + 1)
+            simpa [mcCons] using hval
+          · intro hCm k hk
+            rw [Finset.mem_Icc] at hk
+            rcases k with _ | k'
+            · omega
+            · rcases k' with _ | k''
+              · have hy : y 0 = s 1 := hy0
+                simpa [mcCons] using hy
+              · have hk'' : k'' + 1 ∈ Finset.Icc 1 m := by
+                  rw [Finset.mem_Icc]
+                  omega
+                have hval := hCm (k'' + 1) hk''
+                change y (k'' + 1) = s (k'' + 2) at hval
+                simpa [mcCons] using hval
+        by_cases h : y ∈ Cm
+        · have hc : mcCons (s 0) y ∈ C := hmem_iff.mpr h
+          rw [Set.indicator_of_mem hc, Set.indicator_of_mem h]
+        · have hc : mcCons (s 0) y ∉ C := fun hc => h (hmem_iff.mp hc)
+          rw [Set.indicator_of_notMem hc, Set.indicator_of_notMem h]
+      rw [hcongr]
+      change 0 < ∫⁻ y, Cm.indicator (1 : (ℕ → S) → ℝ≥0∞) y ∂(trajFrom step (s 1))
+      rw [lintegral_indicator_one hCmm]
+      simpa [Cm] using ih t hstep_t
+    have hterm_pos : 0 < step (s 0) (s 1) *
+        ∫⁻ y, C.indicator (fun _ => (1 : ℝ≥0∞)) (mcCons (s 0) y)
+          ∂(trajFrom step (s 1)) :=
+      ENNReal.mul_pos (hstep 0 (Nat.succ_pos m)).ne' hinner_pos.ne'
+    have hle : step (s 0) (s 1) *
+          ∫⁻ y, C.indicator (fun _ => (1 : ℝ≥0∞)) (mcCons (s 0) y)
+            ∂(trajFrom step (s 1)) ≤
+        ∑' s₁ : S, step (s 0) s₁ *
+          ∫⁻ y, C.indicator (fun _ => (1 : ℝ≥0∞)) (mcCons (s 0) y)
+            ∂(trajFrom step s₁) :=
+      le_tsum (fun s₁ => step (s 0) s₁ *
+        ∫⁻ y, C.indicator (fun _ => (1 : ℝ≥0∞)) (mcCons (s 0) y)
+          ∂(trajFrom step s₁)) (s 1)
+    exact lt_of_lt_of_le hterm_pos hle
+
+end EJP.Lib.Probability

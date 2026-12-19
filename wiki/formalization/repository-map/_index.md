@@ -15,7 +15,7 @@ updated: 2026-12-13T14:30:00Z
 
 # Repository map
 
-- EJP/Lib/ — reusable Lean library (no paper imports).
+- EJP/Lib/ — reusable Lean library (no paper imports). The probability layer includes PMF.lean, Expect.lean, Fourier.lean (Fourier inversion and anti-concentration), Concentration.lean (Paley–Zygmund, weighted Chebyshev, Hoeffding MGF bounds), and CountableMarkov.lean (countable-state discrete-time Markov trajectories).
 - EJP/P25_EJP1465/ — OVModel paper modules. Core modelling in State.lean, Dynamics.lean, Events.lean, Series.lean, Spectral.lean; conjectures and reduction in Conjectures.lean; the epoch bootstrap in the Epoch* files (EpochBootstrap, EpochBootstrapDrift, EpochStopped, EpochMartingales, EpochDriftMassSharp, EpochInduction, and related drift/Freedman/Duhamel files); Part C ingredients in DeletionGraphCut.lean, NearBoundary.lean, NearBoundaryExit.lean; executable checks in Smoke.lean.
 - EJP/P25_EJP1456/ — Moumeni quantitative-merging paper: Conjectures.lean (Question 2.4) and LowerBound.lean (the double-barbell lower bound).
 - EJP/P25_EJP1460/ — TBRW paper: Defs.lean, Conjectures.lean (Question 1.5), PartialResults.lean, the urn-process development, TBRWCoupling.lean (Theorem 1.1 coupling and critical recurrence), the thematic split of the survival/height development (`TBRWSurvivalBounds`, `TBRWTypeGrowth`, `TBRWRootUrnEnvelopes`, `TBRWTreeHeight`, `TBRWWalkerDepthUpper`, aggregated by `TBRWSurvivalUpper.lean`), `TBRWWalkerDepthConclusion.lean` (`question_1_5_walker_depth_proved`, the in-probability walker-depth exponent), and the readable entry module `Question1_5.lean` re-exporting both exponent theorems and headline intermediates; the two sharp `√n` forms remain open.

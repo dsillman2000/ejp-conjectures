@@ -19,12 +19,11 @@ This module proves the small-`θ` characteristic-function decay for a nonnegativ
 integer-valued random variable with a uniform window lower bound and a small upper tail,
 and then instantiates it for the full subtree local time `Ṽ = bpTotalSum`.
 
-Main results:
-- `one_sub_cos_ge_sq_div_four`;
-- `charFun_sq_sub_one_ge_of_two_events`: the two-event Fourier lower bound
-  `1 - ‖φ_X(θ)‖² ≥ (θ l/2)²/4 · P(A) · P(B)`;
-- `small_theta_charFun_decay_of_window`: abstract small-`θ` decay
-  `1 - ‖φ_X(θ)‖² ≥ c₅ √θ / (-log θ)^12`;
+The generic Fourier/anti-concentration ingredients (`one_sub_cos_ge_sq_div_four`,
+`charFun_sq_sub_one_ge_of_two_events`, `small_theta_charFun_decay_of_window`) live in
+`EJP.Lib.Probability.Fourier`.
+
+Main paper-specific results:
 - `eventually_bpTotalSum_tail_small`: uniform `O(log D / D)` upper tail for `Ṽ` at
   threshold `c' D²/(2 log D)`;
 - `bpTotalSum_charFun_small_theta_decay`: the branching specialization

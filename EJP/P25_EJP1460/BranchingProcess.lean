@@ -1,6 +1,6 @@
 module
 
-public import EJP.P25_EJP1460.MarkovChain
+public import EJP.Lib.Probability.CountableMarkov
 public import EJP.P25_EJP1460.UrnMatrix
 
 /-!
@@ -23,6 +23,7 @@ public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open scoped BigOperators ENNReal
 open MeasureTheory ProbabilityTheory
 
