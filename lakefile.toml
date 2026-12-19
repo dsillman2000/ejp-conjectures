@@ -9,7 +9,3 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "EJP"
-
-[[lean_exe]]
-name = "smoke_P25_EJP1465"
-root = "EJP.P25_EJP1465.Smoke"
