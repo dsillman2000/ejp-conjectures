@@ -1,0 +1,36 @@
+wiki/_index.md
+  s_3085614ba3c588::t_a138ad43fe6131 18
+EJP.lean
+  s_3085614ba3c588::t_0dd2dae8d9b4a5 139
+wiki/formalization/repository-map/_index.md
+  s_3085614ba3c588::t_22745191f7b5f5 21
+README.md
+  s_3085614ba3c588::t_f6f4695d590599 18
+AGENTS.md
+  s_3085614ba3c588::t_e5d49b20646d2f 21
+EJP/P25_EJP1460/TBRWWalkerDepthConclusion.lean
+  s_3085614ba3c588::t_f82191efad2826 684
+EJP/P25_EJP1460/Question1_5.lean
+  s_3085614ba3c588::t_5e05fbc7324fa5 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6038e80bda8437dcf99adefbec397aea1b8aa5dd",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
