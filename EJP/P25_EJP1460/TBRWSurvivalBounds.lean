@@ -1,0 +1,5574 @@
+module
+
+public import EJP.P25_EJP1460.TBRWTruncated
+public import EJP.P25_EJP1460.TBRWCoupling
+public import EJP.P25_EJP1460.PartialResults
+public import EJP.P25_EJP1460.Conjectures
+public import EJP.P25_EJP1460.TBRWFourier
+public import Mathlib.Probability.Moments.Variance
+public import Mathlib.MeasureTheory.Integral.Pi
+public import Mathlib.Algebra.Order.Group.CompleteLattice
+public import Mathlib.Probability.Moments.SubGaussian
+public import Mathlib.Probability.ProbabilityMassFunction.Integrals
+public import Mathlib.Analysis.SpecificLimits.Normed
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Analysis.SpecialFunctions.Exp
+public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
+public import Mathlib.MeasureTheory.Integral.Indicator
+
+public section
+
+namespace EJP.P25_EJP1460
+
+open MeasureTheory Filter Topology
+open scoped BigOperators ENNReal
+
+/-!
+# Survival upper bound (Milestone 4B-1)
+
+Extinction probability of the critical branching process `Z` and its factorization
+over independent subtrees, following Neon's 4B-1a plan.
+-/
+
+/-- Indicator of extinction at generation `d`. -/
+noncomputable def indEmpty (d : ℕ) (Z : ℕ → List ℕ) : ℝ≥0∞ :=
+  if Z d = [] then 1 else 0
+
+lemma measurable_indEmpty (d : ℕ) : Measurable (indEmpty d) := by
+  have h : indEmpty d =
+      (fun Z : ℕ → List ℕ => if Z d = [] then (1 : ℝ≥0∞) else 0) := rfl
+  rw [h]
+  exact (Measurable.of_discrete
+    (f := fun L : List ℕ => if L = [] then (1 : ℝ≥0∞) else 0)).comp (measurable_pi_apply d)
+
+/-- Extinction probability at generation `d` starting from state list `s`. -/
+noncomputable def extE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) : ℝ≥0∞ :=
+  ∫⁻ Z, indEmpty d Z ∂(trajFrom (bpStepPMF ρ hρ ν) s)
+
+lemma extE_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (s : List ℕ) :
+    extE ρ hρ ν 0 s = if s = [] then 1 else 0 := by
+  unfold extE
+  have hae : ∀ᵐ Z ∂(trajFrom (bpStepPMF ρ hρ ν) s),
+      indEmpty 0 Z = (if s = [] then (1 : ℝ≥0∞) else 0) := by
+    filter_upwards [trajFrom_ae_zero (bpStepPMF ρ hρ ν) s] with Z hZ
+    simp [indEmpty, hZ]
+  rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one]
+
+lemma extE_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    extE ρ hρ ν (d + 1) s =
+      ∑' s' : List ℕ, bpStepPMF ρ hρ ν s s' * extE ρ hρ ν d s' := by
+  unfold extE
+  rw [lintegral_trajFrom (bpStepPMF ρ hρ ν) s (measurable_indEmpty (d + 1))]
+  refine tsum_congr fun s' => ?_
+  congr 1
+
+lemma extE_empty (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) : ∀ d : ℕ,
+    extE ρ hρ ν d [] = 1 := by
+  intro d
+  induction d with
+  | zero => simp [extE_zero]
+  | succ d ih =>
+      rw [extE_succ]
+      have hstep : bpStepPMF ρ hρ ν ([] : List ℕ) = PMF.pure [] := rfl
+      rw [hstep, tsum_eq_single []]
+      · simp [ih]
+      · intro s' hs'
+        simp [PMF.pure_apply, hs']
+
+lemma extE_factor (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) :
+    ∀ (d : ℕ) (s : List ℕ),
+      extE ρ hρ ν d s = (s.map fun k => extE ρ hρ ν d [k]).prod := by
+  intro d
+  induction d with
+  | zero =>
+      intro s
+      cases s with
+      | nil => simp [extE_zero]
+      | cons a rest =>
+          simp [extE_zero]
+  | succ d ih =>
+      intro s
+      induction s with
+      | nil => simp [extE_empty]
+      | cons i rest ihRest =>
+          rw [extE_succ]
+          have hstep : bpStepPMF ρ hρ ν (i :: rest) =
+              (offspringPMF ρ hρ ν i).bind (fun cs =>
+                (bpStepPMF ρ hρ ν rest).map (fun rs => cs ++ rs)) := rfl
+          rw [hstep, tsum_pmf_bind_mul]
+          have hinner : ∀ cs : List ℕ,
+              (∑' rs : List ℕ, bpStepPMF ρ hρ ν rest rs * extE ρ hρ ν d (cs ++ rs))
+                = extE ρ hρ ν d cs * extE ρ hρ ν (d + 1) rest := by
+            intro cs
+            have hsplit : ∀ rs : List ℕ,
+                bpStepPMF ρ hρ ν rest rs * extE ρ hρ ν d (cs ++ rs)
+                  = bpStepPMF ρ hρ ν rest rs * (extE ρ hρ ν d cs * extE ρ hρ ν d rs) := by
+              intro rs
+              rw [ih (cs ++ rs), List.map_append, List.prod_append, ← ih cs, ← ih rs]
+            simp_rw [hsplit]
+            have hsum : (∑' rs : List ℕ, bpStepPMF ρ hρ ν rest rs *
+                  (extE ρ hρ ν d cs * extE ρ hρ ν d rs))
+                = extE ρ hρ ν d cs *
+                  ∑' rs : List ℕ, bpStepPMF ρ hρ ν rest rs * extE ρ hρ ν d rs := by
+              rw [← ENNReal.tsum_mul_left]
+              refine tsum_congr fun rs => ?_
+              ring
+            rw [hsum, extE_succ]
+          simp_rw [tsum_pmf_map_mul, hinner]
+          have hsum2 : (∑' cs : List ℕ, offspringPMF ρ hρ ν i cs *
+                (extE ρ hρ ν d cs * extE ρ hρ ν (d + 1) rest))
+              = (∑' cs : List ℕ, offspringPMF ρ hρ ν i cs * extE ρ hρ ν d cs) *
+                extE ρ hρ ν (d + 1) rest := by
+            rw [← ENNReal.tsum_mul_right]
+            refine tsum_congr fun cs => ?_
+            ring
+          rw [hsum2]
+          have hsing : bpStepPMF ρ hρ ν [i] = offspringPMF ρ hρ ν i := by
+            have h : bpStepPMF ρ hρ ν [i] =
+                (offspringPMF ρ hρ ν i).bind (fun cs =>
+                  PMF.map (fun rs => cs ++ rs) (PMF.pure [])) := rfl
+            rw [h]
+            simp [PMF.pure_map]
+          have hsingle : (∑' cs : List ℕ, offspringPMF ρ hρ ν i cs * extE ρ hρ ν d cs)
+              = extE ρ hρ ν (d + 1) [i] := by
+            rw [extE_succ, hsing]
+          rw [hsingle, ihRest]
+          simp [List.prod_cons]
+
+lemma bpStepPMF_singleton (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    bpStepPMF ρ hρ ν [i] = offspringPMF ρ hρ ν i := by
+  have h : bpStepPMF ρ hρ ν [i] =
+      (offspringPMF ρ hρ ν i).bind (fun cs =>
+        PMF.map (fun rs => cs ++ rs) (PMF.pure [])) := rfl
+  rw [h]
+  simp [PMF.pure_map]
+
+lemma survFullE_add_extE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    survFullE ρ hρ ν d s + extE ρ hρ ν d s = 1 := by
+  unfold survFullE extE
+  rw [← lintegral_add_left (measurable_indLength d) (indEmpty d)]
+  have hpoint : (fun Z : ℕ → List ℕ => indLength d Z + indEmpty d Z) = fun _ => 1 := by
+    funext Z
+    by_cases h : Z d = []
+    · simp [indLength, indEmpty, h]
+    · simp [indLength, indEmpty, h]
+  rw [hpoint, lintegral_one, measure_univ]
+
+lemma extE_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    extE ρ hρ ν d s ≤ 1 := by
+  rw [← survFullE_add_extE ρ hρ ν d s]
+  exact le_add_self
+
+lemma survFullE_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    survFullE ρ hρ ν d s ≤ 1 := by
+  rw [← survFullE_add_extE ρ hρ ν d s]
+  exact le_self_add
+
+lemma extE_ne_top (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    extE ρ hρ ν d s ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (extE_le_one ρ hρ ν d s)
+
+lemma survFullE_ne_top (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    survFullE ρ hρ ν d s ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (survFullE_le_one ρ hρ ν d s)
+
+
+@[expose] noncomputable def survReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ :=
+  (survFullE ρ hρ ν d [i]).toReal
+
+noncomputable def extReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ :=
+  (extE ρ hρ ν d [i]).toReal
+
+lemma extE_toReal_factor (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    (extE ρ hρ ν d s).toReal =
+      (s.map fun k => extReal ρ hρ ν d k).prod := by
+  induction s with
+  | nil => simp [extE_empty]
+  | cons a rest ih =>
+      rw [extE_factor, List.map_cons, List.prod_cons]
+      rw [show (List.map (fun k => extE ρ hρ ν d [k]) rest).prod
+          = extE ρ hρ ν d rest from (extE_factor ρ hρ ν d rest).symm]
+      rw [ENNReal.toReal_mul, ih, List.map_cons, List.prod_cons]
+      rfl
+
+lemma survListReal_eq (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    (survFullE ρ hρ ν d s).toReal =
+      1 - (s.map fun k => extReal ρ hρ ν d k).prod := by
+  have h := congrArg ENNReal.toReal (survFullE_add_extE ρ hρ ν d s)
+  rw [ENNReal.toReal_add (survFullE_ne_top ρ hρ ν d s) (extE_ne_top ρ hρ ν d s),
+    ENNReal.toReal_one, extE_toReal_factor] at h
+  linarith
+
+lemma extReal_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    0 ≤ extReal ρ hρ ν d i := ENNReal.toReal_nonneg
+
+lemma extReal_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    extReal ρ hρ ν d i ≤ 1 := by
+  unfold extReal
+  rw [← ENNReal.toReal_one]
+  exact ENNReal.toReal_mono ENNReal.one_ne_top (extE_le_one ρ hρ ν d [i])
+
+theorem survReal_succ (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    survReal ρ hρ ν (d + 1) i =
+      ∑' L : List ℕ, (offspringPMF ρ hρ ν i L).toReal *
+        (1 - (L.map fun k => extReal ρ hρ ν d k).prod) := by
+  unfold survReal
+  rw [survFullE_succ, bpStepPMF_singleton]
+  rw [ENNReal.tsum_toReal_eq (fun L =>
+    ENNReal.mul_ne_top (PMF.apply_ne_top _ _) (survFullE_ne_top ρ hρ ν d L))]
+  refine tsum_congr fun L => ?_
+  rw [ENNReal.toReal_mul, survListReal_eq]
+
+
+private lemma list_sum_map_nonneg' (L : List ℕ) {x : ℕ → ℝ} (hx : ∀ k, 0 ≤ x k) :
+    0 ≤ (L.map x).sum := by
+  induction L with
+  | nil => simp
+  | cons a rest ih =>
+      simp only [List.map_cons, List.sum_cons]
+      exact add_nonneg (hx a) ih
+
+private lemma ofReal_list_sum_map (L : List ℕ) {x : ℕ → ℝ} (hx : ∀ k, 0 ≤ x k) :
+    ENNReal.ofReal ((L.map x).sum) =
+      ∑' k : ℕ, (L.count k : ℝ≥0∞) * ENNReal.ofReal (x k) := by
+  have hof : ENNReal.ofReal ((L.map x).sum) =
+      (L.map fun k => ENNReal.ofReal (x k)).sum := by
+    induction L with
+    | nil => simp
+    | cons a rest ih =>
+        simp only [List.map_cons, List.sum_cons]
+        rw [ENNReal.ofReal_add (hx a) (list_sum_map_nonneg' rest hx), ih]
+  rw [hof]
+  exact list_map_sum_eq_tsum_count L (fun k => ENNReal.ofReal (x k))
+
+lemma offspringPMF_list_sum_enorm (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ)
+    (x : ℕ → ℝ) (hx : ∀ k, 0 ≤ x k) :
+    (∑' L : List ℕ, offspringPMF ρ hρ ν i L * ENNReal.ofReal ((L.map x).sum))
+      = ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (x k) := by
+  simp_rw [ofReal_list_sum_map _ hx]
+  calc (∑' L : List ℕ, offspringPMF ρ hρ ν i L *
+        ∑' k : ℕ, (L.count k : ℝ≥0∞) * ENNReal.ofReal (x k))
+      = ∑' L : List ℕ, ∑' k : ℕ,
+          offspringPMF ρ hρ ν i L *
+            ((L.count k : ℝ≥0∞) * ENNReal.ofReal (x k)) := by
+        refine tsum_congr fun L => ?_
+        rw [ENNReal.tsum_mul_left]
+    _ = ∑' k : ℕ, ∑' L : List ℕ,
+          offspringPMF ρ hρ ν i L *
+            ((L.count k : ℝ≥0∞) * ENNReal.ofReal (x k)) := tsum_comm
+    _ = ∑' k : ℕ,
+          (∑' L : List ℕ, offspringPMF ρ hρ ν i L * (L.count k : ℝ≥0∞)) *
+            ENNReal.ofReal (x k) := by
+        refine tsum_congr fun k => ?_
+        rw [← ENNReal.tsum_mul_right]
+        refine tsum_congr fun L => ?_
+        ring
+    _ = ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (x k) := by
+        simp_rw [offspringPMF_count_expectation]
+
+lemma offspringPMF_list_sum_real {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (i : ℕ) (x : ℕ → ℝ) (hx : ∀ k, 0 ≤ x k) :
+    (∑' L : List ℕ, (offspringPMF ρ hρ ν i L).toReal * (L.map x).sum)
+      = ∑' k : ℕ, (urnMatrixEntry ρ hρ ν i k).toReal * x k := by
+  have hEN := offspringPMF_list_sum_enorm ρ hρ ν i x hx
+  have hL : (∑' L : List ℕ,
+        (offspringPMF ρ hρ ν i L).toReal * (L.map x).sum)
+      = (∑' L : List ℕ, offspringPMF ρ hρ ν i L *
+          ENNReal.ofReal ((L.map x).sum)).toReal := by
+    rw [ENNReal.tsum_toReal_eq (fun L =>
+      ENNReal.mul_ne_top (PMF.apply_ne_top _ _) ENNReal.ofReal_ne_top)]
+    refine tsum_congr fun L => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (list_sum_map_nonneg' L hx)]
+  have hR : (∑' k : ℕ, (urnMatrixEntry ρ hρ ν i k).toReal * x k)
+      = (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (x k)).toReal := by
+    rw [ENNReal.tsum_toReal_eq (fun k =>
+      ENNReal.mul_ne_top (urnMatrixEntry_ne_top hρ hν_summ hρν i k) ENNReal.ofReal_ne_top)]
+    refine tsum_congr fun k => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (hx k)]
+  rw [hL, hEN, hR]
+
+
+noncomputable def survListReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) : ℝ :=
+  (survFullE ρ hρ ν d s).toReal
+
+lemma survReal_eq_one_sub_extReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    survReal ρ hρ ν d i = 1 - extReal ρ hρ ν d i := by
+  unfold survReal
+  have h := survListReal_eq ρ hρ ν d [i]
+  simpa using h
+
+lemma one_sub_survReal_eq_extReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    1 - survReal ρ hρ ν d i = extReal ρ hρ ν d i := by
+  rw [survReal_eq_one_sub_extReal]; ring
+
+lemma survReal_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    0 ≤ survReal ρ hρ ν d i := ENNReal.toReal_nonneg
+
+lemma survReal_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    survReal ρ hρ ν d i ≤ 1 := by
+  unfold survReal
+  rw [← ENNReal.toReal_one]
+  exact ENNReal.toReal_mono ENNReal.one_ne_top (survFullE_le_one ρ hρ ν d [i])
+
+lemma survListReal_eq' (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    survListReal ρ hρ ν d s = 1 - (s.map fun k => extReal ρ hρ ν d k).prod :=
+  survListReal_eq ρ hρ ν d s
+
+lemma prod_one_sub_survReal_eq_survListReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d : ℕ) (L : List ℕ) :
+    1 - (L.map fun k => 1 - survReal ρ hρ ν d k).prod = survListReal ρ hρ ν d L := by
+  rw [survListReal_eq']
+  congr 2
+  refine List.map_congr_left fun k _ => ?_
+  exact one_sub_survReal_eq_extReal ρ hρ ν d k
+
+lemma survListReal_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    0 ≤ survListReal ρ hρ ν d s := ENNReal.toReal_nonneg
+
+lemma survListReal_le_one (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (s : List ℕ) :
+    survListReal ρ hρ ν d s ≤ 1 := by
+  unfold survListReal
+  rw [← ENNReal.toReal_one]
+  exact ENNReal.toReal_mono ENNReal.one_ne_top (survFullE_le_one ρ hρ ν d s)
+
+lemma summable_offspringPMF_toReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    Summable fun L : List ℕ => (offspringPMF ρ hρ ν i L).toReal := by
+  have hsum : (∑' L : List ℕ, offspringPMF ρ hρ ν i L) ≠ ⊤ := by
+    rw [PMF.tsum_coe]; exact ENNReal.one_ne_top
+  exact ENNReal.summable_toReal hsum
+
+lemma tsum_offspringPMF_toReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    (∑' L : List ℕ, (offspringPMF ρ hρ ν i L).toReal) = 1 := by
+  have h := ENNReal.tsum_toReal_eq (f := fun L => offspringPMF ρ hρ ν i L)
+    (fun L => PMF.apply_ne_top _ _)
+  rw [PMF.tsum_coe] at h
+  simpa using h.symm
+
+lemma summable_urnMatrixEntry_toReal {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (i : ℕ) :
+    Summable fun k : ℕ => (urnMatrixEntry ρ hρ ν i k).toReal := by
+  have hrow : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k) ≤
+      ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) := by
+    have h := critical_tsum_urnMatrixPow_le (ρ := ρ) hρ hν_summ hν_pos hcrit 1 i
+    simpa [urnMatrixPow_one] using h
+  have hne : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k) ≠ ⊤ :=
+    ne_top_of_le_ne_top ENNReal.ofReal_ne_top hrow
+  exact ENNReal.summable_toReal hne
+
+
+lemma summable_offspringPMF_list_sum_surv {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (d i : ℕ) :
+    Summable fun L : List ℕ =>
+      (offspringPMF ρ hρ ν i L).toReal *
+        (L.map fun k => survReal ρ hρ ν d k).sum := by
+  have hx : ∀ k : ℕ, 0 ≤ survReal ρ hρ ν d k := fun k => survReal_nonneg ρ hρ ν d k
+  have hEN := offspringPMF_list_sum_enorm ρ hρ ν i (fun k => survReal ρ hρ ν d k) hx
+  have hrow : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k) ≠ ⊤ := by
+    have h := critical_tsum_urnMatrixPow_le (ρ := ρ) hρ hν_summ hν_pos hcrit 1 i
+    have h' : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k) ≤
+        ENNReal.ofReal (ρ ^ (i + 1) / (ρ - 1)) := by
+      simpa [urnMatrixPow_one] using h
+    exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top h'
+  have hle : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+        ENNReal.ofReal (survReal ρ hρ ν d k))
+      ≤ ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k := by
+    refine tsum_le_tsum fun k => ?_
+    have hterm : urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (survReal ρ hρ ν d k)
+        ≤ urnMatrixEntry ρ hρ ν i k * 1 := by
+      refine mul_le_mul' (le_refl _) ?_
+      rw [← ENNReal.ofReal_one]
+      exact ENNReal.ofReal_le_ofReal (survReal_le_one ρ hρ ν d k)
+    simpa using hterm
+  have hfinite : (∑' L : List ℕ, offspringPMF ρ hρ ν i L *
+      ENNReal.ofReal ((L.map fun k => survReal ρ hρ ν d k).sum)) ≠ ⊤ := by
+    rw [hEN]
+    exact ne_top_of_le_ne_top hrow hle
+  have hsumm_enn := ENNReal.summable_toReal hfinite
+  refine hsumm_enn.congr fun L => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (list_sum_map_nonneg' L hx)]
+
+
+/-- Pointwise shortfall on an offspring list: union bound minus exact survival. -/
+noncomputable def survShortfallPoint (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    (L : List ℕ) : ℝ :=
+  (L.map fun k => survReal ρ hρ ν d k).sum -
+    (1 - (L.map fun k => 1 - survReal ρ hρ ν d k).prod)
+
+/-- The 4B-1a shortfall `Δ d i`. -/
+noncomputable def survShortfall (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) : ℝ :=
+  ∑' L : List ℕ, (offspringPMF ρ hρ ν i L).toReal * survShortfallPoint ρ hρ ν d L
+
+lemma survShortfallPoint_eq (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (L : List ℕ) :
+    survShortfallPoint ρ hρ ν d L =
+      (L.map fun k => survReal ρ hρ ν d k).sum - survListReal ρ hρ ν d L := by
+  unfold survShortfallPoint
+  rw [prod_one_sub_survReal_eq_survListReal]
+
+lemma survReal_succ_eq_tsum_survListReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    survReal ρ hρ ν (d + 1) i =
+      ∑' L : List ℕ, (offspringPMF ρ hρ ν i L).toReal * survListReal ρ hρ ν d L := by
+  rw [survReal_succ]
+  refine tsum_congr fun L => ?_
+  rw [survListReal_eq']
+
+lemma summable_offspringPMF_list_sum_survListReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d i : ℕ) :
+    Summable fun L : List ℕ =>
+      (offspringPMF ρ hρ ν i L).toReal * survListReal ρ hρ ν d L := by
+  have hP := summable_offspringPMF_toReal ρ hρ ν i
+  refine Summable.of_nonneg_of_le (fun L => ?_) (fun L => ?_) hP
+  · exact mul_nonneg ENNReal.toReal_nonneg (survListReal_nonneg ρ hρ ν d L)
+  · calc (offspringPMF ρ hρ ν i L).toReal * survListReal ρ hρ ν d L
+        ≤ (offspringPMF ρ hρ ν i L).toReal * 1 := by
+          refine mul_le_mul_of_nonneg_left (survListReal_le_one ρ hρ ν d L) ENNReal.toReal_nonneg
+      _ = (offspringPMF ρ hρ ν i L).toReal := mul_one _
+
+theorem survReal_succ_add_shortfall {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (d i : ℕ) :
+    survReal ρ hρ ν (d + 1) i + survShortfall ρ hρ ν d i =
+      ∑' k : ℕ, (urnMatrixEntry ρ hρ ν i k).toReal * survReal ρ hρ ν d k := by
+  set p : List ℕ → ℝ := fun L => (offspringPMF ρ hρ ν i L).toReal with hp
+  set s : ℕ → ℝ := fun k => survReal ρ hρ ν d k with hs
+  set C : List ℕ → ℝ := fun L => p L * (L.map s).sum with hCdef
+  set A : List ℕ → ℝ := fun L => p L * survListReal ρ hρ ν d L with hAdef
+  have hCsumm : Summable C := summable_offspringPMF_list_sum_surv hρ hν_summ hν_pos hcrit d i
+  have hAsumm : Summable A := summable_offspringPMF_list_sum_survListReal ρ hρ ν d i
+  have hCtsum : (∑' L : List ℕ, C L) =
+      ∑' k : ℕ, (urnMatrixEntry ρ hρ ν i k).toReal * s k := by
+    simpa [hp, hs, hCdef] using
+      offspringPMF_list_sum_real hρ hν_summ hρν i s (fun k => survReal_nonneg ρ hρ ν d k)
+  have hAtsum : (∑' L : List ℕ, A L) = survReal ρ hρ ν (d + 1) i := by
+    rw [survReal_succ_eq_tsum_survListReal]
+  have hsub_tsum : (∑' L : List ℕ, (C L - A L)) =
+      (∑' L : List ℕ, C L) - (∑' L : List ℕ, A L) :=
+    hCsumm.tsum_sub hAsumm
+  have hshort_eq : survShortfall ρ hρ ν d i = ∑' L : List ℕ, (C L - A L) := by
+    unfold survShortfall
+    refine tsum_congr fun L => ?_
+    rw [survShortfallPoint_eq, hCdef, hAdef, hp]
+    ring
+  rw [hshort_eq, hsub_tsum, hAtsum, hCtsum]
+  ring
+
+
+lemma one_sub_prod_le_sum_map (L : List ℕ) {x : ℕ → ℝ}
+    (h0 : ∀ k ∈ L, 0 ≤ x k) (h1 : ∀ k ∈ L, x k ≤ 1) :
+    1 - (L.map fun k => 1 - x k).prod ≤ (L.map x).sum := by
+  induction L with
+  | nil => simp
+  | cons a rest ih =>
+      simp only [List.map_cons, List.prod_cons, List.sum_cons]
+      have ha0 := h0 a (List.mem_cons_self ..)
+      have ha1 := h1 a (List.mem_cons_self ..)
+      have hrest0 : ∀ k ∈ rest, 0 ≤ x k := fun k hk => h0 k (List.mem_cons_of_mem _ hk)
+      have hrest1 : ∀ k ∈ rest, x k ≤ 1 := fun k hk => h1 k (List.mem_cons_of_mem _ hk)
+      have ih' := ih hrest0 hrest1
+      have hrest_nonneg : 0 ≤ (rest.map x).sum := by
+        refine List.sum_nonneg fun y hy => ?_
+        obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hy
+        exact hrest0 k hk
+      have hprod_eq : 1 - (1 - x a) * (rest.map fun k => 1 - x k).prod
+          = x a + (1 - x a) * (1 - (rest.map fun k => 1 - x k).prod) := by ring
+      rw [hprod_eq]
+      have hmul : (1 - x a) * (1 - (rest.map fun k => 1 - x k).prod)
+          ≤ (1 - x a) * (rest.map x).sum :=
+        mul_le_mul_of_nonneg_left ih' (by linarith)
+      have hle : (1 - x a) * (rest.map x).sum ≤ (rest.map x).sum := by
+        have h1xa : 1 - x a ≤ 1 := by linarith
+        have h := mul_le_mul_of_nonneg_right h1xa hrest_nonneg
+        simpa using h
+      linarith
+
+lemma survShortfallPoint_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (L : List ℕ) :
+    0 ≤ survShortfallPoint ρ hρ ν d L := by
+  unfold survShortfallPoint
+  have h := one_sub_prod_le_sum_map L
+    (fun k _ => survReal_nonneg ρ hρ ν d k) (fun k _ => survReal_le_one ρ hρ ν d k)
+  linarith
+
+lemma survShortfall_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d i : ℕ) :
+    0 ≤ survShortfall ρ hρ ν d i := by
+  unfold survShortfall
+  refine tsum_nonneg fun L => ?_
+  exact mul_nonneg ENNReal.toReal_nonneg (survShortfallPoint_nonneg ρ hρ ν d L)
+
+lemma piSurvE_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+      = ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * ENNReal.ofReal (survReal ρ hρ ν d i) := by
+  have hset : {Z : ℕ → List ℕ | Z d ≠ []} = {Z : ℕ → List ℕ | (Z d).length ≠ 0} := by
+    ext Z
+    simp [List.length_eq_zero_iff]
+  rw [hset, measure_bpTrajectoryPi_length_ne_zero]
+  refine tsum_congr fun i => ?_
+  rw [show survFullE ρ hρ ν d [i] = ENNReal.ofReal (survReal ρ hρ ν d i) from
+    (ENNReal.ofReal_toReal (survFullE_ne_top ρ hρ ν d [i])).symm]
+
+lemma tsum_piInf_mul_urnMatrixEntry {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (k : ℕ) :
+    (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * urnMatrixEntry ρ hρ ν i k)
+      = ENNReal.ofReal (piInf ρ k) := by
+  have hr1 : ρ⁻¹ ≤ 1 := inv_le_one_of_one_le₀ hρ1.le
+  have hr0 : 0 ≤ 1 - ρ⁻¹ := by linarith
+  have hop : ∀ i : ℕ, ENNReal.ofReal (piInf ρ i) =
+      ENNReal.ofReal (1 - ρ⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ i) := by
+    intro i
+    unfold piInf
+    rw [ENNReal.ofReal_mul hr0]
+  have hm0 : 0 ≤ ∑' j : ℕ, (j : ℝ) * (ν j).toReal :=
+    tsum_nonneg fun j => mul_nonneg (Nat.cast_nonneg j) ENNReal.toReal_nonneg
+  have hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ := by
+    rw [hcrit]; linarith
+  calc (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * urnMatrixEntry ρ hρ ν i k)
+      = ∑' i : ℕ, ENNReal.ofReal (1 - ρ⁻¹) *
+          (ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k) := by
+        refine tsum_congr fun i => ?_
+        rw [hop i]
+        ring
+    _ = ENNReal.ofReal (1 - ρ⁻¹) *
+          ∑' i : ℕ, ENNReal.ofReal (ρ⁻¹ ^ i) * urnMatrixEntry ρ hρ ν i k := by
+        rw [ENNReal.tsum_mul_left]
+    _ = ENNReal.ofReal (1 - ρ⁻¹) * ENNReal.ofReal (ρ⁻¹ ^ k) := by
+        have h := tsum_ofReal_mul_urnMatrixPow_eq hρ hν_summ hρν hν_pos hcrit 1 k
+        simpa [urnMatrixPow_one] using congrArg
+          (fun x => ENNReal.ofReal (1 - ρ⁻¹) * x) h
+    _ = ENNReal.ofReal (piInf ρ k) := by
+        rw [← ENNReal.ofReal_mul hr0]
+        rfl
+
+
+lemma ofReal_survReal_succ_add_shortfall {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d i : ℕ) :
+    ENNReal.ofReal (survReal ρ hρ ν (d + 1) i) +
+        ENNReal.ofReal (survShortfall ρ hρ ν d i)
+      = ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+          ENNReal.ofReal (survReal ρ hρ ν d k) := by
+  have hreal := survReal_succ_add_shortfall hρ hν_summ hν_pos hcrit hρν d i
+  have hM := summable_urnMatrixEntry_toReal hρ hν_summ hν_pos hcrit i
+  have hsumm : Summable fun k : ℕ =>
+      (urnMatrixEntry ρ hρ ν i k).toReal * survReal ρ hρ ν d k := by
+    refine Summable.of_nonneg_of_le (fun k => ?_) (fun k => ?_) hM
+    · exact mul_nonneg ENNReal.toReal_nonneg (survReal_nonneg ρ hρ ν d k)
+    · calc (urnMatrixEntry ρ hρ ν i k).toReal * survReal ρ hρ ν d k
+          ≤ (urnMatrixEntry ρ hρ ν i k).toReal * 1 :=
+            mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d k) ENNReal.toReal_nonneg
+        _ = (urnMatrixEntry ρ hρ ν i k).toReal := mul_one _
+  rw [← ENNReal.ofReal_add (survReal_nonneg ρ hρ ν (d + 1) i)
+    (survShortfall_nonneg ρ hρ ν d i), hreal,
+    ENNReal.ofReal_tsum_of_nonneg
+      (fun k => mul_nonneg ENNReal.toReal_nonneg (survReal_nonneg ρ hρ ν d k)) hsumm]
+  refine tsum_congr fun k => ?_
+  rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+    ENNReal.ofReal_toReal (urnMatrixEntry_ne_top hρ hν_summ hρν i k)]
+
+lemma piSurvE_eq_succ_add_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+      = (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z (d + 1) ≠ []}
+        + ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+            ENNReal.ofReal (survShortfall ρ hρ ν d i) := by
+  have hswap : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+        ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+          ENNReal.ofReal (survReal ρ hρ ν d k))
+      = ∑' k : ℕ, ENNReal.ofReal (piInf ρ k) *
+          ENNReal.ofReal (survReal ρ hρ ν d k) := by
+    calc (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+          ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+            ENNReal.ofReal (survReal ρ hρ ν d k))
+        = ∑' i : ℕ, ∑' k : ℕ, ENNReal.ofReal (piInf ρ i) *
+            (urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (survReal ρ hρ ν d k)) := by
+          refine tsum_congr fun i => ?_
+          rw [ENNReal.tsum_mul_left]
+      _ = ∑' k : ℕ, ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+            (urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (survReal ρ hρ ν d k)) := tsum_comm
+      _ = ∑' k : ℕ, (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) * urnMatrixEntry ρ hρ ν i k) *
+            ENNReal.ofReal (survReal ρ hρ ν d k) := by
+          refine tsum_congr fun k => ?_
+          rw [← ENNReal.tsum_mul_right]
+          refine tsum_congr fun i => ?_
+          ring
+      _ = ∑' k : ℕ, ENNReal.ofReal (piInf ρ k) *
+            ENNReal.ofReal (survReal ρ hρ ν d k) := by
+          simp_rw [tsum_piInf_mul_urnMatrixEntry hρ hρ1 hν_summ hν_pos hcrit]
+  rw [piSurvE_eq_tsum hρ ν d, ← hswap]
+  have hper : ∀ i : ℕ, ENNReal.ofReal (piInf ρ i) *
+        (ENNReal.ofReal (survReal ρ hρ ν (d + 1) i) +
+          ENNReal.ofReal (survShortfall ρ hρ ν d i))
+      = ENNReal.ofReal (piInf ρ i) *
+        ∑' k : ℕ, urnMatrixEntry ρ hρ ν i k *
+          ENNReal.ofReal (survReal ρ hρ ν d k) := by
+    intro i
+    rw [ofReal_survReal_succ_add_shortfall hρ hν_summ hν_pos hcrit hρν d i]
+  simp_rw [← hper]
+  simp_rw [mul_add]
+  rw [tsum_add]
+  congr 1
+  rw [piSurvE_eq_tsum hρ ν (d + 1)]
+
+lemma piSurvE_le_one {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []} ≤ 1 := by
+  have hsub : (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+      ≤ (bpTrajectoryPi ρ hρ ν) Set.univ := measure_mono (Set.subset_univ _)
+  rw [bpTrajectoryPi_univ hρ hρ1 ν] at hsub
+  exact hsub
+
+theorem piSurv_sub_succ_eq_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | Z d ≠ []}
+      - (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | Z (d + 1) ≠ []}
+      = ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i := by
+  set Qd := (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []}
+  set Qs := (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z (d + 1) ≠ []}
+  set D := ∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+    ENNReal.ofReal (survShortfall ρ hρ ν d i)
+  have hE : Qd = Qs + D := piSurvE_eq_succ_add_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+  have hQdne : Qd ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (piSurvE_le_one hρ hρ1 ν d)
+  have hQsne : Qs ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (piSurvE_le_one hρ hρ1 ν (d + 1))
+  have hDne : D ≠ ⊤ := by
+    have hle : D ≤ Qd := by
+      rw [hE]
+      exact le_add_self
+    exact ne_top_of_le_ne_top hQdne hle
+  have htoReal : Qd.toReal = Qs.toReal + D.toReal := by
+    rw [hE, ENNReal.toReal_add hQsne hDne]
+  have hD_toReal : D.toReal = ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i := by
+    rw [ENNReal.tsum_toReal_eq (fun i =>
+      ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top)]
+    refine tsum_congr fun i => ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (piInf_nonneg hρ1 i),
+      ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d i)]
+  rw [measureReal_def, measureReal_def]
+  change Qd.toReal - Qs.toReal = _
+  rw [htoReal, hD_toReal]
+  ring
+
+
+lemma piInf_sq (ρ : ℝ) (m : ℕ) :
+    piInf ρ m ^ 2 = (1 - ρ⁻¹) * piInf ρ (2 * m) := by
+  unfold piInf
+  have hpow : (ρ⁻¹ ^ m) ^ 2 = ρ⁻¹ ^ (2 * m) := by
+    rw [← pow_mul, show m * 2 = 2 * m by ring]
+  rw [mul_pow, hpow]
+  ring
+
+lemma cauchy_schwarz_piInf_surv_le {ρ : ℝ} (hρ1 : 1 < ρ)
+    {s : ℕ → ℕ → ℝ} {Delta : ℕ → ℕ → ℝ} {d K : ℕ} (hK : 1 ≤ K)
+    (hDelta_nonneg : ∀ m, 0 ≤ Delta d m)
+    (hsplit : ∀ m ∈ Finset.Icc 1 K, (s (d + 1) m) ^ 2 ≤ Delta d (2 * m))
+    (hsumm : Summable fun j : ℕ => piInf ρ j * Delta d j) :
+    (∑ m ∈ Finset.Icc 1 K, piInf ρ m * s (d + 1) m) ^ 2
+      ≤ (K : ℝ) * (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by
+  have hρpos : 0 < ρ := by linarith
+  have hr_nonneg : 0 ≤ 1 - ρ⁻¹ := by
+    have : ρ⁻¹ ≤ 1 := inv_le_one_of_one_le₀ hρ1.le
+    linarith
+  have hpi_nonneg : ∀ m, 0 ≤ piInf ρ m := fun m => piInf_nonneg hρ1 m
+  have hcard : (Finset.Icc 1 K).card = K := by
+    rw [Nat.card_Icc]; omega
+  have hcs := sq_sum_le_card_mul_sum_sq (s := Finset.Icc 1 K)
+    (f := fun m => piInf ρ m * s (d + 1) m)
+  rw [hcard] at hcs
+  refine hcs.trans ?_
+  have hsqle : (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+      ≤ (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by
+    have hterm : ∀ m ∈ Finset.Icc 1 K,
+        (piInf ρ m * s (d + 1) m) ^ 2
+          ≤ (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) := by
+      intro m hm
+      have hsq : (piInf ρ m * s (d + 1) m) ^ 2
+          = piInf ρ m ^ 2 * s (d + 1) m ^ 2 := by ring
+      rw [hsq, piInf_sq]
+      have hle := hsplit m hm
+      have h1 : piInf ρ (2 * m) * s (d + 1) m ^ 2
+          ≤ piInf ρ (2 * m) * Delta d (2 * m) :=
+        mul_le_mul_of_nonneg_left hle (hpi_nonneg (2 * m))
+      calc (1 - ρ⁻¹) * piInf ρ (2 * m) * s (d + 1) m ^ 2
+          = (1 - ρ⁻¹) * (piInf ρ (2 * m) * s (d + 1) m ^ 2) := by ring
+        _ ≤ (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) :=
+            mul_le_mul_of_nonneg_left h1 hr_nonneg
+        _ = (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) := rfl
+    have hsumle : (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+        ≤ ∑ m ∈ Finset.Icc 1 K,
+            (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)) :=
+      Finset.sum_le_sum hterm
+    have hfactor : (∑ m ∈ Finset.Icc 1 K,
+          (1 - ρ⁻¹) * (piInf ρ (2 * m) * Delta d (2 * m)))
+        = (1 - ρ⁻¹) * ∑ m ∈ Finset.Icc 1 K,
+            piInf ρ (2 * m) * Delta d (2 * m) := by
+      rw [Finset.mul_sum]
+    have heven : (∑ m ∈ Finset.Icc 1 K, piInf ρ (2 * m) * Delta d (2 * m))
+        ≤ ∑' j : ℕ, piInf ρ j * Delta d j := by
+      let g : ℕ → ℝ := fun j => piInf ρ j * Delta d j
+      have hnonneg : ∀ j, 0 ≤ g j := fun j =>
+        mul_nonneg (hpi_nonneg j) (hDelta_nonneg j)
+      have himage : (∑ m ∈ Finset.Icc 1 K, g (2 * m))
+          = ∑ j ∈ (Finset.Icc 1 K).image (fun m => 2 * m), g j := by
+        have hinj : Set.InjOn (fun m : ℕ => 2 * m) ↑(Finset.Icc 1 K) := by
+          intro a _ b _ hab
+          change 2 * a = 2 * b at hab
+          omega
+        rw [Finset.sum_image hinj]
+      rw [himage]
+      exact Summable.sum_le_tsum _ (fun j _ => hnonneg j) hsumm
+    calc (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+        ≤ (1 - ρ⁻¹) * ∑ m ∈ Finset.Icc 1 K,
+            piInf ρ (2 * m) * Delta d (2 * m) := by
+          rw [← hfactor]; exact hsumle
+      _ ≤ (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j :=
+          mul_le_mul_of_nonneg_left heven hr_nonneg
+  calc (K : ℝ) * (∑ m ∈ Finset.Icc 1 K, (piInf ρ m * s (d + 1) m) ^ 2)
+      ≤ (K : ℝ) * ((1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j) :=
+        mul_le_mul_of_nonneg_left hsqle (Nat.cast_nonneg K)
+    _ = (K : ℝ) * (1 - ρ⁻¹) * ∑' j : ℕ, piInf ρ j * Delta d j := by ring
+
+
+lemma summable_piInf {ρ : ℝ} (hρ1 : 1 < ρ) : Summable fun i : ℕ => piInf ρ i := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have h := (summable_geometric_of_lt_one hr0 hr1).mul_left (1 - ρ⁻¹)
+  simpa [piInf] using h
+
+lemma summable_piInf_add {ρ : ℝ} (hρ1 : 1 < ρ) (k : ℕ) :
+    Summable fun j : ℕ => piInf ρ (j + k) := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have h := (summable_geometric_of_lt_one hr0 hr1).mul_left
+    ((1 - ρ⁻¹) * ρ⁻¹ ^ k)
+  refine h.congr fun j => ?_
+  unfold piInf
+  rw [pow_add]
+  ring
+
+lemma tsum_piInf_add {ρ : ℝ} (hρ1 : 1 < ρ) (k : ℕ) :
+    (∑' j : ℕ, piInf ρ (j + k)) = ρ⁻¹ ^ k := by
+  have hρpos : 0 < ρ := by linarith
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hne : (1 - ρ⁻¹) ≠ 0 := by linarith
+  calc (∑' j : ℕ, piInf ρ (j + k))
+      = ∑' j : ℕ, ((1 - ρ⁻¹) * ρ⁻¹ ^ k) * ρ⁻¹ ^ j := by
+        refine tsum_congr fun j => ?_
+        unfold piInf
+        rw [pow_add]
+        ring
+    _ = ((1 - ρ⁻¹) * ρ⁻¹ ^ k) * ∑' j : ℕ, ρ⁻¹ ^ j := by
+        rw [tsum_mul_left]
+    _ = ((1 - ρ⁻¹) * ρ⁻¹ ^ k) * (1 - ρ⁻¹)⁻¹ := by
+        rw [tsum_geometric_of_lt_one hr0 hr1]
+    _ = ρ⁻¹ ^ k := by
+        field_simp [hne]
+
+lemma piInf_tail_le {ρ : ℝ} (hρ1 : 1 < ρ) {N K : ℕ} (hN : 2 ≤ N)
+    (hK : 2 * Real.log (N : ℝ) / Real.log ρ ≤ (K : ℝ)) :
+    ρ⁻¹ ^ (K + 1) ≤ ((N : ℝ) ^ 2)⁻¹ := by
+  have hρpos : 0 < ρ := by linarith
+  have hlogρpos : 0 < Real.log ρ := Real.log_pos hρ1
+  have hNge2 : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hNpos : (0 : ℝ) < (N : ℝ) := by linarith
+  have hlogNpos : 0 < Real.log (N : ℝ) := Real.log_pos (by linarith)
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρpos.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  -- show N^2 ≤ ρ^K
+  have hρKge : (N : ℝ) ^ 2 ≤ ρ ^ K := by
+    have hlog_le : Real.log ((N : ℝ) ^ 2) ≤ Real.log (ρ ^ K) := by
+      have hxlog : (2 * Real.log (N : ℝ) / Real.log ρ) * Real.log ρ
+          = 2 * Real.log (N : ℝ) := by field_simp [hlogρpos.ne']
+      have hmul : (2 * Real.log (N : ℝ) / Real.log ρ) * Real.log ρ
+          ≤ (K : ℝ) * Real.log ρ :=
+        mul_le_mul_of_nonneg_right hK hlogρpos.le
+      rw [hxlog] at hmul
+      have hlogN2 : Real.log ((N : ℝ) ^ 2) = 2 * Real.log (N : ℝ) := by
+        rw [Real.log_pow]; push_cast; ring
+      have hlogρK : Real.log (ρ ^ K) = (K : ℝ) * Real.log ρ := Real.log_pow ρ K
+      rw [hlogN2, hlogρK]
+      exact hmul
+    have hexp := Real.exp_le_exp.mpr hlog_le
+    rwa [Real.exp_log (by positivity), Real.exp_log (pow_pos hρpos K)] at hexp
+  have hrpowK : ρ⁻¹ ^ K = (ρ ^ K)⁻¹ := inv_pow ρ K
+  have hNK : ρ⁻¹ ^ K ≤ ((N : ℝ) ^ 2)⁻¹ := by
+    rw [hrpowK]
+    exact inv_anti₀ (by positivity : (0 : ℝ) < (N : ℝ) ^ 2) hρKge
+  calc ρ⁻¹ ^ (K + 1) = ρ⁻¹ ^ K * ρ⁻¹ := by rw [pow_succ]
+    _ ≤ ρ⁻¹ ^ K * 1 := by
+        refine mul_le_mul_of_nonneg_left ?_ (pow_nonneg hr0 K)
+        linarith
+    _ = ρ⁻¹ ^ K := mul_one _
+    _ ≤ ((N : ℝ) ^ 2)⁻¹ := hNK
+
+
+/-! ### Basic properties of the `π`-weighted survival probability `q d` -/
+
+/-- `π`-weighted survival probability at generation `d`. -/
+noncomputable def piSurvReal (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) : ℝ :=
+  (bpTrajectoryPi ρ hρ ν).real {Z : ℕ → List ℕ | Z d ≠ []}
+
+lemma piSurvReal_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    0 ≤ piSurvReal ρ hρ ν d := by
+  unfold piSurvReal
+  exact measureReal_nonneg
+
+lemma piSurvReal_le_one {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    piSurvReal ρ hρ ν d ≤ 1 := by
+  unfold piSurvReal
+  rw [measureReal_def]
+  calc (bpTrajectoryPi ρ hρ ν {Z : ℕ → List ℕ | Z d ≠ []}).toReal
+      ≤ (1 : ℝ≥0∞).toReal := ENNReal.toReal_mono ENNReal.one_ne_top (piSurvE_le_one hρ hρ1 ν d)
+    _ = 1 := by simp
+
+lemma survReal_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ) :
+    survReal ρ hρ ν 0 i = 1 := by
+  unfold survReal
+  rw [survFullE_zero]
+  simp
+
+lemma survReal_succ_zero (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    survReal ρ hρ ν (d + 1) 0 = 0 := by
+  rw [survReal_succ, offspringPMF_zero_eq_pure, tsum_eq_single []]
+  · simp
+  · intro L hL
+    simp [PMF.pure_apply, hL]
+
+lemma piSurvReal_eq_tsum {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    piSurvReal ρ hρ ν d = ∑' i : ℕ, piInf ρ i * survReal ρ hρ ν d i := by
+  unfold piSurvReal
+  rw [measureReal_def, piSurvE_eq_tsum hρ ν d,
+    ENNReal.tsum_toReal_eq (fun i =>
+      ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top)]
+  refine tsum_congr fun i => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (piInf_nonneg hρ1 i),
+    ENNReal.toReal_ofReal (survReal_nonneg ρ hρ ν d i)]
+
+lemma piSurvReal_zero {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) :
+    piSurvReal ρ hρ ν 0 = 1 := by
+  rw [piSurvReal_eq_tsum hρ hρ1 ν 0]
+  simp_rw [survReal_zero, mul_one]
+  exact tsum_piInf hρ1
+
+theorem piSurvReal_sub_succ_eq_shortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1)
+      = ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i :=
+  piSurv_sub_succ_eq_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+
+lemma piSurvReal_succ_le {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    piSurvReal ρ hρ ν (d + 1) ≤ piSurvReal ρ hρ ν d := by
+  have h := piSurvReal_sub_succ_eq_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+  have hnn : 0 ≤ ∑' i : ℕ, piInf ρ i * survShortfall ρ hρ ν d i :=
+    tsum_nonneg fun i => mul_nonneg (piInf_nonneg hρ1 i) (survShortfall_nonneg ρ hρ ν d i)
+  linarith
+
+lemma piSurvReal_antitone {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) {a b : ℕ} (hab : a ≤ b) :
+    piSurvReal ρ hρ ν b ≤ piSurvReal ρ hρ ν a := by
+  induction b, hab using Nat.le_induction with
+  | base => exact le_rfl
+  | succ n _ ih =>
+      exact (piSurvReal_succ_le hρ hρ1 hν_summ hν_pos hcrit hρν n).trans ih
+
+lemma summable_piInf_mul_survReal {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d : ℕ) :
+    Summable fun i : ℕ => piInf ρ i * survReal ρ hρ ν d i := by
+  refine Summable.of_nonneg_of_le
+    (fun i => mul_nonneg (piInf_nonneg hρ1 i) (survReal_nonneg ρ hρ ν d i)) ?_
+    (summable_piInf hρ1)
+  intro i
+  calc piInf ρ i * survReal ρ hρ ν d i
+      ≤ piInf ρ i * 1 :=
+        mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d i) (piInf_nonneg hρ1 i)
+    _ = piInf ρ i := mul_one _
+
+lemma summable_piInf_mul_survShortfall {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    Summable fun i : ℕ => piInf ρ i * survShortfall ρ hρ ν d i := by
+  have hEN := piSurvE_eq_succ_add_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+  have hDle : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+      ENNReal.ofReal (survShortfall ρ hρ ν d i)) ≤ 1 := by
+    have hle : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+        ENNReal.ofReal (survShortfall ρ hρ ν d i))
+        ≤ (bpTrajectoryPi ρ hρ ν) {Z : ℕ → List ℕ | Z d ≠ []} := by
+      rw [hEN]
+      exact le_add_self
+    exact hle.trans (piSurvE_le_one hρ hρ1 ν d)
+  have hDne : (∑' i : ℕ, ENNReal.ofReal (piInf ρ i) *
+      ENNReal.ofReal (survShortfall ρ hρ ν d i)) ≠ ⊤ :=
+    ne_top_of_le_ne_top ENNReal.one_ne_top hDle
+  have hsum := ENNReal.summable_toReal hDne
+  refine hsum.congr fun i => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (piInf_nonneg hρ1 i),
+    ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d i)]
+
+
+/-! ### 4B-1c: reciprocal telescoping and `π`-tail -/
+
+lemma antitone_of_succ_le {q : ℕ → ℝ} (hmono : ∀ d, q (d + 1) ≤ q d) :
+    ∀ {a b : ℕ}, a ≤ b → q b ≤ q a := by
+  intro a b hab
+  induction b, hab using Nat.le_induction with
+  | base => exact le_rfl
+  | succ n _ ih => exact (hmono n).trans ih
+
+/-- Reciprocal telescoping: if `q` is a decreasing `[0, 1]`-valued sequence with
+`q 0 = 1` and every step below `N` satisfies the quadratic drop bound
+`q d - q (d+1) ≥ q (d+1)^2 / C` whenever `q (d+1) > 2/N^2`, then
+`q N ≤ max (2/N^2) (2 max(C, 1) / N)`. -/
+lemma real_recip_telescoping {q : ℕ → ℝ} {C : ℝ} {N : ℕ}
+    (hN : 2 ≤ N) (hC : 0 < C) (hq0 : q 0 = 1) (hq_le_one : ∀ d, q d ≤ 1)
+    (hmono : ∀ d, q (d + 1) ≤ q d)
+    (hdrop : ∀ d < N, 2 / (N : ℝ) ^ 2 < q (d + 1) →
+      q d - q (d + 1) ≥ (q (d + 1)) ^ 2 / C) :
+    q N ≤ max (2 / (N : ℝ) ^ 2) (2 * max C 1 / (N : ℝ)) := by
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2pos : (0 : ℝ) < (N : ℝ) ^ 2 := by positivity
+  have hthrpos : (0 : ℝ) < 2 / (N : ℝ) ^ 2 := by positivity
+  by_cases hcase : ∃ d < N, q (d + 1) ≤ 2 / (N : ℝ) ^ 2
+  · obtain ⟨d, hdN, hdle⟩ := hcase
+    have hm := antitone_of_succ_le hmono (show d + 1 ≤ N by omega)
+    exact (hm.trans hdle).trans (le_max_left _ _)
+  · push Not at hcase
+    have hqpos : ∀ d ≤ N, 0 < q d := by
+      intro d hd
+      rcases Nat.eq_zero_or_pos d with h0 | hpos
+      · subst h0
+        rw [hq0]
+        norm_num
+      · obtain ⟨k, hk⟩ : ∃ k, d = k + 1 := ⟨d - 1, by omega⟩
+        rw [hk]
+        exact lt_trans hthrpos (hcase k (by omega))
+    set c : ℝ := 1 / (2 * max C 1) with hc
+    have hMpos : 0 < max C 1 := lt_of_lt_of_le zero_lt_one (le_max_right C 1)
+    have hcpos : 0 < c := by
+      rw [hc]
+      exact one_div_pos.mpr (by positivity)
+    have hstep : ∀ d < N, c ≤ 1 / q (d + 1) - 1 / q d := by
+      intro d hdN
+      have hq1 : 0 < q (d + 1) := hqpos (d + 1) (by omega)
+      have hq0pos : 0 < q d := hqpos d (by omega)
+      have hdropd := hdrop d hdN (hcase d hdN)
+      have hdiff : 1 / q (d + 1) - 1 / q d
+          = (q d - q (d + 1)) / (q d * q (d + 1)) := by
+        field_simp [hq1.ne', hq0pos.ne']
+      rw [hdiff, le_div_iff₀ (mul_pos hq0pos hq1)]
+      by_cases hhalf : q (d + 1) ≤ q d / 2
+      · have hc_le : c ≤ 1 / 2 := by
+          rw [hc]
+          rw [div_le_div_iff₀ (by positivity) (by norm_num : (0 : ℝ) < 2)]
+          have hmax1 : (1 : ℝ) ≤ max C 1 := le_max_right _ _
+          nlinarith
+        calc c * (q d * q (d + 1))
+            = c * q d * q (d + 1) := by ring
+          _ ≤ (1 / 2 * q d) * q (d + 1) := by
+              refine mul_le_mul_of_nonneg_right ?_ hq1.le
+              exact mul_le_mul_of_nonneg_right hc_le hq0pos.le
+          _ ≤ (1 / 2 * q d) * 1 := by
+              refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+              exact hq_le_one (d + 1)
+          _ ≤ q d - q (d + 1) := by linarith
+      · push Not at hhalf
+        have hc_le : c ≤ 1 / (2 * C) := by
+          rw [hc]
+          rw [div_le_div_iff₀ (by positivity) (by positivity)]
+          have hmaxC : C ≤ max C 1 := le_max_left _ _
+          nlinarith
+        calc c * (q d * q (d + 1))
+            ≤ (1 / (2 * C)) * (q d * q (d + 1)) :=
+              mul_le_mul_of_nonneg_right hc_le (by positivity)
+          _ ≤ q (d + 1) ^ 2 / C := by
+              rw [le_div_iff₀ hC]
+              have h2 : q d < 2 * q (d + 1) := by linarith
+              have hmul := mul_lt_mul_of_pos_right h2 hq1
+              field_simp [hC.ne']
+              nlinarith
+          _ ≤ q d - q (d + 1) := hdropd
+    have hsum := Finset.sum_le_sum fun d (hd : d ∈ Finset.range N) => hstep d (Finset.mem_range.mp hd)
+    have hleft : ∑ d ∈ Finset.range N, c = (N : ℝ) * c := by
+      rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    have htel : ∑ d ∈ Finset.range N, (1 / q (d + 1) - 1 / q d)
+        = 1 / q N - 1 / q 0 :=
+      Finset.sum_range_sub (fun d => 1 / q d) N
+    rw [hleft, htel, hq0, one_div_one] at hsum
+    have hNc : 0 < (N : ℝ) * c := mul_pos hNpos hcpos
+    have hinv : (N : ℝ) * c ≤ 1 / q N := by linarith
+    have hqNpos : 0 < q N := hqpos N le_rfl
+    have hmul : q N * ((N : ℝ) * c) ≤ 1 := by
+      have h2 := mul_le_mul_of_nonneg_right hinv hqNpos.le
+      rw [one_div_mul_cancel hqNpos.ne'] at h2
+      linarith
+    have hbound : q N ≤ 2 * max C 1 / (N : ℝ) := by
+      rw [hc] at hmul
+      have hmul2 := mul_le_mul_of_nonneg_right hmul (by positivity : 0 ≤ 2 * max C 1)
+      have hsimp : q N * ((N : ℝ) * (1 / (2 * max C 1))) * (2 * max C 1)
+          = q N * N := by
+        field_simp [hMpos.ne']
+      rw [hsimp, one_mul] at hmul2
+      rw [le_div_iff₀ hNpos]
+      linarith
+    exact hbound.trans (le_max_right _ _)
+
+lemma sum_Icc_one_eq_sum_range (f : ℕ → ℝ) (K : ℕ) :
+    ∑ m ∈ Finset.Icc 1 K, f m = ∑ m ∈ Finset.range K, f (m + 1) := by
+  induction K with
+  | zero => simp
+  | succ K ih =>
+      rw [Finset.sum_Icc_succ_top (by omega : 1 ≤ K + 1), ih, Finset.sum_range_succ]
+
+lemma piSurvReal_succ_eq_sum_add_tail {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ)
+    (ν : PMF ℕ) (d K : ℕ) :
+    piSurvReal ρ hρ ν (d + 1) =
+      (∑ m ∈ Finset.Icc 1 K, piInf ρ m * survReal ρ hρ ν (d + 1) m) +
+        ∑' j : ℕ, piInf ρ (j + (K + 1)) * survReal ρ hρ ν (d + 1) (j + (K + 1)) := by
+  rw [piSurvReal_eq_tsum hρ hρ1 ν (d + 1)]
+  set f : ℕ → ℝ := fun i => piInf ρ i * survReal ρ hρ ν (d + 1) i with hf
+  have hsumm : Summable f := summable_piInf_mul_survReal hρ hρ1 ν (d + 1)
+  have hsplit := hsumm.sum_add_tsum_nat_add (K + 1)
+  rw [← hsplit]
+  congr 1
+  rw [Finset.sum_range_succ']
+  have hf0 : f 0 = 0 := by
+    dsimp only [f]
+    rw [survReal_succ_zero]
+    ring
+  rw [hf0, add_zero]
+  exact (sum_Icc_one_eq_sum_range f K).symm
+
+lemma piSurvReal_tail_le {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) (ν : PMF ℕ) (d K : ℕ) :
+    (∑' j : ℕ, piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1)))
+      ≤ ρ⁻¹ ^ (K + 1) := by
+  have hsum1 : Summable fun j : ℕ => piInf ρ (j + (K + 1)) := summable_piInf_add hρ1 (K + 1)
+  have hsum2 : Summable fun j : ℕ =>
+      piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1)) := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (piInf_nonneg hρ1 _) (survReal_nonneg ρ hρ ν d _)) ?_ hsum1
+    intro j
+    calc piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1))
+        ≤ piInf ρ (j + (K + 1)) * 1 :=
+          mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d _) (piInf_nonneg hρ1 _)
+      _ = piInf ρ (j + (K + 1)) := mul_one _
+  calc (∑' j : ℕ, piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1)))
+      ≤ ∑' j : ℕ, piInf ρ (j + (K + 1)) := by
+        refine Summable.tsum_le_tsum (fun j => ?_) hsum2 hsum1
+        calc piInf ρ (j + (K + 1)) * survReal ρ hρ ν d (j + (K + 1))
+            ≤ piInf ρ (j + (K + 1)) * 1 :=
+              mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d _) (piInf_nonneg hρ1 _)
+          _ = piInf ρ (j + (K + 1)) := mul_one _
+    _ = ρ⁻¹ ^ (K + 1) := tsum_piInf_add hρ1 (K + 1)
+
+
+/-- **Step 4B-1c (main `π`-weighted survival upper bound).** Assuming the epoch-splitting
+shortfall bound `(s (d+1) m)^2 ≤ Δ d (2m)`, the `π`-weighted survival probability decays
+as `O(log N / N)`. -/
+theorem piSurvReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : 1 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (hsplit : ∀ d m : ℕ, 1 ≤ m →
+      (survReal ρ hρ ν (d + 1) m) ^ 2 ≤ survShortfall ρ hρ ν d (2 * m)) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 2 ≤ N →
+      piSurvReal ρ hρ ν N ≤ C * Real.log (N : ℝ) / (N : ℝ) := by
+  have hr0 : 0 ≤ ρ⁻¹ := inv_nonneg.mpr hρ.le
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  have hrpos : 0 < 1 - ρ⁻¹ := by linarith
+  have hlogρpos : 0 < Real.log ρ := Real.log_pos hρ1
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let B : ℝ := 2 / Real.log ρ + 1 / Real.log 2
+  have hBpos : 0 < B := by
+    dsimp [B]
+    positivity
+  let Cconst : ℝ := 8 * (1 - ρ⁻¹) * B + 2 / Real.log 2
+  have hCpos : 0 < Cconst := by
+    dsimp [Cconst]
+    positivity
+  refine ⟨Cconst, hCpos, fun N hN => ?_⟩
+  have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  have hN2pos : (0 : ℝ) < (N : ℝ) ^ 2 := by positivity
+  have hlogNpos : 0 < Real.log (N : ℝ) :=
+    Real.log_pos (by exact_mod_cast (by omega : 1 < N))
+  have hlogNge2 : Real.log 2 ≤ Real.log (N : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hN : (2 : ℝ) ≤ N)
+  set K : ℕ := ⌈2 * Real.log (N : ℝ) / Real.log ρ⌉₊ with hKdef
+  have hKpos : 0 < K := by
+    rw [hKdef]
+    exact Nat.ceil_pos.mpr (by positivity)
+  have hK1 : 1 ≤ K := hKpos
+  have hKle : (K : ℝ) ≤ B * Real.log (N : ℝ) := by
+    have hlt := Nat.ceil_lt_add_one
+      (a := 2 * Real.log (N : ℝ) / Real.log ρ) (by positivity)
+    have hone : (1 : ℝ) ≤ Real.log (N : ℝ) / Real.log 2 := by
+      rw [le_div_iff₀ hlog2pos]
+      simpa using hlogNge2
+    calc (K : ℝ) ≤ 2 * Real.log (N : ℝ) / Real.log ρ + 1 := by
+          rw [hKdef]
+          exact hlt.le
+      _ ≤ 2 * Real.log (N : ℝ) / Real.log ρ + Real.log (N : ℝ) / Real.log 2 := by
+          linarith
+      _ = B * Real.log (N : ℝ) := by
+          dsimp [B]
+          field_simp [hlogρpos.ne', hlog2pos.ne']
+  have htau_rho : ρ⁻¹ ^ (K + 1) ≤ ((N : ℝ) ^ 2)⁻¹ :=
+    piInf_tail_le hρ1 hN (Nat.le_ceil (2 * Real.log (N : ℝ) / Real.log ρ))
+  have hdrop : ∀ d < N, 2 / (N : ℝ) ^ 2 < piSurvReal ρ hρ ν (d + 1) →
+      piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1) ≥
+        (piSurvReal ρ hρ ν (d + 1)) ^ 2 / (4 * (K : ℝ) * (1 - ρ⁻¹)) := by
+    intro d _ hbig
+    set q := piSurvReal ρ hρ ν (d + 1) with hqdef
+    set A := (∑ m ∈ Finset.Icc 1 K, piInf ρ m * survReal ρ hρ ν (d + 1) m)
+      with hAdef
+    set tail := (∑' j : ℕ, piInf ρ (j + (K + 1)) *
+      survReal ρ hρ ν (d + 1) (j + (K + 1))) with htaildef
+    have hq_eq : q = A + tail :=
+      piSurvReal_succ_eq_sum_add_tail hρ hρ1 ν d K
+    have htail_le : tail ≤ 1 / (N : ℝ) ^ 2 := by
+      have h := piSurvReal_tail_le hρ hρ1 ν (d + 1) K
+      have h' : ρ⁻¹ ^ (K + 1) ≤ 1 / (N : ℝ) ^ 2 := by
+        simpa [one_div] using htau_rho
+      exact h.trans h'
+    have hqpos : 0 < q := lt_trans (by positivity : (0 : ℝ) < 2 / (N : ℝ) ^ 2) hbig
+    have hA_ge : q / 2 ≤ A := by
+      have hhalf : (1 / 2) * (2 / (N : ℝ) ^ 2) < (1 / 2) * q :=
+        mul_lt_mul_of_pos_left hbig (by norm_num)
+      have hbig' : 1 / (N : ℝ) ^ 2 < q / 2 := by
+        have e1 : (1 / 2) * (2 / (N : ℝ) ^ 2) = 1 / (N : ℝ) ^ 2 := by ring
+        have e2 : (1 / 2) * q = q / 2 := by ring
+        rwa [e1, e2] at hhalf
+      have htail_lt : tail < q / 2 := lt_of_le_of_lt htail_le hbig'
+      linarith
+    have hcs := cauchy_schwarz_piInf_surv_le (ρ := ρ) hρ1
+      (s := fun d i => survReal ρ hρ ν d i)
+      (Delta := fun d i => survShortfall ρ hρ ν d i)
+      (d := d) (K := K) hK1
+      (fun m => survShortfall_nonneg ρ hρ ν d m)
+      (fun m hm => hsplit d m (Finset.mem_Icc.mp hm).1)
+      (summable_piInf_mul_survShortfall hρ hρ1 hν_summ hν_pos hcrit hρν d)
+    have hdrop_eq := piSurvReal_sub_succ_eq_shortfall hρ hρ1 hν_summ hν_pos hcrit hρν d
+    have hKrpos : 0 < (K : ℝ) * (1 - ρ⁻¹) :=
+      mul_pos (by exact_mod_cast hKpos) hrpos
+    have hcs' : A ^ 2 ≤ ((piSurvReal ρ hρ ν d) - piSurvReal ρ hρ ν (d + 1)) *
+        ((K : ℝ) * (1 - ρ⁻¹)) := by
+      have h := hcs
+      change A ^ 2 ≤ (K : ℝ) * (1 - ρ⁻¹) *
+        ∑' j : ℕ, piInf ρ j * survShortfall ρ hρ ν d j at h
+      rw [← hdrop_eq] at h
+      rw [mul_comm] at h
+      exact h
+    have hstep : A ^ 2 / ((K : ℝ) * (1 - ρ⁻¹)) ≤
+        piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1) := by
+      rw [div_le_iff₀ hKrpos]
+      exact hcs'
+    have hAsq : (q / 2) ^ 2 ≤ A ^ 2 := by
+      have hnn : 0 ≤ q / 2 := by linarith
+      exact pow_le_pow_left₀ hnn hA_ge 2
+    calc (piSurvReal ρ hρ ν (d + 1)) ^ 2 / (4 * (K : ℝ) * (1 - ρ⁻¹))
+        = (q / 2) ^ 2 / ((K : ℝ) * (1 - ρ⁻¹)) := by
+          rw [hqdef]
+          field_simp [hKrpos.ne']
+          ring
+      _ ≤ A ^ 2 / ((K : ℝ) * (1 - ρ⁻¹)) :=
+          div_le_div_of_nonneg_right hAsq hKrpos.le
+      _ ≤ piSurvReal ρ hρ ν d - piSurvReal ρ hρ ν (d + 1) := hstep
+  have htel := real_recip_telescoping (q := fun d => piSurvReal ρ hρ ν d)
+    (C := 4 * (K : ℝ) * (1 - ρ⁻¹)) hN (by positivity)
+    (piSurvReal_zero hρ hρ1 ν) (piSurvReal_le_one hρ hρ1 ν)
+    (piSurvReal_succ_le hρ hρ1 hν_summ hν_pos hcrit hρν) hdrop
+  -- arithmetic bounds on `Cconst`
+  have hlogN_nonneg : 0 ≤ Real.log (N : ℝ) := hlogNpos.le
+  have h4rB_nonneg : 0 ≤ 4 * (1 - ρ⁻¹) * B := by positivity
+  have hC0_le : 4 * (K : ℝ) * (1 - ρ⁻¹)
+      ≤ (4 * (1 - ρ⁻¹) * B) * Real.log (N : ℝ) := by
+    have h := mul_le_mul_of_nonneg_left hKle (by positivity : 0 ≤ 4 * (1 - ρ⁻¹))
+    calc 4 * (K : ℝ) * (1 - ρ⁻¹)
+        = 4 * (1 - ρ⁻¹) * (K : ℝ) := by ring
+      _ ≤ 4 * (1 - ρ⁻¹) * (B * Real.log (N : ℝ)) := h
+      _ = 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) := by ring
+  have hone_le_invlog : (1 : ℝ) ≤ Real.log (N : ℝ) / Real.log 2 := by
+    rw [le_div_iff₀ hlog2pos]
+    simpa using hlogNge2
+  have hmax_le : max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1
+      ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) + Real.log (N : ℝ) / Real.log 2 := by
+    have h1 : 4 * (K : ℝ) * (1 - ρ⁻¹)
+        ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) +
+            Real.log (N : ℝ) / Real.log 2 := by
+      have hterm_nonneg : 0 ≤ Real.log (N : ℝ) / Real.log 2 :=
+        div_nonneg hlogN_nonneg hlog2pos.le
+      linarith
+    have h2 : (1 : ℝ) ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) +
+        Real.log (N : ℝ) / Real.log 2 := by
+      have hterm_nonneg : 0 ≤ 4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) := by positivity
+      linarith
+    exact max_le h1 h2
+  have hmax_le' : 2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 ≤ Cconst * Real.log (N : ℝ) := by
+    have h := mul_le_mul_of_nonneg_left hmax_le (by norm_num : (0 : ℝ) ≤ 2)
+    calc 2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1
+        ≤ 2 * (4 * (1 - ρ⁻¹) * B * Real.log (N : ℝ) +
+            Real.log (N : ℝ) / Real.log 2) := h
+      _ = Cconst * Real.log (N : ℝ) := by
+        dsimp [Cconst]
+        field_simp
+        ring
+  have hterm1 : 2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 / (N : ℝ)
+      ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) :=
+    div_le_div_of_nonneg_right hmax_le' hNpos.le
+  have hlogN_ge : 2 ≤ Cconst * Real.log (N : ℝ) := by
+    have hC_le : 2 / Real.log 2 ≤ Cconst := by
+      dsimp [Cconst]
+      have hnn : 0 ≤ 8 * (1 - ρ⁻¹) * B := by positivity
+      linarith
+    have hmul := mul_le_mul_of_nonneg_left hlogNge2 (by positivity : 0 ≤ 2 / Real.log 2)
+    have hsimp : 2 / Real.log 2 * Real.log 2 = 2 := by field_simp [hlog2pos.ne']
+    calc (2 : ℝ) = 2 / Real.log 2 * Real.log 2 := hsimp.symm
+      _ ≤ 2 / Real.log 2 * Real.log (N : ℝ) := hmul
+      _ ≤ Cconst * Real.log (N : ℝ) :=
+          mul_le_mul_of_nonneg_right hC_le hlogN_nonneg
+  have hterm2 : 2 / (N : ℝ) ^ 2 ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) := by
+    have hfrac : 2 / (N : ℝ) ^ 2 ≤ 2 / (N : ℝ) := by
+      rw [div_le_div_iff₀ hN2pos hNpos]
+      have hN1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 1 ≤ N)
+      have hsq : (N : ℝ) ≤ (N : ℝ) ^ 2 := by
+        rw [sq]
+        simpa using mul_le_mul_of_nonneg_right hN1 hNpos.le
+      linarith
+    refine hfrac.trans ?_
+    exact div_le_div_of_nonneg_right hlogN_ge hNpos.le
+  calc piSurvReal ρ hρ ν N
+      ≤ max (2 / (N : ℝ) ^ 2) (2 * max (4 * (K : ℝ) * (1 - ρ⁻¹)) 1 / (N : ℝ)) := htel
+    _ ≤ Cconst * Real.log (N : ℝ) / (N : ℝ) := max_le hterm2 hterm1
+
+
+/-! ### 4B-1b: pure list inequality, monotonicity of `s d` in type, and epoch domination -/
+
+lemma prod_map_one_sub_bounds (x : ℕ → ℝ) (h0 : ∀ k, 0 ≤ x k) (h1 : ∀ k, x k ≤ 1) :
+    ∀ L : List ℕ,
+      0 ≤ (L.map fun k => 1 - x k).prod ∧ (L.map fun k => 1 - x k).prod ≤ 1 := by
+  intro L
+  induction L with
+  | nil => simp
+  | cons a rest ih =>
+      obtain ⟨ih0, ih1⟩ := ih
+      simp only [List.map_cons, List.prod_cons]
+      constructor
+      · exact mul_nonneg (by linarith [h1 a]) ih0
+      · have hfa : 1 - x a ≤ 1 := by linarith [h0 a]
+        calc (1 - x a) * (rest.map fun k => 1 - x k).prod
+            ≤ 1 * 1 :=
+              mul_le_mul hfa ih1 ih0 zero_le_one
+          _ = 1 := one_mul 1
+
+/-- If `A` is pointwise dominated by a prefix of `B`, then the product of `1 - x ·`
+over `B` is at most the product over `A`, for monotone `x` with values in `[0, 1]`. -/
+lemma prod_map_one_sub_antitone {x : ℕ → ℝ} (h0 : ∀ k, 0 ≤ x k) (h1 : ∀ k, x k ≤ 1)
+    (hmono : Monotone x) :
+    ∀ (A B : List ℕ), A.length ≤ B.length →
+      (∀ (r : ℕ) (hrA : r < A.length) (hrB : r < B.length), A[r] ≤ B[r]) →
+      (B.map fun k => 1 - x k).prod ≤ (A.map fun k => 1 - x k).prod := by
+  intro A
+  induction A with
+  | nil =>
+      intro B _ _
+      simpa using (prod_map_one_sub_bounds x h0 h1 B).2
+  | cons a as ih =>
+      intro B hlen hle
+      cases B with
+      | nil => simp at hlen
+      | cons b bs =>
+          simp only [List.length_cons] at hlen
+          have hab : a ≤ b := by
+            have := hle 0 (by simp) (by simp)
+            simpa using this
+          have hfx : 1 - x b ≤ 1 - x a := by linarith [hmono hab]
+          have hnonneg : 0 ≤ (bs.map fun k => 1 - x k).prod :=
+            (prod_map_one_sub_bounds x h0 h1 bs).1
+          have hrec : (bs.map fun k => 1 - x k).prod
+              ≤ (as.map fun k => 1 - x k).prod := by
+            refine ih bs (by omega) ?_
+            intro r hrA hrB
+            have := hle (r + 1) (by simp; omega) (by simp; omega)
+            simpa using this
+          simp only [List.map_cons, List.prod_cons]
+          calc (1 - x b) * (bs.map fun k => 1 - x k).prod
+              ≤ (1 - x a) * (bs.map fun k => 1 - x k).prod :=
+                mul_le_mul_of_nonneg_right hfx hnonneg
+            _ ≤ (1 - x a) * (as.map fun k => 1 - x k).prod :=
+                mul_le_mul_of_nonneg_left hrec (by linarith [h1 a])
+
+/-- List shortfall inequality: for two concatenated sublists `A ++ B`, the shortfall is at
+least the product of the two union-bound surpluses. -/
+lemma one_sub_prod_mul_le_shortfall {x : ℕ → ℝ} (h0 : ∀ k, 0 ≤ x k) (h1 : ∀ k, x k ≤ 1)
+    (A B : List ℕ) :
+    (1 - (A.map fun k => 1 - x k).prod) * (1 - (B.map fun k => 1 - x k).prod)
+      ≤ ((A ++ B).map x).sum - (1 - ((A ++ B).map fun k => 1 - x k).prod) := by
+  have hA := one_sub_prod_le_sum_map A (fun k _ => h0 k) (fun k _ => h1 k)
+  have hB := one_sub_prod_le_sum_map B (fun k _ => h0 k) (fun k _ => h1 k)
+  set pA := (A.map fun k => 1 - x k).prod
+  set pB := (B.map fun k => 1 - x k).prod
+  set a := 1 - pA
+  set b := 1 - pB
+  have hprod : ((A ++ B).map fun k => 1 - x k).prod = pA * pB := by
+    simp [pA, pB, List.map_append, List.prod_append]
+  have hsum : ((A ++ B).map x).sum = (A.map x).sum + (B.map x).sum := by
+    simp [List.map_append, List.sum_append]
+  have hpa : (A.map x).sum = a + ((A.map x).sum - a) := by ring
+  have hpb : (B.map x).sum = b + ((B.map x).sum - b) := by ring
+  have hA0 : 0 ≤ (A.map x).sum - a := by linarith
+  have hB0 : 0 ≤ (B.map x).sum - b := by linarith
+  rw [hprod, hsum]
+  have hexpand : 1 - pA * pB = a + b - a * b := by dsimp [a, b]; ring
+  rw [hexpand]
+  nlinarith
+
+/-- `urnColorCount` is monotone in the time horizon. -/
+lemma urnColorCount_mono (x : ℕ → UrnState × ℕ) (i : ℕ) :
+    Monotone fun n => urnColorCount x n i := by
+  classical
+  intro n m hnm
+  unfold urnColorCount
+  exact Finset.card_le_card (Finset.filter_subset_filter _ (Finset.Icc_subset_Icc_right hnm))
+
+/-- A.e. properties of `urnTrajectory` used for monotonicity of the survival probability:
+the initial state, monotone colors, and finite zero times. -/
+@[expose] def UrnGood (x : ℕ → UrnState × ℕ) : Prop :=
+  x 0 = (initialUrn, 0) ∧
+  (∀ m, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+    (x (m + 1)).2 < (x (m + 1)).1.colors) ∧
+  (∀ k, 1 ≤ k → urnZeroTime x k ≠ ⊤)
+
+lemma urnTrajectory_ae_good {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ᵐ x ∂(urnTrajectory ρ hρ ν), UrnGood x := by
+  have h0 : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), x 0 = (initialUrn, 0) :=
+    urnTrajectory_ae_zero ρ hρ ν
+  have hstep : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), ∀ m,
+      (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+      (x (m + 1)).2 < (x (m + 1)).1.colors :=
+    urnTrajectory_ae_step ρ hρ ν
+  have hzero : ∀ᵐ x ∂(urnTrajectory ρ hρ ν), ∀ k : ℕ, 1 ≤ k → urnZeroTime x k ≠ ⊤ := by
+    have hper : ∀ k : ℕ, ∀ᵐ x ∂(urnTrajectory ρ hρ ν), 1 ≤ k → urnZeroTime x k ≠ ⊤ := by
+      intro k
+      by_cases hk : 1 ≤ k
+      · filter_upwards [urnTrajectoryFrom_ae_zeroTime_ne_top hρ hν_summ hρν k initialUrn 0]
+          with x hx
+        exact fun _ => hx
+      · exact Filter.Eventually.of_forall fun _ h => absurd h hk
+    exact ae_all_iff.mpr hper
+  filter_upwards [h0, hstep, hzero] with x hx0 hxs hxz
+  exact ⟨hx0, hxs, hxz⟩
+
+/-- `offspringList` is pointwise dominated (on the same prefix) by `offspringList` at a
+larger type, for a good urn trajectory. -/
+lemma offspringList_dominated_of_good {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    {i j : ℕ} (hij : i ≤ j) :
+    (offspringList x i).length ≤ (offspringList x j).length ∧
+      (∀ (r : ℕ) (hrA : r < (offspringList x i).length)
+        (hrB : r < (offspringList x j).length),
+        (offspringList x i)[r] ≤ (offspringList x j)[r]) := by
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  have hN : urnColorsAtZeroTime x i ≤ urnColorsAtZeroTime x j := by
+    rcases Nat.eq_zero_or_pos i with hi0 | hipos
+    · subst hi0
+      rw [urnColorsAtZeroTime_zero_of_init hx0]
+      exact Nat.zero_le _
+    · exact urnColorsAtZeroTime_mono_of_ne_top (fun m => (hstep m).1) hij le_rfl
+        (hzero j (by omega))
+  constructor
+  · unfold offspringList
+    simp only [List.length_map, List.length_range]
+    exact hN
+  · intro r hrA hrB
+    have hrNi : r < urnColorsAtZeroTime x i := by
+      simpa [offspringList] using hrA
+    have hrNj : r < urnColorsAtZeroTime x j := by
+      simp only [offspringList, List.length_map, List.length_range] at hrB
+      exact hrB
+    have hA_eq : (offspringList x i)[r] = urnDrawCountAtZeroTime x i (r + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    have hB_eq : (offspringList x j)[r] = urnDrawCountAtZeroTime x j (r + 1) := by
+      simp only [offspringList, List.getElem_map, List.getElem_range]
+    rw [hA_eq, hB_eq]
+    have hi_pos : 1 ≤ i := by
+      rcases Nat.eq_zero_or_pos i with h0 | hpos
+      · subst h0
+        rw [urnColorsAtZeroTime_zero_of_init hx0] at hrNi
+        omega
+      · omega
+    have hj1 : 1 ≤ j := le_trans hi_pos hij
+    have ht := urnZeroTime_mono_of_ne_top x hij (hzero j hj1)
+    unfold urnDrawCountAtZeroTime
+    exact urnColorCount_mono x (r + 1) ht.2
+
+lemma survListReal_offspringList_mono_of_good {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    {d : ℕ} (hmono : ∀ i j : ℕ, i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {i j : ℕ} (hij : i ≤ j) :
+    survListReal ρ hρ ν d (offspringList x i)
+      ≤ survListReal ρ hρ ν d (offspringList x j) := by
+  obtain ⟨hlen, hle⟩ := offspringList_dominated_of_good hx hij
+  rw [← prod_one_sub_survReal_eq_survListReal ρ hρ ν d (offspringList x i),
+    ← prod_one_sub_survReal_eq_survListReal ρ hρ ν d (offspringList x j)]
+  have hprod := prod_map_one_sub_antitone
+    (x := fun k => survReal ρ hρ ν d k)
+    (fun k => survReal_nonneg ρ hρ ν d k)
+    (fun k => survReal_le_one ρ hρ ν d k) hmono
+    (offspringList x i) (offspringList x j) hlen hle
+  linarith
+
+/-- Integrating any function of the offspring list against the offspring law equals
+integrating against `urnTrajectory`. -/
+lemma tsum_offspringPMF_mul (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (i : ℕ)
+    (F : List ℕ → ℝ≥0∞) :
+    (∑' L : List ℕ, offspringPMF ρ hρ ν i L * F L) =
+      ∫⁻ x, F (offspringList x i) ∂(urnTrajectory ρ hρ ν) := by
+  have hm_map : IsProbabilityMeasure
+      ((urnTrajectory ρ hρ ν).map (fun x => offspringList x i)) :=
+    ⟨by
+      rw [Measure.map_apply (measurable_offspringList i) MeasurableSet.univ]
+      unfold urnTrajectory urnTrajectoryFrom
+      simp⟩
+  have h1 : (∑' L : List ℕ, offspringPMF ρ hρ ν i L * F L) =
+      ∫⁻ L, F L ∂((urnTrajectory ρ hρ ν).map (fun x => offspringList x i)) := by
+    rw [lintegral_countable']
+    refine tsum_congr fun L => ?_
+    unfold offspringPMF
+    rw [Measure.toPMF_apply _ L, mul_comm]
+  rw [h1, lintegral_map (Measurable.of_discrete (f := F)) (measurable_offspringList i)]
+
+lemma survFullE_succ_singleton_eq_lintegral (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d i : ℕ) :
+    survFullE ρ hρ ν (d + 1) [i] =
+      ∫⁻ x, ENNReal.ofReal (survListReal ρ hρ ν d (offspringList x i))
+        ∂(urnTrajectory ρ hρ ν) := by
+  rw [survFullE_succ, bpStepPMF_singleton]
+  have hF : ∀ L : List ℕ, survFullE ρ hρ ν d L = ENNReal.ofReal (survListReal ρ hρ ν d L) := by
+    intro L
+    unfold survListReal
+    exact (ENNReal.ofReal_toReal (survFullE_ne_top ρ hρ ν d L)).symm
+  simp_rw [hF]
+  exact tsum_offspringPMF_mul ρ hρ ν i _
+
+lemma ofReal_survReal_succ_eq_lintegral (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d i : ℕ) :
+    ENNReal.ofReal (survReal ρ hρ ν (d + 1) i) =
+      ∫⁻ x, ENNReal.ofReal (survListReal ρ hρ ν d (offspringList x i))
+        ∂(urnTrajectory ρ hρ ν) := by
+  unfold survReal
+  rw [ENNReal.ofReal_toReal (survFullE_ne_top ρ hρ ν (d + 1) [i])]
+  exact survFullE_succ_singleton_eq_lintegral ρ hρ ν d i
+
+/-- **Step 4B-1b (type monotonicity).** The one-particle survival probability `s d i` is
+nondecreasing in the type `i`. -/
+theorem survReal_mono_type {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∀ (d i j : ℕ), i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j := by
+  intro d
+  induction d with
+  | zero =>
+      intro i j _
+      simp [survReal_zero]
+  | succ d ih =>
+      intro i j hij
+      rw [← ENNReal.ofReal_le_ofReal_iff (survReal_nonneg ρ hρ ν (d + 1) j)]
+      rw [ofReal_survReal_succ_eq_lintegral ρ hρ ν d i,
+        ofReal_survReal_succ_eq_lintegral ρ hρ ν d j]
+      refine MeasureTheory.lintegral_mono_ae ?_
+      filter_upwards [urnTrajectory_ae_good hρ hν_summ hρν] with x hx
+      exact ENNReal.ofReal_le_ofReal
+        (survListReal_offspringList_mono_of_good hρ ν ih hx hij)
+
+
+/-! ### 4B-1b: pathwise epoch decomposition at the `m`-th zero draw -/
+
+lemma urnZeroCount_add (x : ℕ → UrnState × ℕ) (τ n : ℕ) :
+    urnZeroCount x (τ + n)
+      = urnZeroCount x τ + urnZeroCount (fun k => x (τ + k)) n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [show τ + (n + 1) = (τ + n) + 1 by omega, urnZeroCount_succ, ih]
+      have hsucc := urnZeroCount_succ (fun k => x (τ + k)) n
+      rw [hsucc]
+      have hidx : x ((τ + n) + 1) = x (τ + (n + 1)) := by
+        rw [Nat.add_assoc]
+      rw [hidx]
+      exact Nat.add_assoc _ _ _
+
+lemma urnColorCount_add (x : ℕ → UrnState × ℕ) (τ n i : ℕ) :
+    urnColorCount x (τ + n) i
+      = urnColorCount x τ i + urnColorCount (fun k => x (τ + k)) n i := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [show τ + (n + 1) = (τ + n) + 1 by omega, urnColorCount_succ, ih]
+      have hsucc := urnColorCount_succ (fun k => x (τ + k)) n i
+      rw [hsucc]
+      have hidx : x ((τ + n) + 1) = x (τ + (n + 1)) := by
+        rw [Nat.add_assoc]
+      rw [hidx]
+      exact Nat.add_assoc _ _ _
+
+lemma urnZeroCount_untopD_urnZeroTime (x : ℕ → UrnState × ℕ) {m : ℕ}
+    (h : urnZeroTime x m ≠ ⊤) :
+    urnZeroCount x ((urnZeroTime x m).untopD 0) = m := by
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp h
+  have hspec := (urnZeroTime_eq_coe_iff x).mp ht.symm
+  rw [← ht, WithTop.untopD_coe]
+  exact hspec.1
+
+lemma urnColorCount_untopD_urnZeroTime (x : ℕ → UrnState × ℕ) (k i : ℕ) :
+    urnColorCount x ((urnZeroTime x k).untopD 0) i = urnDrawCountAtZeroTime x k i := rfl
+
+/-- After the first `m` zero draws at time `τ`, the remaining zero-count is that of the
+shifted trajectory. Consequently `τ_{m+r} = τ + τ'_r`. -/
+lemma urnZeroTime_add_shift (x : ℕ → UrnState × ℕ) {m r : ℕ} (hr : 1 ≤ r) {τ : ℕ}
+    (hτ : urnZeroTime x m = (τ : WithTop ℕ))
+    (hfin : urnZeroTime (fun n => x (τ + n)) r ≠ ⊤) :
+    urnZeroTime x (m + r) =
+      (((τ + (urnZeroTime (fun n => x (τ + n)) r).untopD 0 : ℕ)) : WithTop ℕ) := by
+  set y := fun n => x (τ + n)
+  have hcntτ : urnZeroCount x τ = m := by
+    have h := (urnZeroTime_eq_coe_iff x).mp hτ
+    exact h.1
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hfin
+  have hyt : urnZeroTime y r = (t : WithTop ℕ) := ht.symm
+  have hspec := (urnZeroTime_eq_coe_iff y).mp hyt
+  have hτ' : (urnZeroTime y r).untopD 0 = t := by rw [hyt]; exact WithTop.untopD_coe 0 t
+  rw [hτ', urnZeroTime_eq_coe_iff]
+  constructor
+  · rw [urnZeroCount_add, hcntτ, hspec.1]
+  · intro k hk hcount
+    by_cases hkτ : k < τ
+    · have hcnt_le : urnZeroCount x k ≤ urnZeroCount x τ := urnZeroCount_mono x hkτ.le
+      have hne : urnZeroCount x k ≠ m := by
+        have hspecx := (urnZeroTime_eq_coe_iff x).mp hτ
+        exact hspecx.2 k hkτ
+      rw [hcntτ] at hcnt_le
+      omega
+    · have hkge : τ ≤ k := le_of_not_gt hkτ
+      obtain ⟨s, hs⟩ := Nat.exists_eq_add_of_le hkge
+      have hs_lt : s < t := by omega
+      have hkcnt : urnZeroCount x k = m + urnZeroCount y s := by
+        rw [hs, urnZeroCount_add, hcntτ]
+      rw [hkcnt] at hcount
+      have hyne : urnZeroCount y s ≠ r := hspec.2 s hs_lt
+      have hyle : urnZeroCount y s ≤ urnZeroCount y t := urnZeroCount_mono y hs_lt.le
+      rw [hspec.1] at hyle
+      omega
+
+lemma urnZeroTime_draw_zero {x : ℕ → UrnState × ℕ} {m t : ℕ} (hm : 1 ≤ m)
+    (ht : urnZeroTime x m = (t : WithTop ℕ)) : (x t).2 = 0 := by
+  have hspec := (urnZeroTime_eq_coe_iff x).mp ht
+  have htpos : 0 < t := by
+    by_contra h0
+    have ht0 : t = 0 := by omega
+    subst ht0
+    rw [urnZeroCount_zero] at hspec
+    omega
+  obtain ⟨t', rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
+  have hprev := hspec.2 t' (by omega)
+  have hle : urnZeroCount x t' ≤ urnZeroCount x (t' + 1) :=
+    urnZeroCount_mono x (by omega)
+  rw [hspec.1] at hle
+  have hsucc := urnZeroCount_succ x t'
+  rw [hspec.1] at hsucc
+  by_contra hne
+  have hz : (if (x (t' + 1)).2 = 0 then 1 else 0) = 0 := by simp [hne]
+  rw [hz, add_zero] at hsucc
+  exact hprev hsucc.symm
+
+lemma urnColorCount_eq_zero_of_ge_colors {x : ℕ → UrnState × ℕ}
+    (hstep : ∀ m, (x m).1.colors ≤ (x (m + 1)).1.colors ∧
+      (x (m + 1)).2 < (x (m + 1)).1.colors)
+    {n j : ℕ} (hj : (x n).1.colors ≤ j) : urnColorCount x n j = 0 := by
+  classical
+  unfold urnColorCount
+  rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+  intro m hm
+  simp only [Finset.mem_Icc] at hm
+  obtain ⟨hm1, hmn⟩ := hm
+  obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+  have hcol : (x (m' + 1)).1.colors ≤ (x (m' + 1 + (n - (m' + 1)))).1.colors :=
+    monotone_nat_of_le_succ (fun k => (hstep k).1) (by omega)
+  have hcoln : (x (m' + 1)).1.colors ≤ (x n).1.colors := by
+    have hn : n = m' + 1 + (n - (m' + 1)) := by omega
+    rw [hn]
+    exact hcol
+  have hdraw : (x (m' + 1)).2 < (x (m' + 1)).1.colors := (hstep m').2
+  have : (x (m' + 1)).2 ≠ j := by omega
+  exact this
+
+lemma urnColorsAtZeroTime_mono_of_good {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    {m k : ℕ} (hmk : m ≤ k) :
+    urnColorsAtZeroTime x m ≤ urnColorsAtZeroTime x k := by
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  rcases Nat.eq_zero_or_pos m with hm0 | hmpos
+  · subst hm0
+    rw [urnColorsAtZeroTime_zero_of_init hx0]
+    exact Nat.zero_le _
+  · exact urnColorsAtZeroTime_mono_of_ne_top (fun m => (hstep m).1) hmk le_rfl
+      (hzero k (le_trans hmpos hmk))
+
+lemma offspringList_split_at {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m k : ℕ}
+    (hmk : m ≤ k) :
+    offspringList x k =
+      ((List.range (urnColorsAtZeroTime x m)).map fun r =>
+          urnColorCount x ((urnZeroTime x k).untopD 0) (r + 1)) ++
+      ((List.range (urnColorsAtZeroTime x k - urnColorsAtZeroTime x m)).map fun r =>
+          urnColorCount x ((urnZeroTime x k).untopD 0)
+            (urnColorsAtZeroTime x m + 1 + r)) := by
+  have hN := urnColorsAtZeroTime_mono_of_good hx hmk
+  unfold offspringList urnDrawCountAtZeroTime
+  have hNk : urnColorsAtZeroTime x k
+      = urnColorsAtZeroTime x m + (urnColorsAtZeroTime x k - urnColorsAtZeroTime x m) := by
+    omega
+  conv_lhs => rw [hNk]
+  rw [List.range_add, List.map_append]
+  congr 1
+  rw [List.map_map]
+  refine List.map_congr_left fun r _ => ?_
+  simp only [Function.comp_apply]
+  congr 1
+  omega
+
+lemma urnZeroTime_tail_ne_top {x : ℕ → UrnState × ℕ} (hx : UrnGood x)
+    {m : ℕ} (hm : 1 ≤ m) :
+    urnZeroTime (fun n => x ((urnZeroTime x m).untopD 0 + n)) m ≠ ⊤ := by
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  have h2m : 1 ≤ 2 * m := by omega
+  have hfin2 := hzero (2 * m) h2m
+  have hmfin := hzero m hm
+  set τ := (urnZeroTime x m).untopD 0 with hτdef
+  set T := (urnZeroTime x (2 * m)).untopD 0 with hTdef
+  have hcntτ : urnZeroCount x τ = m :=
+    urnZeroCount_untopD_urnZeroTime x hmfin
+  have hcntT : urnZeroCount x T = 2 * m :=
+    urnZeroCount_untopD_urnZeroTime x hfin2
+  -- τ ≤ T by monotonicity of zero times
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hmfin
+  obtain ⟨T0, hT0⟩ := WithTop.ne_top_iff_exists.mp hfin2
+  have hle : τ ≤ T := by
+    have hmono := (urnZeroTime_mono_of_ne_top x (show m ≤ 2 * m by omega) hfin2).2
+    have hτ_eq : τ = t := by
+      rw [hτdef, ← ht]
+      exact WithTop.untopD_coe 0 t
+    have hT_eq : T = T0 := by
+      rw [hTdef, ← hT0]
+      exact WithTop.untopD_coe 0 T0
+    omega
+  obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le hle
+  have hcntn : urnZeroCount x (τ + n) = m + urnZeroCount (fun k => x (τ + k)) n := by
+    rw [urnZeroCount_add, hcntτ]
+  have hne : urnZeroCount (fun k => x (τ + k)) n = m := by
+    rw [hn] at hcntT
+    have hEq : m + urnZeroCount (fun k => x (τ + k)) n = 2 * m := by
+      rw [← hcntn]
+      exact hcntT
+    omega
+  -- wait hcntT is about T, hn : T = τ + n? exists_eq_add_of_le hle gives T = τ + n maybe
+  -- derive tail zeroTime ≤ n
+  have hleTail : urnZeroTime (fun k => x (τ + k)) m ≤ (n : WithTop ℕ) :=
+    (urnZeroTime_le_coe_iff _ hm).mpr ⟨n, le_rfl, hne⟩
+  exact ne_top_of_le_ne_top WithTop.coe_ne_top hleTail
+
+
+/-- Product of extinction probabilities `e(k) = extReal d k` over the colors born after time
+`0` up to the `m`-th zero draw of trajectory `y`. New colors are those with index at least
+`(y 0).1.colors`. -/
+@[expose] noncomputable def newColorProd (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map fun r =>
+    extReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r))).prod
+
+/-- Survival of the new colors present at the `m`-th zero draw of `y`. -/
+@[expose] noncomputable def newColorSurv (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  1 - newColorProd ρ hρ ν d m y
+
+lemma newColorProd_bounds (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) :
+    0 ≤ newColorProd ρ hρ ν d m y ∧ newColorProd ρ hρ ν d m y ≤ 1 := by
+  have hmap : ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map
+      fun r => extReal ρ hρ ν d
+        (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+      = ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map
+        fun r => 1 - survReal ρ hρ ν d
+          (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r))) := by
+    refine List.map_congr_left fun r _ => ?_
+    exact (one_sub_survReal_eq_extReal ρ hρ ν d _).symm
+  unfold newColorProd
+  rw [List.map_congr_left (l := List.range
+    ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)) (f := fun r => extReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+    (g := fun r => 1 - survReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+    (fun r _ => (one_sub_survReal_eq_extReal ρ hρ ν d _).symm)]
+  exact prod_map_one_sub_bounds
+    (x := fun r => survReal ρ hρ ν d
+      (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+    (fun r => survReal_nonneg ρ hρ ν d _) (fun r => survReal_le_one ρ hρ ν d _)
+    (List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors))
+
+lemma newColorSurv_nonneg (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) : 0 ≤ newColorSurv ρ hρ ν d m y := by
+  unfold newColorSurv
+  linarith [(newColorProd_bounds ρ hρ ν d m y).2]
+
+lemma newColorProd_eq_offspringList_of_init {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    {y : ℕ → UrnState × ℕ} (hy0 : y 0 = (initialUrn, 0)) :
+    newColorProd ρ hρ ν d m y =
+      ((offspringList y m).map fun k => extReal ρ hρ ν d k).prod := by
+  unfold newColorProd
+  have hrange : (List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors))
+      = List.range (urnColorsAtZeroTime y m) := by
+    rw [hy0]
+    rfl
+  rw [hrange, hy0]
+  unfold offspringList urnDrawCountAtZeroTime
+  rw [List.map_map]
+  refine congrArg List.prod ?_
+  refine List.map_congr_left fun r _ => ?_
+  simp only [Function.comp_apply]
+  congr 1
+  congr 1
+  change 1 + r = r + 1
+  omega
+
+lemma newColorProd_tail_eq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    newColorProd ρ hρ ν d m
+        (fun n => x ((urnZeroTime x m).untopD 0 + n)) =
+      ((List.range (urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m)).map
+        fun r => extReal ρ hρ ν d
+          (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0)
+            (urnColorsAtZeroTime x m + 1 + r))).prod := by
+  have htailfin0 : urnZeroTime (fun n => x ((urnZeroTime x m).untopD 0 + n)) m ≠ ⊤ :=
+    urnZeroTime_tail_ne_top hx hm
+  obtain ⟨hx0, hstep, hzero⟩ := hx
+  set τ := (urnZeroTime x m).untopD 0 with hτdef
+  set y := fun n => x (τ + n) with hydef
+  have htailfin : urnZeroTime y m ≠ ⊤ := htailfin0
+  set τ' := (urnZeroTime y m).untopD 0 with hτ'def
+  have hτm : urnZeroTime x m = (τ : WithTop ℕ) := by
+    have hne := hzero m hm
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hne
+    have hτt : τ = t := by
+      rw [hτdef, ← ht]
+      exact WithTop.untopD_coe 0 t
+    rw [hτt]
+    exact ht.symm
+  have hshift := urnZeroTime_add_shift x hm hτm htailfin
+  have h2m : urnZeroTime x (2 * m) = ((τ + τ' : ℕ) : WithTop ℕ) := by
+    have h := hshift
+    rw [show m + m = 2 * m by omega] at h
+    simpa [hτ'def, y] using h
+  have hT : (urnZeroTime x (2 * m)).untopD 0 = τ + τ' := by
+    rw [h2m]
+    exact WithTop.untopD_coe 0 (τ + τ')
+  have hy0 : (y 0).1.colors = (x τ).1.colors := rfl
+  have hyT : (y τ').1.colors = (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors := by
+    show (x (τ + τ')).1.colors = (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors
+    rw [hT]
+  have hNm : urnColorsAtZeroTime x m = (x τ).1.colors - 1 := rfl
+  have hN2 : urnColorsAtZeroTime x (2 * m)
+      = (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors - 1 := rfl
+  have hrange : (y τ').1.colors - (y 0).1.colors
+      = urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m := by
+    rw [hyT, hy0, hNm, hN2]
+    have hc1 : 1 ≤ (x τ).1.colors := (x τ).1.one_le
+    have hc2 : (x τ).1.colors ≤ (x ((urnZeroTime x (2 * m)).untopD 0)).1.colors := by
+      have hcol := monotone_nat_of_le_succ (fun k => (hstep k).1)
+      have hle : τ ≤ (urnZeroTime x (2 * m)).untopD 0 := by
+        rw [hT]
+        omega
+      exact hcol hle
+    omega
+  unfold newColorProd
+  rw [hrange]
+  refine congrArg List.prod (List.map_congr_left fun r _ => ?_)
+  congr 1
+  set j := urnColorsAtZeroTime x m + 1 + r with hjdef
+  have hcolτ : (x τ).1.colors = urnColorsAtZeroTime x m + 1 := by
+    rw [hNm]
+    have hc1 : 1 ≤ (x τ).1.colors := (x τ).1.one_le
+    omega
+  have hzerobase : urnColorCount x τ j = 0 :=
+    urnColorCount_eq_zero_of_ge_colors hstep (by rw [hcolτ]; omega)
+  have hidx : (y 0).1.colors + r = j := by
+    rw [hy0, hcolτ]
+  rw [hidx]
+  dsimp only [y]
+  rw [hT]
+  rw [urnColorCount_add x τ τ' j, hzerobase, zero_add]
+
+
+lemma prod_newColors_tail_eq {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    ((List.range (urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m)).map
+        fun r => 1 - survReal ρ hρ ν d
+          (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0)
+            (urnColorsAtZeroTime x m + 1 + r))).prod
+      = newColorProd ρ hρ ν d m
+          (fun n => x ((urnZeroTime x m).untopD 0 + n)) := by
+  rw [newColorProd_tail_eq hρ ν d hx hm]
+  refine congrArg List.prod ?_
+  refine List.map_congr_left fun r _ => ?_
+  exact one_sub_survReal_eq_extReal ρ hρ ν d _
+
+lemma prod_oldColors_ge_offspring {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    (hmono_s : ∀ i j : ℕ, i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    ((List.range (urnColorsAtZeroTime x m)).map fun r =>
+        1 - survReal ρ hρ ν d
+          (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1))).prod
+      ≤ ((offspringList x m).map fun k => 1 - survReal ρ hρ ν d k).prod := by
+  set C : List ℕ := (List.range (urnColorsAtZeroTime x m)).map fun r =>
+    urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1) with hC
+  have hlenC : (offspringList x m).length ≤ C.length := by
+    simp [C, offspringList]
+  have hleC : ∀ (r : ℕ) (hrA : r < (offspringList x m).length) (hrB : r < C.length),
+      (offspringList x m)[r] ≤ C[r] := by
+    intro r hrA hrB
+    have hA : (offspringList x m)[r]
+        = urnColorCount x ((urnZeroTime x m).untopD 0) (r + 1) := by
+      simp only [offspringList, urnDrawCountAtZeroTime, List.getElem_map, List.getElem_range]
+    have hCget : C[r] = urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1) := by
+      simp only [C, List.getElem_map, List.getElem_range]
+    rw [hA, hCget]
+    have h2mfin := hx.2.2 (2 * m) (by omega)
+    have hτle := (urnZeroTime_mono_of_ne_top x (show m ≤ 2 * m by omega) h2mfin).2
+    exact urnColorCount_mono x (r + 1) hτle
+  have h := prod_map_one_sub_antitone (x := fun k => survReal ρ hρ ν d k)
+    (fun k => survReal_nonneg ρ hρ ν d k) (fun k => survReal_le_one ρ hρ ν d k)
+    hmono_s (offspringList x m) C hlenC hleC
+  simpa [C, List.map_map, Function.comp_def] using h
+
+lemma shortfallPoint_offspringList_2m_ge {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ)
+    (hmono_s : ∀ i j : ℕ, i ≤ j → survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j)
+    {x : ℕ → UrnState × ℕ} (hx : UrnGood x) {m : ℕ} (hm : 1 ≤ m) :
+    survListReal ρ hρ ν d (offspringList x m) *
+      newColorSurv ρ hρ ν d m
+        (fun n => x ((urnZeroTime x m).untopD 0 + n))
+      ≤ survShortfallPoint ρ hρ ν d (offspringList x (2 * m)) := by
+  have hsplit := offspringList_split_at hx (m := m) (k := 2 * m) (by omega)
+  set Nm := urnColorsAtZeroTime x m with hNm
+  set A := (List.range Nm).map fun r =>
+    urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1) with hAdef
+  set B := (List.range (urnColorsAtZeroTime x (2 * m) - Nm)).map fun r =>
+    urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (Nm + 1 + r) with hBdef
+  have hL : offspringList x (2 * m) = A ++ B := hsplit
+  have h0 : ∀ k, 0 ≤ survReal ρ hρ ν d k := fun k => survReal_nonneg ρ hρ ν d k
+  have h1 : ∀ k, survReal ρ hρ ν d k ≤ 1 := fun k => survReal_le_one ρ hρ ν d k
+  have hshort := one_sub_prod_mul_le_shortfall (x := fun k => survReal ρ hρ ν d k) h0 h1 A B
+  have hA_map : (A.map fun k => 1 - survReal ρ hρ ν d k).prod
+      = ((List.range (urnColorsAtZeroTime x m)).map fun r =>
+          1 - survReal ρ hρ ν d
+            (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0) (r + 1))).prod := by
+    rw [hAdef]
+    simp only [List.map_map]
+    rw [hNm]
+    rfl
+  have hB_map : (B.map fun k => 1 - survReal ρ hρ ν d k).prod
+      = ((List.range (urnColorsAtZeroTime x (2 * m) - urnColorsAtZeroTime x m)).map fun r =>
+          1 - survReal ρ hρ ν d
+            (urnColorCount x ((urnZeroTime x (2 * m)).untopD 0)
+              (urnColorsAtZeroTime x m + 1 + r))).prod := by
+    rw [hBdef]
+    simp only [List.map_map]
+    rw [hNm]
+    rfl
+  have hA_ge : survListReal ρ hρ ν d (offspringList x m)
+      ≤ 1 - (A.map fun k => 1 - survReal ρ hρ ν d k).prod := by
+    have hp := prod_oldColors_ge_offspring hρ ν d hmono_s hx hm
+    rw [hA_map, ← prod_one_sub_survReal_eq_survListReal ρ hρ ν d (offspringList x m)]
+    linarith
+  have hB_eq : 1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod
+      = newColorSurv ρ hρ ν d m (fun n => x ((urnZeroTime x m).untopD 0 + n)) := by
+    unfold newColorSurv
+    rw [hB_map, ← prod_newColors_tail_eq hρ ν d hx hm]
+  have hA0 : 0 ≤ 1 - (A.map fun k => 1 - survReal ρ hρ ν d k).prod := by
+    have hbounds := prod_map_one_sub_bounds (x := fun k => survReal ρ hρ ν d k) h0 h1 A
+    linarith [hbounds.2]
+  have hB0 : 0 ≤ 1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod := by
+    have hbounds := prod_map_one_sub_bounds (x := fun k => survReal ρ hρ ν d k) h0 h1 B
+    linarith [hbounds.2]
+  have hbase : survListReal ρ hρ ν d (offspringList x m) *
+      (1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod)
+      ≤ (1 - (A.map fun k => 1 - survReal ρ hρ ν d k).prod) *
+        (1 - (B.map fun k => 1 - survReal ρ hρ ν d k).prod) := by
+    exact mul_le_mul_of_nonneg_right hA_ge hB0
+  have hrhs : ((A ++ B).map fun k => survReal ρ hρ ν d k).sum -
+      (1 - ((A ++ B).map fun k => 1 - survReal ρ hρ ν d k).prod)
+      = survShortfallPoint ρ hρ ν d (offspringList x (2 * m)) := by
+    rw [← hL]
+    unfold survShortfallPoint
+    rw [prod_one_sub_survReal_eq_survListReal ρ hρ ν d]
+  rw [hB_eq] at hbase hshort
+  rw [← hrhs]
+  exact hbase.trans hshort
+
+
+/-! ### 4B-1b: finite-horizon domination recursion `A T / H T` -/
+
+lemma tsum_pmf_toReal_eq_one (ν : PMF ℕ) : (∑' j : ℕ, (ν j).toReal) = 1 := by
+  have h := ENNReal.tsum_toReal_eq (f := fun j : ℕ => ν j)
+    (fun j => PMF.apply_ne_top _ _)
+  rw [PMF.tsum_coe] at h
+  simpa using h.symm
+
+lemma prodE_bounds {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
+    (v : List ℕ) : 0 ≤ (v.map e).prod ∧ (v.map e).prod ≤ 1 := by
+  induction v with
+  | nil => simp
+  | cons a rest ih =>
+      obtain ⟨ih0, ih1⟩ := ih
+      simp only [List.map_cons, List.prod_cons]
+      constructor
+      · exact mul_nonneg (he0 a) ih0
+      · calc e a * (rest.map e).prod ≤ 1 * 1 :=
+              mul_le_mul (he1 a) ih1 ih0 zero_le_one
+          _ = 1 := one_mul 1
+
+@[expose] noncomputable def ahStep (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (prev : (ℕ → List ℕ → ℝ) × (ℕ → List ℕ → ℝ)) :
+    (ℕ → List ℕ → ℝ) × (ℕ → List ℕ → ℝ) :=
+  let Hprev := prev.2
+  let Anew : ℕ → List ℕ → ℝ := fun m v =>
+    match m with
+    | 0 => (v.map e).prod
+    | m + 1 =>
+        (ρ / (ρ + v.length)) * Hprev m v +
+          (1 / (ρ + v.length)) *
+            ∑ r ∈ Finset.range v.length,
+              Hprev (m + 1) (v.set r (v.getD r 0 + 1))
+  let Hnew : ℕ → List ℕ → ℝ := fun m v =>
+    match m with
+    | 0 => (v.map e).prod
+    | m + 1 =>
+        ∑' j : ℕ, (ν j).toReal * Anew (m + 1) (v ++ List.replicate j 0)
+  (Anew, Hnew)
+
+@[expose] noncomputable def ahBase (e : ℕ → ℝ) :
+    (ℕ → List ℕ → ℝ) × (ℕ → List ℕ → ℝ) :=
+  (fun m v => match m with | 0 => (v.map e).prod | _ + 1 => 0,
+   fun m v => match m with | 0 => (v.map e).prod | _ + 1 => 0)
+
+@[expose] noncomputable def AH (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) :
+    ℕ → (ℕ → List ℕ → ℝ) × (ℕ → List ℕ → ℝ)
+  | 0 => ahBase e
+  | T + 1 => ahStep ρ ν e (AH ρ ν e T)
+
+@[expose] noncomputable def Afun (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T m : ℕ) (v : List ℕ) : ℝ :=
+  (AH ρ ν e T).1 m v
+
+@[expose] noncomputable def Hfun (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T m : ℕ) (v : List ℕ) : ℝ :=
+  (AH ρ ν e T).2 m v
+
+@[simp] lemma Afun_zero_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (v : List ℕ) :
+    Afun ρ ν e 0 0 v = (v.map e).prod := rfl
+
+@[simp] lemma Hfun_zero_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (v : List ℕ) :
+    Hfun ρ ν e 0 0 v = (v.map e).prod := rfl
+
+@[simp] lemma Afun_zero_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (m : ℕ) (v : List ℕ) :
+    Afun ρ ν e 0 (m + 1) v = 0 := rfl
+
+@[simp] lemma Hfun_zero_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (m : ℕ) (v : List ℕ) :
+    Hfun ρ ν e 0 (m + 1) v = 0 := rfl
+
+@[simp] lemma Afun_succ_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T : ℕ) (v : List ℕ) :
+    Afun ρ ν e (T + 1) 0 v = (v.map e).prod := rfl
+
+@[simp] lemma Hfun_succ_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T : ℕ) (v : List ℕ) :
+    Hfun ρ ν e (T + 1) 0 v = (v.map e).prod := rfl
+
+lemma Afun_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T m : ℕ) (v : List ℕ) :
+    Afun ρ ν e (T + 1) (m + 1) v =
+      (ρ / (ρ + v.length)) * Hfun ρ ν e T m v +
+        (1 / (ρ + v.length)) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := rfl
+
+lemma Hfun_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T m : ℕ) (v : List ℕ) :
+    Hfun ρ ν e (T + 1) (m + 1) v =
+      ∑' j : ℕ, (ν j).toReal *
+        Afun ρ ν e (T + 1) (m + 1) (v ++ List.replicate j 0) := rfl
+
+
+lemma Afun_Hfun_bounds {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) :
+    ∀ T m v,
+      (0 ≤ Afun ρ ν e T m v ∧ Afun ρ ν e T m v ≤ 1) ∧
+      (0 ≤ Hfun ρ ν e T m v ∧ Hfun ρ ν e T m v ≤ 1) := by
+  intro T
+  induction T with
+  | zero =>
+      intro m v
+      cases m with
+      | zero =>
+          constructor <;> simp [prodE_bounds he0 he1 v]
+      | succ m =>
+          constructor <;> simp
+  | succ T ih =>
+      have hAb : ∀ m v, 0 ≤ Afun ρ ν e (T + 1) m v ∧ Afun ρ ν e (T + 1) m v ≤ 1 := by
+        intro m v
+        cases m with
+        | zero => exact prodE_bounds he0 he1 v
+        | succ m =>
+            set D : ℝ := ρ + (v.length : ℝ) with hDdef
+            have hDpos : 0 < D := by
+              rw [hDdef]
+              have : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hDne : D ≠ 0 := hDpos.ne'
+            have hDval : D = ρ + (v.length : ℝ) := rfl
+            set S : ℝ := ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) with hSdef
+            have hS0 : 0 ≤ S :=
+              Finset.sum_nonneg fun r _ => (ih (m + 1) _).2.1
+            have hSle : S ≤ (v.length : ℝ) := by
+              calc S ≤ ∑ _r ∈ Finset.range v.length, (1 : ℝ) := by
+                    refine Finset.sum_le_sum fun r _ => (ih (m + 1) _).2.2
+                _ = ((Finset.range v.length).card : ℝ) := by
+                    rw [Finset.sum_const, nsmul_eq_mul, mul_one]
+                _ = (v.length : ℝ) := by simp
+            constructor
+            · rw [Afun_succ_succ]
+              have hc1 : 0 ≤ ρ / D := div_nonneg hρ.le hDpos.le
+              have hc2 : 0 ≤ 1 / D := one_div_nonneg.mpr hDpos.le
+              exact add_nonneg (mul_nonneg hc1 (ih m v).2.1) (mul_nonneg hc2 hS0)
+            · rw [Afun_succ_succ]
+              have heq : (ρ / D) * Hfun ρ ν e T m v + (1 / D) * S
+                  = (ρ * Hfun ρ ν e T m v + S) / D := by
+                field_simp [hDne]
+              rw [heq, div_le_one hDpos]
+              have hHle : Hfun ρ ν e T m v ≤ 1 := (ih m v).2.2
+              have hH0 : 0 ≤ Hfun ρ ν e T m v := (ih m v).2.1
+              have hmul : ρ * Hfun ρ ν e T m v ≤ ρ * 1 :=
+                mul_le_mul_of_nonneg_left hHle hρ.le
+              rw [hDval]
+              linarith
+      have hHb : ∀ m v, 0 ≤ Hfun ρ ν e (T + 1) m v ∧ Hfun ρ ν e (T + 1) m v ≤ 1 := by
+        intro m v
+        cases m with
+        | zero => exact prodE_bounds he0 he1 v
+        | succ m =>
+            rw [Hfun_succ_succ]
+            set f : ℕ → ℝ := fun j =>
+              (ν j).toReal * Afun ρ ν e (T + 1) (m + 1) (v ++ List.replicate j 0)
+              with hf
+            have hf0 : ∀ j, 0 ≤ f j := fun j =>
+              mul_nonneg ENNReal.toReal_nonneg (hAb (m + 1) _).1
+            have hfle : ∀ j, f j ≤ (ν j).toReal := fun j => by
+              dsimp only [f]
+              calc (ν j).toReal * Afun ρ ν e (T + 1) (m + 1) (v ++ List.replicate j 0)
+                  ≤ (ν j).toReal * 1 :=
+                    mul_le_mul_of_nonneg_left (hAb (m + 1) _).2 ENNReal.toReal_nonneg
+                _ = (ν j).toReal := mul_one _
+            have hsumm : Summable f :=
+              Summable.of_nonneg_of_le hf0 hfle (summable_pmf_toReal ν)
+            constructor
+            · exact tsum_nonneg hf0
+            · calc (∑' j : ℕ, f j) ≤ ∑' j : ℕ, (ν j).toReal :=
+                    Summable.tsum_le_tsum hfle hsumm (summable_pmf_toReal ν)
+                _ = 1 := tsum_pmf_toReal_eq_one ν
+      intro m v
+      exact ⟨hAb m v, hHb m v⟩
+
+
+@[expose] def ListLE (v w : List ℕ) : Prop :=
+  v.length = w.length ∧
+    ∀ (r : ℕ) (hrv : r < v.length) (hrw : r < w.length), v[r] ≤ w[r]
+
+lemma ListLE.refl (v : List ℕ) : ListLE v v :=
+  ⟨rfl, fun _ _ _ => le_rfl⟩
+
+lemma ListLE.trans {u v w : List ℕ} (huv : ListLE u v) (hvw : ListLE v w) : ListLE u w := by
+  refine ⟨huv.1.trans hvw.1, fun r hru hrw => ?_⟩
+  have hlen := huv.1
+  have hrv : r < v.length := by omega
+  exact (huv.2 r hru hrv).trans (hvw.2 r hrv hrw)
+
+lemma List.getD_eq_getElem_of_lt {v : List ℕ} {r : ℕ} (h : r < v.length) :
+    v.getD r 0 = v[r] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+  rfl
+
+lemma ListLE.getD_le {v w : List ℕ} (h : ListLE v w) {r : ℕ}
+    (hrv : r < v.length) (hrw : r < w.length) :
+    v.getD r 0 ≤ w.getD r 0 := by
+  rw [List.getD_eq_getElem_of_lt hrv, List.getD_eq_getElem_of_lt hrw]
+  exact h.2 r hrv hrw
+
+lemma ListLE.set_both {v w : List ℕ} (h : ListLE v w) {i : ℕ} (hi : i < v.length) :
+    ListLE (v.set i (v.getD i 0 + 1)) (w.set i (w.getD i 0 + 1)) := by
+  have hlen := h.1
+  have hw : i < w.length := by omega
+  constructor
+  · simp [List.length_set, h.1]
+  · intro r hr1 hr2
+    simp only [List.length_set] at hr1 hr2
+    rw [List.getElem_set, List.getElem_set]
+    by_cases hri : i = r
+    · subst hri
+      simp only [↓reduceIte]
+      have := h.getD_le hi hw
+      linarith
+    · simp only [hri, ↓reduceIte]
+      exact h.2 r hr1 hr2
+
+lemma prodE_antitone {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k)
+    (heanti : Antitone e) :
+    ∀ {v w : List ℕ}, v.length = w.length →
+      (∀ (r : ℕ) (hrv : r < v.length) (hrw : r < w.length), v[r] ≤ w[r]) →
+      (w.map e).prod ≤ (v.map e).prod := by
+  intro v
+  induction v with
+  | nil =>
+      intro w hlen _
+      cases w with
+      | nil => simp
+      | cons b bs => simp at hlen
+  | cons a as ih =>
+      intro w hlen hle
+      cases w with
+      | nil => simp at hlen
+      | cons b bs =>
+          simp only [List.length_cons] at hlen
+          have hab : a ≤ b := by
+            have := hle 0 (by simp) (by simp)
+            simpa using this
+          have hreb : e b ≤ e a := heanti hab
+          have hrec : (bs.map e).prod ≤ (as.map e).prod := by
+            refine ih (by omega) ?_
+            intro r hrA hrB
+            have := hle (r + 1) (by simp; omega) (by simp; omega)
+            simpa using this
+          simp only [List.map_cons, List.prod_cons]
+          calc e b * (bs.map e).prod
+              ≤ e a * (bs.map e).prod :=
+                mul_le_mul_of_nonneg_right hreb (List.prod_nonneg fun y hy => by
+                  obtain ⟨k, _, rfl⟩ := List.mem_map.mp hy
+                  exact he0 k)
+            _ ≤ e a * (as.map e).prod :=
+                mul_le_mul_of_nonneg_left hrec (he0 a)
+
+lemma prodE_append_zero_le {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
+    (v : List ℕ) :
+    ((v ++ [0]).map e).prod ≤ (v.map e).prod := by
+  have hp := prodE_bounds he0 he1 v
+  rw [List.map_append, List.prod_append]
+  simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one]
+  calc (v.map e).prod * e 0 ≤ (v.map e).prod * 1 :=
+        mul_le_mul_of_nonneg_left (he1 0) hp.1
+    _ = (v.map e).prod := mul_one _
+
+lemma ListLE_append_zero_append_one (v : List ℕ) :
+    ListLE (v ++ [0]) (v ++ [1]) := by
+  constructor
+  · simp
+  · intro r hr0 hr1
+    simp only [List.length_append, List.length_singleton] at hr0 hr1
+    rw [List.getElem_append, List.getElem_append]
+    by_cases h : r < v.length
+    · simp [h]
+    · have hr : r = v.length := by omega
+      subst hr
+      simp
+
+lemma set_append_zero_getD (v : List ℕ) {r : ℕ} (hr : r < v.length) :
+    (v ++ [0]).set r ((v ++ [0]).getD r 0 + 1)
+      = (v.set r (v.getD r 0 + 1)) ++ [0] := by
+  have hget : (v ++ [0]).getD r 0 = v.getD r 0 := by
+    have hlen : r < (v ++ [0]).length := by simp; omega
+    rw [List.getD_eq_getElem_of_lt hlen, List.getD_eq_getElem_of_lt hr,
+      List.getElem_append]
+    simp [hr]
+  rw [hget, List.set_append]
+  simp [hr]
+
+lemma set_append_zero_last (v : List ℕ) :
+    (v ++ [0]).set v.length ((v ++ [0]).getD v.length 0 + 1) = v ++ [1] := by
+  have hlen : v.length < (v ++ [0]).length := by simp
+  have hget : (v ++ [0]).getD v.length 0 = 0 := by
+    rw [List.getD_eq_getElem_of_lt hlen, List.getElem_append]
+    simp
+  rw [hget]
+  rw [List.set_append]
+  simp
+
+lemma append_replicate_zero_le_of_append_zero {f : ℕ → List ℕ → ℝ}
+    (h3 : ∀ m v, f m (v ++ [0]) ≤ f m v) :
+    ∀ (m : ℕ) (v : List ℕ) (j : ℕ), f m (v ++ List.replicate j 0) ≤ f m v := by
+  intro m v j
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      have hrew : v ++ List.replicate (j + 1) 0
+          = (v ++ List.replicate j 0) ++ [0] := by
+        rw [List.replicate_succ', List.append_assoc]
+      rw [hrew]
+      exact (h3 m (v ++ List.replicate j 0)).trans ih
+
+
+lemma tsum_pmf_mul_le {ν : PMF ℕ} {F G : ℕ → ℝ}
+    (hF0 : ∀ j, 0 ≤ F j) (hFG : ∀ j, F j ≤ G j)
+    (hFb : ∀ j, F j ≤ 1) (hGb : ∀ j, G j ≤ 1) :
+    (∑' j : ℕ, (ν j).toReal * F j) ≤ (∑' j : ℕ, (ν j).toReal * G j) := by
+  have hG0 : ∀ j, 0 ≤ G j := fun j => (hF0 j).trans (hFG j)
+  have hsummF : Summable fun j : ℕ => (ν j).toReal * F j :=
+    Summable.of_nonneg_of_le
+      (fun j => mul_nonneg ENNReal.toReal_nonneg (hF0 j))
+      (fun j => by
+        calc (ν j).toReal * F j ≤ (ν j).toReal * 1 :=
+              mul_le_mul_of_nonneg_left (hFb j) ENNReal.toReal_nonneg
+          _ = (ν j).toReal := mul_one _)
+      (summable_pmf_toReal ν)
+  have hsummG : Summable fun j : ℕ => (ν j).toReal * G j :=
+    Summable.of_nonneg_of_le
+      (fun j => mul_nonneg ENNReal.toReal_nonneg (hG0 j))
+      (fun j => by
+        calc (ν j).toReal * G j ≤ (ν j).toReal * 1 :=
+              mul_le_mul_of_nonneg_left (hGb j) ENNReal.toReal_nonneg
+          _ = (ν j).toReal := mul_one _)
+      (summable_pmf_toReal ν)
+  exact Summable.tsum_le_tsum
+    (fun j => mul_le_mul_of_nonneg_left (hFG j) ENNReal.toReal_nonneg) hsummF hsummG
+
+lemma tsum_pmf_mul_const (ν : PMF ℕ) (c : ℝ) :
+    (∑' j : ℕ, (ν j).toReal * c) = c := by
+  rw [tsum_mul_right, tsum_pmf_toReal_eq_one, one_mul]
+
+lemma ListLE.append_replicate_zero {v w : List ℕ} (h : ListLE v w) (j : ℕ) :
+    ListLE (v ++ List.replicate j 0) (w ++ List.replicate j 0) := by
+  constructor
+  · simp [h.1]
+  · intro r hr1 hr2
+    simp only [List.length_append, List.length_replicate] at hr1 hr2
+    rw [List.getElem_append, List.getElem_append]
+    have hlen := h.1
+    by_cases hv : r < v.length
+    · have hw : r < w.length := by omega
+      simp only [hv, hw, ↓reduceDIte]
+      exact h.2 r hv hw
+    · have hrv : v.length ≤ r := le_of_not_gt hv
+      have hrw : w.length ≤ r := by omega
+      have hnotw : ¬ r < w.length := by omega
+      simp only [hv, hnotw, ↓reduceDIte]
+      simp [List.getElem_replicate]
+
+lemma Hfun_le_Afun_succ {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) {T m : ℕ} {v : List ℕ}
+    (h3a : ∀ m v, Afun ρ ν e T m (v ++ [0]) ≤ Afun ρ ν e T m v)
+    (h1a : ∀ m v, Afun ρ ν e T m v ≤ Afun ρ ν e (T + 1) m v) :
+    Hfun ρ ν e T (m + 1) v ≤ Afun ρ ν e (T + 1) (m + 1) v := by
+  cases T with
+  | zero =>
+      rw [Hfun_zero_succ]
+      exact (Afun_Hfun_bounds hρ he0 he1 1 (m + 1) v).1.1
+  | succ T' =>
+      rw [Hfun_succ_succ]
+      have hrep := append_replicate_zero_le_of_append_zero
+        (f := Afun ρ ν e (T' + 1)) h3a (m + 1) v
+      have hstep : (∑' j : ℕ, (ν j).toReal *
+            Afun ρ ν e (T' + 1) (m + 1) (v ++ List.replicate j 0))
+          ≤ ∑' j : ℕ, (ν j).toReal * Afun ρ ν e (T' + 1) (m + 1) v := by
+        refine tsum_pmf_mul_le
+          (fun j => (Afun_Hfun_bounds hρ he0 he1 (T' + 1) (m + 1) _).1.1)
+          (fun j => hrep j)
+          (fun j => (Afun_Hfun_bounds hρ he0 he1 (T' + 1) (m + 1) _).1.2)
+          (fun _ => (Afun_Hfun_bounds hρ he0 he1 (T' + 1) (m + 1) v).1.2)
+      calc (∑' j : ℕ, (ν j).toReal *
+              Afun ρ ν e (T' + 1) (m + 1) (v ++ List.replicate j 0))
+          ≤ ∑' j : ℕ, (ν j).toReal * Afun ρ ν e (T' + 1) (m + 1) v := hstep
+        _ = Afun ρ ν e (T' + 1) (m + 1) v := tsum_pmf_mul_const ν _
+        _ ≤ Afun ρ ν e ((T' + 1) + 1) (m + 1) v := h1a (m + 1) v
+
+
+lemma Afun_append_zero_step {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    {T m : ℕ} {v : List ℕ}
+    (h3h : ∀ m v, Hfun ρ ν e T m (v ++ [0]) ≤ Hfun ρ ν e T m v)
+    (h2h : ∀ m v w, ListLE v w → Hfun ρ ν e T m w ≤ Hfun ρ ν e T m v)
+    (hHle : Hfun ρ ν e T (m + 1) v ≤ Afun ρ ν e (T + 1) (m + 1) v) :
+    Afun ρ ν e (T + 1) (m + 1) (v ++ [0]) ≤
+      Afun ρ ν e (T + 1) (m + 1) v := by
+  have hlen1 : (v ++ [0]).length = v.length + 1 := by simp
+  have hD1pos : 0 < ρ + ((v ++ [0]).length : ℝ) := by
+    have : (0 : ℝ) ≤ ((v ++ [0]).length : ℝ) := Nat.cast_nonneg _
+    linarith
+  have hD0pos : 0 < ρ + (v.length : ℝ) := by
+    have : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+    linarith
+  have hSnew_le : (∑ r ∈ Finset.range (v ++ [0]).length,
+        Hfun ρ ν e T (m + 1) ((v ++ [0]).set r ((v ++ [0]).getD r 0 + 1)))
+      ≤ (∑ r ∈ Finset.range v.length,
+          Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)))
+        + Hfun ρ ν e T (m + 1) v := by
+    rw [hlen1, Finset.sum_range_succ]
+    have h1 : (∑ r ∈ Finset.range v.length,
+          Hfun ρ ν e T (m + 1) ((v ++ [0]).set r ((v ++ [0]).getD r 0 + 1)))
+        ≤ ∑ r ∈ Finset.range v.length,
+          Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+      refine Finset.sum_le_sum fun r hr => ?_
+      rw [set_append_zero_getD v (Finset.mem_range.mp hr)]
+      exact h3h (m + 1) _
+    have hlast1 : Hfun ρ ν e T (m + 1)
+          ((v ++ [0]).set v.length ((v ++ [0]).getD v.length 0 + 1))
+        ≤ Hfun ρ ν e T (m + 1) v := by
+      rw [set_append_zero_last v]
+      have h2 := h2h (m + 1) (v ++ [0]) (v ++ [1]) (ListLE_append_zero_append_one v)
+      exact h2.trans (h3h (m + 1) v)
+    exact add_le_add h1 hlast1
+  rw [Afun_succ_succ (T := T) (m := m) (v := v ++ [0]),
+      Afun_succ_succ (T := T) (m := m) (v := v)]
+  have hDlen : ((v ++ [0]).length : ℝ) = (v.length : ℝ) + 1 := by
+    rw [hlen1]
+    push_cast
+    ring
+  have hD1eq : ρ + ((v ++ [0]).length : ℝ) = (ρ + (v.length : ℝ)) + 1 := by
+    rw [hDlen]
+    ring
+  have hleft_id : (ρ + ((v ++ [0]).length : ℝ)) *
+      ((ρ / (ρ + ((v ++ [0]).length : ℝ))) * Hfun ρ ν e T m (v ++ [0]) +
+        (1 / (ρ + ((v ++ [0]).length : ℝ))) *
+          ∑ r ∈ Finset.range (v ++ [0]).length,
+            Hfun ρ ν e T (m + 1) ((v ++ [0]).set r ((v ++ [0]).getD r 0 + 1)))
+      = ρ * Hfun ρ ν e T m (v ++ [0]) +
+          ∑ r ∈ Finset.range (v ++ [0]).length,
+            Hfun ρ ν e T (m + 1) ((v ++ [0]).set r ((v ++ [0]).getD r 0 + 1)) := by
+    field_simp [hD1pos.ne']
+  have hright_id : (ρ + ((v ++ [0]).length : ℝ)) *
+      ((ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v +
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)))
+      = ρ * Hfun ρ ν e T m v +
+          (∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) +
+          Afun ρ ν e (T + 1) (m + 1) v := by
+    rw [hD1eq, Afun_succ_succ (T := T) (m := m) (v := v)]
+    field_simp [hD0pos.ne']
+  have hmul : (ρ + ((v ++ [0]).length : ℝ)) *
+      ((ρ / (ρ + ((v ++ [0]).length : ℝ))) * Hfun ρ ν e T m (v ++ [0]) +
+        (1 / (ρ + ((v ++ [0]).length : ℝ))) *
+          ∑ r ∈ Finset.range (v ++ [0]).length,
+            Hfun ρ ν e T (m + 1) ((v ++ [0]).set r ((v ++ [0]).getD r 0 + 1)))
+      ≤ (ρ + ((v ++ [0]).length : ℝ)) *
+      ((ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v +
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) := by
+    rw [hleft_id, hright_id]
+    have h0 : Hfun ρ ν e T m (v ++ [0]) ≤ Hfun ρ ν e T m v := h3h m v
+    have h1 : ρ * Hfun ρ ν e T m (v ++ [0]) ≤ ρ * Hfun ρ ν e T m v :=
+      mul_le_mul_of_nonneg_left h0 hρ.le
+    linarith
+  exact le_of_mul_le_mul_left hmul hD1pos
+
+
+lemma append_zero_append_replicate (v : List ℕ) (j : ℕ) :
+    (v ++ [0]) ++ List.replicate j 0 = (v ++ List.replicate j 0) ++ [0] := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      rw [List.replicate_succ']
+      conv_lhs => rw [← List.append_assoc (v ++ [0]) (List.replicate j 0) [0]]
+      conv_rhs => rw [← List.append_assoc v (List.replicate j 0) [0]]
+      rw [ih]
+
+@[expose] def GoodT (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T : ℕ) : Prop :=
+  (∀ m v, Afun ρ ν e T m v ≤ Afun ρ ν e (T + 1) m v) ∧
+  (∀ m v, Hfun ρ ν e T m v ≤ Hfun ρ ν e (T + 1) m v) ∧
+  (∀ m v w, ListLE v w → Afun ρ ν e T m w ≤ Afun ρ ν e T m v) ∧
+  (∀ m v w, ListLE v w → Hfun ρ ν e T m w ≤ Hfun ρ ν e T m v) ∧
+  (∀ m v, Afun ρ ν e T m (v ++ [0]) ≤ Afun ρ ν e T m v) ∧
+  (∀ m v, Hfun ρ ν e T m (v ++ [0]) ≤ Hfun ρ ν e T m v)
+
+theorem goodT_all {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) :
+    ∀ T : ℕ, GoodT ρ ν e T := by
+  intro T
+  induction T with
+  | zero =>
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · intro m v
+        cases m with
+        | zero => simp
+        | succ m =>
+            rw [Afun_zero_succ]
+            exact (Afun_Hfun_bounds hρ he0 he1 1 (m + 1) v).1.1
+      · intro m v
+        cases m with
+        | zero => simp
+        | succ m =>
+            rw [Hfun_zero_succ]
+            exact (Afun_Hfun_bounds hρ he0 he1 1 (m + 1) v).2.1
+      · intro m v w hle
+        cases m with
+        | zero =>
+            simp only [Afun_zero_zero]
+            exact prodE_antitone he0 heanti hle.1 hle.2
+        | succ m => simp [Afun_zero_succ]
+      · intro m v w hle
+        cases m with
+        | zero =>
+            simp only [Hfun_zero_zero]
+            exact prodE_antitone he0 heanti hle.1 hle.2
+        | succ m => simp [Hfun_zero_succ]
+      · intro m v
+        cases m with
+        | zero =>
+            simp only [Afun_zero_zero]
+            exact prodE_append_zero_le he0 he1 v
+        | succ m => simp [Afun_zero_succ]
+      · intro m v
+        cases m with
+        | zero =>
+            simp only [Hfun_zero_zero]
+            exact prodE_append_zero_le he0 he1 v
+        | succ m => simp [Hfun_zero_succ]
+  | succ T ih =>
+      obtain ⟨h1a, h1h, h2a, h2h, h3a, h3h⟩ := ih
+      have hDpos_of : ∀ (L : List ℕ), 0 < ρ + (L.length : ℝ) := by
+        intro L
+        have : (0 : ℝ) ≤ (L.length : ℝ) := Nat.cast_nonneg _
+        linarith
+      -- (1a) A monotone in T
+      have h1a' : ∀ m v, Afun ρ ν e (T + 1) m v ≤ Afun ρ ν e ((T + 1) + 1) m v := by
+        intro m v
+        cases m with
+        | zero => simp
+        | succ m =>
+            rw [Afun_succ_succ (T := T) (m := m) (v := v),
+              Afun_succ_succ (T := T + 1) (m := m) (v := v)]
+            have hDpos := hDpos_of v
+            refine add_le_add ?_ ?_
+            · exact mul_le_mul_of_nonneg_left (h1h m v) (div_nonneg hρ.le hDpos.le)
+            · refine mul_le_mul_of_nonneg_left ?_ (one_div_nonneg.mpr hDpos.le)
+              exact Finset.sum_le_sum fun r _ => h1h (m + 1) _
+      -- (1h) H monotone in T
+      have h1h' : ∀ m v, Hfun ρ ν e (T + 1) m v ≤ Hfun ρ ν e ((T + 1) + 1) m v := by
+        intro m v
+        cases m with
+        | zero => simp
+        | succ m =>
+            rw [Hfun_succ_succ (T := T) (m := m) (v := v),
+              Hfun_succ_succ (T := T + 1) (m := m) (v := v)]
+            refine tsum_pmf_mul_le
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.1)
+              (fun j => h1a' (m + 1) (v ++ List.replicate j 0))
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.2)
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 ((T + 1) + 1) (m + 1) _).1.2)
+      -- (2a) A antitone in entries
+      have h2a' : ∀ m v w, ListLE v w →
+          Afun ρ ν e (T + 1) m w ≤ Afun ρ ν e (T + 1) m v := by
+        intro m v w hle
+        cases m with
+        | zero =>
+            simp only [Afun_succ_zero]
+            exact prodE_antitone he0 heanti hle.1 hle.2
+        | succ m =>
+            rw [Afun_succ_succ (T := T) (m := m) (v := w),
+              Afun_succ_succ (T := T) (m := m) (v := v)]
+            have hwlen : w.length = v.length := hle.1.symm
+            rw [hwlen]
+            have hDpos := hDpos_of v
+            refine add_le_add ?_ ?_
+            · exact mul_le_mul_of_nonneg_left (h2h m v w hle) (div_nonneg hρ.le hDpos.le)
+            · refine mul_le_mul_of_nonneg_left ?_ (one_div_nonneg.mpr hDpos.le)
+              refine Finset.sum_le_sum fun r hr => ?_
+              have hmem : r < v.length := Finset.mem_range.mp hr
+              exact h2h (m + 1) _ _ (hle.set_both hmem)
+      -- (2h) H antitone in entries
+      have h2h' : ∀ m v w, ListLE v w →
+          Hfun ρ ν e (T + 1) m w ≤ Hfun ρ ν e (T + 1) m v := by
+        intro m v w hle
+        cases m with
+        | zero =>
+            simp only [Hfun_succ_zero]
+            exact prodE_antitone he0 heanti hle.1 hle.2
+        | succ m =>
+            rw [Hfun_succ_succ (T := T) (m := m) (v := w),
+              Hfun_succ_succ (T := T) (m := m) (v := v)]
+            refine tsum_pmf_mul_le
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.1)
+              (fun j => h2a' (m + 1) _ _ (hle.append_replicate_zero j))
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.2)
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.2)
+      -- (3a) A antitone under appending 0
+      have h3a' : ∀ m v, Afun ρ ν e (T + 1) m (v ++ [0]) ≤ Afun ρ ν e (T + 1) m v := by
+        intro m v
+        cases m with
+        | zero =>
+            simp only [Afun_succ_zero]
+            exact prodE_append_zero_le he0 he1 v
+        | succ m =>
+            have hHle : Hfun ρ ν e T (m + 1) v ≤ Afun ρ ν e (T + 1) (m + 1) v :=
+              Hfun_le_Afun_succ hρ he0 he1 (T := T) (m := m) (v := v) h3a h1a
+            exact Afun_append_zero_step hρ (T := T) (m := m) (v := v) h3h h2h hHle
+      -- (3h) H antitone under appending 0
+      have h3h' : ∀ m v, Hfun ρ ν e (T + 1) m (v ++ [0]) ≤ Hfun ρ ν e (T + 1) m v := by
+        intro m v
+        cases m with
+        | zero =>
+            simp only [Hfun_succ_zero]
+            exact prodE_append_zero_le he0 he1 v
+        | succ m =>
+            rw [Hfun_succ_succ (T := T) (m := m) (v := v ++ [0]),
+              Hfun_succ_succ (T := T) (m := m) (v := v)]
+            refine tsum_pmf_mul_le
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.1)
+              (fun j => ?_)
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.2)
+              (fun j => (Afun_Hfun_bounds hρ he0 he1 (T + 1) (m + 1) _).1.2)
+            rw [append_zero_append_replicate v j]
+            exact h3a' (m + 1) (v ++ List.replicate j 0)
+      exact ⟨h1a', h1h', h2a', h2h', h3a', h3h'⟩
+
+
+lemma bddAbove_range_of_forall_le {f : ℕ → ℝ} {C : ℝ} (h : ∀ T, f T ≤ C) :
+    BddAbove (Set.range f) :=
+  ⟨C, by rintro _ ⟨T, rfl⟩; exact h T⟩
+
+lemma mul_ciSup_nonneg {c : ℝ} (hc : 0 ≤ c) {f : ℕ → ℝ}
+    (hfb : BddAbove (Set.range f)) :
+    c * (⨆ T : ℕ, f T) = ⨆ T : ℕ, c * f T := by
+  rcases hc.eq_or_lt with h0 | hpos
+  · subst h0
+    simp
+  · have hcfb : BddAbove (Set.range fun T : ℕ => c * f T) := by
+      rcases hfb with ⟨M, hM⟩
+      refine ⟨c * M, ?_⟩
+      rintro _ ⟨T, rfl⟩
+      exact mul_le_mul_of_nonneg_left (hM ⟨T, rfl⟩) hpos.le
+    refine le_antisymm ?_ ?_
+    · refine le_of_forall_lt fun w hw => ?_
+      have hw' : w < c * (⨆ T : ℕ, f T) := hw
+      have hdiv : w / c < ⨆ T : ℕ, f T := by
+        rw [div_lt_iff₀ hpos]
+        simpa [mul_comm] using hw'
+      obtain ⟨T, hT⟩ := (lt_ciSup_iff hfb).mp hdiv
+      have hwT : w < c * f T := by
+        rw [div_lt_iff₀ hpos] at hT
+        simpa [mul_comm] using hT
+      exact lt_of_lt_of_le hwT (le_ciSup hcfb T)
+    · refine ciSup_le fun T => ?_
+      exact mul_le_mul_of_nonneg_left (le_ciSup hfb T) hpos.le
+
+lemma ciSup_add_monotone {f g : ℕ → ℝ} (hf : Monotone f) (hg : Monotone g)
+    (hfb : BddAbove (Set.range f)) (hgb : BddAbove (Set.range g)) :
+    (⨆ T : ℕ, f T) + (⨆ T : ℕ, g T) = ⨆ T : ℕ, f T + g T := by
+  have hfgb : BddAbove (Set.range fun T : ℕ => f T + g T) := by
+    rcases hfb with ⟨M1, hM1⟩
+    rcases hgb with ⟨M2, hM2⟩
+    refine ⟨M1 + M2, ?_⟩
+    rintro _ ⟨T, rfl⟩
+    exact add_le_add (hM1 ⟨T, rfl⟩) (hM2 ⟨T, rfl⟩)
+  refine le_antisymm ?_ ?_
+  · set A := (⨆ T : ℕ, f T) + (⨆ T : ℕ, g T) with hA
+    refine le_of_forall_lt fun w hw => ?_
+    set ε : ℝ := (A - w) / 2 with hε
+    have hεpos : 0 < ε := by rw [hε]; linarith
+    have h1 : (⨆ T : ℕ, f T) - ε < ⨆ T : ℕ, f T := by linarith
+    obtain ⟨T1, hT1⟩ := (lt_ciSup_iff hfb).mp h1
+    have h2 : (⨆ T : ℕ, g T) - ε < ⨆ T : ℕ, g T := by linarith
+    obtain ⟨T2, hT2⟩ := (lt_ciSup_iff hgb).mp h2
+    let T := max T1 T2
+    have hfT : (⨆ T : ℕ, f T) - ε < f T :=
+      lt_of_lt_of_le hT1 (hf (le_max_left T1 T2))
+    have hgT : (⨆ T : ℕ, g T) - ε < g T :=
+      lt_of_lt_of_le hT2 (hg (le_max_right T1 T2))
+    have hgt : w < f T + g T := by
+      have hwA : w = A - 2 * ε := by rw [hε]; ring
+      rw [hwA, hA]
+      linarith
+    exact lt_of_lt_of_le hgt (le_ciSup hfgb T)
+  · refine ciSup_le fun T => ?_
+    exact add_le_add (le_ciSup hfb T) (le_ciSup hgb T)
+
+lemma ciSup_finset_sum_monotone {ι : Type*} (s : Finset ι) {f : ι → ℕ → ℝ} {C : ι → ℝ}
+    (hmono : ∀ i ∈ s, Monotone (f i))
+    (hbdd : ∀ i ∈ s, ∀ T, f i T ≤ C i) :
+    (∑ i ∈ s, ⨆ T : ℕ, f i T) = ⨆ T : ℕ, ∑ i ∈ s, f i T := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert a s ha ih =>
+      simp only [Finset.sum_insert ha]
+      have hfa := hmono a (Finset.mem_insert_self a s)
+      have hfb : BddAbove (Set.range (f a)) :=
+        bddAbove_range_of_forall_le (hbdd a (Finset.mem_insert_self a s))
+      have hsm : ∀ i ∈ s, Monotone (f i) :=
+        fun i hi => hmono i (Finset.mem_insert_of_mem hi)
+      have hsb : ∀ i ∈ s, ∀ T, f i T ≤ C i :=
+        fun i hi => hbdd i (Finset.mem_insert_of_mem hi)
+      have ih' := ih hsm hsb
+      rw [ih']
+      have hsum_mono : Monotone fun T : ℕ => ∑ i ∈ s, f i T :=
+        fun T U hTU => Finset.sum_le_sum fun i hi => hsm i hi hTU
+      have hsum_bdd : BddAbove (Set.range fun T : ℕ => ∑ i ∈ s, f i T) :=
+        bddAbove_range_of_forall_le
+          (C := ∑ i ∈ s, C i)
+          (fun T => Finset.sum_le_sum fun i hi => hsb i hi T)
+      exact ciSup_add_monotone hfa hsum_mono hfb hsum_bdd
+
+
+@[expose] noncomputable def Ainf (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (m : ℕ) (v : List ℕ) : ℝ :=
+  ⨆ T : ℕ, Afun ρ ν e T m v
+
+@[expose] noncomputable def Hinf (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (m : ℕ) (v : List ℕ) : ℝ :=
+  ⨆ T : ℕ, Hfun ρ ν e T m v
+
+lemma Afun_bddAbove {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    BddAbove (Set.range fun T : ℕ => Afun ρ ν e T m v) :=
+  bddAbove_range_of_forall_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).1.2
+
+lemma Hfun_bddAbove {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    BddAbove (Set.range fun T : ℕ => Hfun ρ ν e T m v) :=
+  bddAbove_range_of_forall_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).2.2
+
+lemma Afun_le_Ainf {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (T m : ℕ) (v : List ℕ) :
+    Afun ρ ν e T m v ≤ Ainf ρ ν e m v :=
+  le_ciSup (Afun_bddAbove hρ he0 he1 m v) T
+
+lemma Hfun_le_Hinf {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (T m : ℕ) (v : List ℕ) :
+    Hfun ρ ν e T m v ≤ Hinf ρ ν e m v :=
+  le_ciSup (Hfun_bddAbove hρ he0 he1 m v) T
+
+lemma Ainf_nonneg {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    0 ≤ Ainf ρ ν e m v :=
+  le_trans (Afun_Hfun_bounds hρ he0 he1 0 m v).1.1 (Afun_le_Ainf hρ he0 he1 0 m v)
+
+lemma Hinf_nonneg {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    0 ≤ Hinf ρ ν e m v :=
+  le_trans (Afun_Hfun_bounds hρ he0 he1 0 m v).2.1 (Hfun_le_Hinf hρ he0 he1 0 m v)
+
+lemma Ainf_le_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    Ainf ρ ν e m v ≤ 1 :=
+  ciSup_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).1.2
+
+lemma Hinf_le_one {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (m : ℕ) (v : List ℕ) :
+    Hinf ρ ν e m v ≤ 1 :=
+  ciSup_le fun T => (Afun_Hfun_bounds hρ he0 he1 T m v).2.2
+
+lemma Ainf_zero {ρ : ℝ} (ν : PMF ℕ) {e : ℕ → ℝ} (v : List ℕ) :
+    Ainf ρ ν e 0 v = (v.map e).prod := by
+  have h : (fun T : ℕ => Afun ρ ν e T 0 v) = fun _ : ℕ => (v.map e).prod := by
+    funext T
+    cases T with
+    | zero => simp
+    | succ T => simp
+  unfold Ainf
+  rw [h]
+  exact ciSup_const
+
+lemma Hinf_zero {ρ : ℝ} (ν : PMF ℕ) {e : ℕ → ℝ} (v : List ℕ) :
+    Hinf ρ ν e 0 v = (v.map e).prod := by
+  have h : (fun T : ℕ => Hfun ρ ν e T 0 v) = fun _ : ℕ => (v.map e).prod := by
+    funext T
+    cases T with
+    | zero => simp
+    | succ T => simp
+  unfold Hinf
+  rw [h]
+  exact ciSup_const
+
+
+lemma Afun_monotone_T {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Monotone fun T : ℕ => Afun ρ ν e T m v :=
+  monotone_nat_of_le_succ fun T => (goodT_all hρ he0 he1 heanti T).1 m v
+
+lemma Hfun_monotone_T {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Monotone fun T : ℕ => Hfun ρ ν e T m v :=
+  monotone_nat_of_le_succ fun T => (goodT_all hρ he0 he1 heanti T).2.1 m v
+
+lemma tsum_le_of_forall_finset_sum_le {f : ℕ → ℝ} {C : ℝ}
+    (hf0 : ∀ j, 0 ≤ f j) (h : ∀ s : Finset ℕ, ∑ j ∈ s, f j ≤ C) :
+    (∑' j : ℕ, f j) ≤ C := by
+  have hsumm : Summable f := summable_of_sum_le hf0 h
+  refine le_of_tendsto' hsumm.hasSum.tendsto_sum_nat (fun n => ?_)
+  exact h (Finset.range n)
+
+lemma Ainf_succ {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e)
+    (m : ℕ) (v : List ℕ) :
+    Ainf ρ ν e (m + 1) v =
+      (ρ / (ρ + (v.length : ℝ))) * Hinf ρ ν e m v +
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)) := by
+  have hDpos : 0 < ρ + (v.length : ℝ) := by
+    have : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+    linarith
+  have hc0 : 0 ≤ ρ / (ρ + (v.length : ℝ)) := div_nonneg hρ.le hDpos.le
+  have hc1 : 0 ≤ 1 / (ρ + (v.length : ℝ)) := one_div_nonneg.mpr hDpos.le
+  refine le_antisymm ?_ ?_
+  · unfold Ainf
+    refine ciSup_le fun T => ?_
+    cases T with
+    | zero =>
+        rw [Afun_zero_succ]
+        have h1 := Hinf_nonneg hρ (ν := ν) he0 he1 m v
+        have h2 : 0 ≤ ∑ r ∈ Finset.range v.length,
+            Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)) :=
+          Finset.sum_nonneg fun r _ => Hinf_nonneg hρ he0 he1 (m + 1) _
+        exact add_nonneg (mul_nonneg hc0 h1) (mul_nonneg hc1 h2)
+    | succ S =>
+        rw [Afun_succ_succ (T := S) (m := m) (v := v)]
+        refine add_le_add ?_ ?_
+        · exact mul_le_mul_of_nonneg_left (Hfun_le_Hinf hρ he0 he1 S m v) hc0
+        · refine mul_le_mul_of_nonneg_left ?_ hc1
+          exact Finset.sum_le_sum fun r _ => Hfun_le_Hinf hρ he0 he1 S (m + 1) _
+  · have hsum_sup :
+        (∑ r ∈ Finset.range v.length,
+          Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)))
+          = ⨆ T : ℕ, ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+      have h := ciSup_finset_sum_monotone (Finset.range v.length)
+        (f := fun r T => Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)))
+        (C := fun _ => (1 : ℝ))
+        (fun r _ => Hfun_monotone_T hρ he0 he1 heanti (m + 1) _)
+        (fun r _ T => (Afun_Hfun_bounds hρ he0 he1 T (m + 1) _).2.2)
+      simpa [Hinf] using h
+    have hsup1 : (ρ / (ρ + (v.length : ℝ))) * Hinf ρ ν e m v
+        = ⨆ T : ℕ, (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v := by
+      have h := mul_ciSup_nonneg (f := fun T : ℕ => Hfun ρ ν e T m v) hc0
+        (Hfun_bddAbove hρ (ν := ν) he0 he1 m v)
+      simpa [Hinf] using h
+    have hsum_bdd : BddAbove (Set.range fun T : ℕ =>
+        ∑ r ∈ Finset.range v.length,
+          Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) := by
+      refine bddAbove_range_of_forall_le (C := (v.length : ℝ)) ?_
+      intro T
+      calc (∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)))
+          ≤ ∑ _r ∈ Finset.range v.length, (1 : ℝ) :=
+            Finset.sum_le_sum fun r _ => (Afun_Hfun_bounds hρ he0 he1 T (m + 1) _).2.2
+        _ = (v.length : ℝ) := by
+            rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
+    have hsup2 : (1 / (ρ + (v.length : ℝ))) *
+        (∑ r ∈ Finset.range v.length,
+          Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1)))
+        = ⨆ T : ℕ, (1 / (ρ + (v.length : ℝ))) *
+            ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+      rw [hsum_sup]
+      exact mul_ciSup_nonneg hc1 hsum_bdd
+    have hicoeff : ∀ T : ℕ,
+        (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v +
+          (1 / (ρ + (v.length : ℝ))) *
+            ∑ r ∈ Finset.range v.length,
+              Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))
+        = Afun ρ ν e (T + 1) (m + 1) v := by
+      intro T
+      rw [Afun_succ_succ (T := T) (m := m) (v := v)]
+    have hseq1_mono : Monotone fun T : ℕ =>
+        (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v :=
+      fun T U hTU => mul_le_mul_of_nonneg_left
+        (Hfun_monotone_T hρ he0 he1 heanti m v hTU) hc0
+    have hseq2_mono : Monotone fun T : ℕ =>
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) :=
+      fun T U hTU => mul_le_mul_of_nonneg_left
+        (Finset.sum_le_sum fun r _ =>
+          Hfun_monotone_T hρ he0 he1 heanti (m + 1) _ hTU) hc1
+    have hfb1 : BddAbove (Set.range fun T : ℕ =>
+        (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v) := by
+      rcases Hfun_bddAbove hρ he0 he1 m v with ⟨M, hM⟩
+      refine ⟨(ρ / (ρ + (v.length : ℝ))) * M, ?_⟩
+      rintro _ ⟨T, rfl⟩
+      exact mul_le_mul_of_nonneg_left (hM ⟨T, rfl⟩) hc0
+    have hgb2 : BddAbove (Set.range fun T : ℕ =>
+        (1 / (ρ + (v.length : ℝ))) *
+          ∑ r ∈ Finset.range v.length,
+            Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) := by
+      rcases hsum_bdd with ⟨M, hM⟩
+      refine ⟨(1 / (ρ + (v.length : ℝ))) * M, ?_⟩
+      rintro _ ⟨T, rfl⟩
+      exact mul_le_mul_of_nonneg_left (hM ⟨T, rfl⟩) hc1
+    calc (ρ / (ρ + (v.length : ℝ))) * Hinf ρ ν e m v +
+          (1 / (ρ + (v.length : ℝ))) *
+            ∑ r ∈ Finset.range v.length,
+              Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1))
+        = (⨆ T : ℕ, (ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v) +
+            ⨆ T : ℕ, (1 / (ρ + (v.length : ℝ))) *
+              ∑ r ∈ Finset.range v.length,
+                Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+          rw [hsup1, hsup2]
+      _ = ⨆ T : ℕ, ((ρ / (ρ + (v.length : ℝ))) * Hfun ρ ν e T m v +
+            (1 / (ρ + (v.length : ℝ))) *
+              ∑ r ∈ Finset.range v.length,
+                Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1))) :=
+          ciSup_add_monotone hseq1_mono hseq2_mono hfb1 hgb2
+      _ = ⨆ T : ℕ, Afun ρ ν e (T + 1) (m + 1) v := by
+          congr 1
+      _ ≤ Ainf ρ ν e (m + 1) v :=
+          ciSup_le fun T => Afun_le_Ainf hρ he0 he1 (T + 1) (m + 1) v
+
+lemma Hinf_succ {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e)
+    (m : ℕ) (v : List ℕ) :
+    Hinf ρ ν e (m + 1) v =
+      ∑' j : ℕ, (ν j).toReal * Ainf ρ ν e (m + 1) (v ++ List.replicate j 0) := by
+  refine le_antisymm ?_ ?_
+  · unfold Hinf
+    refine ciSup_le fun T => ?_
+    cases T with
+    | zero =>
+        rw [Hfun_zero_succ]
+        exact tsum_nonneg fun j =>
+          mul_nonneg ENNReal.toReal_nonneg (Ainf_nonneg hρ he0 he1 _ _)
+    | succ S =>
+        rw [Hfun_succ_succ (T := S) (m := m) (v := v)]
+        refine tsum_pmf_mul_le
+          (fun j => (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.1)
+          (fun j => Afun_le_Ainf hρ he0 he1 (S + 1) (m + 1) _)
+          (fun j => (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.2)
+          (fun j => Ainf_le_one hρ he0 he1 (m + 1) _)
+  · have hf0 : ∀ j : ℕ, 0 ≤ (ν j).toReal *
+        Ainf ρ ν e (m + 1) (v ++ List.replicate j 0) := fun j =>
+      mul_nonneg ENNReal.toReal_nonneg (Ainf_nonneg hρ he0 he1 _ _)
+    refine tsum_le_of_forall_finset_sum_le hf0 fun s => ?_
+    have hsum_eq : (∑ j ∈ s, (ν j).toReal *
+          Ainf ρ ν e (m + 1) (v ++ List.replicate j 0))
+        = ∑ j ∈ s, ⨆ T : ℕ, (ν j).toReal *
+            Afun ρ ν e T (m + 1) (v ++ List.replicate j 0) := by
+      refine Finset.sum_congr rfl fun j _ => ?_
+      unfold Ainf
+      exact mul_ciSup_nonneg ENNReal.toReal_nonneg
+        (Afun_bddAbove hρ he0 he1 (m + 1) _)
+    rw [hsum_eq]
+    have hsup := ciSup_finset_sum_monotone s
+      (f := fun j T => (ν j).toReal *
+        Afun ρ ν e T (m + 1) (v ++ List.replicate j 0))
+      (C := fun j => (ν j).toReal)
+      (fun j _ => fun T U hTU => mul_le_mul_of_nonneg_left
+        (Afun_monotone_T hρ he0 he1 heanti (m + 1) _ hTU) ENNReal.toReal_nonneg)
+      (fun j _ T => by
+        calc (ν j).toReal * Afun ρ ν e T (m + 1) (v ++ List.replicate j 0)
+            ≤ (ν j).toReal * 1 :=
+              mul_le_mul_of_nonneg_left (Afun_Hfun_bounds hρ he0 he1 T (m + 1) _).1.2
+                ENNReal.toReal_nonneg
+          _ = (ν j).toReal := mul_one _)
+    rw [hsup]
+    refine ciSup_le fun T => ?_
+    cases T with
+    | zero =>
+        simp only [Afun_zero_succ, mul_zero, Finset.sum_const_zero]
+        exact Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v
+    | succ S =>
+        have hsumm : Summable fun j : ℕ =>
+            (ν j).toReal * Afun ρ ν e (S + 1) (m + 1) (v ++ List.replicate j 0) := by
+          refine Summable.of_nonneg_of_le
+            (fun j => mul_nonneg ENNReal.toReal_nonneg
+              (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.1) ?_
+            (summable_pmf_toReal ν)
+          intro j
+          calc (ν j).toReal * Afun ρ ν e (S + 1) (m + 1) (v ++ List.replicate j 0)
+              ≤ (ν j).toReal * 1 :=
+                mul_le_mul_of_nonneg_left
+                  (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.2 ENNReal.toReal_nonneg
+            _ = (ν j).toReal := mul_one _
+        have hfinle := Summable.sum_le_tsum s
+          (fun j _ => mul_nonneg ENNReal.toReal_nonneg
+            (Afun_Hfun_bounds hρ he0 he1 (S + 1) (m + 1) _).1.1) hsumm
+        rw [← Hfun_succ_succ (T := S) (m := m) (v := v)] at hfinle
+        exact hfinle.trans (Hfun_le_Hinf hρ (ν := ν) he0 he1 (S + 1) (m + 1) v)
+
+
+lemma Hinf_append_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Hinf ρ ν e m (v ++ [0]) ≤ Hinf ρ ν e m v := by
+  unfold Hinf
+  refine ciSup_le fun T => ?_
+  have h3h := (goodT_all (ν := ν) hρ he0 he1 heanti T).2.2.2.2.2
+  exact le_trans (h3h m v) (Hfun_le_Hinf hρ (ν := ν) he0 he1 T m v)
+
+lemma Ainf_append_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Ainf ρ ν e m (v ++ [0]) ≤ Ainf ρ ν e m v := by
+  unfold Ainf
+  refine ciSup_le fun T => ?_
+  have h3a := (goodT_all (ν := ν) hρ he0 he1 heanti T).2.2.2.2.1
+  exact le_trans (h3a m v) (Afun_le_Ainf hρ (ν := ν) he0 he1 T m v)
+
+lemma Hinf_append_replicate_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ)
+    (j : ℕ) :
+    Hinf ρ ν e m (v ++ List.replicate j 0) ≤ Hinf ρ ν e m v := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      have hrew : v ++ List.replicate (j + 1) 0 = (v ++ List.replicate j 0) ++ [0] := by
+        rw [List.replicate_succ', List.append_assoc]
+      rw [hrew]
+      exact (Hinf_append_zero_le hρ he0 he1 heanti m (v ++ List.replicate j 0)).trans ih
+
+lemma Ainf_append_replicate_zero_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ)
+    (j : ℕ) :
+    Ainf ρ ν e m (v ++ List.replicate j 0) ≤ Ainf ρ ν e m v := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      have hrew : v ++ List.replicate (j + 1) 0 = (v ++ List.replicate j 0) ++ [0] := by
+        rw [List.replicate_succ', List.append_assoc]
+      rw [hrew]
+      exact (Ainf_append_zero_le hρ he0 he1 heanti m (v ++ List.replicate j 0)).trans ih
+
+lemma Ainf_replicate_zero_antitone {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) (m : ℕ) (v : List ℕ) :
+    Antitone fun j : ℕ => Ainf ρ ν e m (v ++ List.replicate j 0) := by
+  refine antitone_nat_of_succ_le fun j => ?_
+  have hrew : v ++ List.replicate (j + 1) 0 = (v ++ List.replicate j 0) ++ [0] := by
+    rw [List.replicate_succ', List.append_assoc]
+  rw [hrew]
+  exact Ainf_append_zero_le hρ he0 he1 heanti m (v ++ List.replicate j 0)
+
+@[expose] noncomputable def ahStepOld (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (prev : (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ)) :
+    (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ) :=
+  let Hprev := prev.2
+  let Anew : ℕ → ℕ → List ℕ → ℝ := fun m n v =>
+    match m with
+    | 0 => (v.map e).prod
+    | m + 1 =>
+        (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hprev m n v +
+          (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+            ((∑ r ∈ Finset.range v.length,
+                Hprev (m + 1) n (v.set r (v.getD r 0 + 1))) +
+              (n : ℝ) * Hprev (m + 1) n v)
+  let Hnew : ℕ → ℕ → List ℕ → ℝ := fun m n v =>
+    match m with
+    | 0 => (v.map e).prod
+    | m + 1 =>
+        ∑' j : ℕ, (ν j).toReal * Anew (m + 1) n (v ++ List.replicate j 0)
+  (Anew, Hnew)
+
+@[expose] noncomputable def ahBaseOld (e : ℕ → ℝ) :
+    (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ) :=
+  (fun m _ v => match m with | 0 => (v.map e).prod | _ + 1 => 0,
+   fun m _ v => match m with | 0 => (v.map e).prod | _ + 1 => 0)
+
+@[expose] noncomputable def AHOld (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) :
+    ℕ → (ℕ → ℕ → List ℕ → ℝ) × (ℕ → ℕ → List ℕ → ℝ)
+  | 0 => ahBaseOld e
+  | T + 1 => ahStepOld ρ ν e (AHOld ρ ν e T)
+
+@[expose] noncomputable def Aold (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) : ℝ :=
+  (AHOld ρ ν e T).1 m n v
+
+@[expose] noncomputable def Hold (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) : ℝ :=
+  (AHOld ρ ν e T).2 m n v
+
+@[simp] lemma Aold_zero_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (n : ℕ) (v : List ℕ) : Aold ρ ν e 0 0 n v = (v.map e).prod := rfl
+
+@[simp] lemma Hold_zero_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (n : ℕ) (v : List ℕ) : Hold ρ ν e 0 0 n v = (v.map e).prod := rfl
+
+@[simp] lemma Aold_zero_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (m n : ℕ) (v : List ℕ) : Aold ρ ν e 0 (m + 1) n v = 0 := rfl
+
+@[simp] lemma Hold_zero_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (m n : ℕ) (v : List ℕ) : Hold ρ ν e 0 (m + 1) n v = 0 := rfl
+
+@[simp] lemma Aold_succ_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T n : ℕ) (v : List ℕ) : Aold ρ ν e (T + 1) 0 n v = (v.map e).prod := rfl
+
+@[simp] lemma Hold_succ_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T n : ℕ) (v : List ℕ) : Hold ρ ν e (T + 1) 0 n v = (v.map e).prod := rfl
+
+lemma Aold_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) :
+    Aold ρ ν e (T + 1) (m + 1) n v =
+      (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hold ρ ν e T m n v +
+        (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+          ((∑ r ∈ Finset.range v.length,
+              Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1))) +
+            (n : ℝ) * Hold ρ ν e T (m + 1) n v) := rfl
+
+lemma Hold_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
+    (T m n : ℕ) (v : List ℕ) :
+    Hold ρ ν e (T + 1) (m + 1) n v =
+      ∑' j : ℕ, (ν j).toReal *
+        Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) := rfl
+
+
+lemma finite_weighted_chebyshev_le (s : Finset ℕ) {a w A : ℕ → ℝ}
+    (ha0 : ∀ j, 0 ≤ a j) (hwmono : Monotone w) (hAanti : Antitone A) :
+    (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j)
+      ≤ (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
+  have hDle : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k)) ≤ 0 := by
+    refine Finset.sum_nonpos fun j _ => Finset.sum_nonpos fun k _ => ?_
+    have hprod : (w j - w k) * (A j - A k) ≤ 0 := by
+      rcases le_total j k with hjk | hkj
+      · exact mul_nonpos_of_nonpos_of_nonneg
+          (by linarith [hwmono hjk]) (by linarith [hAanti hjk])
+      · exact mul_nonpos_of_nonneg_of_nonpos
+          (by linarith [hwmono hkj]) (by linarith [hAanti hkj])
+    have hajk : 0 ≤ a j * a k := mul_nonneg (ha0 j) (ha0 k)
+    calc a j * a k * (w j - w k) * (A j - A k)
+        = (a j * a k) * ((w j - w k) * (A j - A k)) := by ring
+      _ ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hajk hprod
+  have hT1 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+      = (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j) := by
+    rw [mul_comm (∑ j ∈ s, a j) (∑ j ∈ s, a j * w j * A j),
+      Finset.sum_mul_sum s s (fun j => a j * w j * A j) (fun k => a k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hT4 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)
+      = (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j) := by
+    rw [Finset.sum_mul_sum s s (fun j => a j) (fun k => a k * w k * A k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hT2 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
+      = (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
+    rw [Finset.sum_mul_sum s s (fun j => a j * w j) (fun k => a k * A k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hT3 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+      = (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
+    rw [mul_comm (∑ j ∈ s, a j * w j) (∑ j ∈ s, a j * A j),
+      Finset.sum_mul_sum s s (fun j => a j * A j) (fun k => a k * w k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hsum_sub : ∀ (f g : ℕ → ℕ → ℝ),
+      (∑ j ∈ s, ∑ k ∈ s, f j k) - (∑ j ∈ s, ∑ k ∈ s, g j k)
+        = ∑ j ∈ s, ∑ k ∈ s, (f j k - g j k) := by
+    intro f g
+    rw [← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [← Finset.sum_sub_distrib]
+  have hDexpand : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k))
+      = (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+        - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
+        - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+        + (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k) := by
+    symm
+    rw [show (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+          - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
+          - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+          + (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)
+        = ((∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
+            - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k))
+          - ((∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
+            - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)) by ring]
+    rw [hsum_sub (fun j k => a j * a k * w j * A j)
+          (fun j k => a j * a k * w j * A k),
+        hsum_sub (fun j k => a j * a k * w k * A j)
+          (fun j k => a j * a k * w k * A k),
+        hsum_sub (fun j k => a j * a k * w j * A j - a j * a k * w j * A k)
+          (fun j k => a j * a k * w k * A j - a j * a k * w k * A k)]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
+  have hDeq : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k))
+      = 2 * ((∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j)
+          - (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j)) := by
+    rw [hDexpand, hT1, hT2, hT3, hT4]
+    ring
+  linarith
+
+lemma weighted_chebyshev_le {a w A : ℕ → ℝ}
+    (ha0 : ∀ j, 0 ≤ a j) (ha_summ : Summable a) (ha_one : (∑' j : ℕ, a j) = 1)
+    (hw0 : ∀ j, 0 ≤ w j) (hw1 : ∀ j, w j ≤ 1) (hwmono : Monotone w)
+    (hA0 : ∀ j, 0 ≤ A j) (hA1 : ∀ j, A j ≤ 1) (hAanti : Antitone A) :
+    (∑' j : ℕ, a j * w j * A j) ≤
+      (∑' j : ℕ, a j * w j) * (∑' j : ℕ, a j * A j) := by
+  have haw_summ : Summable fun j : ℕ => a j * w j := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (ha0 j) (hw0 j)) (fun j => ?_) ha_summ
+    calc a j * w j ≤ a j * 1 := mul_le_mul_of_nonneg_left (hw1 j) (ha0 j)
+      _ = a j := mul_one _
+  have hA_summ : Summable fun j : ℕ => a j * A j := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (ha0 j) (hA0 j)) (fun j => ?_) ha_summ
+    calc a j * A j ≤ a j * 1 := mul_le_mul_of_nonneg_left (hA1 j) (ha0 j)
+      _ = a j := mul_one _
+  have hwA_summ : Summable fun j : ℕ => a j * w j * A j := by
+    refine Summable.of_nonneg_of_le
+      (fun j => mul_nonneg (mul_nonneg (ha0 j) (hw0 j)) (hA0 j)) (fun j => ?_) ha_summ
+    have hwA_le : w j * A j ≤ 1 := by
+      have h1 : w j * A j ≤ 1 * 1 :=
+        mul_le_mul (hw1 j) (hA1 j) (hA0 j) zero_le_one
+      simpa using h1
+    calc a j * w j * A j = a j * (w j * A j) := by ring
+      _ ≤ a j * 1 := mul_le_mul_of_nonneg_left hwA_le (ha0 j)
+      _ = a j := mul_one _
+  have htend1 : Filter.Tendsto (fun n : ℕ =>
+      (∑ j ∈ Finset.range n, a j) * (∑ j ∈ Finset.range n, a j * w j * A j))
+      Filter.atTop (nhds ((∑' j : ℕ, a j) * (∑' j : ℕ, a j * w j * A j))) :=
+    ha_summ.hasSum.tendsto_sum_nat.mul hwA_summ.hasSum.tendsto_sum_nat
+  have htend2 : Filter.Tendsto (fun n : ℕ =>
+      (∑ j ∈ Finset.range n, a j * w j) * (∑ j ∈ Finset.range n, a j * A j))
+      Filter.atTop (nhds ((∑' j : ℕ, a j * w j) * (∑' j : ℕ, a j * A j))) :=
+    haw_summ.hasSum.tendsto_sum_nat.mul hA_summ.hasSum.tendsto_sum_nat
+  have hlim := le_of_tendsto_of_tendsto htend1 htend2
+    (Filter.Eventually.of_forall fun n =>
+      finite_weighted_chebyshev_le (Finset.range n) ha0 hwmono hAanti)
+  simpa [ha_one] using hlim
+
+
+lemma Aold_Hold_bounds {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) :
+    ∀ T m n v,
+      (0 ≤ Aold ρ ν e T m n v ∧ Aold ρ ν e T m n v ≤ 1) ∧
+      (0 ≤ Hold ρ ν e T m n v ∧ Hold ρ ν e T m n v ≤ 1) := by
+  intro T
+  induction T with
+  | zero =>
+      intro m n v
+      cases m with
+      | zero => constructor <;> simp [prodE_bounds he0 he1 v]
+      | succ m => constructor <;> simp
+  | succ T ih =>
+      have hAb : ∀ m n v,
+          0 ≤ Aold ρ ν e (T + 1) m n v ∧ Aold ρ ν e (T + 1) m n v ≤ 1 := by
+        intro m n v
+        cases m with
+        | zero => exact prodE_bounds he0 he1 v
+        | succ m =>
+            set D : ℝ := ρ + (n : ℝ) + (v.length : ℝ) with hDdef
+            have hDpos : 0 < D := by
+              rw [hDdef]
+              have h1 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+              have h2 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hDne : D ≠ 0 := hDpos.ne'
+            have hDval : D = ρ + (n : ℝ) + (v.length : ℝ) := rfl
+            set S : ℝ := (∑ r ∈ Finset.range v.length,
+              Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1))) +
+              (n : ℝ) * Hold ρ ν e T (m + 1) n v with hSdef
+            have hS0 : 0 ≤ S := by
+              rw [hSdef]
+              refine add_nonneg (Finset.sum_nonneg fun r _ => (ih (m + 1) n _).2.1) ?_
+              exact mul_nonneg (Nat.cast_nonneg _) (ih (m + 1) n v).2.1
+            have hSle : S ≤ (n : ℝ) + (v.length : ℝ) := by
+              rw [hSdef]
+              have hsum : (∑ r ∈ Finset.range v.length,
+                    Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1)))
+                  ≤ (v.length : ℝ) := by
+                calc (∑ r ∈ Finset.range v.length,
+                      Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1)))
+                    ≤ ∑ _r ∈ Finset.range v.length, (1 : ℝ) :=
+                      Finset.sum_le_sum fun r _ => (ih (m + 1) n _).2.2
+                  _ = (v.length : ℝ) := by
+                      rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
+              have hlast : (n : ℝ) * Hold ρ ν e T (m + 1) n v ≤ (n : ℝ) * 1 :=
+                mul_le_mul_of_nonneg_left (ih (m + 1) n v).2.2 (Nat.cast_nonneg _)
+              linarith
+            constructor
+            · rw [Aold_succ_succ]
+              have hc1 : 0 ≤ ρ / D := div_nonneg hρ.le hDpos.le
+              have hc2 : 0 ≤ 1 / D := one_div_nonneg.mpr hDpos.le
+              exact add_nonneg (mul_nonneg hc1 (ih m n v).2.1) (mul_nonneg hc2 hS0)
+            · rw [Aold_succ_succ]
+              have heq : (ρ / D) * Hold ρ ν e T m n v + (1 / D) * S
+                  = (ρ * Hold ρ ν e T m n v + S) / D := by
+                field_simp [hDne]
+              rw [heq, div_le_one hDpos]
+              have hHle : Hold ρ ν e T m n v ≤ 1 := (ih m n v).2.2
+              have hH0 : 0 ≤ Hold ρ ν e T m n v := (ih m n v).2.1
+              have hmul : ρ * Hold ρ ν e T m n v ≤ ρ * 1 :=
+                mul_le_mul_of_nonneg_left hHle hρ.le
+              have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+              have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+              rw [hDval]
+              linarith
+      have hHb : ∀ m n v,
+          0 ≤ Hold ρ ν e (T + 1) m n v ∧ Hold ρ ν e (T + 1) m n v ≤ 1 := by
+        intro m n v
+        cases m with
+        | zero => exact prodE_bounds he0 he1 v
+        | succ m =>
+            rw [Hold_succ_succ]
+            set f : ℕ → ℝ := fun j =>
+              (ν j).toReal *
+                Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) with hf
+            have hf0 : ∀ j, 0 ≤ f j := fun j =>
+              mul_nonneg ENNReal.toReal_nonneg (hAb (m + 1) n _).1
+            have hfle : ∀ j, f j ≤ (ν j).toReal := fun j => by
+              dsimp only [f]
+              calc (ν j).toReal *
+                    Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                  ≤ (ν j).toReal * 1 :=
+                    mul_le_mul_of_nonneg_left (hAb (m + 1) n _).2 ENNReal.toReal_nonneg
+                _ = (ν j).toReal := mul_one _
+            have hsumm : Summable f :=
+              Summable.of_nonneg_of_le hf0 hfle (summable_pmf_toReal ν)
+            constructor
+            · exact tsum_nonneg hf0
+            · calc (∑' j : ℕ, f j) ≤ ∑' j : ℕ, (ν j).toReal :=
+                    Summable.tsum_le_tsum hfle hsumm (summable_pmf_toReal ν)
+                _ = 1 := tsum_pmf_toReal_eq_one ν
+      intro m n v
+      exact ⟨hAb m n v, hHb m n v⟩
+
+
+theorem Hold_Aold_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) (heanti : Antitone e) :
+    ∀ T : ℕ,
+      (∀ m n v, Hold ρ ν e T m n v ≤ Hinf ρ ν e m v) ∧
+      (∀ m n v,
+        Aold ρ ν e T (m + 1) n v ≤
+          ((ρ + (v.length : ℝ)) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+              Ainf ρ ν e (m + 1) v +
+            ((n : ℝ) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+              Hinf ρ ν e (m + 1) v) := by
+  intro T
+  induction T with
+  | zero =>
+      constructor
+      · intro m n v
+        cases m with
+        | zero =>
+            rw [Hold_zero_zero, Hinf_zero (ρ := ρ) ν (e := e) v]
+        | succ m =>
+            rw [Hold_zero_succ]
+            exact Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v
+      · intro m n v
+        rw [Aold_zero_succ]
+        have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+        have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+        have hDpos : 0 < ρ + (n : ℝ) + (v.length : ℝ) := by linarith
+        have h1 : 0 ≤ (ρ + (v.length : ℝ)) / (ρ + (n : ℝ) + (v.length : ℝ)) :=
+          div_nonneg (by linarith) hDpos.le
+        have h2 : 0 ≤ (n : ℝ) / (ρ + (n : ℝ) + (v.length : ℝ)) :=
+          div_nonneg hn0 hDpos.le
+        exact add_nonneg
+          (mul_nonneg h1 (Ainf_nonneg hρ (ν := ν) he0 he1 (m + 1) v))
+          (mul_nonneg h2 (Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v))
+  | succ T ih =>
+      obtain ⟨ihA, ihB⟩ := ih
+      have hBnew : ∀ m n v,
+          Aold ρ ν e (T + 1) (m + 1) n v ≤
+            ((ρ + (v.length : ℝ)) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                Ainf ρ ν e (m + 1) v +
+              ((n : ℝ) / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                Hinf ρ ν e (m + 1) v := by
+        intro m n v
+        have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+        have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+        have hDpos : 0 < ρ + (n : ℝ) + (v.length : ℝ) := by linarith
+        have hD0pos : 0 < ρ + (v.length : ℝ) := by linarith
+        have hraw :
+            (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hold ρ ν e T m n v +
+              (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                ((∑ r ∈ Finset.range v.length,
+                    Hold ρ ν e T (m + 1) n (v.set r (v.getD r 0 + 1))) +
+                  (n : ℝ) * Hold ρ ν e T (m + 1) n v)
+            ≤ (ρ / (ρ + (n : ℝ) + (v.length : ℝ))) * Hinf ρ ν e m v +
+              (1 / (ρ + (n : ℝ) + (v.length : ℝ))) *
+                ((∑ r ∈ Finset.range v.length,
+                    Hinf ρ ν e (m + 1) (v.set r (v.getD r 0 + 1))) +
+                  (n : ℝ) * Hinf ρ ν e (m + 1) v) := by
+          refine add_le_add ?_ ?_
+          · exact mul_le_mul_of_nonneg_left (ihA m n v) (div_nonneg hρ.le hDpos.le)
+          · refine mul_le_mul_of_nonneg_left ?_ (one_div_nonneg.mpr hDpos.le)
+            refine add_le_add ?_ ?_
+            · exact Finset.sum_le_sum fun r _ => ihA (m + 1) n _
+            · exact mul_le_mul_of_nonneg_left (ihA (m + 1) n v) hn0
+        rw [Aold_succ_succ]
+        refine hraw.trans (le_of_eq ?_)
+        rw [Ainf_succ hρ he0 he1 heanti m v]
+        field_simp [hDpos.ne', hD0pos.ne']
+        ring
+      have hAnew : ∀ m n v, Hold ρ ν e (T + 1) m n v ≤ Hinf ρ ν e m v := by
+        intro m n v
+        cases m with
+        | zero =>
+            rw [Hold_succ_zero, Hinf_zero (ρ := ρ) ν (e := e) v]
+        | succ m =>
+            rw [Hold_succ_succ]
+            have hlen0 : (0 : ℝ) ≤ (v.length : ℝ) := Nat.cast_nonneg _
+            have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+            have hBpos : 0 < ρ + (v.length : ℝ) := by linarith
+            set B0 : ℝ := ρ + (v.length : ℝ) with hB0def
+            have hB0pos : 0 < B0 := by rw [hB0def]; linarith
+            set w : ℕ → ℝ := fun j =>
+              (ρ + ((v.length : ℝ) + (j : ℝ))) /
+                (ρ + (n : ℝ) + ((v.length : ℝ) + (j : ℝ))) with hwdef
+            set D : ℕ → ℝ := fun j =>
+              ρ + (n : ℝ) + ((v.length : ℝ) + (j : ℝ)) with hDdef
+            have hDpos : ∀ j, 0 < D j := by
+              intro j
+              rw [hDdef]
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hwD : ∀ j, w j = (ρ + ((v.length : ℝ) + (j : ℝ))) / D j := by
+              intro j; rw [hwdef, hDdef]
+            have hw0 : ∀ j, 0 ≤ w j := by
+              intro j
+              rw [hwD j]
+              refine div_nonneg ?_ (hDpos j).le
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              linarith
+            have hw1 : ∀ j, w j ≤ 1 := by
+              intro j
+              rw [hwD j, div_le_one (hDpos j)]
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              rw [hDdef]
+              linarith
+            have h1mw : ∀ j, 1 - w j = (n : ℝ) / D j := by
+              intro j
+              rw [hwD j, hDdef]
+              have hne : ρ + (n : ℝ) + ((v.length : ℝ) + (j : ℝ)) ≠ 0 := (hDpos j).ne'
+              field_simp [hne]
+              ring
+            have hwmono : Monotone w := by
+              intro j k hjk
+              have hj0 : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg _
+              have hk0 : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg _
+              have hjk' : (j : ℝ) ≤ (k : ℝ) := Nat.cast_le.mpr hjk
+              rw [hwD j, hwD k, div_le_div_iff₀ (hDpos j) (hDpos k)]
+              rw [hDdef]
+              nlinarith [mul_nonneg (sub_nonneg.mpr hjk') hn0, hBpos, hlen0, hj0, hk0]
+            -- pointwise bound after b_new and append-replicate inequality
+            set Aseq : ℕ → ℝ := fun j =>
+              Ainf ρ ν e (m + 1) (v ++ List.replicate j 0) with hAseq
+            set Hv : ℝ := Hinf ρ ν e (m + 1) v with hHv
+            have hpoint : ∀ j : ℕ,
+                Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                  ≤ w j * Aseq j + (1 - w j) * Hv := by
+              intro j
+              have hb := hBnew m n (v ++ List.replicate j 0)
+              have hlenj : (((v ++ List.replicate j 0).length : ℕ) : ℝ)
+                  = (v.length : ℝ) + (j : ℝ) := by
+                simp [List.length_append, Nat.cast_add]
+              rw [hlenj] at hb
+              have hHj : Hinf ρ ν e (m + 1) (v ++ List.replicate j 0) ≤ Hv :=
+                Hinf_append_replicate_zero_le hρ he0 he1 heanti (m + 1) v j
+              have hcoef : 0 ≤ (n : ℝ) / D j := div_nonneg hn0 (hDpos j).le
+              have hstep : w j * Aseq j +
+                    ((n : ℝ) / D j) * Hinf ρ ν e (m + 1) (v ++ List.replicate j 0)
+                  ≤ w j * Aseq j + ((n : ℝ) / D j) * Hv :=
+                add_le_add le_rfl (mul_le_mul_of_nonneg_left hHj hcoef)
+              have hw_eq : w j = (ρ + ((v.length : ℝ) + (j : ℝ))) / D j := hwD j
+              calc Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                  ≤ w j * Aseq j + ((n : ℝ) / D j) *
+                      Hinf ρ ν e (m + 1) (v ++ List.replicate j 0) := by
+                    rw [hw_eq, hDdef]
+                    exact hb
+                _ ≤ w j * Aseq j + ((n : ℝ) / D j) * Hv := hstep
+                _ = w j * Aseq j + (1 - w j) * Hv := by rw [h1mw j]
+            -- summability and tsum comparison
+            have hsumm_left : Summable fun j : ℕ =>
+                (ν j).toReal * Aold ρ ν e (T + 1) (m + 1) n
+                  (v ++ List.replicate j 0) := by
+              refine Summable.of_nonneg_of_le
+                (fun j => mul_nonneg ENNReal.toReal_nonneg
+                  (Aold_Hold_bounds hρ he0 he1 (T + 1) (m + 1) n _).1.1) ?_
+                (summable_pmf_toReal ν)
+              intro j
+              calc (ν j).toReal * Aold ρ ν e (T + 1) (m + 1) n
+                    (v ++ List.replicate j 0)
+                  ≤ (ν j).toReal * 1 :=
+                    mul_le_mul_of_nonneg_left
+                      (Aold_Hold_bounds hρ he0 he1 (T + 1) (m + 1) n _).1.2
+                      ENNReal.toReal_nonneg
+                _ = (ν j).toReal := mul_one _
+            have hAseq_bounds : ∀ j, 0 ≤ Aseq j ∧ Aseq j ≤ 1 := fun j =>
+              ⟨Ainf_nonneg hρ (ν := ν) he0 he1 (m + 1) _, Ainf_le_one hρ (ν := ν) he0 he1 (m + 1) _⟩
+            have hHv_bounds : 0 ≤ Hv ∧ Hv ≤ 1 :=
+              ⟨Hinf_nonneg hρ (ν := ν) he0 he1 (m + 1) v,
+                Hinf_le_one hρ (ν := ν) he0 he1 (m + 1) v⟩
+            have hsumm_right : Summable fun j : ℕ =>
+                (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv) := by
+              refine Summable.of_nonneg_of_le
+                (fun j => mul_nonneg ENNReal.toReal_nonneg ?_) ?_
+                (summable_pmf_toReal ν)
+              · have h1mw0 : 0 ≤ 1 - w j := by
+                  rw [h1mw j]; exact div_nonneg hn0 (hDpos j).le
+                exact add_nonneg (mul_nonneg (hw0 j) (hAseq_bounds j).1)
+                  (mul_nonneg h1mw0 hHv_bounds.1)
+              · intro j
+                have h1mw0 : 0 ≤ 1 - w j := by
+                  rw [h1mw j]; exact div_nonneg hn0 (hDpos j).le
+                have h1mw_le : 1 - w j ≤ 1 := by linarith [hw0 j]
+                have hb : w j * Aseq j + (1 - w j) * Hv ≤ 1 := by
+                  have hterm1 : w j * Aseq j ≤ w j := by
+                    calc w j * Aseq j ≤ w j * 1 :=
+                          mul_le_mul_of_nonneg_left (hAseq_bounds j).2 (hw0 j)
+                      _ = w j := mul_one _
+                  have hterm2 : (1 - w j) * Hv ≤ 1 - w j := by
+                    calc (1 - w j) * Hv ≤ (1 - w j) * 1 :=
+                          mul_le_mul_of_nonneg_left hHv_bounds.2 h1mw0
+                      _ = 1 - w j := mul_one _
+                  linarith
+                calc (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv)
+                    ≤ (ν j).toReal * 1 :=
+                      mul_le_mul_of_nonneg_left hb ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+            have hle_tsum : (∑' j : ℕ, (ν j).toReal *
+                  Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0))
+                ≤ ∑' j : ℕ, (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv) := by
+              refine Summable.tsum_le_tsum (fun j => ?_) hsumm_left hsumm_right
+              exact mul_le_mul_of_nonneg_left (hpoint j) ENNReal.toReal_nonneg
+            -- show the RHS tsum is <= Hv
+            have hTsum_le : (∑' j : ℕ, (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv))
+                ≤ Hv := by
+              have hsumm1 : Summable fun j : ℕ => (ν j).toReal * w j * Aseq j := by
+                refine Summable.of_nonneg_of_le
+                  (fun j => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (hw0 j))
+                    (hAseq_bounds j).1) ?_ (summable_pmf_toReal ν)
+                intro j
+                have := mul_le_mul (hw1 j) (hAseq_bounds j).2 (hAseq_bounds j).1 zero_le_one
+                have hb : w j * Aseq j ≤ 1 := by simpa using this
+                calc (ν j).toReal * w j * Aseq j = (ν j).toReal * (w j * Aseq j) := by ring
+                  _ ≤ (ν j).toReal * 1 := mul_le_mul_of_nonneg_left hb ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+              have hsumm1mw : Summable fun j : ℕ => (ν j).toReal * (1 - w j) := by
+                refine Summable.of_nonneg_of_le
+                  (fun j => mul_nonneg ENNReal.toReal_nonneg (by
+                    rw [h1mw j]; exact div_nonneg hn0 (hDpos j).le)) ?_
+                  (summable_pmf_toReal ν)
+                intro j
+                have h1mw_le : 1 - w j ≤ 1 := by linarith [hw0 j]
+                calc (ν j).toReal * (1 - w j) ≤ (ν j).toReal * 1 :=
+                      mul_le_mul_of_nonneg_left h1mw_le ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+              have hsumm_aw : Summable fun j : ℕ => (ν j).toReal * w j := by
+                refine Summable.of_nonneg_of_le
+                  (fun j => mul_nonneg ENNReal.toReal_nonneg (hw0 j)) ?_
+                  (summable_pmf_toReal ν)
+                intro j
+                calc (ν j).toReal * w j ≤ (ν j).toReal * 1 :=
+                      mul_le_mul_of_nonneg_left (hw1 j) ENNReal.toReal_nonneg
+                  _ = (ν j).toReal := mul_one _
+              have hsplit : ∀ j : ℕ,
+                  (ν j).toReal * (w j * Aseq j + (1 - w j) * Hv)
+                    = (ν j).toReal * w j * Aseq j +
+                      ((ν j).toReal * (1 - w j)) * Hv := fun j => by ring
+              simp_rw [hsplit]
+              rw [hsumm1.tsum_add (hsumm1mw.mul_right Hv)]
+              have htsum2 : (∑' j : ℕ, (ν j).toReal * (1 - w j) * Hv)
+                  = (1 - ∑' j : ℕ, (ν j).toReal * w j) * Hv := by
+                rw [tsum_mul_right]
+                congr 1
+                have hsplit2 : (fun j : ℕ => (ν j).toReal * (1 - w j))
+                    = fun j : ℕ => (ν j).toReal - (ν j).toReal * w j := by
+                  funext j; ring
+                rw [hsplit2]
+                rw [summable_pmf_toReal ν |>.tsum_sub hsumm_aw, tsum_pmf_toReal_eq_one ν]
+              rw [htsum2]
+              have hHv_eq : Hv = ∑' j : ℕ, (ν j).toReal * Aseq j := by
+                rw [hHv, Hinf_succ hρ he0 he1 heanti m v]
+              have hCheb := weighted_chebyshev_le
+                (a := fun j => (ν j).toReal) (w := w) (A := Aseq)
+                (fun j => ENNReal.toReal_nonneg)
+                (summable_pmf_toReal ν) (tsum_pmf_toReal_eq_one ν)
+                hw0 hw1 hwmono
+                (fun j => (hAseq_bounds j).1) (fun j => (hAseq_bounds j).2)
+                (Ainf_replicate_zero_antitone hρ he0 he1 heanti (m + 1) v)
+              rw [← hHv_eq] at hCheb
+              nlinarith [hCheb]
+            exact hle_tsum.trans hTsum_le
+      exact ⟨hAnew, hBnew⟩
+
+
+@[expose] noncomputable def trackedVec (n : ℕ) (v : List ℕ) (y : ℕ → UrnState × ℕ)
+    (t : ℕ) : List ℕ :=
+  (List.range ((y t).1.colors - (n + 1))).map fun r =>
+    v.getD r 0 + urnColorCount y t (n + 1 + r)
+
+@[expose] noncomputable def truncPayoff (e : ℕ → ℝ) (T m n : ℕ) (v : List ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  if urnZeroTime y m ≤ (T : WithTop ℕ) then
+    ((trackedVec n v y ((urnZeroTime y m).untopD 0)).map e).prod
+  else 0
+
+lemma trackedVec_length (n : ℕ) (v : List ℕ) (y : ℕ → UrnState × ℕ) (t : ℕ) :
+    (trackedVec n v y t).length = (y t).1.colors - (n + 1) := by
+  unfold trackedVec
+  simp only [List.length_map, List.length_range]
+
+lemma trackedVec_getElem (n : ℕ) (v : List ℕ) (y : ℕ → UrnState × ℕ) (t r : ℕ)
+    (hr : r < (trackedVec n v y t).length) :
+    (trackedVec n v y t)[r] = v.getD r 0 + urnColorCount y t (n + 1 + r) := by
+  unfold trackedVec at hr ⊢
+  simp only [List.length_map, List.length_range] at hr
+  simp only [List.getElem_map, List.getElem_range]
+
+lemma trackedVec_zero_of_init {n : ℕ} {v : List ℕ} {y : ℕ → UrnState × ℕ} {u : UrnState}
+    (hy0 : (y 0).1 = u) (hcolors : u.colors = n + 1 + v.length) :
+    trackedVec n v y 0 = v := by
+  have hcol : (y 0).1.colors = n + 1 + v.length := by rw [hy0]; exact hcolors
+  refine List.ext_getElem ?_ ?_
+  · rw [trackedVec_length, hcol]
+    omega
+  · intro r hr1 hr2
+    rw [trackedVec_getElem n v y 0 r hr1]
+    have hr : r < v.length := by
+      rw [trackedVec_length, hcol] at hr1
+      omega
+    have hcnt : urnColorCount y 0 (n + 1 + r) = 0 := by
+      unfold urnColorCount
+      simp
+    rw [hcnt, add_zero, List.getD_eq_getElem_of_lt hr]
+
+lemma List.getD_append_replicate_zero {v : List ℕ} (j r : ℕ) :
+    (v ++ List.replicate j 0).getD r 0 = v.getD r 0 := by
+  by_cases hr : r < v.length
+  · have hr' : r < (v ++ List.replicate j 0).length := by
+      have : (v ++ List.replicate j 0).length = v.length + j := by simp
+      omega
+    rw [List.getD_eq_getElem_of_lt hr, List.getD_eq_getElem_of_lt hr',
+      List.getElem_append]
+    simp [hr]
+  · have hle : v.length ≤ r := le_of_not_gt hr
+    have hv0 : v.getD r 0 = 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hle]
+      rfl
+    have hw0 : (v ++ List.replicate j 0).getD r 0 = 0 := by
+      by_cases hr' : r < (v ++ List.replicate j 0).length
+      · rw [List.getD_eq_getElem_of_lt hr', List.getElem_append]
+        simp only [hr, ↓reduceDIte]
+        rw [List.getElem_replicate]
+      · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (le_of_not_gt hr')]
+        rfl
+    rw [hw0, hv0]
+
+
+lemma List.getD_set_eq (w : List ℕ) {r0 : ℕ} (hr0 : r0 < w.length) (a r : ℕ) :
+    (w.set r0 a).getD r 0 = if r = r0 then a else w.getD r 0 := by
+  by_cases hr : r < w.length
+  · have hlt : r < (w.set r0 a).length := by simpa [List.length_set] using hr
+    rw [List.getD_eq_getElem_of_lt hlt, List.getD_eq_getElem_of_lt hr, List.getElem_set]
+    by_cases h : r0 = r
+    · subst h; simp
+    · have h' : ¬ r = r0 := fun hh => h hh.symm
+      simp [h, h']
+  · have hne : r ≠ r0 := by omega
+    have hge : w.length ≤ r := le_of_not_gt hr
+    have h1 : (w.set r0 a).getD r 0 = 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa [List.length_set] using hge)]
+      rfl
+    have h2 : w.getD r 0 = 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hge]
+      rfl
+    rw [h1, h2]
+    simp [hne]
+
+lemma trackedVec_cons_old {n j : ℕ} {v : List ℕ} {s₀ : UrnState × ℕ}
+    {z : ℕ → UrnState × ℕ} {t : ℕ} (hdraw : (z 0).2 ≤ n) :
+    trackedVec n v (urnCons s₀ z) (t + 1)
+      = trackedVec n (v ++ List.replicate j 0) z t := by
+  refine List.ext_getElem ?_ ?_
+  · unfold trackedVec
+    simp only [List.length_map, List.length_range]
+    rfl
+  · intro r hr1 hr2
+    rw [trackedVec_getElem n v (urnCons s₀ z) (t + 1) r hr1]
+    rw [trackedVec_getElem n (v ++ List.replicate j 0) z t r hr2]
+    rw [urnColorCount_urnCons]
+    have hzero : (if (z 0).2 = n + 1 + r then (1 : ℕ) else 0) = 0 := by
+      have hne : (z 0).2 ≠ n + 1 + r := by omega
+      simp [hne]
+    rw [hzero, zero_add, List.getD_append_replicate_zero]
+
+lemma trackedVec_cons_tracked {n j : ℕ} {v : List ℕ} {s₀ : UrnState × ℕ}
+    {z : ℕ → UrnState × ℕ} {t : ℕ}
+    (hcol : (z 0).1.colors = n + 1 + (v ++ List.replicate j 0).length)
+    (hclt : (z 0).2 < (z 0).1.colors) (hc : n + 1 ≤ (z 0).2) :
+    trackedVec n v (urnCons s₀ z) (t + 1)
+      = trackedVec n
+          ((v ++ List.replicate j 0).set ((z 0).2 - (n + 1))
+            (((v ++ List.replicate j 0).getD ((z 0).2 - (n + 1)) 0) + 1)) z t := by
+  set w : List ℕ := v ++ List.replicate j 0 with hw
+  set r0 : ℕ := (z 0).2 - (n + 1) with hr0def
+  have hr0lt : r0 < w.length := by
+    have hc' : (z 0).2 = n + 1 + r0 := by
+      rw [hr0def]
+      omega
+    have h1 : (z 0).2 < n + 1 + w.length := by
+      calc (z 0).2 < (z 0).1.colors := hclt
+        _ = n + 1 + w.length := hcol
+    omega
+  refine List.ext_getElem ?_ ?_
+  · unfold trackedVec
+    simp only [List.length_map, List.length_range]
+    rfl
+  · intro r hr1 hr2
+    rw [trackedVec_getElem n v (urnCons s₀ z) (t + 1) r hr1]
+    rw [trackedVec_getElem n (w.set r0 (w.getD r0 0 + 1)) z t r hr2]
+    rw [urnColorCount_urnCons]
+    have hwv : w.getD r 0 = v.getD r 0 := by
+      rw [hw]
+      exact List.getD_append_replicate_zero j r
+    have hset : (w.set r0 (w.getD r0 0 + 1)).getD r 0
+        = if r = r0 then w.getD r0 0 + 1 else w.getD r 0 :=
+      List.getD_set_eq w hr0lt (w.getD r0 0 + 1) r
+    rw [hset]
+    by_cases hreq : r = r0
+    · subst r
+      have hc_eq : (z 0).2 = n + 1 + r0 := by
+        rw [hr0def]
+        omega
+      have hind : (if (z 0).2 = n + 1 + r0 then (1 : ℕ) else 0) = 1 := by
+        simp [hc_eq]
+      rw [hind, hwv]
+      simp
+      omega
+    · have hne : (z 0).2 ≠ n + 1 + r := by
+        intro hEq
+        apply hreq
+        rw [hr0def, hEq]
+        omega
+      have hind : (if (z 0).2 = n + 1 + r then (1 : ℕ) else 0) = 0 := by
+        simp [hne]
+      rw [hind, zero_add, hwv]
+      simp [hreq]
+
+
+lemma truncPayoff_zero_of_init {e : ℕ → ℝ} {T n : ℕ} {v : List ℕ}
+    {y : ℕ → UrnState × ℕ} {u : UrnState}
+    (hy0 : (y 0).1 = u) (hcolors : u.colors = n + 1 + v.length) :
+    truncPayoff e T 0 n v y = (v.map e).prod := by
+  unfold truncPayoff
+  have hle : urnZeroTime y 0 ≤ (T : WithTop ℕ) := by
+    rw [urnZeroTime_zero]
+    exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+  rw [ite_eq_left hle]
+  have hτ : (urnZeroTime y 0).untopD 0 = 0 := by
+    rw [urnZeroTime_zero]
+    rfl
+  rw [hτ, trackedVec_zero_of_init hy0 hcolors]
+
+lemma truncPayoff_T_zero_succ {e : ℕ → ℝ} {m n : ℕ} {v : List ℕ}
+    {y : ℕ → UrnState × ℕ} : truncPayoff e 0 (m + 1) n v y = 0 := by
+  unfold truncPayoff
+  rw [ite_eq_right]
+  intro hle
+  obtain ⟨k, hk, hcnt⟩ := (urnZeroTime_le_coe_iff y (by omega : 1 ≤ m + 1)).mp hle
+  have hk0 : k = 0 := by omega
+  subst hk0
+  rw [urnZeroCount_zero] at hcnt
+  omega
+
+lemma truncPayoff_cons_zero {e : ℕ → ℝ} {T m n j : ℕ} {v : List ℕ}
+    {s₀ : UrnState × ℕ} {z : ℕ → UrnState × ℕ} (hz : (z 0).2 = 0) :
+    truncPayoff e (T + 1) (m + 1) n v (urnCons s₀ z)
+      = truncPayoff e T m n (v ++ List.replicate j 0) z := by
+  by_cases hm : m = 0
+  · subst hm
+    have hτ : urnZeroTime (urnCons s₀ z) 1 = ((1 : ℕ) : WithTop ℕ) :=
+      urnZeroTime_urnCons_one_of_zero (s₀ := s₀) (y := z) hz
+    have hcons :
+        trackedVec n v (urnCons s₀ z) 1
+          = trackedVec n (v ++ List.replicate j 0) z 0 := by
+      have h0 : (z 0).2 ≤ n := by omega
+      exact trackedVec_cons_old (j := j) h0
+    unfold truncPayoff
+    have hhead : urnZeroTime (urnCons s₀ z) 1 ≤ ((T + 1 : ℕ) : WithTop ℕ) := by
+      rw [hτ]
+      exact WithTop.coe_le_coe.mpr (show (1 : ℕ) ≤ T + 1 by omega)
+    have htail0 : urnZeroTime z 0 ≤ (T : WithTop ℕ) := by
+      rw [urnZeroTime_zero]
+      exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+    rw [ite_eq_left hhead, ite_eq_left htail0]
+    rw [hτ]
+    have h1 : (WithTop.untopD 0 (((1 : ℕ) : WithTop ℕ))) = (1 : ℕ) :=
+      WithTop.untopD_coe 0 1
+    rw [h1, hcons]
+    have hzero : (urnZeroTime z 0).untopD 0 = 0 := by
+      rw [urnZeroTime_zero]
+      exact WithTop.untopD_coe 0 0
+    rw [hzero]
+  · have hm1 : 1 ≤ m := Nat.one_le_iff_ne_zero.mpr hm
+    have hiff : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ)
+        ↔ urnZeroTime z m ≤ (T : WithTop ℕ) :=
+      urnZeroTime_urnCons_of_zero (s₀ := s₀) (y := z) hz hm1 T
+    by_cases htail : urnZeroTime z m ≤ (T : WithTop ℕ)
+    · have hhead : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+        hiff.mpr htail
+      have hfin : urnZeroTime z m ≠ ⊤ :=
+        ne_top_of_le_ne_top WithTop.coe_ne_top htail
+      have hspec := urnZeroTime_untopD_urnCons_of_zero
+        (s₀ := s₀) (y := z) hz hm1 hfin
+      unfold truncPayoff
+      rw [ite_eq_left hhead, ite_eq_left htail, hspec]
+      have hdraw : (z 0).2 ≤ n := by omega
+      rw [show (urnZeroTime z m).untopD 0 + 1 = (fun t => t + 1) ((urnZeroTime z m).untopD 0) from rfl]
+      rw [trackedVec_cons_old (j := j) hdraw]
+    · have hhead : ¬ urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+        fun h => htail (hiff.mp h)
+      unfold truncPayoff
+      rw [ite_eq_right hhead, ite_eq_right htail]
+
+lemma truncPayoff_cons_old {e : ℕ → ℝ} {T m n j : ℕ} {v : List ℕ}
+    {s₀ : UrnState × ℕ} {z : ℕ → UrnState × ℕ}
+    (hne : (z 0).2 ≠ 0) (hle : (z 0).2 ≤ n) :
+    truncPayoff e (T + 1) (m + 1) n v (urnCons s₀ z)
+      = truncPayoff e T (m + 1) n (v ++ List.replicate j 0) z := by
+  have hr : 1 ≤ m + 1 := Nat.succ_le_succ (Nat.zero_le m)
+  have hiff : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ)
+      ↔ urnZeroTime z (m + 1) ≤ (T : WithTop ℕ) :=
+    urnZeroTime_urnCons_of_ne_zero (s₀ := s₀) (y := z) hne hr T
+  by_cases htail : urnZeroTime z (m + 1) ≤ (T : WithTop ℕ)
+  · have hhead : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      hiff.mpr htail
+    have hfin : urnZeroTime z (m + 1) ≠ ⊤ :=
+      ne_top_of_le_ne_top WithTop.coe_ne_top htail
+    have hspec := urnZeroTime_untopD_urnCons_of_ne_zero
+      (s₀ := s₀) (y := z) hne hr hfin
+    unfold truncPayoff
+    rw [ite_eq_left hhead, ite_eq_left htail, hspec]
+    have hdraw : (z 0).2 ≤ n := hle
+    rw [show (urnZeroTime z (m + 1)).untopD 0 + 1
+        = (fun t => t + 1) ((urnZeroTime z (m + 1)).untopD 0) from rfl]
+    rw [trackedVec_cons_old (j := j) hdraw]
+  · have hhead : ¬ urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      fun h => htail (hiff.mp h)
+    unfold truncPayoff
+    rw [ite_eq_right hhead, ite_eq_right htail]
+
+lemma truncPayoff_cons_tracked {e : ℕ → ℝ} {T m n j : ℕ} {v : List ℕ}
+    {s₀ : UrnState × ℕ} {z : ℕ → UrnState × ℕ}
+    (hcol : (z 0).1.colors = n + 1 + (v ++ List.replicate j 0).length)
+    (hclt : (z 0).2 < (z 0).1.colors) (hc : n + 1 ≤ (z 0).2) :
+    truncPayoff e (T + 1) (m + 1) n v (urnCons s₀ z)
+      = truncPayoff e T (m + 1) n
+          ((v ++ List.replicate j 0).set ((z 0).2 - (n + 1))
+            (((v ++ List.replicate j 0).getD ((z 0).2 - (n + 1)) 0) + 1)) z := by
+  have hne : (z 0).2 ≠ 0 := by omega
+  have hr : 1 ≤ m + 1 := Nat.succ_le_succ (Nat.zero_le m)
+  have hiff : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ)
+      ↔ urnZeroTime z (m + 1) ≤ (T : WithTop ℕ) :=
+    urnZeroTime_urnCons_of_ne_zero (s₀ := s₀) (y := z) hne hr T
+  by_cases htail : urnZeroTime z (m + 1) ≤ (T : WithTop ℕ)
+  · have hhead : urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      hiff.mpr htail
+    have hfin : urnZeroTime z (m + 1) ≠ ⊤ :=
+      ne_top_of_le_ne_top WithTop.coe_ne_top htail
+    have hspec := urnZeroTime_untopD_urnCons_of_ne_zero
+      (s₀ := s₀) (y := z) hne hr hfin
+    unfold truncPayoff
+    rw [ite_eq_left hhead, ite_eq_left htail, hspec]
+    rw [show (urnZeroTime z (m + 1)).untopD 0 + 1
+        = (fun t => t + 1) ((urnZeroTime z (m + 1)).untopD 0) from rfl]
+    rw [trackedVec_cons_tracked (n := n) (j := j) (v := v) hcol hclt hc]
+  · have hhead : ¬ urnZeroTime (urnCons s₀ z) (m + 1) ≤ ((T + 1 : ℕ) : WithTop ℕ) :=
+      fun h => htail (hiff.mp h)
+    unfold truncPayoff
+    rw [ite_eq_right hhead, ite_eq_right htail]
+
+
+lemma urnZeroCount_eq_of_agree {x y : ℕ → UrnState × ℕ} {N : ℕ}
+    (h : ∀ n ≤ N, x n = y n) {n : ℕ} (hn : n ≤ N) :
+    urnZeroCount x n = urnZeroCount y n := by
+  classical
+  unfold urnZeroCount
+  congr 1
+  ext m
+  simp only [Finset.mem_filter]
+  constructor
+  · rintro ⟨hm, hz⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [← h m hmN]
+    exact hz
+  · rintro ⟨hm, hz⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [h m hmN]
+    exact hz
+
+lemma urnColorCount_eq_of_agree {x y : ℕ → UrnState × ℕ} {N : ℕ}
+    (h : ∀ n ≤ N, x n = y n) {n i : ℕ} (hn : n ≤ N) :
+    urnColorCount x n i = urnColorCount y n i := by
+  classical
+  unfold urnColorCount
+  congr 1
+  ext m
+  simp only [Finset.mem_filter]
+  constructor
+  · rintro ⟨hm, hd⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [← h m hmN]
+    exact hd
+  · rintro ⟨hm, hd⟩
+    refine ⟨hm, ?_⟩
+    have hmN : m ≤ N := le_trans (Finset.mem_Icc.mp hm).2 hn
+    rw [h m hmN]
+    exact hd
+
+lemma urnZeroTime_eq_of_agree_of_le {x y : ℕ → UrnState × ℕ} {T m : ℕ}
+    (h : ∀ n ≤ T, x n = y n)
+    (hx : urnZeroTime x m ≤ (T : WithTop ℕ)) :
+    urnZeroTime x m = urnZeroTime y m := by
+  by_cases hm : m = 0
+  · subst hm
+    rw [urnZeroTime_zero, urnZeroTime_zero]
+  · have hm1 : 1 ≤ m := Nat.one_le_iff_ne_zero.mpr hm
+    have hne : urnZeroTime x m ≠ ⊤ := ne_top_of_le_ne_top WithTop.coe_ne_top hx
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hne
+    have htx : urnZeroTime x m = (t : WithTop ℕ) := ht.symm
+    have htxle : t ≤ T := by
+      have := WithTop.coe_le_coe.mp (htx ▸ hx)
+      exact this
+    have hspecx := (urnZeroTime_eq_coe_iff x).mp htx
+    have hcounty : urnZeroCount y t = m := by
+      rw [← urnZeroCount_eq_of_agree h htxle]
+      exact hspecx.1
+    have hminy : ∀ k < t, urnZeroCount y k ≠ m := by
+      intro k hk hc
+      have hcountx : urnZeroCount x k = m := by
+        rw [urnZeroCount_eq_of_agree h (le_trans (le_of_lt hk) htxle)]
+        exact hc
+      exact hspecx.2 k hk hcountx
+    exact htx.trans ((urnZeroTime_eq_coe_iff y).mpr ⟨hcounty, hminy⟩).symm
+
+lemma trackedVec_eq_of_agree {x y : ℕ → UrnState × ℕ} {T : ℕ}
+    (h : ∀ n ≤ T, x n = y n) {t : ℕ} (ht : t ≤ T) (n : ℕ) (v : List ℕ) :
+    trackedVec n v x t = trackedVec n v y t := by
+  unfold trackedVec
+  rw [h t ht]
+  refine List.map_congr_left fun r _ => ?_
+  congr 1
+  exact urnColorCount_eq_of_agree h ht
+
+lemma truncPayoff_eq_of_agree {e : ℕ → ℝ} {T m n : ℕ} {v : List ℕ}
+    {x y : ℕ → UrnState × ℕ} (h : ∀ k ≤ T, x k = y k) :
+    truncPayoff e T m n v x = truncPayoff e T m n v y := by
+  unfold truncPayoff
+  by_cases hm : m = 0
+  · subst hm
+    have hx : urnZeroTime x 0 ≤ (T : WithTop ℕ) := by
+      rw [urnZeroTime_zero]
+      exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+    have hy : urnZeroTime y 0 ≤ (T : WithTop ℕ) := by
+      rw [urnZeroTime_zero]
+      exact WithTop.coe_le_coe.mpr (Nat.zero_le T)
+    rw [ite_eq_left hx, ite_eq_left hy]
+    have hx0 : (urnZeroTime x 0).untopD 0 = 0 := by
+      rw [urnZeroTime_zero]
+      exact WithTop.untopD_coe 0 0
+    have hy0 : (urnZeroTime y 0).untopD 0 = 0 := by
+      rw [urnZeroTime_zero]
+      exact WithTop.untopD_coe 0 0
+    rw [hx0, hy0]
+    exact congrArg (fun L => (L.map e).prod) (trackedVec_eq_of_agree h (Nat.zero_le T) n v)
+  · have hm1 : 1 ≤ m := Nat.one_le_iff_ne_zero.mpr hm
+    by_cases hx : urnZeroTime x m ≤ (T : WithTop ℕ)
+    · have hτ := urnZeroTime_eq_of_agree_of_le h hx
+      have hy : urnZeroTime y m ≤ (T : WithTop ℕ) := hτ ▸ hx
+      rw [ite_eq_left hx, ite_eq_left hy]
+      have htx : (urnZeroTime x m).untopD 0 = (urnZeroTime y m).untopD 0 := by rw [hτ]
+      have hle : (urnZeroTime y m).untopD 0 ≤ T := by
+        have hne := ne_top_of_le_ne_top WithTop.coe_ne_top hy
+        obtain ⟨s, hs⟩ := WithTop.ne_top_iff_exists.mp hne
+        have hsy : urnZeroTime y m = (s : WithTop ℕ) := hs.symm
+        have hsle : s ≤ T := by
+          have h' := hy
+          rw [hsy] at h'
+          exact WithTop.coe_le_coe.mp h'
+        have hun : (urnZeroTime y m).untopD 0 = s := by
+          rw [hsy]
+          exact WithTop.untopD_coe 0 s
+        omega
+      rw [htx]
+      exact congrArg (fun L => (L.map e).prod)
+        (trackedVec_eq_of_agree h hle n v)
+    · have hy : ¬ urnZeroTime y m ≤ (T : WithTop ℕ) := by
+        intro hy
+        have hτ := urnZeroTime_eq_of_agree_of_le (fun k hk => (h k hk).symm) hy
+        exact hx (hτ ▸ hy)
+      rw [ite_eq_right hx, ite_eq_right hy]
+
+noncomputable def extendPrefix {T : ℕ}
+    (f : (Π _ : Finset.Iic T, UrnState × ℕ)) : ℕ → UrnState × ℕ :=
+  fun n => if h : n ≤ T then f ⟨n, Finset.mem_Iic.mpr h⟩ else (initialUrn, 0)
+
+lemma extendPrefix_frestrictLe_agree (T : ℕ) (y : ℕ → UrnState × ℕ) {n : ℕ} (hn : n ≤ T) :
+    extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T y) n = y n := by
+  unfold extendPrefix
+  simp [hn]
+
+lemma measurable_ofReal_truncPayoff (e : ℕ → ℝ) (T m n : ℕ) (v : List ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ => ENNReal.ofReal (truncPayoff e T m n v y) := by
+  let g : (Π _ : Finset.Iic T, UrnState × ℕ) → ℝ≥0∞ := fun f =>
+    ENNReal.ofReal (truncPayoff e T m n v (extendPrefix f))
+  have hg : Measurable g := Measurable.of_discrete
+  have hcomp : (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (truncPayoff e T m n v y))
+      = g ∘ Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T := by
+    funext y
+    dsimp only [g, Function.comp_apply]
+    congr 1
+    symm
+    refine truncPayoff_eq_of_agree (e := e) (T := T) (m := m) (n := n) (v := v) ?_
+    intro k hk
+    exact extendPrefix_frestrictLe_agree T y hk
+  rw [hcomp]
+  exact hg.comp (Preorder.measurable_frestrictLe T)
+
+
+lemma Hold_zero (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) (T n : ℕ) (v : List ℕ) :
+    Hold ρ ν e T 0 n v = (v.map e).prod := by
+  cases T with
+  | zero => simp
+  | succ T => simp
+
+lemma color_sum_integral_eq {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
+    {T m n : ℕ} {v : List ℕ} {u : UrnState} {d : ℕ}
+    (hcolors : u.colors = n + 1 + v.length) (j : ℕ)
+    (ih : ∀ (m' n' : ℕ) (v' : List ℕ) (u' : UrnState) (d' : ℕ),
+      u'.colors = n' + 1 + v'.length →
+      ∫⁻ y, ENNReal.ofReal (truncPayoff e T m' n' v' y)
+          ∂(urnTrajectoryFrom ρ hρ ν (u', d'))
+        = ENNReal.ofReal (Hold ρ ν e T m' n' v')) :
+    (∑ c : Fin (addColors j u).colors,
+      urnDraw ρ hρ (addColors j u) c *
+        (∫⁻ y, ENNReal.ofReal
+            (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          ∂(urnTrajectoryFrom ρ hρ ν (addColors j u, c.val))))
+      = ENNReal.ofReal
+          (Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)) := by
+  set w : List ℕ := v ++ List.replicate j 0 with hwdef
+  set uj : UrnState := addColors j u with hujdef
+  have hwlen : w.length = v.length + j := by rw [hwdef]; simp
+  have hujcol : uj.colors = n + 1 + w.length := by
+    rw [hujdef, addColors_colors, hcolors, hwlen]
+    omega
+  set D : ℝ := ρ + (n : ℝ) + (w.length : ℝ) with hDdef
+  have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg _
+  have hwl0 : (0 : ℝ) ≤ (w.length : ℝ) := Nat.cast_nonneg _
+  have hDpos : 0 < D := by rw [hDdef]; linarith
+  have hDne : D ≠ 0 := hDpos.ne'
+  have hDval : ρ + ((uj.colors - 1 : ℕ) : ℝ) = D := by
+    have hsub : uj.colors - 1 = n + w.length := by omega
+    rw [hsub, hDdef]
+    push_cast
+    ring
+  -- inner integrals for zero, old, tracked draws
+  have Iz : (∫⁻ y, ENNReal.ofReal
+        (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+        ∂(urnTrajectoryFrom ρ hρ ν (uj, 0)))
+      = ENNReal.ofReal (Hold ρ ν e T m n w) := by
+    have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (uj, 0)),
+        ENNReal.ofReal (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          = ENNReal.ofReal (truncPayoff e T m n w y) := by
+      filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (uj, 0)] with y hy
+      have hz : (y 0).2 = 0 := by rw [hy]
+      rw [truncPayoff_cons_zero (e := e) (T := T) (m := m) (n := n) (j := j)
+        (v := v) (s₀ := (u, d)) (z := y) hz]
+    rw [lintegral_congr_ae hae]
+    exact ih m n w uj 0 hujcol
+  have Iold : ∀ k : ℕ, 1 ≤ k → k ≤ n →
+      (∫⁻ y, ENNReal.ofReal
+          (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          ∂(urnTrajectoryFrom ρ hρ ν (uj, k)))
+        = ENNReal.ofReal (Hold ρ ν e T (m + 1) n w) := by
+    intro k hk1 hkn
+    have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (uj, k)),
+        ENNReal.ofReal (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          = ENNReal.ofReal (truncPayoff e T (m + 1) n w y) := by
+      filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (uj, k)] with y hy
+      have hne : (y 0).2 ≠ 0 := by rw [hy]; omega
+      have hle : (y 0).2 ≤ n := by rw [hy]; exact hkn
+      rw [truncPayoff_cons_old (e := e) (T := T) (m := m) (n := n) (j := j)
+        (v := v) (s₀ := (u, d)) (z := y) hne hle]
+    rw [lintegral_congr_ae hae]
+    exact ih (m + 1) n w uj k hujcol
+  have Itracked : ∀ x : ℕ, x < w.length →
+      (∫⁻ y, ENNReal.ofReal
+          (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          ∂(urnTrajectoryFrom ρ hρ ν (uj, n + 1 + x)))
+        = ENNReal.ofReal
+            (Hold ρ ν e T (m + 1) n (w.set x (w.getD x 0 + 1))) := by
+    intro x hx
+    have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (uj, n + 1 + x)),
+        ENNReal.ofReal (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          = ENNReal.ofReal
+              (truncPayoff e T (m + 1) n (w.set x (w.getD x 0 + 1)) y) := by
+      filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (uj, n + 1 + x)] with y hy
+      have hcolz : (y 0).1.colors = n + 1 + w.length := by
+        have hc := congrArg (fun p : UrnState × ℕ => p.1.colors) hy
+        simpa [hujcol] using hc
+      have hclt : (y 0).2 < (y 0).1.colors := by
+        rw [hy]
+        have : n + 1 + x < uj.colors := by rw [hujcol]; omega
+        simpa using this
+      have hc : n + 1 ≤ (y 0).2 := by
+        rw [hy]
+        omega
+      have hcons := truncPayoff_cons_tracked (e := e) (T := T) (m := m) (n := n)
+        (j := j) (v := v) (s₀ := (u, d)) (z := y) hcolz hclt hc
+      rw [hcons]
+      have hyc : (y 0).2 = n + 1 + x := by rw [hy]
+      have hsub : (y 0).2 - (n + 1) = x := by omega
+      rw [hsub]
+    rw [lintegral_congr_ae hae]
+    have hcolset : uj.colors = n + 1 + (w.set x (w.getD x 0 + 1)).length := by
+      rw [List.length_set]
+      exact hujcol
+    exact ih (m + 1) n (w.set x (w.getD x 0 + 1)) uj (n + 1 + x) hcolset
+
+  let g : ℕ → ℝ≥0∞ := fun i =>
+    if hi : i < uj.colors then
+      urnDraw ρ hρ uj ⟨i, hi⟩ *
+        (∫⁻ y, ENNReal.ofReal
+          (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+          ∂(urnTrajectoryFrom ρ hρ ν (uj, i)))
+    else 0
+  have hFinsum :
+      (∑ c : Fin (addColors j u).colors,
+        urnDraw ρ hρ (addColors j u) c *
+          (∫⁻ y, ENNReal.ofReal
+              (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+            ∂(urnTrajectoryFrom ρ hρ ν (addColors j u, c.val))))
+      = ∑ i ∈ Finset.range uj.colors, g i := by
+    rw [← hujdef]
+    have h1 : (∑ c : Fin uj.colors,
+        urnDraw ρ hρ uj c *
+          (∫⁻ y, ENNReal.ofReal
+              (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+            ∂(urnTrajectoryFrom ρ hρ ν (uj, c.val))))
+        = ∑ c : Fin uj.colors, g c.val := by
+      refine Finset.sum_congr rfl fun c _ => ?_
+      simp only [g, c.isLt, ↓reduceDIte]
+    rw [h1, Fin.sum_univ_eq_sum_range g uj.colors]
+  rw [hFinsum]
+  have hdraw_toENN : ∀ c : Fin uj.colors,
+      urnDraw ρ hρ uj c =
+        if c.val = 0 then ENNReal.ofReal (ρ / D) else ENNReal.ofReal (1 / D) := by
+    intro c
+    by_cases hc0 : c.val = 0
+    · have hc : c = ⟨0, by have := uj.one_le; omega⟩ := Fin.ext hc0
+      rw [hc]
+      simp only [↓reduceIte]
+      have ha := ENNReal.ofReal_toReal
+        (PMF.apply_ne_top (urnDraw ρ hρ uj) ⟨0, by have := uj.one_le; omega⟩)
+      rw [← ha, urnDraw_zero_toReal ρ hρ uj, hDval]
+    · simp only [hc0, ↓reduceIte]
+      have ha := ENNReal.ofReal_toReal (PMF.apply_ne_top (urnDraw ρ hρ uj) c)
+      rw [← ha, urnDraw_nonroot_toReal ρ hρ uj c hc0, hDval]
+  have hg0 : g 0 = ENNReal.ofReal (ρ / D) * ENNReal.ofReal (Hold ρ ν e T m n w) := by
+    have hlt : 0 < uj.colors := by have := uj.one_le; omega
+    simp only [g, hlt, ↓reduceDIte]
+    have hprob := hdraw_toENN ⟨0, hlt⟩
+    have hprob' : urnDraw ρ hρ uj ⟨0, hlt⟩ = ENNReal.ofReal (ρ / D) := by
+      simpa using hprob
+    rw [hprob', Iz]
+  have hgold : ∀ k ∈ Finset.range n,
+      g (k + 1) = ENNReal.ofReal (1 / D) *
+        ENNReal.ofReal (Hold ρ ν e T (m + 1) n w) := by
+    intro k hk
+    have hklt : k < n := Finset.mem_range.mp hk
+    have hclt : k + 1 < uj.colors := by rw [hujcol]; omega
+    have hc0 : (k + 1) ≠ 0 := by omega
+    have hprob : urnDraw ρ hρ uj ⟨k + 1, hclt⟩ = ENNReal.ofReal (1 / D) := by
+      have h := hdraw_toENN ⟨k + 1, hclt⟩
+      simpa [hc0] using h
+    simp only [g, hclt, ↓reduceDIte]
+    rw [hprob, Iold (k + 1) (by omega) (by omega)]
+  have hgtrack : ∀ x ∈ Finset.range w.length,
+      g (n + 1 + x) = ENNReal.ofReal (1 / D) *
+        ENNReal.ofReal
+          (Hold ρ ν e T (m + 1) n (w.set x (w.getD x 0 + 1))) := by
+    intro x hx
+    have hxlt : x < w.length := Finset.mem_range.mp hx
+    have hclt : n + 1 + x < uj.colors := by rw [hujcol]; omega
+    have hc0 : (n + 1 + x) ≠ 0 := by omega
+    have hprob : urnDraw ρ hρ uj ⟨n + 1 + x, hclt⟩ = ENNReal.ofReal (1 / D) := by
+      have h := hdraw_toENN ⟨n + 1 + x, hclt⟩
+      simpa [hc0] using h
+    simp only [g, hclt, ↓reduceDIte]
+    rw [hprob, Itracked x hxlt]
+  rw [hujcol, Finset.sum_range_add g (n + 1) w.length]
+  rw [Finset.sum_range_succ' g n]
+  have hHold_nonneg : ∀ m' v', 0 ≤ Hold ρ ν e T m' n v' := fun m' v' =>
+    (Aold_Hold_bounds hρ he0 he1 T m' n v').2.1
+  have hsum_old : (∑ k ∈ Finset.range n, g (k + 1))
+      = (n : ℝ≥0∞) * (ENNReal.ofReal (1 / D) *
+          ENNReal.ofReal (Hold ρ ν e T (m + 1) n w)) := by
+    rw [Finset.sum_congr rfl hgold, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+  have hsum_tracked : (∑ x ∈ Finset.range w.length, g (n + 1 + x))
+      = ENNReal.ofReal (1 / D) *
+          ENNReal.ofReal (∑ x ∈ Finset.range w.length,
+            Hold ρ ν e T (m + 1) n (w.set x (w.getD x 0 + 1))) := by
+    rw [Finset.sum_congr rfl hgtrack, ← Finset.mul_sum]
+    congr 1
+    rw [← ENNReal.ofReal_sum_of_nonneg (fun x _ => hHold_nonneg (m + 1) _)]
+  rw [hg0, hsum_old, hsum_tracked, Aold_succ_succ]
+  set Hz : ℝ := Hold ρ ν e T m n w with hHzdef
+  set Ho : ℝ := Hold ρ ν e T (m + 1) n w with hHodef
+  set Hs : ℝ := ∑ x ∈ Finset.range w.length,
+    Hold ρ ν e T (m + 1) n (w.set x (w.getD x 0 + 1)) with hHsdef
+  have hHz0 : 0 ≤ Hz := hHold_nonneg m w
+  have hHs0 : 0 ≤ Hs := Finset.sum_nonneg fun x _ => hHold_nonneg (m + 1) _
+  have hHo0 : 0 ≤ Ho := hHold_nonneg (m + 1) w
+  have hcR0 : 0 ≤ ρ / D := div_nonneg hρ.le hDpos.le
+  have hc10 : 0 ≤ 1 / D := div_nonneg zero_le_one hDpos.le
+  have hnat : ENNReal.ofReal (n : ℝ) = (n : ℝ≥0∞) := by simp
+  have hLHS_ofReal :
+      (n : ℝ≥0∞) * (ENNReal.ofReal (1 / D) * ENNReal.ofReal Ho) +
+          ENNReal.ofReal (ρ / D) * ENNReal.ofReal Hz +
+          ENNReal.ofReal (1 / D) * ENNReal.ofReal Hs
+        = ENNReal.ofReal
+            ((n : ℝ) * ((1 / D) * Ho) + (ρ / D) * Hz + (1 / D) * Hs) := by
+    symm
+    have h1 : (n : ℝ) * ((1 / D) * Ho) + (ρ / D) * Hz + (1 / D) * Hs
+        = ((ρ / D) * Hz) + ((1 / D) * Hs) + ((n : ℝ) * ((1 / D) * Ho)) := by ring
+    rw [h1]
+    rw [ENNReal.ofReal_add (by positivity) (by positivity),
+      ENNReal.ofReal_add (by positivity) (by positivity),
+      ENNReal.ofReal_mul hcR0, ENNReal.ofReal_mul hc10,
+      ENNReal.ofReal_mul (Nat.cast_nonneg (n : ℕ)),
+      ENNReal.ofReal_mul hc10, hnat]
+    ac_rfl
+  have hRHS_ofReal :
+      ENNReal.ofReal ((ρ / D) * Hz + (1 / D) * (Hs + (n : ℝ) * Ho))
+        = ENNReal.ofReal ((n : ℝ) * ((1 / D) * Ho) + (ρ / D) * Hz + (1 / D) * Hs) := by
+    congr 1
+    ring
+  rw [hLHS_ofReal, hRHS_ofReal]
+
+
+theorem lintegral_truncPayoff_eq_Hold {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}
+    (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1) :
+    ∀ T m n v u d, u.colors = n + 1 + v.length →
+      (∫⁻ y, ENNReal.ofReal (truncPayoff e T m n v y)
+          ∂(urnTrajectoryFrom ρ hρ ν (u, d)))
+        = ENNReal.ofReal (Hold ρ ν e T m n v) := by
+  intro T
+  induction T with
+  | zero =>
+      intro m n v u d hcolors
+      cases m with
+      | zero =>
+          have : IsProbabilityMeasure (urnTrajectoryFrom ρ hρ ν (u, d)) := by
+            unfold urnTrajectoryFrom
+            infer_instance
+          have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, d)),
+              ENNReal.ofReal (truncPayoff e 0 0 n v y)
+                = ENNReal.ofReal ((v.map e).prod) := by
+            filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (u, d)] with y hy
+            have hfst : (y 0).1 = u := by rw [hy]
+            rw [truncPayoff_zero_of_init (e := e) (T := 0) hfst hcolors]
+          rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one,
+            Hold_zero_zero]
+      | succ m =>
+          have hint : (∫⁻ y, ENNReal.ofReal (truncPayoff e 0 (m + 1) n v y)
+              ∂(urnTrajectoryFrom ρ hρ ν (u, d))) = 0 := by
+            simp [truncPayoff_T_zero_succ]
+          rw [hint, Hold_zero_succ]
+          simp
+  | succ T ih =>
+      intro m n v u d hcolors
+      cases m with
+      | zero =>
+          have : IsProbabilityMeasure (urnTrajectoryFrom ρ hρ ν (u, d)) := by
+            unfold urnTrajectoryFrom
+            infer_instance
+          have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, d)),
+              ENNReal.ofReal (truncPayoff e (T + 1) 0 n v y)
+                = ENNReal.ofReal ((v.map e).prod) := by
+            filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (u, d)] with y hy
+            have hfst : (y 0).1 = u := by rw [hy]
+            rw [truncPayoff_zero_of_init (e := e) (T := T + 1) hfst hcolors]
+          rw [lintegral_congr_ae hae, lintegral_const, measure_univ, mul_one,
+            Hold_succ_zero]
+      | succ m =>
+          have hg := measurable_ofReal_truncPayoff e (T + 1) (m + 1) n v
+          rw [lintegral_urnTrajectoryFrom ρ hρ ν (u, d) hg]
+          rw [tsum_urnStepPMF_mul ρ hρ ν u
+            (fun s₁ : UrnState × ℕ =>
+              ∫⁻ y, ENNReal.ofReal
+                (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+                ∂(urnTrajectoryFrom ρ hρ ν s₁))]
+          have hinner : ∀ j : ℕ,
+              (∑ c : Fin (addColors j u).colors,
+                urnDraw ρ hρ (addColors j u) c *
+                  (∫⁻ y, ENNReal.ofReal
+                      (truncPayoff e (T + 1) (m + 1) n v (urnCons (u, d) y))
+                    ∂(urnTrajectoryFrom ρ hρ ν (addColors j u, c.val))))
+                = ENNReal.ofReal
+                    (Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)) := by
+            intro j
+            exact color_sum_integral_eq hρ he0 he1 hcolors j
+              (fun m' n' v' u' d' h' => ih m' n' v' u' d' h')
+          simp_rw [hinner]
+          have hterm : ∀ j : ℕ,
+              ν j * ENNReal.ofReal
+                  (Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0))
+                = ENNReal.ofReal
+                    ((ν j).toReal *
+                      Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)) := by
+            intro j
+            conv_lhs => rw [← ENNReal.ofReal_toReal (PMF.apply_ne_top ν j)]
+            rw [← ENNReal.ofReal_mul ENNReal.toReal_nonneg]
+          simp_rw [hterm]
+          have hnonneg : ∀ j : ℕ,
+              0 ≤ (ν j).toReal *
+                  Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) := fun j =>
+            mul_nonneg ENNReal.toReal_nonneg
+              (Aold_Hold_bounds hρ he0 he1 (T + 1) (m + 1) n _).1.1
+          have hsumm : Summable fun j : ℕ =>
+              (ν j).toReal *
+                Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) := by
+            refine Summable.of_nonneg_of_le hnonneg (fun j => ?_) (summable_pmf_toReal ν)
+            calc (ν j).toReal *
+                  Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0)
+                ≤ (ν j).toReal * 1 :=
+                  mul_le_mul_of_nonneg_left
+                    (Aold_Hold_bounds hρ he0 he1 (T + 1) (m + 1) n _).1.2
+                    ENNReal.toReal_nonneg
+              _ = (ν j).toReal := mul_one _
+          rw [Hold_succ_succ (ρ := ρ) (ν := ν) (e := e) (T := T) (m := m)
+              (n := n) (v := v)]
+          rw [ENNReal.ofReal_tsum_of_nonneg hnonneg hsumm]
+
+
+lemma Aold_nzero_eq_Afun (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ) :
+    ∀ T m v, Aold ρ ν e T m 0 v = Afun ρ ν e T m v ∧
+      Hold ρ ν e T m 0 v = Hfun ρ ν e T m v := by
+  intro T
+  induction T with
+  | zero =>
+      intro m v
+      cases m with
+      | zero => constructor <;> simp
+      | succ m => constructor <;> simp
+  | succ T ih =>
+      have hA : ∀ m v, Aold ρ ν e (T + 1) m 0 v = Afun ρ ν e (T + 1) m v := by
+        intro m v
+        cases m with
+        | zero => simp
+        | succ m =>
+            rw [Aold_succ_succ, Afun_succ_succ]
+            have h1 := (ih m v).2
+            have h2 : (∑ r ∈ Finset.range v.length,
+                Hold ρ ν e T (m + 1) 0 (v.set r (v.getD r 0 + 1)))
+                = ∑ r ∈ Finset.range v.length,
+                  Hfun ρ ν e T (m + 1) (v.set r (v.getD r 0 + 1)) := by
+              refine Finset.sum_congr rfl fun r _ => (ih (m + 1) _).2
+            simp only [h1, h2]
+            norm_num
+      have hH : ∀ m v, Hold ρ ν e (T + 1) m 0 v = Hfun ρ ν e (T + 1) m v := by
+        intro m v
+        cases m with
+        | zero => simp
+        | succ m =>
+            rw [Hold_succ_succ, Hfun_succ_succ]
+            refine tsum_congr fun j => ?_
+            rw [hA (m + 1) (v ++ List.replicate j 0)]
+      intro m v
+      exact ⟨hA m v, hH m v⟩
+
+@[expose] noncomputable def newColorProdE (e : ℕ → ℝ) (m : ℕ)
+    (y : ℕ → UrnState × ℕ) : ℝ :=
+  ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map
+    fun r => e (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r))).prod
+
+lemma newColorProd_eq_newColorProdE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ)
+    (y : ℕ → UrnState × ℕ) :
+    newColorProd ρ hρ ν d m y
+      = newColorProdE (fun k => extReal ρ hρ ν d k) m y := rfl
+
+lemma newColorProdE_nonneg {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (m : ℕ)
+    (y : ℕ → UrnState × ℕ) : 0 ≤ newColorProdE e m y := by
+  unfold newColorProdE
+  refine List.prod_nonneg fun a ha => ?_
+  obtain ⟨r, _, rfl⟩ := List.mem_map.mp ha
+  exact he0 _
+
+lemma newColorProdE_bounds {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
+    (m : ℕ) (y : ℕ → UrnState × ℕ) :
+    0 ≤ newColorProdE e m y ∧ newColorProdE e m y ≤ 1 := by
+  unfold newColorProdE
+  have h : ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors -
+        (y 0).1.colors)).map fun r =>
+          e (urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)))
+      = ((List.range ((y ((urnZeroTime y m).untopD 0)).1.colors -
+          (y 0).1.colors)).map fun r =>
+            urnColorCount y ((urnZeroTime y m).untopD 0) ((y 0).1.colors + r)).map e := by
+    rw [List.map_map]
+    rfl
+  rw [h]
+  exact prodE_bounds he0 he1 _
+
+lemma truncPayoff_eq_newColorProdE_of_init {e : ℕ → ℝ} {T m n : ℕ}
+    {u : UrnState} {y : ℕ → UrnState × ℕ}
+    (hy0 : (y 0).1 = u) (hcolors : u.colors = n + 1) :
+    truncPayoff e T m n [] y
+      = if urnZeroTime y m ≤ (T : WithTop ℕ) then newColorProdE e m y else 0 := by
+  unfold truncPayoff newColorProdE
+  have hy0col : (y 0).1.colors = n + 1 := by rw [hy0]; exact hcolors
+  by_cases h : urnZeroTime y m ≤ (T : WithTop ℕ)
+  · rw [ite_eq_left h, ite_eq_left h]
+    have hlist : trackedVec n [] y ((urnZeroTime y m).untopD 0)
+        = (List.range ((y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors)).map
+            fun r => urnColorCount y ((urnZeroTime y m).untopD 0)
+              ((y 0).1.colors + r) := by
+      refine List.ext_getElem ?_ ?_
+      · rw [trackedVec_length, hy0col, List.length_map, List.length_range]
+      · intro r hr1 hr2
+        rw [trackedVec_getElem n [] y ((urnZeroTime y m).untopD 0) r hr1]
+        have hr2' : r < (y ((urnZeroTime y m).untopD 0)).1.colors - (y 0).1.colors := by
+          simpa using hr2
+        simp only [List.getElem_map, List.getElem_range, List.getD_nil, zero_add]
+        congr 1
+        rw [hy0col]
+    rw [hlist, List.map_map]
+    simp only [Function.comp_def]
+  · rw [ite_eq_right h, ite_eq_right h]
+
+lemma truncPayoff_nonneg {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (T m n : ℕ)
+    (v : List ℕ) (y : ℕ → UrnState × ℕ) : 0 ≤ truncPayoff e T m n v y := by
+  unfold truncPayoff
+  split_ifs with h
+  · refine List.prod_nonneg fun a ha => ?_
+    obtain ⟨k, _, rfl⟩ := List.mem_map.mp ha
+    exact he0 k
+  · rfl
+
+lemma truncPayoff_monotone_T {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) {m n : ℕ}
+    {v : List ℕ} {y : ℕ → UrnState × ℕ} : Monotone fun T => truncPayoff e T m n v y := by
+  intro T U hTU
+  change truncPayoff e T m n v y ≤ truncPayoff e U m n v y
+  unfold truncPayoff
+  by_cases hT : urnZeroTime y m ≤ (T : WithTop ℕ)
+  · have hU : urnZeroTime y m ≤ (U : WithTop ℕ) :=
+      le_trans hT (WithTop.coe_le_coe.mpr hTU)
+    rw [ite_eq_left hT, ite_eq_left hU]
+  · rw [ite_eq_right hT]
+    by_cases hU : urnZeroTime y m ≤ (U : WithTop ℕ)
+    · rw [ite_eq_left hU]
+      refine List.prod_nonneg fun a ha => ?_
+      obtain ⟨k, _, rfl⟩ := List.mem_map.mp ha
+      exact he0 k
+    · rw [ite_eq_right hU]
+
+
+lemma extE_eq_ofReal_prodE (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (d : ℕ) (L : List ℕ) :
+    extE ρ hρ ν d L = ENNReal.ofReal ((L.map fun k => extReal ρ hρ ν d k).prod) := by
+  induction L with
+  | nil => simp [extE_empty]
+  | cons a rest ih =>
+      rw [extE_factor, List.map_cons, List.prod_cons]
+      have hrest : ((List.map fun k => extE ρ hρ ν d [k]) rest).prod
+          = extE ρ hρ ν d rest := (extE_factor ρ hρ ν d rest).symm
+      have h1 : extE ρ hρ ν d [a] = ENNReal.ofReal (extReal ρ hρ ν d a) := by
+        unfold extReal
+        exact (ENNReal.ofReal_toReal (extE_ne_top ρ hρ ν d [a])).symm
+      rw [hrest, ih, h1, ← ENNReal.ofReal_mul (extReal_nonneg ρ hρ ν d a)]
+      rfl
+
+lemma lintegral_newColorProd_fresh {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (d m : ℕ) :
+    (∫⁻ y, ENNReal.ofReal
+        (newColorProdE (fun k => extReal ρ hρ ν d k) m y)
+        ∂(urnTrajectory ρ hρ ν))
+      = ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+  have hae : ∀ᵐ y ∂(urnTrajectory ρ hρ ν),
+      ENNReal.ofReal (newColorProdE (fun k => extReal ρ hρ ν d k) m y)
+        = ENNReal.ofReal
+            (((offspringList y m).map fun k => extReal ρ hρ ν d k).prod) := by
+    filter_upwards [urnTrajectory_ae_zero ρ hρ ν] with y hy
+    congr 1
+    rw [← newColorProd_eq_newColorProdE ρ hρ ν d m y]
+    exact newColorProd_eq_offspringList_of_init hρ ν d m hy
+  rw [lintegral_congr_ae hae]
+  rw [← tsum_offspringPMF_mul ρ hρ ν m
+    (fun L : List ℕ => ENNReal.ofReal
+      ((L.map fun k => extReal ρ hρ ν d k).prod))]
+  have hsum_eq : (∑' L : List ℕ, offspringPMF ρ hρ ν m L *
+        ENNReal.ofReal ((L.map fun k => extReal ρ hρ ν d k).prod))
+      = ∑' L : List ℕ, offspringPMF ρ hρ ν m L * extE ρ hρ ν d L := by
+    refine tsum_congr fun L => ?_
+    rw [← extE_eq_ofReal_prodE ρ hρ ν d L]
+  rw [hsum_eq]
+  have h_ext : (∑' L : List ℕ, offspringPMF ρ hρ ν m L * extE ρ hρ ν d L)
+      = extE ρ hρ ν (d + 1) [m] := by
+    rw [extE_succ, bpStepPMF_singleton]
+  rw [h_ext]
+  unfold extReal
+  exact (ENNReal.ofReal_toReal (extE_ne_top ρ hρ ν (d + 1) [m])).symm
+
+lemma lintegral_newColorProd_eq_iSup_Hold {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {m n : ℕ} {u : UrnState} {d : ℕ} (hcolors : u.colors = n + 1) :
+    (∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (u, d)))
+      = ⨆ T : ℕ, ENNReal.ofReal (Hold ρ ν e T m n []) := by
+  let F : ℕ → (ℕ → UrnState × ℕ) → ℝ≥0∞ := fun T y =>
+    ENNReal.ofReal (truncPayoff e T m n [] y)
+  have hmeas : ∀ T, Measurable (F T) := fun T =>
+    measurable_ofReal_truncPayoff e T m n []
+  have hmono : Monotone F := fun T U hTU y =>
+    ENNReal.ofReal_le_ofReal (truncPayoff_monotone_T he0 hTU)
+  have hlim : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, d)),
+      (⨆ T : ℕ, F T y) = ENNReal.ofReal (newColorProdE e m y) := by
+    filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (u, d),
+      urnTrajectoryFrom_ae_zeroTime_ne_top hρ hν_summ hρν m u d] with y hy0 hfin
+    have hy0col : (y 0).1 = u := by rw [hy0]
+    refine le_antisymm ?_ ?_
+    · refine iSup_le fun T => ?_
+      have heq := truncPayoff_eq_newColorProdE_of_init
+        (e := e) (T := T) (m := m) (n := n) (u := u) hy0col hcolors
+      show ENNReal.ofReal (truncPayoff e T m n [] y) ≤ _
+      rw [heq]
+      by_cases hT : urnZeroTime y m ≤ (T : WithTop ℕ)
+      · rw [ite_eq_left hT]
+      · rw [ite_eq_right hT]
+        exact ENNReal.ofReal_le_ofReal (newColorProdE_nonneg he0 m y)
+    · obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hfin
+      have hτ : urnZeroTime y m = (t : WithTop ℕ) := ht.symm
+      have heq := truncPayoff_eq_newColorProdE_of_init
+        (e := e) (T := t) (m := m) (n := n) (u := u) hy0col hcolors
+      have hFt : F t y = ENNReal.ofReal (newColorProdE e m y) := by
+        dsimp only [F]
+        rw [heq, ite_eq_left (by rw [hτ])]
+      rw [← hFt]
+      exact le_iSup (fun T => F T y) t
+  calc (∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (u, d)))
+      = ∫⁻ y, (⨆ T : ℕ, F T y) ∂(urnTrajectoryFrom ρ hρ ν (u, d)) := by
+        refine lintegral_congr_ae ?_
+        filter_upwards [hlim] with y hy
+        exact hy.symm
+    _ = ⨆ T : ℕ, ∫⁻ y, F T y ∂(urnTrajectoryFrom ρ hρ ν (u, d)) :=
+        lintegral_iSup hmeas hmono
+    _ = ⨆ T : ℕ, ENNReal.ofReal (Hold ρ ν e T m n []) := by
+        refine iSup_congr fun T => ?_
+        exact lintegral_truncPayoff_eq_Hold hρ he0 he1 T m n [] u d hcolors
+
+
+lemma ae_ofReal_newColorProdE_eq_iSup_truncPayoff {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {m n : ℕ} {u : UrnState} {d : ℕ} (hcolors : u.colors = n + 1) :
+    ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, d)),
+      (⨆ T : ℕ, ENNReal.ofReal (truncPayoff e T m n [] y))
+        = ENNReal.ofReal (newColorProdE e m y) := by
+  filter_upwards [urnTrajectoryFrom_ae_zero ρ hρ ν (u, d),
+    urnTrajectoryFrom_ae_zeroTime_ne_top hρ hν_summ hρν m u d] with y hy0 hfin
+  have hy0col : (y 0).1 = u := by rw [hy0]
+  refine le_antisymm ?_ ?_
+  · refine iSup_le fun T => ?_
+    have heq := truncPayoff_eq_newColorProdE_of_init
+      (e := e) (T := T) (m := m) (n := n) (u := u) hy0col hcolors
+    show ENNReal.ofReal (truncPayoff e T m n [] y) ≤ _
+    rw [heq]
+    by_cases hT : urnZeroTime y m ≤ (T : WithTop ℕ)
+    · rw [ite_eq_left hT]
+    · rw [ite_eq_right hT]
+      exact ENNReal.ofReal_le_ofReal (newColorProdE_nonneg he0 m y)
+  · obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp hfin
+    have hτ : urnZeroTime y m = (t : WithTop ℕ) := ht.symm
+    have heq := truncPayoff_eq_newColorProdE_of_init
+      (e := e) (T := t) (m := m) (n := n) (u := u) hy0col hcolors
+    have hFt : ENNReal.ofReal (truncPayoff e t m n [] y)
+        = ENNReal.ofReal (newColorProdE e m y) := by
+      rw [heq, ite_eq_left (by rw [hτ])]
+    rw [← hFt]
+    exact le_iSup (fun T => ENNReal.ofReal (truncPayoff e T m n [] y)) t
+
+lemma extReal_antitone {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d : ℕ) :
+    Antitone fun k : ℕ => extReal ρ hρ ν d k := by
+  intro i j hij
+  have hs := survReal_mono_type hρ hν_summ hρν d i j hij
+  have hsi := survReal_eq_one_sub_extReal ρ hρ ν d i
+  have hsj := survReal_eq_one_sub_extReal ρ hρ ν d j
+  linarith
+
+lemma Hinf_extReal_fresh {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (d m : ℕ) :
+    Hinf ρ ν (fun k : ℕ => extReal ρ hρ ν d k) m []
+      = extReal ρ hρ ν (d + 1) m := by
+  set e : ℕ → ℝ := fun k => extReal ρ hρ ν d k with hedef
+  have he0 : ∀ k, 0 ≤ e k := fun k => extReal_nonneg ρ hρ ν d k
+  have he1 : ∀ k, e k ≤ 1 := fun k => extReal_le_one ρ hρ ν d k
+  have heanti : Antitone e := extReal_antitone hρ hν_summ hρν d
+  have hcol : (initialUrn : UrnState).colors = 0 + 1 := rfl
+  have h1 := lintegral_newColorProd_eq_iSup_Hold hρ (e := e) he0 he1 hν_summ hρν
+    (m := m) (n := 0) (u := initialUrn) (d := 0) hcol
+  have hfresh : (∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (initialUrn, 0)))
+      = ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+    have h := lintegral_newColorProd_fresh hρ ν d m
+    simpa [hedef, urnTrajectory] using h
+  have hleft : (⨆ T : ℕ, ENNReal.ofReal (Hold ρ ν e T m 0 []))
+      = ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+    rw [← h1, hfresh]
+  have hsup_eq : (⨆ T : ℕ, ENNReal.ofReal (Hfun ρ ν e T m []))
+      = ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+    rw [← hleft]
+    refine iSup_congr fun T => ?_
+    rw [(Aold_nzero_eq_Afun ρ ν e T m []).2]
+  have htoL : ((⨆ T : ℕ, ENNReal.ofReal (Hfun ρ ν e T m [])).toReal)
+      = Hinf ρ ν e m [] := by
+    rw [ENNReal.toReal_iSup (fun T => ENNReal.ofReal_ne_top)]
+    have hfun : (fun T : ℕ => (ENNReal.ofReal (Hfun ρ ν e T m [])).toReal)
+        = fun T => Hfun ρ ν e T m [] := by
+      funext T
+      exact ENNReal.toReal_ofReal (Afun_Hfun_bounds hρ he0 he1 T m []).2.1
+    rw [hfun]
+    rfl
+  have htoR : (ENNReal.ofReal (extReal ρ hρ ν (d + 1) m)).toReal
+      = extReal ρ hρ ν (d + 1) m :=
+    ENNReal.toReal_ofReal (extReal_nonneg ρ hρ ν (d + 1) m)
+  have h := congrArg ENNReal.toReal hsup_eq
+  rw [htoL, htoR] at h
+  exact h
+
+lemma lintegral_newColorProdE_le_Hinf {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
+    (heanti : Antitone e)
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    {m n : ℕ} {u : UrnState} {d : ℕ} (hcolors : u.colors = n + 1) :
+    (∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (u, d)))
+      ≤ ENNReal.ofReal (Hinf ρ ν e m []) := by
+  rw [lintegral_newColorProd_eq_iSup_Hold hρ he0 he1 hν_summ hρν hcolors]
+  refine iSup_le fun T => ?_
+  exact ENNReal.ofReal_le_ofReal ((Hold_Aold_le hρ he0 he1 heanti T).1 m n [])
+
+lemma lintegral_newColorSurv_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (d m : ℕ) (u : UrnState) (δ n : ℕ) (hcolors : u.colors = n + 1) :
+    ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)
+      ≤ ∫⁻ y, ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
+  set e : ℕ → ℝ := fun k => extReal ρ hρ ν d k with hedef
+  have he0 : ∀ k, 0 ≤ e k := fun k => extReal_nonneg ρ hρ ν d k
+  have he1 : ∀ k, e k ≤ 1 := fun k => extReal_le_one ρ hρ ν d k
+  have heanti : Antitone e := extReal_antitone hρ hν_summ hρν d
+  have hprod_le : (∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+      ≤ ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+    refine (lintegral_newColorProdE_le_Hinf hρ he0 he1 heanti hν_summ hρν hcolors).trans ?_
+    rw [Hinf_extReal_fresh hρ hν_summ hρν d m]
+  have hprob : IsProbabilityMeasure (urnTrajectoryFrom ρ hρ ν (u, δ)) := by
+    unfold urnTrajectoryFrom
+    infer_instance
+  have hae : ∀ᵐ y ∂(urnTrajectoryFrom ρ hρ ν (u, δ)),
+      ENNReal.ofReal (newColorProdE e m y)
+        = ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
+    filter_upwards with y
+    rw [newColorProd_eq_newColorProdE ρ hρ ν d m y]
+  have hmeas_sup : Measurable fun y : ℕ → UrnState × ℕ =>
+      (⨆ T : ℕ, ENNReal.ofReal (truncPayoff e T m n [] y)) :=
+    Measurable.iSup fun T => measurable_ofReal_truncPayoff e T m n []
+  have hAEM_prod : AEMeasurable (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorProdE e m y)) (urnTrajectoryFrom ρ hρ ν (u, δ)) :=
+    hmeas_sup.aemeasurable.congr
+      (ae_ofReal_newColorProdE_eq_iSup_truncPayoff hρ he0 hν_summ hρν hcolors)
+  have hAEM_prodOld : AEMeasurable (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorProd ρ hρ ν d m y)) (urnTrajectoryFrom ρ hρ ν (u, δ)) :=
+    hAEM_prod.congr hae
+  have hcomp : ∀ y : ℕ → UrnState × ℕ,
+      ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
+        = (1 : ℝ≥0∞) - ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
+    intro y
+    unfold newColorSurv
+    rw [ENNReal.ofReal_sub 1 (newColorProd_bounds ρ hρ ν d m y).1,
+      ENNReal.ofReal_one]
+  have hle_one : ∀ y : ℕ → UrnState × ℕ,
+      ENNReal.ofReal (newColorProd ρ hρ ν d m y) ≤ 1 := fun y =>
+    ENNReal.ofReal_le_one.mpr (newColorProd_bounds ρ hρ ν d m y).2
+  have hfin_int : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+      ∂(urnTrajectoryFrom ρ hρ ν (u, δ))) ≠ ⊤ := by
+    have hle : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+        ≤ ∫⁻ _, (1 : ℝ≥0∞) ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) :=
+      lintegral_mono_ae (Filter.Eventually.of_forall hle_one)
+    rw [lintegral_one, measure_univ] at hle
+    exact ne_top_of_le_ne_top ENNReal.one_ne_top hle
+  have hint_eq : (∫⁻ y, ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
+      ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+      = 1 - ∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
+    calc (∫⁻ y, ENNReal.ofReal (newColorSurv ρ hρ ν d m y)
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+        = ∫⁻ y, ((1 : ℝ≥0∞) - ENNReal.ofReal (newColorProd ρ hρ ν d m y))
+            ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
+          refine lintegral_congr_ae (Filter.Eventually.of_forall fun y => hcomp y)
+      _ = (∫⁻ _, (1 : ℝ≥0∞) ∂(urnTrajectoryFrom ρ hρ ν (u, δ))) -
+            ∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+              ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) :=
+          lintegral_sub' hAEM_prodOld hfin_int
+            (Filter.Eventually.of_forall hle_one)
+      _ = 1 - ∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+              ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
+          rw [lintegral_one, measure_univ]
+  rw [hint_eq]
+  have hprodOld_le : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+      ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+      ≤ ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+    have hcongr : (∫⁻ y, ENNReal.ofReal (newColorProd ρ hρ ν d m y)
+        ∂(urnTrajectoryFrom ρ hρ ν (u, δ)))
+        = ∫⁻ y, ENNReal.ofReal (newColorProdE e m y)
+          ∂(urnTrajectoryFrom ρ hρ ν (u, δ)) := by
+      refine lintegral_congr_ae ?_
+      filter_upwards [hae] with y hy
+      exact hy.symm
+    rw [hcongr]
+    exact hprod_le
+  have hsurv_ofReal : ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)
+      = 1 - ENNReal.ofReal (extReal ρ hρ ν (d + 1) m) := by
+    rw [survReal_eq_one_sub_extReal ρ hρ ν (d + 1) m]
+    rw [ENNReal.ofReal_sub 1 (extReal_nonneg ρ hρ ν (d + 1) m),
+      ENNReal.ofReal_one]
+  rw [hsurv_ofReal]
+  exact tsub_le_tsub_left hprodOld_le 1
+
+lemma measurable_ofReal_truncPayoff_var (e : ℕ → ℝ) (T m : ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y) := by
+  let g : (Π _ : Finset.Iic T, UrnState × ℕ) → ℝ≥0∞ := fun f =>
+    ENNReal.ofReal (truncPayoff e T m
+      (((extendPrefix f) 0).1.colors - 1) [] (extendPrefix f))
+  have hg : Measurable g := Measurable.of_discrete
+  have hcomp : (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (truncPayoff e T m ((y 0).1.colors - 1) [] y))
+      = g ∘ Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T := by
+    funext y
+    dsimp only [g, Function.comp_apply]
+    let y' : ℕ → UrnState × ℕ :=
+      extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) T y)
+    have hagree : ∀ k ≤ T, y k = y' k := fun k hk =>
+      (extendPrefix_frestrictLe_agree T y hk).symm
+    have hn : (y' 0).1.colors - 1 = (y 0).1.colors - 1 := by
+      have h0 := hagree 0 (Nat.zero_le T)
+      rw [← h0]
+    congr 1
+    rw [hn]
+    exact truncPayoff_eq_of_agree (e := e) (T := T) (m := m)
+      (n := (y 0).1.colors - 1) (v := []) hagree
+  rw [hcomp]
+  exact hg.comp (Preorder.measurable_frestrictLe T)
+
+lemma ofReal_newColorProdE_eq_ite {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (m : ℕ) :
+    ∀ y : ℕ → UrnState × ℕ,
+      ENNReal.ofReal (newColorProdE e m y)
+        = if urnZeroTime y m = ⊤ then 1
+          else ⨆ T : ℕ, ENNReal.ofReal
+            (truncPayoff e T m ((y 0).1.colors - 1) [] y) := by
+  intro y
+  by_cases htop : urnZeroTime y m = ⊤
+  · rw [ite_eq_left htop]
+    unfold newColorProdE
+    rw [htop]
+    have hτ : (WithTop.untopD 0 (⊤ : WithTop ℕ)) = 0 := rfl
+    simp [hτ]
+  · rw [ite_eq_right htop]
+    set u : UrnState := (y 0).1 with hudef
+    set n : ℕ := u.colors - 1 with hndef
+    have hcolors : u.colors = n + 1 := by
+      have := u.one_le
+      omega
+    have hy0 : (y 0).1 = u := rfl
+    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.mp htop
+    have hτ : urnZeroTime y m = (t : WithTop ℕ) := ht.symm
+    have hn : (y 0).1.colors - 1 = n := rfl
+    refine le_antisymm ?_ ?_
+    · have heq := truncPayoff_eq_newColorProdE_of_init
+        (e := e) (T := t) (m := m) (n := n) (u := u) hy0 hcolors
+      have hFt : ENNReal.ofReal (truncPayoff e t m n [] y)
+          = ENNReal.ofReal (newColorProdE e m y) := by
+        rw [heq, ite_eq_left (by rw [hτ])]
+      rw [← hFt]
+      exact le_iSup (fun T => ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y)) t
+    · refine iSup_le fun T => ?_
+      have heq := truncPayoff_eq_newColorProdE_of_init
+        (e := e) (T := T) (m := m) (n := n) (u := u) hy0 hcolors
+      show ENNReal.ofReal (truncPayoff e T m n [] y) ≤ _
+      rw [heq]
+      by_cases hT : urnZeroTime y m ≤ (T : WithTop ℕ)
+      · rw [ite_eq_left hT]
+      · rw [ite_eq_right hT]
+        exact ENNReal.ofReal_le_ofReal (newColorProdE_nonneg he0 m y)
+
+lemma measurable_ofReal_newColorProdE {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (m : ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorProdE e m y) := by
+  have hsup : Measurable fun y : ℕ → UrnState × ℕ =>
+      (⨆ T : ℕ, ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y)) :=
+    Measurable.iSup fun T => measurable_ofReal_truncPayoff_var e T m
+  have hG : Measurable fun y : ℕ → UrnState × ℕ =>
+      if urnZeroTime y m = ⊤ then (1 : ℝ≥0∞)
+      else ⨆ T : ℕ, ENNReal.ofReal
+        (truncPayoff e T m ((y 0).1.colors - 1) [] y) :=
+    Measurable.ite (measurableSet_urnZeroTime_eq_top m) measurable_const hsup
+  have heq : (fun y : ℕ → UrnState × ℕ => ENNReal.ofReal (newColorProdE e m y))
+      = fun y : ℕ → UrnState × ℕ =>
+          if urnZeroTime y m = ⊤ then (1 : ℝ≥0∞)
+          else ⨆ T : ℕ, ENNReal.ofReal
+            (truncPayoff e T m ((y 0).1.colors - 1) [] y) := by
+    funext y
+    exact ofReal_newColorProdE_eq_ite he0 m y
+  rw [heq]
+  exact hG
+
+lemma measurable_ofReal_newColorSurv (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d m : ℕ) :
+    Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorSurv ρ hρ ν d m y) := by
+  set e : ℕ → ℝ := fun k => extReal ρ hρ ν d k with hedef
+  have he0 : ∀ k, 0 ≤ e k := fun k => extReal_nonneg ρ hρ ν d k
+  have hprod_meas : Measurable fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
+    have heq : (fun y : ℕ → UrnState × ℕ =>
+        ENNReal.ofReal (newColorProd ρ hρ ν d m y))
+        = fun y : ℕ → UrnState × ℕ =>
+          ENNReal.ofReal (newColorProdE e m y) := by
+      funext y
+      rw [newColorProd_eq_newColorProdE ρ hρ ν d m y]
+    rw [heq]
+    exact measurable_ofReal_newColorProdE he0 m
+  have hcomp : (fun y : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (newColorSurv ρ hρ ν d m y))
+      = fun y : ℕ → UrnState × ℕ =>
+          (1 : ℝ≥0∞) - ENNReal.ofReal (newColorProd ρ hρ ν d m y) := by
+    funext y
+    unfold newColorSurv
+    rw [ENNReal.ofReal_sub 1 (newColorProd_bounds ρ hρ ν d m y).1,
+      ENNReal.ofReal_one]
+  rw [hcomp]
+  exact measurable_const.sub hprod_meas
+
+lemma urnTrajectoryFrom_eq_trajFrom' {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (s₀ : UrnState × ℕ) :
+    urnTrajectoryFrom ρ hρ ν s₀ =
+      trajFrom (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) s₀ := by
+  simp only [urnTrajectoryFrom, trajFrom]
+  congr 1
+
+lemma urnTrajectory_eq_trajFrom' {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
+    urnTrajectory ρ hρ ν =
+      trajFrom (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) (initialUrn, 0) := by
+  unfold urnTrajectory
+  exact urnTrajectoryFrom_eq_trajFrom' hρ ν (initialUrn, 0)
+
+lemma offspringList_eq_of_agree_zeroTime {x y : ℕ → UrnState × ℕ} {m t : ℕ}
+    (h : ∀ k ≤ t, x k = y k) (hx : urnZeroTime x m = (t : WithTop ℕ)) :
+    offspringList x m = offspringList y m := by
+  have hty : urnZeroTime y m = (t : WithTop ℕ) := by
+    have hle : urnZeroTime x m ≤ (t : WithTop ℕ) := le_of_eq hx
+    exact (urnZeroTime_eq_of_agree_of_le (T := t) h hle).symm.trans hx
+  refine List.ext_getElem ?_ ?_
+  · unfold offspringList
+    simp only [List.length_map, List.length_range]
+    unfold urnColorsAtZeroTime
+    rw [hx, hty]
+    have hun : (WithTop.untopD 0 ((t : ℕ) : WithTop ℕ)) = t :=
+      WithTop.untopD_coe 0 t
+    rw [hun, h t le_rfl]
+  · intro r hr1 hr2
+    have hr1' : r < urnColorsAtZeroTime x m := by
+      simpa [offspringList] using hr1
+    have hr2' : r < urnColorsAtZeroTime y m := by
+      simpa [offspringList] using hr2
+    have hAx : (offspringList x m)[r]
+        = urnColorCount x ((urnZeroTime x m).untopD 0) (r + 1) := by
+      simp only [offspringList, urnDrawCountAtZeroTime, List.getElem_map, List.getElem_range]
+    have hAy : (offspringList y m)[r]
+        = urnColorCount y ((urnZeroTime y m).untopD 0) (r + 1) := by
+      simp only [offspringList, urnDrawCountAtZeroTime, List.getElem_map, List.getElem_range]
+    rw [hAx, hAy, hx, hty]
+    have hun : (WithTop.untopD 0 ((t : ℕ) : WithTop ℕ)) = t :=
+      WithTop.untopD_coe 0 t
+    rw [hun]
+    exact urnColorCount_eq_of_agree h (le_refl t)
+
+lemma lintegral_weighted_stopping_urn {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) (m : ℕ)
+    {h : (ℕ → UrnState × ℕ) → ℝ≥0∞}
+    (hprefix : ∀ t (x y : ℕ → UrnState × ℕ), (∀ k ≤ t, x k = y k) →
+      urnZeroTime x m = (t : WithTop ℕ) → h x = h y)
+    {g : (ℕ → UrnState × ℕ) → ℝ≥0∞} (hg : Measurable g) :
+    (∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+        h x * g (mcDrop ((urnZeroTime x m).untopD 0) x) else 0)
+        ∂(urnTrajectory ρ hρ ν))
+      = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x ((urnZeroTime x m).untopD 0)))
+          else 0) ∂(urnTrajectory ρ hρ ν) := by
+  let step : UrnState × ℕ → PMF (UrnState × ℕ) := fun p => urnStepPMF ρ hρ ν p.1
+  let s₀ : UrnState × ℕ := (initialUrn, 0)
+  let aat : ∀ t, (Π _ : Finset.Iic t, UrnState × ℕ) → ℝ≥0∞ := fun t f =>
+    if urnZeroTime (extendPrefix f) m = (t : WithTop ℕ) then
+      h (extendPrefix f) else 0
+  have hmeas_aat : ∀ t, Measurable (aat t) := fun t => Measurable.of_discrete
+  have hagree : ∀ (t : ℕ) (x : ℕ → UrnState × ℕ), ∀ k ≤ t,
+      extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) k = x k :=
+    fun t x k hk => extendPrefix_frestrictLe_agree t x hk
+  have haat_eval : ∀ (t : ℕ) (x : ℕ → UrnState × ℕ),
+      aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x)
+        = if urnZeroTime x m = (t : WithTop ℕ) then h x else 0 := by
+    intro t x
+    dsimp only [aat]
+    have hag := hagree t x
+    by_cases hxt : urnZeroTime x m = (t : WithTop ℕ)
+    · have hle : urnZeroTime x m ≤ (t : WithTop ℕ) := le_of_eq hxt
+      have hτeq := urnZeroTime_eq_of_agree_of_le (x := x)
+        (y := extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x))
+        (fun k hk => (hag k hk).symm) hle
+      have hext : urnZeroTime
+          (extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x)) m
+          = (t : WithTop ℕ) := by
+        rw [← hτeq]
+        exact hxt
+      rw [ite_eq_left hxt, ite_eq_left hext]
+      exact (hprefix t x
+        (extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x))
+        (fun k hk => (hag k hk).symm) hxt).symm
+    · have hext : ¬ urnZeroTime
+          (extendPrefix (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x)) m
+          = (t : WithTop ℕ) := by
+        intro he
+        have hle := le_of_eq he
+        have hτeq := urnZeroTime_eq_of_agree_of_le (x := extendPrefix
+          (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x))
+          (y := x) hag hle
+        exact hxt (hτeq.symm.trans he)
+      rw [ite_eq_right hxt, ite_eq_right hext]
+  have hsum_eval : ∀ (q : ℕ → (ℕ → UrnState × ℕ) → ℝ≥0∞)
+      (x : ℕ → UrnState × ℕ),
+      (∑' t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) * q t x)
+        = if urnZeroTime x m ≠ ⊤ then
+            h x * q ((urnZeroTime x m).untopD 0) x else 0 := by
+    intro q x
+    by_cases htop : urnZeroTime x m = ⊤
+    · have hcond : ¬ urnZeroTime x m ≠ ⊤ := by simp [htop]
+      rw [ite_eq_right hcond]
+      have hzero : ∀ t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) * q t x = 0 := by
+        intro t
+        rw [haat_eval t x]
+        have hne : urnZeroTime x m ≠ (t : WithTop ℕ) := by simp [htop]
+        rw [ite_eq_right hne, zero_mul]
+      have : (fun t : ℕ =>
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) * q t x)
+          = fun _ : ℕ => 0 := funext hzero
+      rw [this]
+      simp
+    · obtain ⟨t0, ht0⟩ := WithTop.ne_top_iff_exists.mp htop
+      have hτ : urnZeroTime x m = (t0 : WithTop ℕ) := ht0.symm
+      have hun : (WithTop.untopD 0 ((t0 : ℕ) : WithTop ℕ)) = t0 :=
+        WithTop.untopD_coe 0 t0
+      rw [ite_eq_left htop, hτ, hun]
+      rw [tsum_eq_single t0]
+      · rw [haat_eval t0 x, ite_eq_left hτ]
+      · intro t htne
+        rw [haat_eval t x]
+        have hne : urnZeroTime x m ≠ (t : WithTop ℕ) := by
+          rw [hτ]
+          intro h
+          exact htne (WithTop.coe_inj.mp h).symm
+        rw [ite_eq_right hne, zero_mul]
+  have htraj : urnTrajectory ρ hρ ν = trajFrom step s₀ := urnTrajectory_eq_trajFrom' hρ ν
+  rw [htraj]
+  have hmeas_term : ∀ t : ℕ, Measurable fun x : ℕ → UrnState × ℕ =>
+      aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+        g (mcDrop t x) := by
+    intro t
+    have h1 : Measurable fun x : ℕ → UrnState × ℕ =>
+        aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) :=
+      (hmeas_aat t).comp (Preorder.measurable_frestrictLe t)
+    exact h1.mul (hg.comp (measurable_mcDrop t))
+  calc (∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * g (mcDrop ((urnZeroTime x m).untopD 0) x) else 0)
+          ∂(trajFrom step s₀))
+      = ∫⁻ x, (∑' t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            g (mcDrop t x)) ∂(trajFrom step s₀) := by
+        refine lintegral_congr fun x => ?_
+        exact (hsum_eval (fun t x => g (mcDrop t x)) x).symm
+    _ = ∑' t : ℕ, ∫⁻ x,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            g (mcDrop t x) ∂(trajFrom step s₀) :=
+        lintegral_tsum (fun t => (hmeas_term t).aemeasurable)
+    _ = ∑' t : ℕ, ∫⁻ x,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            (∫⁻ y, g y ∂(trajFrom step (x t))) ∂(trajFrom step s₀) := by
+        refine tsum_congr fun t => ?_
+        have hdet := lintegral_trajFrom_shift_det step t s₀
+          (h := aat t) (hmeas_aat t) hg
+        exact hdet
+    _ = ∑' t : ℕ, ∫⁻ x,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            (∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t))) ∂(trajFrom step s₀) := by
+        refine tsum_congr fun t => ?_
+        refine lintegral_congr fun x => ?_
+        rw [urnTrajectoryFrom_eq_trajFrom' hρ ν (x t)]
+    _ = ∫⁻ x, (∑' t : ℕ,
+          aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) *
+            (∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t)))) ∂(trajFrom step s₀) := by
+        rw [lintegral_tsum]
+        intro t
+        have h1 : Measurable fun x : ℕ → UrnState × ℕ =>
+            aat t (Preorder.frestrictLe (π := fun _ : ℕ => UrnState × ℕ) t x) :=
+          (hmeas_aat t).comp (Preorder.measurable_frestrictLe t)
+        have h2 : Measurable fun x : ℕ → UrnState × ℕ =>
+            ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t)) := by
+          have hm : Measurable fun s : UrnState × ℕ =>
+              ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν s) :=
+            fun _ _ => (Set.to_countable _).measurableSet
+          exact hm.comp (measurable_pi_apply t)
+        exact (h1.mul h2).aemeasurable
+    _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x ((urnZeroTime x m).untopD 0)))
+          else 0) ∂(trajFrom step s₀) := by
+        refine lintegral_congr fun x => ?_
+        exact hsum_eval (fun t x =>
+          ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x t))) x
+    _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          h x * ∫⁻ y, g y ∂(urnTrajectoryFrom ρ hρ ν (x ((urnZeroTime x m).untopD 0)))
+          else 0) ∂(urnTrajectory ρ hρ ν) := by
+        rw [htraj]
+
+lemma summable_offspringPMF_mul_shortfall {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (d i : ℕ) :
+    Summable fun L : List ℕ =>
+      (offspringPMF ρ hρ ν i L).toReal * survShortfallPoint ρ hρ ν d L := by
+  have hP := summable_offspringPMF_list_sum_surv hρ hν_summ hν_pos hcrit d i
+  refine Summable.of_nonneg_of_le
+    (fun L => mul_nonneg ENNReal.toReal_nonneg (survShortfallPoint_nonneg ρ hρ ν d L))
+    (fun L => ?_) hP
+  refine mul_le_mul_of_nonneg_left ?_ ENNReal.toReal_nonneg
+  rw [survShortfallPoint_eq]
+  have h0 := survListReal_nonneg ρ hρ ν d L
+  linarith
+
+lemma ofReal_survShortfall_eq_lintegral {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) (d i : ℕ) :
+    ENNReal.ofReal (survShortfall ρ hρ ν d i)
+      = ∫⁻ x, ENNReal.ofReal
+          (survShortfallPoint ρ hρ ν d (offspringList x i))
+          ∂(urnTrajectory ρ hρ ν) := by
+  have hsumm := summable_offspringPMF_mul_shortfall hρ hν_summ hν_pos hcrit d i
+  unfold survShortfall
+  rw [ENNReal.ofReal_tsum_of_nonneg
+    (fun L => mul_nonneg ENNReal.toReal_nonneg (survShortfallPoint_nonneg ρ hρ ν d L)) hsumm]
+  have hterm : ∀ L : List ℕ,
+      ENNReal.ofReal ((offspringPMF ρ hρ ν i L).toReal * survShortfallPoint ρ hρ ν d L)
+        = offspringPMF ρ hρ ν i L *
+            ENNReal.ofReal (survShortfallPoint ρ hρ ν d L) := by
+    intro L
+    rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+      ENNReal.ofReal_toReal (PMF.apply_ne_top _ _)]
+  simp_rw [hterm]
+  rw [tsum_offspringPMF_mul ρ hρ ν i
+    (fun L => ENNReal.ofReal (survShortfallPoint ρ hρ ν d L))]
+
+lemma lintegral_survListReal_offspringList {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d m : ℕ) :
+    (∫⁻ x, ENNReal.ofReal
+        (survListReal ρ hρ ν d (offspringList x m))
+        ∂(urnTrajectory ρ hρ ν))
+      = ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) := by
+  have hsumm := summable_offspringPMF_list_sum_survListReal ρ hρ ν d m
+  rw [survReal_succ_eq_tsum_survListReal]
+  rw [ENNReal.ofReal_tsum_of_nonneg
+    (fun L => mul_nonneg ENNReal.toReal_nonneg (survListReal_nonneg ρ hρ ν d L)) hsumm]
+  have hterm : ∀ L : List ℕ,
+      ENNReal.ofReal ((offspringPMF ρ hρ ν m L).toReal * survListReal ρ hρ ν d L)
+        = offspringPMF ρ hρ ν m L * ENNReal.ofReal (survListReal ρ hρ ν d L) := by
+    intro L
+    rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg,
+      ENNReal.ofReal_toReal (PMF.apply_ne_top _ _)]
+  simp_rw [hterm]
+  rw [tsum_offspringPMF_mul ρ hρ ν m
+    (fun L => ENNReal.ofReal (survListReal ρ hρ ν d L))]
+
+lemma measurable_ofReal_survListReal_offspringList {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ)
+    (d m : ℕ) :
+    Measurable fun x : ℕ → UrnState × ℕ =>
+      ENNReal.ofReal (survListReal ρ hρ ν d (offspringList x m)) := by
+  have hL : Measurable fun L : List ℕ =>
+      ENNReal.ofReal (survListReal ρ hρ ν d L) := Measurable.of_discrete
+  exact hL.comp (measurable_offspringList m)
+
+theorem survShortfall_2m_ge {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
+    (d m : ℕ) (hm : 1 ≤ m) :
+    (survReal ρ hρ ν (d + 1) m) ^ 2 ≤ survShortfall ρ hρ ν d (2 * m) := by
+  set μ := urnTrajectory ρ hρ ν with hμ
+  set a : (ℕ → UrnState × ℕ) → ℝ := fun x =>
+    survListReal ρ hρ ν d (offspringList x m) with hadef
+  set H : (ℕ → UrnState × ℕ) → ℝ≥0∞ := fun x => ENNReal.ofReal (a x) with hHdef
+  set G : (ℕ → UrnState × ℕ) → ℝ≥0∞ := fun y =>
+    ENNReal.ofReal (newColorSurv ρ hρ ν d m y) with hGdef
+  have hGmeas : Measurable G := measurable_ofReal_newColorSurv ρ hρ ν d m
+  have hprefixH : ∀ t (x y : ℕ → UrnState × ℕ), (∀ k ≤ t, x k = y k) →
+      urnZeroTime x m = (t : WithTop ℕ) → H x = H y := by
+    intro t x y hagree hx
+    have hlist := offspringList_eq_of_agree_zeroTime hagree hx
+    simp only [H, a, hlist]
+  have hHmeas : Measurable H := by
+    exact measurable_ofReal_survListReal_offspringList hρ ν d m
+  have hgood : ∀ᵐ x ∂μ, UrnGood x := urnTrajectory_ae_good hρ hν_summ hρν
+  have hτne : ∀ᵐ x ∂μ, urnZeroTime x m ≠ ⊤ := by
+    filter_upwards [hgood] with x hx
+    exact hx.2.2 m hm
+  have hSM := lintegral_weighted_stopping_urn hρ ν m
+    (h := H) hprefixH (g := G) hGmeas
+  have hcond_ge : ∀ x : ℕ → UrnState × ℕ, urnZeroTime x m ≠ ⊤ →
+      ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)
+        ≤ ∫⁻ y, G y ∂(urnTrajectoryFrom ρ hρ ν
+            (x ((urnZeroTime x m).untopD 0))) := by
+    intro x _
+    set s := x ((urnZeroTime x m).untopD 0)
+    have hcol : s.1.colors = (s.1.colors - 1) + 1 := by
+      have := s.1.one_le
+      omega
+    have h := lintegral_newColorSurv_ge hρ hν_summ hρν d m s.1 s.2
+      (s.1.colors - 1) hcol
+    simpa [G, s] using h
+  have hcond_ge_int :
+      ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) * ∫⁻ x, H x ∂μ
+        ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+            H x * ∫⁻ y, G y ∂(urnTrajectoryFrom ρ hρ ν
+              (x ((urnZeroTime x m).untopD 0))) else 0) ∂μ := by
+    rw [← lintegral_const_mul _ hHmeas]
+    refine lintegral_mono_ae ?_
+    filter_upwards [hτne] with x hx
+    rw [ite_eq_left hx, mul_comm (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m))]
+    exact mul_le_mul' le_rfl (hcond_ge x hx)
+  have hintH : (∫⁻ x, H x ∂μ) = ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) :=
+    lintegral_survListReal_offspringList hρ ν d m
+  have hLHS_ge : (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2
+      ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+          H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0) ∂μ := by
+    calc (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2
+        = ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) *
+            ∫⁻ x, H x ∂μ := by rw [hintH, sq]
+      _ = ∫⁻ x, ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) * H x ∂μ := by
+            rw [lintegral_const_mul _ hHmeas]
+      _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+              H x * ENNReal.ofReal (survReal ρ hρ ν (d + 1) m) else 0) ∂μ := by
+            refine lintegral_congr_ae ?_
+            filter_upwards [hτne] with x hx
+            rw [ite_eq_left hx, mul_comm]
+      _ ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+              H x * ∫⁻ y, G y ∂(urnTrajectoryFrom ρ hρ ν
+                (x ((urnZeroTime x m).untopD 0))) else 0) ∂μ := by
+            refine lintegral_mono_ae (Filter.Eventually.of_forall fun x => ?_)
+            by_cases hx : urnZeroTime x m ≠ ⊤
+            · rw [ite_eq_left hx, ite_eq_left hx]
+              exact mul_le_mul' le_rfl (hcond_ge x hx)
+            · rw [ite_eq_right hx, ite_eq_right hx]
+      _ = ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+              H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0) ∂μ := hSM.symm
+  have hpoint_short : ∀ᵐ x ∂μ,
+      (if urnZeroTime x m ≠ ⊤ then
+          H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0)
+        ≤ ENNReal.ofReal
+            (survShortfallPoint ρ hρ ν d (offspringList x (2 * m))) := by
+    filter_upwards [hgood] with x hx
+    have hxne : urnZeroTime x m ≠ ⊤ := hx.2.2 m hm
+    rw [ite_eq_left hxne]
+    have hmono_s : ∀ i j : ℕ, i ≤ j →
+        survReal ρ hρ ν d i ≤ survReal ρ hρ ν d j :=
+      fun i j hij => survReal_mono_type hρ hν_summ hρν d i j hij
+    have hreal := shortfallPoint_offspringList_2m_ge hρ ν d hmono_s hx hm
+    have htail_eq :
+        (fun n : ℕ => x ((urnZeroTime x m).untopD 0 + n))
+          = mcDrop ((urnZeroTime x m).untopD 0) x := by
+      funext n
+      simp [mcDrop, Nat.add_comm]
+    rw [htail_eq] at hreal
+    have ha0 : 0 ≤ a x := by
+      simp only [a]
+      exact survListReal_nonneg ρ hρ ν d _
+    have hb0 : 0 ≤ newColorSurv ρ hρ ν d m
+        (mcDrop ((urnZeroTime x m).untopD 0) x) := newColorSurv_nonneg _ _ _ _ _ _
+    calc H x * G (mcDrop ((urnZeroTime x m).untopD 0) x)
+        = ENNReal.ofReal (a x * newColorSurv ρ hρ ν d m
+              (mcDrop ((urnZeroTime x m).untopD 0) x)) := by
+          simp only [H, G]
+          rw [← ENNReal.ofReal_mul ha0]
+      _ ≤ ENNReal.ofReal
+            (survShortfallPoint ρ hρ ν d (offspringList x (2 * m))) :=
+          ENNReal.ofReal_le_ofReal hreal
+  have hshort_int :
+      (∫⁻ x, ENNReal.ofReal
+          (survShortfallPoint ρ hρ ν d (offspringList x (2 * m)))
+          ∂μ) = ENNReal.ofReal (survShortfall ρ hρ ν d (2 * m)) :=
+    (ofReal_survShortfall_eq_lintegral hρ hν_summ hν_pos hcrit d (2 * m)).symm
+  have hEN : (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2
+      ≤ ENNReal.ofReal (survShortfall ρ hρ ν d (2 * m)) := by
+    calc _ ≤ ∫⁻ x, (if urnZeroTime x m ≠ ⊤ then
+            H x * G (mcDrop ((urnZeroTime x m).untopD 0) x) else 0) ∂μ := hLHS_ge
+      _ ≤ ∫⁻ x, ENNReal.ofReal
+            (survShortfallPoint ρ hρ ν d (offspringList x (2 * m))) ∂μ :=
+          lintegral_mono_ae hpoint_short
+      _ = ENNReal.ofReal (survShortfall ρ hρ ν d (2 * m)) := hshort_int
+  have hsq : ENNReal.ofReal ((survReal ρ hρ ν (d + 1) m) ^ 2)
+      = (ENNReal.ofReal (survReal ρ hρ ν (d + 1) m)) ^ 2 := by
+    rw [pow_two, ENNReal.ofReal_mul (survReal_nonneg ρ hρ ν (d + 1) m), pow_two]
+  rw [← hsq] at hEN
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hEN
+  have hnn : 0 ≤ survReal ρ hρ ν (d + 1) m * survReal ρ hρ ν (d + 1) m :=
+    mul_nonneg (survReal_nonneg ρ hρ ν (d + 1) m)
+      (survReal_nonneg ρ hρ ν (d + 1) m)
+  simpa [ENNReal.toReal_ofReal hnn,
+    ENNReal.toReal_ofReal (survShortfall_nonneg ρ hρ ν d (2 * m)),
+    pow_two] using hto
+
+lemma piInf_pos {ρ : ℝ} (hρ1 : 1 < ρ) (k : ℕ) : 0 < piInf ρ k := by
+  have hρpos : 0 < ρ := by linarith
+  have hr1 : ρ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hρ1
+  unfold piInf
+  exact mul_pos (by linarith) (pow_pos (inv_pos.mpr hρpos) k)
+
+theorem piSurvReal_le_log_div_of_critical {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 2 ≤ N →
+      piSurvReal ρ hρ ν N ≤ C * Real.log (N : ℝ) / (N : ℝ) := by
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  exact piSurvReal_le_log_div hρ hρ1 hν_summ hν_pos hcrit hρν
+    (fun d m hm => survShortfall_2m_ge hρ hν_summ hν_pos hcrit hρν d m hm)
+
+theorem survReal_le_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ) (k : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 2 ≤ N →
+      survReal ρ hρ ν N k ≤ C * Real.log (N : ℝ) / (N : ℝ) := by
+  have hρ1 : 1 < ρ := by rw [hcrit]; linarith
+  obtain ⟨C, hCpos, hC⟩ := piSurvReal_le_log_div_of_critical hρ hν_summ hν_pos hcrit hρν
+  have hkpos : 0 < piInf ρ k := piInf_pos hρ1 k
+  refine ⟨C / piInf ρ k, div_pos hCpos hkpos, fun N hN => ?_⟩
+  have hq := hC N hN
+  have hsumm := summable_piInf_mul_survReal hρ hρ1 ν N
+  have hnonneg : ∀ i : ℕ, 0 ≤ piInf ρ i * survReal ρ hρ ν N i :=
+    fun i => mul_nonneg (piInf_nonneg hρ1 i) (survReal_nonneg ρ hρ ν N i)
+  have hsingle : piInf ρ k * survReal ρ hρ ν N k ≤ piSurvReal ρ hρ ν N := by
+    rw [show piSurvReal ρ hρ ν N =
+        ∑' i : ℕ, piInf ρ i * survReal ρ hρ ν N i from piSurvReal_eq_tsum hρ hρ1 ν N]
+    simpa using hsumm.sum_le_tsum {k} (fun i _ => hnonneg i)
+  have hmul : piInf ρ k * survReal ρ hρ ν N k ≤
+      C * Real.log (N : ℝ) / (N : ℝ) := hsingle.trans hq
+  calc survReal ρ hρ ν N k
+      ≤ (C * Real.log (N : ℝ) / (N : ℝ)) / piInf ρ k := by
+        rw [le_div_iff₀ hkpos]
+        rwa [mul_comm] at hmul
+    _ = (C / piInf ρ k) * Real.log (N : ℝ) / (N : ℝ) := by
+        have hN0 : (N : ℝ) ≠ 0 := by positivity
+        field_simp [hN0]
+
+
+/-- Quantitative one-step geometric bound with an arbitrary target factor `c > 0`:
+for `t ∈ (ρ/(1+m), √ρ)` the row generating function is eventually at most `c * t^i`. -/
+private lemma critical_one_step_bound_factor {ρ m t c : ℝ} (hm : 0 < m)
+    (hcrit : ρ = 1 + 2 * m) (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + m) < t) (hc : 0 < c) :
+    ∃ K0 : ℕ, ∀ i : ℕ, K0 < i →
+      m * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1)) ≤ c * t ^ i := by
+  have hρ : 0 < ρ := by rw [hcrit]; linarith
+  have htρ : t < ρ := by nlinarith
+  let α : ℝ := ρ / (1 + m)
+  let β : ℝ := ρ / (1 + ρ - t)
+  let M : ℝ := max α β
+  have hα0 : 0 < α := div_pos hρ (by linarith)
+  have hβden : 0 < 1 + ρ - t := by linarith
+  have hβ0 : 0 < β := div_pos hρ hβden
+  have hM0 : 0 < M := lt_of_lt_of_le hα0 (le_max_left _ _)
+  have hβt : β < t := by
+    rw [div_lt_iff₀ hβden]
+    nlinarith [ht1, htρ, ht2]
+  have hMt : M < t := max_lt hαt hβt
+  have hq0 : 0 ≤ M / t := div_nonneg hM0.le (by linarith : (0 : ℝ) ≤ t)
+  have hq1 : M / t < 1 := (div_lt_one (by linarith)).mpr hMt
+  have hlim : Filter.Tendsto (fun i : ℕ => (i : ℝ) * (M / t) ^ i) Filter.atTop (nhds 0) := by
+    simpa using tendsto_pow_const_mul_const_pow_of_lt_one 1 hq0 hq1
+  have hε : 0 < c / (m * M) := by positivity
+  rcases Metric.tendsto_atTop.1 hlim (c / (m * M)) hε with ⟨K0, hK0⟩
+  refine ⟨K0, fun i hi => ?_⟩
+  have hsmall := hK0 i (le_of_lt hi)
+  have hsmall' : (i : ℝ) * (M / t) ^ i ≤ c / (m * M) := by
+    have hnonneg : 0 ≤ (i : ℝ) * (M / t) ^ i :=
+      mul_nonneg (Nat.cast_nonneg i) (pow_nonneg hq0 i)
+    rw [Real.dist_eq, sub_zero, abs_of_nonneg hnonneg] at hsmall
+    linarith
+  have hterm : ∀ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1) ≤ M ^ (i + 1) := by
+    intro ℓ hℓ
+    have hℓi : ℓ ≤ i := (Finset.mem_Icc.mp hℓ).2
+    have h1 : α ^ ℓ ≤ M ^ ℓ := pow_le_pow_left₀ hα0.le (le_max_left _ _) _
+    have h2 : β ^ (i - ℓ + 1) ≤ M ^ (i - ℓ + 1) :=
+      pow_le_pow_left₀ hβ0.le (le_max_right _ _) _
+    calc α ^ ℓ * β ^ (i - ℓ + 1) ≤ M ^ ℓ * M ^ (i - ℓ + 1) :=
+          mul_le_mul h1 h2 (pow_nonneg hβ0.le _) (pow_nonneg hM0.le _)
+      _ = M ^ (ℓ + (i - ℓ + 1)) := (pow_add _ _ _).symm
+      _ = M ^ (i + 1) := by congr 1; omega
+  have hS : (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1)) ≤
+      (i : ℝ) * M ^ (i + 1) := by
+    calc (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1))
+        ≤ ∑ _ℓ ∈ Finset.Icc 1 i, M ^ (i + 1) := Finset.sum_le_sum hterm
+      _ = ((Finset.Icc 1 i).card : ℝ) * M ^ (i + 1) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ = (i : ℝ) * M ^ (i + 1) := by
+          rw [Nat.card_Icc]
+          norm_num
+  calc m * (∑ ℓ ∈ Finset.Icc 1 i,
+        (ρ / (1 + m)) ^ ℓ * (ρ / (1 + ρ - t)) ^ (i - ℓ + 1))
+      = m * (∑ ℓ ∈ Finset.Icc 1 i, α ^ ℓ * β ^ (i - ℓ + 1)) := by rfl
+    _ ≤ m * ((i : ℝ) * M ^ (i + 1)) := by gcongr
+    _ = (m * M) * ((i : ℝ) * (M / t) ^ i) * t ^ i := by
+        field_simp [ht1.ne', hM0.ne']
+        rw [div_pow]
+        field_simp [ht1.ne']
+        ring
+    _ ≤ c * t ^ i := by
+        have hmM : 0 ≤ m * M := mul_nonneg hm.le hM0.le
+        have hmul : (m * M) * ((i : ℝ) * (M / t) ^ i) ≤ (m * M) * (c / (m * M)) :=
+          mul_le_mul_of_nonneg_left hsmall' hmM
+        have hc_eq : (m * M) * (c / (m * M)) = c := by field_simp [hm.ne', hM0.ne']
+        have hle : (m * M) * ((i : ℝ) * (M / t) ^ i) ≤ c := by
+          rwa [hc_eq] at hmul
+        exact mul_le_mul_of_nonneg_right hle (pow_nonneg (by linarith : (0 : ℝ) ≤ t) i)
+
+/-- ENNReal row generating function bound with factor `1/2` eventually. -/
+private lemma critical_row_weighted_le_half {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ K1 : ℕ, ∀ i : ℕ, K1 < i →
+      (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)) ≤
+        ENNReal.ofReal ((1 / 2 : ℝ) * t ^ i) := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : m < ρ := by
+    dsimp only [m]
+    rw [hcrit]; linarith
+  have ht0 : 0 ≤ t := by linarith
+  have htdiv : t / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    nlinarith [ht1, ht2]
+  obtain ⟨K1, hK1⟩ := critical_one_step_bound_factor (ρ := ρ) (m := m) (t := t)
+    (c := 1 / 2) hν_pos hcrit ht1 ht2 hαt (by norm_num)
+  refine ⟨K1, fun i hi => ?_⟩
+  rw [tsum_urnMatrixEntry_mul_pow hρ hν_summ hρν ht0 htdiv i]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hcritm : ρ = 1 + 2 * m := hcrit
+  have hden : ρ - m = 1 + m := by rw [hcritm]; ring
+  have h := hK1 i hi
+  simpa [m, urnDeltaNMean, hden, Finset.mul_sum, mul_assoc] using h
+
+/-- Real weighted row sum is summable for every type. -/
+private lemma summable_urnMatrixEntry_toReal_mul_pow {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ) (i : ℕ) :
+    Summable fun k : ℕ => (urnMatrixEntry ρ hρ ν i k).toReal * t ^ k := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : m < ρ := by dsimp only [m]; rw [hcrit]; linarith
+  have ht0 : 0 ≤ t := by linarith
+  have htdiv : t / (1 + ρ) < 1 := by
+    rw [div_lt_one (by positivity)]
+    nlinarith [ht1, ht2]
+  have hENfinite : (∑' k : ℕ, urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)) ≠ ⊤ := by
+    rw [tsum_urnMatrixEntry_mul_pow hρ hν_summ hρν ht0 htdiv i]
+    exact ENNReal.ofReal_ne_top
+  have hsumm := ENNReal.summable_toReal hENfinite
+  refine hsumm.congr fun k => ?_
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg ht0 k)]
+
+/-- Real weighted row generating function is eventually at most `(1/2) * t^i`. -/
+private lemma tsum_urnMatrixEntry_toReal_mul_pow_le_half {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ K1 : ℕ, ∀ i : ℕ, K1 < i →
+      (∑' k : ℕ, (urnMatrixEntry ρ hρ ν i k).toReal * t ^ k) ≤ (1 / 2 : ℝ) * t ^ i := by
+  let m : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : m < ρ := by dsimp only [m]; rw [hcrit]; linarith
+  obtain ⟨K1, hK1⟩ := critical_row_weighted_le_half hρ hν_summ hν_pos hcrit ht1 ht2 hαt
+  refine ⟨K1, fun i hi => ?_⟩
+  have hEN := hK1 i hi
+  have hto := ENNReal.toReal_mono ENNReal.ofReal_ne_top hEN
+  rw [ENNReal.tsum_toReal_eq (fun k =>
+    ENNReal.mul_ne_top (urnMatrixEntry_ne_top hρ hν_summ hρν i k) ENNReal.ofReal_ne_top)] at hto
+  have ht0 : 0 ≤ t := by linarith
+  have hterm : ∀ k : ℕ, (urnMatrixEntry ρ hρ ν i k * ENNReal.ofReal (t ^ k)).toReal
+      = (urnMatrixEntry ρ hρ ν i k).toReal * t ^ k := by
+    intro k
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg ht0 k)]
+  simp_rw [hterm] at hto
+  rw [ENNReal.toReal_ofReal (mul_nonneg (by norm_num) (pow_nonneg ht0 i))] at hto
+  exact hto
+
+/-- Elementary inequality `(log D / D) / 2 ≤ log (D+1) / (D+1)` for `D ≥ 1`. -/
+private lemma half_log_div_le_log_succ_div {D : ℕ} (hD : 1 ≤ D) :
+    (Real.log (D : ℝ) / (D : ℝ)) / 2 ≤ Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ) := by
+  have hDpos : (0 : ℝ) < (D : ℝ) := by exact_mod_cast hD
+  have hD1pos : (0 : ℝ) < ((D + 1 : ℕ) : ℝ) := by positivity
+  have hbase1 : (1 : ℝ) ≤ (D : ℝ) := by exact_mod_cast hD
+  have hpow_le : (D : ℝ) ^ (D + 1) ≤ ((D + 1 : ℕ) : ℝ) ^ (2 * D) := by
+    have h1 : (D : ℝ) ^ (D + 1) ≤ ((D + 1 : ℕ) : ℝ) ^ (D + 1) :=
+      pow_le_pow_left₀ (by linarith) (by exact_mod_cast Nat.le_succ D) _
+    have h2 : ((D + 1 : ℕ) : ℝ) ^ (D + 1) ≤ ((D + 1 : ℕ) : ℝ) ^ (2 * D) := by
+      have hb1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
+      have hexp : D + 1 ≤ 2 * D := by omega
+      exact pow_le_pow_right₀ hb1 hexp
+    exact h1.trans h2
+  have hlog_le := Real.log_le_log (pow_pos hDpos _) hpow_le
+  rw [Real.log_pow, Real.log_pow] at hlog_le
+  have hlogD : 0 ≤ Real.log (D : ℝ) := Real.log_nonneg hbase1
+  have hlogD1 : 0 ≤ Real.log ((D + 1 : ℕ) : ℝ) :=
+    Real.log_nonneg (by exact_mod_cast Nat.succ_pos D)
+  have hcast : ((2 * D : ℕ) : ℝ) = 2 * (D : ℝ) := by norm_num
+  rw [hcast] at hlog_le
+  -- hlog_le : (D + 1) * log D ≤ 2 * D * log (D+1)
+  have hD1cast : ((D + 1 : ℕ) : ℝ) = (D : ℝ) + 1 := by norm_num
+  rw [hD1cast]
+  have hmul : ((D : ℝ) + 1) * Real.log (D : ℝ) ≤ 2 * (D : ℝ) * Real.log ((D : ℝ) + 1) := by
+    simpa [Nat.cast_add, Nat.cast_one] using hlog_le
+  field_simp [hDpos.ne', (by linarith : ((D : ℝ) + 1) ≠ 0)]
+  nlinarith [hmul]
+
+/-- **Uniform type-weighted survival upper bound.** At criticality, for every
+`t ∈ (ρ/(1 + νMean), √ρ)`, the fixed-type survival probability is bounded uniformly in
+the type by `C * t^k * log D / D`. -/
+theorem survReal_le_pow_mul_log_div {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ}
+    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
+    (hν_pos : 0 < ∑' j : ℕ, (j : ℝ) * (ν j).toReal)
+    (hcrit : ρ = 1 + 2 * (∑' j : ℕ, (j : ℝ) * (ν j).toReal))
+    {t : ℝ} (ht1 : 1 < t) (ht2 : t ^ 2 < ρ)
+    (hαt : ρ / (1 + (∑' j : ℕ, (j : ℝ) * (ν j).toReal)) < t) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (D k : ℕ), 2 ≤ D →
+      survReal ρ hρ ν D k ≤ C * t ^ k * Real.log (D : ℝ) / (D : ℝ) := by
+  let mean : ℝ := ∑' j : ℕ, (j : ℝ) * (ν j).toReal
+  have hρν : mean < ρ := by dsimp only [mean]; rw [hcrit]; linarith
+  have htpos : 0 < t := by linarith
+  have ht0 : 0 ≤ t := htpos.le
+  have hmean_eq : mean = ∑' j : ℕ, (j : ℝ) * (ν j).toReal := rfl
+  -- contraction threshold and real row bound
+  obtain ⟨K0, hrow⟩ := tsum_urnMatrixEntry_toReal_mul_pow_le_half
+    (ρ := ρ) hρ hν_summ hν_pos hcrit ht1 ht2 hαt
+  obtain ⟨C0, hC0pos, hC0⟩ := survReal_le_log_div (ρ := ρ) hρ hν_summ hν_pos hcrit hρν K0
+  let B : ℕ → ℝ := fun d =>
+    sSup (Set.range fun i : ℕ => survReal ρ hρ ν d i / t ^ i)
+  have hti_pos : ∀ i : ℕ, 0 < t ^ i := fun i => pow_pos htpos i
+  have hti_ge_one : ∀ i : ℕ, 1 ≤ t ^ i := fun i => one_le_pow₀ ht1.le
+  have hB_bdd : ∀ d : ℕ, BddAbove (Set.range fun i : ℕ =>
+      survReal ρ hρ ν d i / t ^ i) := by
+    intro d
+    refine ⟨1, ?_⟩
+    rintro x ⟨i, rfl⟩
+    rw [div_le_one (hti_pos i)]
+    exact (survReal_le_one ρ hρ ν d i).trans (hti_ge_one i)
+  have hB_le_one : ∀ d : ℕ, B d ≤ 1 := by
+    intro d
+    refine csSup_le (Set.range_nonempty fun i : ℕ =>
+      survReal ρ hρ ν d i / t ^ i) ?_
+    rintro x ⟨i, rfl⟩
+    rw [div_le_one (hti_pos i)]
+    exact (survReal_le_one ρ hρ ν d i).trans (hti_ge_one i)
+  have hB_nonneg : ∀ d : ℕ, 0 ≤ B d := by
+    intro d
+    refine Real.sSup_nonneg ?_
+    rintro x ⟨i, rfl⟩
+    exact div_nonneg (survReal_nonneg ρ hρ ν d i) (hti_pos i).le
+  have hB_upper : ∀ d i : ℕ, survReal ρ hρ ν d i ≤ B d * t ^ i := by
+    intro d i
+    have h := le_csSup (hB_bdd d)
+      (Set.mem_range_self (f := fun i : ℕ => survReal ρ hρ ν d i / t ^ i) i)
+    exact (div_le_iff₀ (hti_pos i)).mp h
+  -- one-step contraction for `B`
+  have hrec : ∀ d : ℕ, 1 ≤ d →
+      B (d + 1) ≤ max (B d / 2)
+        (C0 * Real.log ((d + 1 : ℕ) : ℝ) / ((d + 1 : ℕ) : ℝ)) := by
+    intro d hd
+    refine csSup_le (Set.range_nonempty fun i : ℕ =>
+      survReal ρ hρ ν (d + 1) i / t ^ i) ?_
+    rintro x ⟨i, rfl⟩
+    have hN2 : 2 ≤ d + 1 := by omega
+    by_cases hi : i ≤ K0
+    · have hmono := survReal_mono_type hρ hν_summ hρν (d + 1) i K0 hi
+      have hsK := hC0 (d + 1) hN2
+      have hdiv_le : survReal ρ hρ ν (d + 1) i / t ^ i ≤
+          survReal ρ hρ ν (d + 1) K0 := by
+        calc survReal ρ hρ ν (d + 1) i / t ^ i
+            ≤ survReal ρ hρ ν (d + 1) i := by
+              rw [div_le_iff₀ (hti_pos i)]
+              have hge1 := hti_ge_one i
+              have hnn := survReal_nonneg ρ hρ ν (d + 1) i
+              nlinarith
+          _ ≤ survReal ρ hρ ν (d + 1) K0 := hmono
+      exact hdiv_le.trans (hsK.trans (le_max_right _ _))
+    · have hiK : K0 < i := Nat.lt_of_not_ge hi
+      have hs_succ : survReal ρ hρ ν (d + 1) i ≤
+          ∑' j : ℕ, (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j := by
+        have hadd := survReal_succ_add_shortfall hρ hν_summ hν_pos hcrit hρν d i
+        have hshort := survShortfall_nonneg ρ hρ ν d i
+        linarith
+      have hsummM := summable_urnMatrixEntry_toReal hρ hν_summ hν_pos hcrit i
+      have hLsumm : Summable fun j : ℕ =>
+          (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j := by
+        refine Summable.of_nonneg_of_le
+          (fun j => mul_nonneg ENNReal.toReal_nonneg (survReal_nonneg ρ hρ ν d j)) ?_ hsummM
+        intro j
+        calc (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j
+            ≤ (urnMatrixEntry ρ hρ ν i j).toReal * 1 :=
+              mul_le_mul_of_nonneg_left (survReal_le_one ρ hρ ν d j) ENNReal.toReal_nonneg
+          _ = (urnMatrixEntry ρ hρ ν i j).toReal := mul_one _
+      have hWsumm : Summable fun j : ℕ =>
+          (urnMatrixEntry ρ hρ ν i j).toReal * t ^ j :=
+        summable_urnMatrixEntry_toReal_mul_pow hρ hν_summ hν_pos hcrit ht1 ht2 i
+      have hRsumm : Summable fun j : ℕ =>
+          B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) :=
+        hWsumm.mul_left (B d)
+      have htsum_le : (∑' j : ℕ,
+            (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j) ≤
+          ∑' j : ℕ, B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := by
+        refine Summable.tsum_le_tsum (fun j => ?_) hLsumm hRsumm
+        have hsle := hB_upper d j
+        have hMnn : 0 ≤ (urnMatrixEntry ρ hρ ν i j).toReal := ENNReal.toReal_nonneg
+        calc (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j
+            ≤ (urnMatrixEntry ρ hρ ν i j).toReal * (B d * t ^ j) :=
+              mul_le_mul_of_nonneg_left hsle hMnn
+          _ = B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := by ring
+      have hrowi := hrow i hiK
+      have hsum_le : (∑' j : ℕ,
+            (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j) ≤
+          B d * ((1 / 2 : ℝ) * t ^ i) := by
+        calc (∑' j : ℕ,
+              (urnMatrixEntry ρ hρ ν i j).toReal * survReal ρ hρ ν d j)
+            ≤ ∑' j : ℕ, B d * ((urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := htsum_le
+          _ = B d * (∑' j : ℕ, (urnMatrixEntry ρ hρ ν i j).toReal * t ^ j) := by
+              rw [tsum_mul_left]
+          _ ≤ B d * ((1 / 2 : ℝ) * t ^ i) :=
+              mul_le_mul_of_nonneg_left hrowi (hB_nonneg d)
+      have hratio_le : survReal ρ hρ ν (d + 1) i / t ^ i ≤ B d / 2 := by
+        have hle := hs_succ.trans hsum_le
+        rw [div_le_iff₀ (hti_pos i)]
+        calc survReal ρ hρ ν (d + 1) i
+            ≤ B d * ((1 / 2 : ℝ) * t ^ i) := hle
+          _ = (B d / 2) * t ^ i := by ring
+      exact hratio_le.trans (le_max_left _ _)
+  -- absorb the contraction over depth
+  let C' : ℝ := max C0 (1 / Real.log 2) + 1
+  have hlog2pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hC'pos : 0 < C' := by
+    have h1 : 0 ≤ max C0 (1 / Real.log 2) := le_trans hC0pos.le (le_max_left _ _)
+    dsimp only [C']
+    linarith
+  have hC'geC0 : C0 ≤ C' := by
+    dsimp only [C']
+    linarith [le_max_left C0 (1 / Real.log 2)]
+  have hC'geInv : 1 / Real.log 2 ≤ C' := by
+    dsimp only [C']
+    linarith [le_max_right C0 (1 / Real.log 2)]
+  have hC'log2 : 1 ≤ C' * Real.log 2 := by
+    have h := mul_le_mul_of_nonneg_right hC'geInv hlog2pos.le
+    rw [one_div_mul_cancel hlog2pos.ne'] at h
+    exact h
+  have hB2 : B 2 ≤ C' * Real.log 2 / 2 := by
+    have hrec1 := hrec 1 le_rfl
+    refine hrec1.trans (max_le ?_ ?_)
+    · have h1 : B 1 / 2 ≤ 1 / 2 := by linarith [hB_le_one 1]
+      have h2 : (1 / 2 : ℝ) ≤ C' * Real.log 2 / 2 := by
+        rw [div_le_div_iff_of_pos_right (by norm_num : (0 : ℝ) < 2)]
+        exact hC'log2
+      exact h1.trans h2
+    · have hlog2nn : 0 ≤ Real.log 2 := hlog2pos.le
+      have hmul := mul_le_mul_of_nonneg_right hC'geC0 hlog2nn
+      exact div_le_div_of_nonneg_right hmul (by norm_num : (0 : ℝ) ≤ 2)
+  have hstep : ∀ D : ℕ, 2 ≤ D →
+      B D ≤ C' * Real.log (D : ℝ) / (D : ℝ) →
+      B (D + 1) ≤ C' * Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ) := by
+    intro D hD ih
+    have hrecD := hrec D (by omega)
+    refine hrecD.trans (max_le ?_ ?_)
+    · calc B D / 2 ≤ (C' * Real.log (D : ℝ) / (D : ℝ)) / 2 := by
+            gcongr
+        _ = C' * ((Real.log (D : ℝ) / (D : ℝ)) / 2) := by ring
+        _ ≤ C' * (Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ)) := by
+            refine mul_le_mul_of_nonneg_left
+              (half_log_div_le_log_succ_div (by omega)) hC'pos.le
+        _ = C' * Real.log ((D + 1 : ℕ) : ℝ) / ((D + 1 : ℕ) : ℝ) := by ring
+    · have hlog_nn : 0 ≤ Real.log ((D + 1 : ℕ) : ℝ) :=
+        Real.log_nonneg (by exact_mod_cast Nat.succ_pos D)
+      have hmul := mul_le_mul_of_nonneg_right hC'geC0 hlog_nn
+      exact div_le_div_of_nonneg_right hmul (by positivity)
+  have hBD : ∀ D : ℕ, 2 ≤ D →
+      B D ≤ C' * Real.log (D : ℝ) / (D : ℝ) := by
+    intro D hD
+    induction D, hD using Nat.le_induction with
+    | base => exact hB2
+    | succ D hD ih => exact hstep D hD ih
+  refine ⟨C', hC'pos, fun D k hD => ?_⟩
+  have hratio := le_csSup (hB_bdd D)
+    (Set.mem_range_self (f := fun i : ℕ => survReal ρ hρ ν D i / t ^ i) k)
+  have htkpos := hti_pos k
+  calc survReal ρ hρ ν D k
+      = (survReal ρ hρ ν D k / t ^ k) * t ^ k := by
+          field_simp [htkpos.ne']
+    _ ≤ B D * t ^ k := mul_le_mul_of_nonneg_right hratio htkpos.le
+    _ ≤ (C' * Real.log (D : ℝ) / (D : ℝ)) * t ^ k :=
+          mul_le_mul_of_nonneg_right (hBD D hD) htkpos.le
+    _ = C' * t ^ k * Real.log (D : ℝ) / (D : ℝ) := by ring
+
+
+end EJP.P25_EJP1460
