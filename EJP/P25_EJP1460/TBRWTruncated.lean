@@ -2,11 +2,13 @@ module
 
 public import EJP.P25_EJP1460.TBRWLyapunov
 public import EJP.P25_EJP1460.BranchingProcess
+public import EJP.Lib.Probability.PMF
 
 public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open MeasureTheory Filter Topology
 open scoped BigOperators ENNReal
 
@@ -166,24 +168,6 @@ private lemma list_length_le_sum_pow (t : ℝ) (ht : 1 ≤ t) (cs : List ℕ) :
     have h1 : (1 : ℝ) ≤ t ^ a := one_le_pow_of_one_le t ht a
     linarith
 
-/-- Pushing a `PMF` forward and summing: `∑_b (p.map f) b * G b = ∑_a p a * G (f a)`. -/
-theorem tsum_pmf_map_mul {α β : Type*} (p : PMF α) (f : α → β) (G : β → ℝ≥0∞) :
-    (∑' b : β, (p.map f) b * G b) = ∑' a : α, p a * G (f a) := by
-  classical
-  calc (∑' b : β, (p.map f) b * G b)
-      = ∑' b : β, ∑' a : α, (if b = f a then p a else 0) * G b := by
-        refine tsum_congr fun b => ?_
-        rw [PMF.map_apply, ENNReal.tsum_mul_right]
-    _ = ∑' b : β, ∑' a : α, if b = f a then p a * G b else 0 := by
-        refine tsum_congr fun b => tsum_congr fun a => ?_
-        by_cases h : b = f a <;> simp [h]
-    _ = ∑' a : α, ∑' b : β, if b = f a then p a * G b else 0 := tsum_comm
-    _ = ∑' a : α, p a * G (f a) := by
-        refine tsum_congr fun a => ?_
-        rw [tsum_eq_single (f a)]
-        · simp
-        · intro b hb
-          exact ite_eq_right_iff.mpr fun h => absurd h hb
 
 /-- **Offspring weighted second moment.** 4A-2 applied to the trajectory starting from
 the initial urn: for a type-`i` particle,
@@ -463,28 +447,6 @@ type-`i` particle. -/
     Measure (ℕ → List ℕ) :=
   trajFrom (bpStepPMFTrunc ρ hρ ν K) [i]
 
-theorem list_map_sum_eq_tsum_count (s : List ℕ) (f : ℕ → ℝ≥0∞) :
-    (s.map f).sum = ∑' k : ℕ, (s.count k : ℝ≥0∞) * f k := by
-  induction s with
-  | nil => simp
-  | cons a rest ih =>
-    simp only [List.map_cons, List.sum_cons, ih]
-    have hterm : ∀ k : ℕ,
-        (((a :: rest).count k : ℝ≥0∞) * f k) =
-          (if k = a then f a else 0) + (rest.count k : ℝ≥0∞) * f k := by
-      intro k
-      rw [List.count_cons, Nat.cast_add, right_distrib, add_comm]
-      congr 1
-      by_cases h : a = k
-      · subst h; simp
-      · have h' : k ≠ a := Ne.symm h
-        simp [h, h']
-    simp_rw [hterm, Summable.tsum_add CompleteLattice.summable CompleteLattice.summable]
-    congr 1
-    rw [tsum_eq_single a]
-    · simp
-    · intro k hk
-      exact ite_eq_right_iff.mpr fun h => absurd h hk
 
 theorem urnMatrixPowTrunc_succ_left (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : ℕ)
     (n i k : ℕ) :
@@ -612,21 +574,6 @@ theorem bpTrajectoryTrunc_length (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K : �
     exact (((Measurable.of_discrete (f := fun L : List ℕ => (L.count k : ℝ≥0∞))).comp
       (measurable_pi_apply n))).aemeasurable
 
-theorem tsum_pmf_bind_mul {α β : Type*} (p : PMF α) (q : α → PMF β) (G : β → ℝ≥0∞) :
-    (∑' b : β, (p.bind q) b * G b) = ∑' a : α, p a * ∑' b : β, q a b * G b := by
-  calc (∑' b : β, (p.bind q) b * G b)
-      = ∑' b : β, (∑' a : α, p a * q a b) * G b := by
-        refine tsum_congr fun b => ?_
-        rw [PMF.bind_apply]
-    _ = ∑' b : β, ∑' a : α, p a * q a b * G b := by
-        refine tsum_congr fun b => ?_
-        rw [ENNReal.tsum_mul_right]
-    _ = ∑' a : α, ∑' b : β, p a * q a b * G b := tsum_comm
-    _ = ∑' a : α, p a * ∑' b : β, q a b * G b := by
-        refine tsum_congr fun a => ?_
-        rw [← ENNReal.tsum_mul_left]
-        refine tsum_congr fun b => ?_
-        ring
 
 theorem bpStepPMFTrunc_singleton (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (K i : ℕ) :
     bpStepPMFTrunc ρ hρ ν K [i] = offspringPMFTrunc ρ hρ ν K i := by

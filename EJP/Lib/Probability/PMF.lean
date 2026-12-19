@@ -343,4 +343,79 @@ theorem massOf_eq_toOuterMeasure_toReal {α : Type*} [Fintype α] (p : PMF α) (
   unfold massOf
   rw [ENNReal.toReal_sum (fun a _ => PMF.apply_ne_top p a)]
 
+/-! ### Pulling sums through `PMF` maps and binds -/
+
+/-- Pushing a `PMF` forward and summing: `∑_b (p.map f) b * G b = ∑_a p a * G (f a)`. -/
+theorem tsum_pmf_map_mul {α β : Type*} (p : PMF α) (f : α → β) (G : β → ℝ≥0∞) :
+    (∑' b : β, (p.map f) b * G b) = ∑' a : α, p a * G (f a) := by
+  classical
+  calc (∑' b : β, (p.map f) b * G b)
+      = ∑' b : β, ∑' a : α, (if b = f a then p a else 0) * G b := by
+        refine tsum_congr fun b => ?_
+        rw [PMF.map_apply, ENNReal.tsum_mul_right]
+    _ = ∑' b : β, ∑' a : α, if b = f a then p a * G b else 0 := by
+        refine tsum_congr fun b => tsum_congr fun a => ?_
+        by_cases h : b = f a <;> simp [h]
+    _ = ∑' a : α, ∑' b : β, if b = f a then p a * G b else 0 := tsum_comm
+    _ = ∑' a : α, p a * G (f a) := by
+        refine tsum_congr fun a => ?_
+        rw [tsum_eq_single (f a)]
+        · simp
+        · intro b hb
+          exact ite_eq_right_iff.mpr fun h => absurd h hb
+
+/-- Summing a function over a list via its multiplicity counts. -/
+theorem list_map_sum_eq_tsum_count (s : List ℕ) (f : ℕ → ℝ≥0∞) :
+    (s.map f).sum = ∑' k : ℕ, (s.count k : ℝ≥0∞) * f k := by
+  induction s with
+  | nil => simp
+  | cons a rest ih =>
+    simp only [List.map_cons, List.sum_cons, ih]
+    have hterm : ∀ k : ℕ,
+        (((a :: rest).count k : ℝ≥0∞) * f k) =
+          (if k = a then f a else 0) + (rest.count k : ℝ≥0∞) * f k := by
+      intro k
+      rw [List.count_cons, Nat.cast_add, right_distrib, add_comm]
+      congr 1
+      by_cases h : a = k
+      · subst h; simp
+      · have h' : k ≠ a := Ne.symm h
+        simp [h, h']
+    simp_rw [hterm, Summable.tsum_add CompleteLattice.summable CompleteLattice.summable]
+    congr 1
+    rw [tsum_eq_single a]
+    · simp
+    · intro k hk
+      exact ite_eq_right_iff.mpr fun h => absurd h hk
+
+/-- Pulling a sum through a `PMF` bind. -/
+theorem tsum_pmf_bind_mul {α β : Type*} (p : PMF α) (q : α → PMF β) (G : β → ℝ≥0∞) :
+    (∑' b : β, (p.bind q) b * G b) = ∑' a : α, p a * ∑' b : β, q a b * G b := by
+  calc (∑' b : β, (p.bind q) b * G b)
+      = ∑' b : β, (∑' a : α, p a * q a b) * G b := by
+        refine tsum_congr fun b => ?_
+        rw [PMF.bind_apply]
+    _ = ∑' b : β, ∑' a : α, p a * q a b * G b := by
+        refine tsum_congr fun b => ?_
+        rw [ENNReal.tsum_mul_right]
+    _ = ∑' a : α, ∑' b : β, p a * q a b * G b := tsum_comm
+    _ = ∑' a : α, p a * ∑' b : β, q a b * G b := by
+        refine tsum_congr fun a => ?_
+        rw [← ENNReal.tsum_mul_left]
+        refine tsum_congr fun b => ?_
+        ring
+
+/-- A `PMF` on `ℕ` with mass less than `1` at `0` has positive mass at some `j ≠ 0`. -/
+lemma exists_pos_apply_of_ne_one {ν : PMF ℕ} (hν0 : ν 0 < 1) :
+    ∃ j : ℕ, j ≠ 0 ∧ 0 < ν j := by
+  classical
+  by_contra h
+  push Not at h
+  have hzero : ∀ j : ℕ, j ≠ 0 → ν j = 0 := fun j hj =>
+    le_antisymm (h j hj) bot_le
+  have hsum : (∑' j : ℕ, ν j) = ν 0 := by
+    exact tsum_eq_single 0 (fun j hj => hzero j hj)
+  rw [ν.tsum_coe] at hsum
+  exact ne_of_lt hν0 hsum.symm
+
 end EJP.Lib.Probability

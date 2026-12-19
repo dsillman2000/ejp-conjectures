@@ -9,6 +9,7 @@ public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open MeasureTheory Filter Topology
 open scoped BigOperators ENNReal
 

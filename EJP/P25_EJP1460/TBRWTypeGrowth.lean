@@ -1,11 +1,13 @@
 module
 
 public import EJP.P25_EJP1460.TBRWSurvivalBounds
+public import EJP.Lib.Probability.PMF
 
 public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open MeasureTheory Filter Topology
 open scoped BigOperators ENNReal
 
@@ -1790,18 +1792,6 @@ theorem tbrwTrajectory_rootLoopCount_lt_le {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF �
         add_le_add le_rfl
           (bpTrajectory_range_sum_gt_le (D := D) hρ hν_summ hν_pos hcrit hkn)
 
-/-- A.s. unbounded positive-draw children in the root urn. -/
-lemma exists_pos_apply_of_ne_one {ν : PMF ℕ} (hν0 : ν 0 < 1) :
-    ∃ j : ℕ, j ≠ 0 ∧ 0 < ν j := by
-  classical
-  by_contra h
-  push Not at h
-  have hzero : ∀ j : ℕ, j ≠ 0 → ν j = 0 := fun j hj =>
-    le_antisymm (h j hj) bot_le
-  have hsum : (∑' j : ℕ, ν j) = ν 0 := by
-    exact tsum_eq_single 0 (fun j hj => hzero j hj)
-  rw [ν.tsum_coe] at hsum
-  exact ne_of_lt hν0 hsum.symm
 
 private def AvoidR (S : Type*) (R : S → S → Prop) (T : ℕ) (x : ℕ → S) : Prop :=
   ∀ t < T, ¬ R (x t) (x (t + 1))

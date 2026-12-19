@@ -1,13 +1,14 @@
 module
 
 public import EJP.P25_EJP1460.TBRWVolumeTransfer
-public import EJP.P25_EJP1460.TBRWFourier
+public import EJP.Lib.Probability.Fourier
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 
 public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open MeasureTheory Filter Topology Complex
 open scoped BigOperators ENNReal
 
