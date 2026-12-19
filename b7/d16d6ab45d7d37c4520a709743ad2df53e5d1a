@@ -1,0 +1,48 @@
+EJP/P25_EJP1460/BranchingProcess.lean
+  s_3085614ba3c588::t_6a33a768da1a33 26
+  s_3085614ba3c588::t_b5fb65c5f951c6 3
+AGENTS.md
+  s_3085614ba3c588::t_3c0caeeb0592d7 66-68
+EJP/P25_EJP1460/TBRWCharFunDecay.lean
+  s_3085614ba3c588::t_a170084c89e4a7 22-26
+EJP.lean
+  s_3085614ba3c588::t_f1d8a369c194c4 19-20,22,24
+  s_3085614ba3c588::t_521d166be1ccda 2-6,12-14,16-18,21,25-35,39,42-44,51-56,59-146
+README.md
+  s_3085614ba3c588::t_b2c9bb6b292d1a 66-69
+EJP/P25_EJP1460/Conjectures.lean
+  s_3085614ba3c588::t_336f4250fc3d91 35,67
+wiki/_index.md
+  s_3085614ba3c588::t_bc4e79d2a24626 18
+EJP/P25_EJP1460/TBRWVolumeWindow.lean
+  s_3085614ba3c588::t_0a18361f889831 9
+wiki/formalization/repository-map/_index.md
+  s_3085614ba3c588::t_775f2e13e6d2aa 18
+EJP/P25_EJP1460/TBRWCoupling.lean
+  s_3085614ba3c588::t_f86b9a18735be8 31
+EJP/P25_EJP1460/TBRWProductFourier.lean
+  s_3085614ba3c588::t_1341186943801c 24-26
+EJP/P25_EJP1460/TBRWSideSeen.lean
+  s_3085614ba3c588::t_4f395234bfc790 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b7d16d6ab45d7d37c4520a709743ad2df53e5d1a",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
