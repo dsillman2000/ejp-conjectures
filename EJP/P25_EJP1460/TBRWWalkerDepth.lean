@@ -236,60 +236,6 @@ lemma sideBpTotal_eq_sideRows (U : List ℕ → ℕ → UrnState × ℕ)
     _ = sideBpTotalFromSideRows (U []) b m
           (fun p : SideIdx b => U p.1.1) := rfl
 
-lemma measurable_candTimes_mem (b : Bool) (n k H m_min t : ℕ) :
-    MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      t ∈ candTimes b Z n k H m_min} := by
-  classical
-  have hset : {Z : List ℕ → ℕ → UrnState × ℕ |
-      t ∈ candTimes b Z n k H m_min} =
-      {Z | t ≤ n} ∩
-      {Z | rootLoopCount (simTBRW (zeroSide b Z)) t < k} ∩
-      {Z | walkerDepth (simTBRW (zeroSide b Z) t) < H} ∩
-      {Z | ¬ isSide b ((simTrace (zeroSide b Z) t).addr
-        (simTrace (zeroSide b Z) t).tbrw.2.2.val)} ∩
-      {Z | m_min ≤ rootVisitCount (zeroSide b Z) t} := by
-    ext Z
-    simp only [Set.mem_ofPred_eq, Set.mem_inter_iff, mem_candTimes]
-    tauto
-  rw [hset]
-  have hZmeas : Measurable fun Z : List ℕ → ℕ → UrnState × ℕ => zeroSide b Z := by
-    have h : (fun Z : List ℕ → ℕ → UrnState × ℕ => zeroSide b Z) =
-        fun Z => reconstructZeroSide b (Z [], fun q : RestIdx b => Z q.1.1) := by
-      funext Z; exact zeroSide_eq_reconstructZeroSide (U := Z) b
-    rw [h]
-    exact (measurable_reconstructZeroSide b).comp
-      (Measurable.prodMk (measurable_pi_apply ([] : List ℕ)) (by
-        refine Measurable.of_eval fun q => ?_
-        exact measurable_pi_apply q.1.1))
-  have h1 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ | t ≤ n} :=
-    measurableSet_le measurable_const measurable_const
-  have h2 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      rootLoopCount (simTBRW (zeroSide b Z)) t < k} := by
-    have hm : Measurable fun Z : List ℕ → ℕ → UrnState × ℕ =>
-        rootLoopCount (simTBRW (zeroSide b Z)) t :=
-      ((measurable_rootLoopCount t).comp measurable_simTBRW).comp hZmeas
-    exact measurableSet_lt hm measurable_const
-  have h3 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      walkerDepth (simTBRW (zeroSide b Z) t) < H} := by
-    have hwd : Measurable fun s : TBRWState => walkerDepth s :=
-      measurable_from_top (f := fun s : TBRWState => walkerDepth s)
-    have hm : Measurable fun Z : List ℕ → ℕ → UrnState × ℕ =>
-        walkerDepth (simTBRW (zeroSide b Z) t) :=
-      (hwd.comp ((measurable_pi_apply t).comp measurable_simTBRW)).comp hZmeas
-    exact measurableSet_lt hm measurable_const
-  have h4 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      ¬ isSide b ((simTrace (zeroSide b Z) t).addr
-        (simTrace (zeroSide b Z) t).tbrw.2.2.val)} := by
-    have hpre := measurableSet_simTrace_pred t
-      (p := fun st : SimState => ¬ isSide b (st.addr st.tbrw.2.2.val))
-    exact hpre.preimage hZmeas
-  have h5 : MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
-      m_min ≤ rootVisitCount (zeroSide b Z) t} := by
-    have hpre := measurableSet_simTrace_pred t
-      (p := fun st : SimState => m_min ≤ st.visits [])
-    exact hpre.preimage hZmeas
-  exact (((h1.inter h2).inter h3).inter h4).inter h5
-
 lemma measurableSet_rootVisitCount_eq (b : Bool) (t m : ℕ) :
     MeasurableSet {Z : List ℕ → ℕ → UrnState × ℕ |
       rootVisitCount (zeroSide b Z) t = m} := by
@@ -754,14 +700,6 @@ lemma urnArrayMeasure_map_root_rest (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (b 
     rw [hcomp, ← Measure.map_map hlam hfroot, hrootLaw]
   rw [hsplit_map, ← hprod_map, hrest_var]
 
-lemma zeroSide_idem (b : Bool) (U : List ℕ → ℕ → UrnState × ℕ) :
-    zeroSide b (zeroSide b U) = zeroSide b U := by
-  classical
-  funext w
-  by_cases h : isSide b w
-  · rw [zeroSide_of_isSide h, zeroSide_of_isSide h]
-  · rw [zeroSide_of_not_isSide h, zeroSide_of_not_isSide h]
-
 lemma sideBpTotal_eq_div_of_two_mul {n t : ℕ} {a : ℤ}
     (ht : t ≤ n) (h2 : 2 * a = (n : ℤ) - (t : ℤ)) (ha : 0 ≤ a) :
     a = (((n - t) / 2 : ℕ) : ℤ) ∧ n = t + 2 * ((n - t) / 2) := by
@@ -843,45 +781,6 @@ lemma mem_depthSideEvent_union_of_good
   simp only [Set.mem_iUnion, exists_prop]
   refine ⟨t, Finset.mem_range.mpr (by omega), m, hm_mem, hmem⟩
 
-lemma measurableSet_urnZeroTime_le_coe_local (k T : ℕ) :
-    MeasurableSet {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)} := by
-  have hset : {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)} =
-      ⋃ n ∈ Finset.range (T + 1), {x : ℕ → UrnState × ℕ |
-        urnZeroTime x k = (n : WithTop ℕ)} := by
-    ext x
-    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_range]
-    constructor
-    · intro hle
-      have hne : urnZeroTime x k ≠ ⊤ := ne_top_of_le_ne_top WithTop.coe_ne_top hle
-      obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hne
-      have hle' : n ≤ T := WithTop.coe_le_coe.mp (by rw [hn]; exact hle)
-      exact ⟨n, Nat.lt_succ_of_le hle', hn.symm⟩
-    · rintro ⟨n, hnlt, hτ⟩
-      rw [hτ]
-      exact WithTop.coe_le_coe.mpr (Nat.lt_succ_iff.mp hnlt)
-  rw [hset]
-  exact Finset.measurableSet_biUnion _ fun n _ => measurableSet_urnZeroTime_eq k n
-
-lemma measurableSet_urnZeroTime_urnStopIndex_le_local (M T : ℕ) :
-    MeasurableSet {x : ℕ → UrnState × ℕ |
-      urnZeroTime x (urnStopIndex x M) ≤ (T : WithTop ℕ)} := by
-  have hset : {x : ℕ → UrnState × ℕ |
-      urnZeroTime x (urnStopIndex x M) ≤ (T : WithTop ℕ)} =
-      ⋃ k : ℕ, ({x : ℕ → UrnState × ℕ | urnStopIndex x M = k} ∩
-        {x : ℕ → UrnState × ℕ | urnZeroTime x k ≤ (T : WithTop ℕ)}) := by
-    ext x
-    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
-    constructor
-    · intro hle
-      exact ⟨urnStopIndex x M, rfl, hle⟩
-    · rintro ⟨k, hk, hle⟩
-      rw [hk]
-      exact hle
-  rw [hset]
-  exact MeasurableSet.iUnion fun k =>
-    ((measurable_urnStopIndex M) (measurableSet_singleton k)).inter
-      (measurableSet_urnZeroTime_le_coe_local k T)
-
 /-- Step 3B root-good predicate: the root-urn envelope is good and the
 `M`-th-colour stopping time occurs no later than `R2`. -/
 @[expose] def depthStep3BGood (R0 : ℕ) (c1 : ℝ) (R2 M : ℕ)
@@ -892,7 +791,7 @@ lemma measurableSet_urnZeroTime_urnStopIndex_le_local (M T : ℕ) :
 lemma measurableSet_depthStep3BGood (R0 : ℕ) (c1 : ℝ) (R2 M : ℕ) :
     MeasurableSet {x : ℕ → UrnState × ℕ | depthStep3BGood R0 c1 R2 M x} :=
   (measurableSet_goodColor R0 c1 R2).inter
-    (measurableSet_urnZeroTime_urnStopIndex_le_local M R2)
+    (measurableSet_urnZeroTime_urnStopIndex_le M R2)
 
 /-- Root-dependent stopping threshold `urnStopIndex · M`. -/
 @[expose] noncomputable def depthStopKFun (M : ℕ)
@@ -1119,44 +1018,6 @@ theorem sum_depthRootCandSet_real_eq_lintegral
           ∂μU).toReal := by
         rw [hpoint]
 
-lemma measurable_simBP_range_sum_local (k D : ℕ) :
-    Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
-      ∑ d ∈ Finset.range D, (simBP U k d).sum := by
-  have hG : Measurable fun Z : ℕ → List ℕ =>
-      ∑ d ∈ Finset.range D, (Z d).sum := by
-    have hEq : (fun Z : ℕ → List ℕ => ∑ d ∈ Finset.range D, (Z d).sum) =
-        fun Z => (Finset.range D).sum (fun d => (Z d).sum) := rfl
-    rw [hEq]
-    exact Finset.measurable_sum _ fun d _ =>
-      (Measurable.of_discrete (f := fun L : List ℕ => L.sum)).comp
-        (measurable_pi_apply d)
-  exact hG.comp (measurable_simBP k)
-
-lemma measurable_simBP_rootStopIndex_range_sum_local (M D : ℕ) :
-    Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>
-      ∑ d ∈ Finset.range D, (simBP U (rootStopIndex U M) d).sum := by
-  classical
-  let g : (List ℕ → ℕ → UrnState × ℕ) → ℕ := fun U =>
-    ∑ d ∈ Finset.range D, (simBP U (rootStopIndex U M) d).sum
-  have hg : Measurable g := by
-    refine measurable_to_countable' (f := g) (fun m => ?_)
-    have hset : {U : List ℕ → ℕ → UrnState × ℕ | g U = m} =
-        ⋃ k : ℕ, ({U : List ℕ → ℕ → UrnState × ℕ | rootStopIndex U M = k} ∩
-          {U | ∑ d ∈ Finset.range D, (simBP U k d).sum = m}) := by
-      ext U
-      simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff]
-      constructor
-      · intro h
-        exact ⟨rootStopIndex U M, rfl, h⟩
-      · rintro ⟨k, hk, h⟩
-        simpa [g, hk] using h
-    change MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ | g U = m}
-    rw [hset]
-    refine MeasurableSet.iUnion fun k => ?_
-    exact (measurable_rootStopIndex M (measurableSet_singleton k)).inter
-      ((measurable_simBP_range_sum_local k D) (measurableSet_singleton m))
-  exact hg
-
 lemma measurableSet_mem_candTimes_rootStop (b : Bool) (n M H m_min t : ℕ) :
     MeasurableSet {U : List ℕ → ℕ → UrnState × ℕ |
       t ∈ candTimes b U n (rootStopIndex U M) H m_min} := by
@@ -1260,7 +1121,7 @@ lemma lintegral_candTimes_good_le
     ∑ d ∈ Finset.range (H + 1),
       (simBP U (rootStopIndex U M_hi) d).sum
   have hSmeas : Measurable S :=
-    measurable_simBP_rootStopIndex_range_sum_local M_hi (H + 1)
+    measurable_simBP_rootStopIndex_range_sum M_hi (H + 1)
   have hSenn : Measurable fun U : List ℕ → ℕ → UrnState × ℕ => (S U : ℝ≥0∞) :=
     (measurable_of_countable (fun k : ℕ => (k : ℝ≥0∞))).comp hSmeas
   have hcardNat : Measurable fun U : List ℕ → ℕ → UrnState × ℕ =>

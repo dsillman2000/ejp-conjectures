@@ -2583,14 +2583,6 @@ countable list `simData U n` of raw urn increments. We record here the resulting
 the prefix maps, which lets us compare laws of simulator prefixes by comparing measures on a
 countable space. -/
 
-private lemma simData_length (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
-    (simData U n).length = n := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨a, ha⟩ : ∃ a, simData U (n + 1) = a :: simData U n := ⟨_, rfl⟩
-    rw [ha, List.length_cons, ih]
-
 private lemma simData_drop (U : List ℕ → ℕ → UrnState × ℕ) {k n : ℕ} (h : k ≤ n) :
     simData U k = (simData U n).drop (n - k) := by
   induction n with
@@ -2616,68 +2608,6 @@ private lemma simTrace_prefix_eq_code (U : List ℕ → ℕ → UrnState × ℕ)
   simp only [simSeqCode]
   rw [simTrace_eq_simTraceList_simData, simData_drop U (Finset.mem_Iic.mp i.2)]
 
-/-- Decode a list of raw urn increments (of length `n`) into a TBRW prefix. -/
-private def tbrwSeqCode (n : ℕ) (seq : List (ℕ × ℕ)) : Π _ : Finset.Iic n, TBRWState :=
-  fun i => (simTraceList (seq.drop (n - i.1))).tbrw
-
-private lemma simTBRW_prefix_eq_code (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
-    Preorder.frestrictLe n (fun k => simTBRW U k) = tbrwSeqCode n (simData U n) := by
-  funext i
-  rw [Preorder.frestrictLe_apply]
-  simp only [simTBRW, tbrwSeqCode, simTrace_eq_simTraceList_simData]
-  rw [simData_drop U (Finset.mem_Iic.mp i.2)]
-
-/-- Decode a list of raw urn increments (of length `n + 1`) into the pair consisting of the
-simulator prefix up to time `n` and the simulator state at time `n + 1`. -/
-private def simPairCode (n : ℕ) (seq : List (ℕ × ℕ)) :
-    (Π _ : Finset.Iic n, SimState) × SimState :=
-  (simSeqCode n (seq.drop 1), simTraceList seq)
-
-private lemma simTrace_pair_eq_code (U : List ℕ → ℕ → UrnState × ℕ) (n : ℕ) :
-    (Preorder.frestrictLe n (fun k => simTrace U k), simTrace U (n + 1)) =
-      simPairCode n (simData U (n + 1)) := by
-  rw [simTrace_prefix_eq_code, simTrace_eq_simTraceList_simData]
-  simp only [simPairCode]
-  rw [simData_drop U (Nat.le_succ n), show n + 1 - n = 1 from by omega]
-
-/-- Two measures on a space with measurable singletons that agree on the singletons of a
-common countable support set are equal. -/
-private lemma measure_eq_of_countable_singletons {α : Type*} [MeasurableSpace α]
-    [MeasurableSingletonClass α] {μ ν : Measure α} {T : Set α} (hT : T.Countable)
-    (hμ : μ Tᶜ = 0) (hν : ν Tᶜ = 0) (h : ∀ t ∈ T, μ {t} = ν {t}) : μ = ν := by
-  have hkey : ∀ (ρ : Measure α), ρ Tᶜ = 0 → ∀ s : Set α, MeasurableSet s →
-      ρ s = ∑' t : T, ρ (({t.1} : Set α) ∩ s) := by
-    intro ρ hρ s hs
-    have hsplit : ρ s = ρ (s ∩ T) := by
-      have h2 : s \ T ⊆ Tᶜ := fun x hx => hx.2
-      rw [← measure_inter_add_sdiff s hT.measurableSet, measure_mono_null h2 hρ, add_zero]
-    have hbUnion : (⋃ t ∈ T, (({t} : Set α) ∩ s)) = s ∩ T := by
-      ext x
-      constructor
-      · rintro hx
-        simp only [Set.mem_iUnion, Set.mem_inter_iff, Set.mem_singleton_iff] at hx
-        obtain ⟨t, ht, hxt, hxs⟩ := hx
-        exact ⟨hxs, hxt ▸ ht⟩
-      · rintro ⟨hxs, hxT⟩
-        simp only [Set.mem_iUnion, Set.mem_inter_iff, Set.mem_singleton_iff]
-        exact ⟨x, hxT, rfl, hxs⟩
-    rw [hsplit, ← hbUnion]
-    refine measure_biUnion hT ?_ ?_
-    · intro x _ y _ hxy
-      show Disjoint (({x} : Set α) ∩ s) (({y} : Set α) ∩ s)
-      have hd : Disjoint ({x} : Set α) ({y} : Set α) := by
-        rw [Set.disjoint_singleton_left]
-        simpa using hxy
-      exact hd.mono Set.inter_subset_left Set.inter_subset_left
-    · intro t _
-      exact (measurableSet_singleton t).inter hs
-  refine Measure.ext fun s hs => ?_
-  rw [hkey μ hμ s hs, hkey ν hν s hs]
-  refine tsum_congr fun t => ?_
-  by_cases ht : t.1 ∈ s
-  · rw [Set.singleton_inter_of_mem ht, h t t.2]
-  · rw [Set.singleton_inter_of_notMem ht]
-    simp
 
 private lemma grow_parent_castLE_any (s : TBRWState) (j : ℕ) (u : Fin (s.1 + 1)) :
     (grow s j).2.1.parent (u.castLE (by dsimp [grow]; omega)) =
@@ -3255,16 +3185,6 @@ private lemma simTrace_update_row (U : List ℕ → ℕ → UrnState × ℕ) (w 
 
 /-! #### Fresh-coordinate identity for the independent-urn array -/
 
-private lemma urnStepKernel_eq_mcKernel {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
-    urnStepKernel ρ hρ ν = mcKernel (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) := by
-  ext p
-  rfl
-
-private lemma urnFamily_eq_mcFamily {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
-    urnFamily ρ hρ ν = mcFamily (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) := by
-  funext n
-  rw [urnFamily, mcFamily, urnStepKernel_eq_mcKernel]
-
 private lemma urnTrajectory_eq_trajFrom {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) :
     urnTrajectory ρ hρ ν =
       trajFrom (fun p : UrnState × ℕ => urnStepPMF ρ hρ ν p.1) (initialUrn, 0) := by
@@ -3546,11 +3466,6 @@ private lemma measurableSet_simTrace_prefix :
     exact (ih σn).inter (measurableSet_simTrace_pred (n + 1)
       (fun s => s = σ ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩))
 
-/-- Append a last state to a finite simulator prefix. -/
-private def simCombine {n : ℕ} (σ : Π _ : Finset.Iic n, SimState) (st' : SimState) :
-    Π _ : Finset.Iic (n + 1), SimState :=
-  fun i => if h : i.1 ≤ n then σ ⟨i.1, Finset.mem_Iic.mpr h⟩ else st'
-
 /-- Monotonicity of the visit counter over a time interval. -/
 lemma simTrace_visits_mono_le (U : List ℕ → ℕ → UrnState × ℕ) (w : List ℕ) (i : ℕ) :
     ∀ {n : ℕ}, i ≤ n → (simTrace U i).visits w ≤ (simTrace U n).visits w := by
@@ -3559,30 +3474,6 @@ lemma simTrace_visits_mono_le (U : List ℕ → ℕ → UrnState × ℕ) (w : Li
   | base => exact le_rfl
   | succ k hk ih => exact ih.trans (simTrace_visits_mono U k w)
 
-/-- Splitting one simulator step off a finite prefix. -/
-private lemma simTrace_prefix_succ_eq (n : ℕ) (σ : Π _ : Finset.Iic n, SimState)
-    (st' : SimState) :
-    {U : List ℕ → ℕ → UrnState × ℕ |
-        Preorder.frestrictLe (n + 1) (fun k => simTrace U k) = simCombine σ st'} =
-      {U | Preorder.frestrictLe n (fun k => simTrace U k) = σ} ∩
-        {U | simTrace U (n + 1) = st'} := by
-  ext U
-  simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
-  constructor
-  · intro h
-    refine ⟨?_, ?_⟩
-    · funext i
-      simpa [simCombine, Finset.mem_Iic.mp i.2] using congrFun h
-        ⟨i.1, Finset.mem_Iic.mpr (Nat.le_succ_of_le (Finset.mem_Iic.mp i.2))⟩
-    · simpa [simCombine] using congrFun h ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩
-  · rintro ⟨h1, h2⟩
-    funext i
-    by_cases hi : i.1 ≤ n
-    · simpa [simCombine, hi] using congrFun h1 ⟨i.1, Finset.mem_Iic.mpr hi⟩
-    · have hi' : (i : ℕ) = n + 1 := by have := Finset.mem_Iic.mp i.2; omega
-      have hieq : i = ⟨n + 1, Finset.mem_Iic.mpr le_rfl⟩ := Subtype.ext hi'
-      rw [hieq]
-      simpa [simCombine] using h2
 
 /-- One-step prefix recursion for the simulator, from the fresh-coordinate identity, for an
 arbitrary measurable set `B` of possible next states. -/

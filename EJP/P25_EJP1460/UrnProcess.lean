@@ -2485,13 +2485,6 @@ private lemma urnG_one (ρ νMean : ℝ) (u : UrnState) :
     urnG ρ νMean 1 u = νMean * (ρ + (u.colors - 1 : ℕ)) / (ρ - νMean) := by
   simp [urnG]
 
-private lemma urnG_succ (ρ νMean : ℝ) {r : ℕ} (hr : 1 ≤ r) (u : UrnState) :
-    urnG ρ νMean (r + 1) u = (ρ / (ρ - νMean)) * urnG ρ νMean r u := by
-  unfold urnG
-  obtain ⟨r', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : r ≠ 0)
-  simp only [Nat.succ_sub_one, pow_succ]
-  ring
-
 private lemma urnG_base_eq_urnDeltaNMean {ρ νMean : ℝ} (hρ : 0 < ρ) (hρν : νMean < ρ)
     {r : ℕ} (hr : 1 ≤ r) :
     urnG ρ νMean r ⟨1, le_rfl⟩ = urnDeltaNMean ρ νMean r := by

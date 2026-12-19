@@ -940,56 +940,6 @@ lemma few_visits_bad_measure_le
     _ ≤ μU.real F1a + μU.real F1b := hdecomp
     _ = _ := by rw [hFa, hFb]
 
-lemma few_visits_bad_tendsto_zero
-    (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ) (hν0 : ν 0 < 1)
-    {m m₂ : ℝ} (hmean : (leafMean ν).toReal = m)
-    (hsecond : (leafSecondMoment ν).toReal = m₂)
-    (hmean_top : leafMean ν ≠ ⊤) (hsecond_top : leafSecondMoment ν ≠ ⊤)
-    (hm : 0 < m) (hcrit : ρ = 1 + 2 * m)
-    (hν_summ : Summable fun j : ℕ => (j : ℝ) * (ν j).toReal)
-    (hρν : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) < ρ)
-    {t c1 δ : ℝ} (hαt : ρ / (1 + m) < t) (ht1m : t < 1 + m)
-    (htsq : t ^ 2 < ρ) (htge1 : 1 ≤ t)
-    (hc1pos : 0 < c1) (htc1 : t - 1 < c1) (hc1m : c1 < m)
-    (hδ : 0 < δ) (hδlt : δ < 1 / 4) :
-    Tendsto (fun j : ℕ =>
-      (urnArrayMeasure ρ hρ ν).real
-        {U : List ℕ → ℕ → UrnState × ℕ |
-          rootLoopCount (simTBRW U) (2 ^ j) <
-            rootStopIndex U (dyadicPow (1 / 2 - 2 * δ) j)})
-      atTop (𝓝 0) := by
-  classical
-  let μU := urnArrayMeasure ρ hρ ν
-  let a : ℕ → ℝ := fun j : ℕ =>
-    μU.real {U : List ℕ → ℕ → UrnState × ℕ |
-      simBP U (rootStopIndex U (dyadicPow (1 / 2 - 2 * δ) j))
-        (dyadicPow (1 / 2 - δ / 2) j) ≠ []}
-  have hsuma : Summable a := by
-    simpa [a, μU] using
-      dyadic_F1a_summable ρ hρ ν hν0 hmean hsecond hmean_top hsecond_top
-        hm hcrit hν_summ hρν hαt ht1m htsq htge1 hc1pos htc1 hc1m hδ hδlt
-  let b := fun j : ℕ =>
-    μU.real {U : List ℕ → ℕ → UrnState × ℕ |
-      (2 : ℕ) ^ j < rootStopIndex U (dyadicPow (1 / 2 - 2 * δ) j) +
-        2 * ∑ d ∈ Finset.range (dyadicPow (1 / 2 - δ / 2) j),
-          (simBP U (rootStopIndex U (dyadicPow (1 / 2 - 2 * δ) j)) d).sum}
-  have hsumb : Summable b := by
-    simpa [b, μU] using
-      dyadic_F1b_summable ρ hρ ν hν0 hmean hsecond hmean_top hsecond_top
-        hm hcrit hν_summ hρν hαt ht1m htsq htge1 hc1pos htc1 hc1m hδ hδlt
-  have hbound : ∀ j : ℕ,
-      μU.real {U : List ℕ → ℕ → UrnState × ℕ |
-        rootLoopCount (simTBRW U) (2 ^ j) <
-          rootStopIndex U (dyadicPow (1 / 2 - 2 * δ) j)} ≤ a j + b j := by
-    intro j
-    have h := few_visits_bad_measure_le ρ hρ ν δ hν_summ hρν j
-    simpa [a, b, μU] using h
-  have hzero : Tendsto (fun j : ℕ => a j + b j) atTop (𝓝 0) := by
-    have h := hsuma.add hsumb
-    simpa using h.tendsto_atTop_zero
-  exact squeeze_zero' (Eventually.of_forall fun j => measureReal_nonneg) 
-    (Eventually.of_forall hbound) hzero
-
 set_option maxHeartbeats 2000000 in
 lemma main_term_tendsto_zero
     (δ : ℝ) (hδ : 0 < δ) (hδlt : δ < 1 / 32)
