@@ -1,0 +1,30 @@
+Makefile
+  s_3085614ba3c588::t_366b75f0460082 12,14-15,17-18,25
+README.md
+  s_3085614ba3c588::t_4d096210cb6349 38,45,48-49,53
+wiki/formalization/repository-map/_index.md
+  s_3085614ba3c588::t_ca8c3258c8fc6f 23
+AGENTS.md
+  s_3085614ba3c588::t_ae79a7d6d5dcbd 30,34,37,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "362f1aacb5d753af951d961f58736cc647861455",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
