@@ -1,0 +1,47 @@
+EJP/P25_EJP1460/TBRWSideProbability.lean
+  s_3085614ba3c588::t_b73091ce30943d 12
+EJP/P25_EJP1460/TBRWSurvivalBounds.lean
+  s_3085614ba3c588::t_b468abada9efc8 7
+  s_3085614ba3c588::t_ff0d72cfd419c2 23
+EJP/P25_EJP1460/TBRWProductFourier.lean
+  s_3085614ba3c588::t_41cecbe524687c 5,13
+EJP/P25_EJP1460/TBRWAperiodicity.lean
+  s_3085614ba3c588::t_f1d4693ee1ce5e 4,11
+EJP/P25_EJP1460/TBRWTreeHeight.lean
+  s_3085614ba3c588::t_f46d68781c0f09 9
+EJP/P25_EJP1460/TBRWWalkerDepthConclusion.lean
+  s_3085614ba3c588::t_24c8a810734c80 9
+EJP/P25_EJP1460/TBRWCharFunDecay.lean
+  s_3085614ba3c588::t_c82c5535ae7c9b 4,11
+EJP/P25_EJP1460/TBRWTypeGrowth.lean
+  s_3085614ba3c588::t_5fe4c2d907901a 4,10
+EJP/P25_EJP1460/TBRWTruncated.lean
+  s_3085614ba3c588::t_308b6b66919e63 5,11
+EJP/Lib/Probability/PMF.lean
+  s_3085614ba3c588::t_b72e5bf8d59f2f 346-420
+EJP/Lib/Probability/Fourier.lean
+  s_3085614ba3c588::t_b23f895f083dcb 589
+  s_3085614ba3c588::t_b72e5bf8d59f2f 1-568,570-588,590-1364
+  s_3085614ba3c588::t_5c9c50627f3b52 569
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a41549d3c159eebbda746ef0476346940ceb53b",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
