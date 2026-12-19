@@ -1,0 +1,39 @@
+EJP/P25_EJP1460/TBRWWalkerDepthUpper.lean
+  s_3085614ba3c588::t_8c8e554b8ee313 1-1166
+EJP/P25_EJP1460/TBRWTypeGrowth.lean
+  s_3085614ba3c588::t_8c8e554b8ee313 1-1793,1795-2592,2594-3575,3577-3579,3581-3583,3585-3594,3596-3648,3650-3668,3670-3689,3691-3732,3734-3743,3745-3767,3769-4032
+  s_3085614ba3c588::t_3e30798354d890 3576
+  s_3085614ba3c588::t_d4f82704adafd8 2593,3690
+  s_3085614ba3c588::t_7d4e587ef8f4e2 1794,3580,3584,3595,3649,3669,3733,3744,3768
+EJP/P25_EJP1460/TBRWSurvivalUpper.lean
+  s_3085614ba3c588::t_8c8e554b8ee313 3-7,14,16-18
+EJP/P25_EJP1460/TBRWTreeHeight.lean
+  s_3085614ba3c588::t_8c8e554b8ee313 1-2400,2402-2419
+  s_3085614ba3c588::t_7d4e587ef8f4e2 2401
+EJP/P25_EJP1460/TBRWRootUrnEnvelopes.lean
+  s_3085614ba3c588::t_8c8e554b8ee313 1-119,121-4028,4030-5273,5275-5950,5952-6058,6060-6183
+  s_3085614ba3c588::t_7d4e587ef8f4e2 120,4029,5274,5951,6059
+EJP/P25_EJP1460/TBRWSurvivalBounds.lean
+  s_3085614ba3c588::t_8c8e554b8ee313 1-5574
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d4f5e74887ac3c6f82a915bfeaecd950d90d2de",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_3085614ba3c588": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7ea0f61bffey3EkCGUqdYBa43",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
