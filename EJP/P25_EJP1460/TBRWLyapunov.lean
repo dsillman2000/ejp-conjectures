@@ -2,6 +2,7 @@ module
 
 public import EJP.P25_EJP1460.UrnProcess
 public import EJP.P25_EJP1460.UrnMatrix
+public import EJP.Lib.Probability.PMF
 public import Mathlib.Algebra.Order.Chebyshev
 
 /-!
@@ -22,6 +23,7 @@ public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open scoped BigOperators ENNReal
 open MeasureTheory Filter Topology
 
@@ -527,17 +529,6 @@ theorem summable_pmf_mul_sq (ν : PMF ℕ) (h : leafSecondMoment ν ≠ ⊤) :
     rwa [show (∑' (ξ : ℕ), (ξ : ℝ≥0∞) ^ 2 * ν ξ) = leafSecondMoment ν from rfl]
   exact hs.congr fun ξ => by
     rw [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_natCast, mul_comm]
-
-/-- The real masses of a PMF are summable. -/
-theorem summable_pmf_toReal (ν : PMF ℕ) : Summable fun ξ : ℕ => (ν ξ).toReal := by
-  apply ENNReal.summable_toReal
-  rw [PMF.tsum_coe]
-  exact ENNReal.one_ne_top
-
-/-- The real masses of a PMF sum to one. -/
-theorem tsum_pmf_toReal (ν : PMF ℕ) : ∑' ξ : ℕ, (ν ξ).toReal = 1 := by
-  rw [← ENNReal.tsum_toReal_eq (fun ξ => PMF.apply_ne_top ν ξ), PMF.tsum_coe]
-  simp
 
 /-- The first moment in real `tsum` form. -/
 theorem tsum_pmf_mul_natCast_eq (ν : PMF ℕ) {m : ℝ} (h : (leafMean ν).toReal = m) :
@@ -2723,56 +2714,6 @@ theorem sum_sq_le_card_mul_sum_sq {K : ℕ} (a : ℕ → ℝ) :
     sq_sum_le_card_mul_sum_sq
   simpa [Finset.card_range] using h
 
-/-- **Paley-Zygmund inequality.** For a nonnegative real random variable with finite second
-moment, `P(X > 0) * E[X²] ≥ (E[X])²`. -/
-theorem sq_integral_le_meas_mul_sq_integral {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
-    [IsFiniteMeasure μ] {X : Ω → ℝ} (hXm : Measurable X) (hX : ∀ ω, 0 ≤ X ω)
-    (hX2 : Integrable (fun ω => X ω ^ 2) μ) :
-    (∫ ω, X ω ∂μ) ^ 2 ≤ μ.real {ω | 0 < X ω} * ∫ ω, X ω ^ 2 ∂μ := by
-  classical
-  set s : Set Ω := {ω | 0 < X ω} with hs
-  have hsmeas : MeasurableSet s := by
-    have hEq : X ⁻¹' Set.Ioi (0 : ℝ) = s := rfl
-    rw [← hEq]
-    exact hXm measurableSet_Ioi
-  have hoff : ∀ ω ∈ sᶜ, X ω = 0 := by
-    intro ω hω
-    simp only [hs, Set.mem_compl_iff, Set.mem_ofPred_eq, not_lt] at hω
-    exact le_antisymm hω (hX ω)
-  have hlinteg : MemLp X (ENNReal.ofReal 2) (μ.restrict s) := by
-    simpa using (memLp_two_iff_integrable_sq hXm.aestronglyMeasurable.restrict).mpr hX2.restrict
-  have hconst : MemLp (fun _ => (1 : ℝ)) (ENNReal.ofReal 2) (μ.restrict s) := by
-    simpa using memLp_const (1 : ℝ)
-  have hcs := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := μ.restrict s)
-    Real.HolderConjugate.two_two (f := X) (g := fun _ => (1 : ℝ))
-    (Filter.Eventually.of_forall hX) (Filter.Eventually.of_forall fun _ => zero_le_one)
-    hlinteg hconst
-  have hleft : ∫ ω in s, X ω * 1 ∂μ = ∫ ω in s, X ω ∂μ :=
-    setIntegral_congr_fun hsmeas fun ω _ => by ring
-  have hsq : ∫ ω in s, X ω ^ (2 : ℝ) ∂μ = ∫ ω in s, X ω ^ 2 ∂μ := by
-    refine setIntegral_congr_fun hsmeas fun ω _ => ?_
-    rw [Real.rpow_two]
-  have hone : ∫ ω in s, (1 : ℝ) ^ (2 : ℝ) ∂μ = μ.real s := by
-    simp [Measure.real]
-  rw [hleft, hsq, hone] at hcs
-  have hsum_nonneg : 0 ≤ ∫ ω in s, X ω ∂μ := integral_nonneg fun ω => hX ω
-  have hsqint_nonneg : 0 ≤ ∫ ω in s, X ω ^ 2 ∂μ := integral_nonneg fun ω => sq_nonneg _
-  have hrhs_nonneg : 0 ≤ μ.real s := measureReal_nonneg
-  have hsquared := mul_self_le_mul_self hsum_nonneg hcs
-  have hsqR : ((∫ ω in s, X ω ^ 2 ∂μ) ^ (1/2:ℝ) * (μ.real s) ^ (1/2:ℝ)) *
-      ((∫ ω in s, X ω ^ 2 ∂μ) ^ (1/2:ℝ) * (μ.real s) ^ (1/2:ℝ))
-      = (∫ ω in s, X ω ^ 2 ∂μ) * μ.real s := by
-    rw [mul_mul_mul_comm, ← sq, ← sq, ← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow,
-      Real.sq_sqrt hsqint_nonneg, Real.sq_sqrt hrhs_nonneg]
-  rw [hsqR] at hsquared
-  rw [← sq] at hsquared
-  have h1 : ∫ ω in s, X ω ∂μ = ∫ ω, X ω ∂μ :=
-    setIntegral_eq_integral_of_forall_compl_eq_zero hoff
-  have h2 : ∫ ω in s, X ω ^ 2 ∂μ = ∫ ω, X ω ^ 2 ∂μ :=
-    setIntegral_eq_integral_of_forall_compl_eq_zero fun ω hω => by rw [hoff ω hω]; ring
-  rw [h1, h2] at hsquared
-  rw [mul_comm]
-  exact hsquared
 
 
 /-- The truncated process inherits the 4A-1 geometric row estimate: killing types `> K`

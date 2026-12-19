@@ -405,6 +405,24 @@ theorem tsum_pmf_bind_mul {α β : Type*} (p : PMF α) (q : α → PMF β) (G : 
         refine tsum_congr fun b => ?_
         ring
 
+/-- The real masses of a `PMF` on `ℕ` are summable. -/
+theorem summable_pmf_toReal (ν : PMF ℕ) : Summable fun ξ : ℕ => (ν ξ).toReal := by
+  apply ENNReal.summable_toReal
+  rw [PMF.tsum_coe]
+  exact ENNReal.one_ne_top
+
+/-- The real masses of a `PMF` on `ℕ` sum to one. -/
+theorem tsum_pmf_toReal (ν : PMF ℕ) : ∑' ξ : ℕ, (ν ξ).toReal = 1 := by
+  rw [← ENNReal.tsum_toReal_eq (fun ξ => PMF.apply_ne_top ν ξ), PMF.tsum_coe]
+  simp
+
+/-- The real masses of a `PMF` on `ℕ` sum to one (alias). -/
+theorem tsum_pmf_toReal_eq_one (ν : PMF ℕ) : (∑' j : ℕ, (ν j).toReal) = 1 := by
+  have h := ENNReal.tsum_toReal_eq (f := fun j : ℕ => ν j)
+    (fun j => PMF.apply_ne_top _ _)
+  rw [PMF.tsum_coe] at h
+  simpa using h.symm
+
 /-- A `PMF` on `ℕ` with mass less than `1` at `0` has positive mass at some `j ≠ 0`. -/
 lemma exists_pos_apply_of_ne_one {ν : PMF ℕ} (hν0 : ν 0 < 1) :
     ∃ j : ℕ, j ≠ 0 ∧ 0 < ν j := by

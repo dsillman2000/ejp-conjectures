@@ -5,6 +5,7 @@ public import EJP.P25_EJP1460.TBRWCoupling
 public import EJP.P25_EJP1460.PartialResults
 public import EJP.P25_EJP1460.Conjectures
 public import EJP.Lib.Probability.PMF
+public import EJP.Lib.Probability.Concentration
 public import Mathlib.Probability.Moments.Variance
 public import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.Algebra.Order.Group.CompleteLattice
@@ -1942,12 +1943,6 @@ lemma shortfallPoint_offspringList_2m_ge {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ
 
 /-! ### 4B-1b: finite-horizon domination recursion `A T / H T` -/
 
-lemma tsum_pmf_toReal_eq_one (ν : PMF ℕ) : (∑' j : ℕ, (ν j).toReal) = 1 := by
-  have h := ENNReal.tsum_toReal_eq (f := fun j : ℕ => ν j)
-    (fun j => PMF.apply_ne_top _ _)
-  rw [PMF.tsum_coe] at h
-  simpa using h.symm
-
 lemma prodE_bounds {e : ℕ → ℝ} (he0 : ∀ k, 0 ≤ e k) (he1 : ∀ k, e k ≤ 1)
     (v : List ℕ) : 0 ≤ (v.map e).prod ∧ (v.map e).prod ≤ 1 := by
   induction v with
@@ -3040,113 +3035,6 @@ lemma Hold_succ_succ (ρ : ℝ) (ν : PMF ℕ) (e : ℕ → ℝ)
         Aold ρ ν e (T + 1) (m + 1) n (v ++ List.replicate j 0) := rfl
 
 
-lemma finite_weighted_chebyshev_le (s : Finset ℕ) {a w A : ℕ → ℝ}
-    (ha0 : ∀ j, 0 ≤ a j) (hwmono : Monotone w) (hAanti : Antitone A) :
-    (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j)
-      ≤ (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
-  have hDle : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k)) ≤ 0 := by
-    refine Finset.sum_nonpos fun j _ => Finset.sum_nonpos fun k _ => ?_
-    have hprod : (w j - w k) * (A j - A k) ≤ 0 := by
-      rcases le_total j k with hjk | hkj
-      · exact mul_nonpos_of_nonpos_of_nonneg
-          (by linarith [hwmono hjk]) (by linarith [hAanti hjk])
-      · exact mul_nonpos_of_nonneg_of_nonpos
-          (by linarith [hwmono hkj]) (by linarith [hAanti hkj])
-    have hajk : 0 ≤ a j * a k := mul_nonneg (ha0 j) (ha0 k)
-    calc a j * a k * (w j - w k) * (A j - A k)
-        = (a j * a k) * ((w j - w k) * (A j - A k)) := by ring
-      _ ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hajk hprod
-  have hT1 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
-      = (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j) := by
-    rw [mul_comm (∑ j ∈ s, a j) (∑ j ∈ s, a j * w j * A j),
-      Finset.sum_mul_sum s s (fun j => a j * w j * A j) (fun k => a k)]
-    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
-  have hT4 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)
-      = (∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j) := by
-    rw [Finset.sum_mul_sum s s (fun j => a j) (fun k => a k * w k * A k)]
-    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
-  have hT2 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
-      = (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
-    rw [Finset.sum_mul_sum s s (fun j => a j * w j) (fun k => a k * A k)]
-    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
-  have hT3 : (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
-      = (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j) := by
-    rw [mul_comm (∑ j ∈ s, a j * w j) (∑ j ∈ s, a j * A j),
-      Finset.sum_mul_sum s s (fun j => a j * A j) (fun k => a k * w k)]
-    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
-  have hsum_sub : ∀ (f g : ℕ → ℕ → ℝ),
-      (∑ j ∈ s, ∑ k ∈ s, f j k) - (∑ j ∈ s, ∑ k ∈ s, g j k)
-        = ∑ j ∈ s, ∑ k ∈ s, (f j k - g j k) := by
-    intro f g
-    rw [← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [← Finset.sum_sub_distrib]
-  have hDexpand : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k))
-      = (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
-        - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
-        - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
-        + (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k) := by
-    symm
-    rw [show (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
-          - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k)
-          - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
-          + (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)
-        = ((∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A j)
-            - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w j * A k))
-          - ((∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A j)
-            - (∑ j ∈ s, ∑ k ∈ s, a j * a k * w k * A k)) by ring]
-    rw [hsum_sub (fun j k => a j * a k * w j * A j)
-          (fun j k => a j * a k * w j * A k),
-        hsum_sub (fun j k => a j * a k * w k * A j)
-          (fun j k => a j * a k * w k * A k),
-        hsum_sub (fun j k => a j * a k * w j * A j - a j * a k * w j * A k)
-          (fun j k => a j * a k * w k * A j - a j * a k * w k * A k)]
-    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => by ring
-  have hDeq : (∑ j ∈ s, ∑ k ∈ s, a j * a k * (w j - w k) * (A j - A k))
-      = 2 * ((∑ j ∈ s, a j) * (∑ j ∈ s, a j * w j * A j)
-          - (∑ j ∈ s, a j * w j) * (∑ j ∈ s, a j * A j)) := by
-    rw [hDexpand, hT1, hT2, hT3, hT4]
-    ring
-  linarith
-
-lemma weighted_chebyshev_le {a w A : ℕ → ℝ}
-    (ha0 : ∀ j, 0 ≤ a j) (ha_summ : Summable a) (ha_one : (∑' j : ℕ, a j) = 1)
-    (hw0 : ∀ j, 0 ≤ w j) (hw1 : ∀ j, w j ≤ 1) (hwmono : Monotone w)
-    (hA0 : ∀ j, 0 ≤ A j) (hA1 : ∀ j, A j ≤ 1) (hAanti : Antitone A) :
-    (∑' j : ℕ, a j * w j * A j) ≤
-      (∑' j : ℕ, a j * w j) * (∑' j : ℕ, a j * A j) := by
-  have haw_summ : Summable fun j : ℕ => a j * w j := by
-    refine Summable.of_nonneg_of_le
-      (fun j => mul_nonneg (ha0 j) (hw0 j)) (fun j => ?_) ha_summ
-    calc a j * w j ≤ a j * 1 := mul_le_mul_of_nonneg_left (hw1 j) (ha0 j)
-      _ = a j := mul_one _
-  have hA_summ : Summable fun j : ℕ => a j * A j := by
-    refine Summable.of_nonneg_of_le
-      (fun j => mul_nonneg (ha0 j) (hA0 j)) (fun j => ?_) ha_summ
-    calc a j * A j ≤ a j * 1 := mul_le_mul_of_nonneg_left (hA1 j) (ha0 j)
-      _ = a j := mul_one _
-  have hwA_summ : Summable fun j : ℕ => a j * w j * A j := by
-    refine Summable.of_nonneg_of_le
-      (fun j => mul_nonneg (mul_nonneg (ha0 j) (hw0 j)) (hA0 j)) (fun j => ?_) ha_summ
-    have hwA_le : w j * A j ≤ 1 := by
-      have h1 : w j * A j ≤ 1 * 1 :=
-        mul_le_mul (hw1 j) (hA1 j) (hA0 j) zero_le_one
-      simpa using h1
-    calc a j * w j * A j = a j * (w j * A j) := by ring
-      _ ≤ a j * 1 := mul_le_mul_of_nonneg_left hwA_le (ha0 j)
-      _ = a j := mul_one _
-  have htend1 : Filter.Tendsto (fun n : ℕ =>
-      (∑ j ∈ Finset.range n, a j) * (∑ j ∈ Finset.range n, a j * w j * A j))
-      Filter.atTop (nhds ((∑' j : ℕ, a j) * (∑' j : ℕ, a j * w j * A j))) :=
-    ha_summ.hasSum.tendsto_sum_nat.mul hwA_summ.hasSum.tendsto_sum_nat
-  have htend2 : Filter.Tendsto (fun n : ℕ =>
-      (∑ j ∈ Finset.range n, a j * w j) * (∑ j ∈ Finset.range n, a j * A j))
-      Filter.atTop (nhds ((∑' j : ℕ, a j * w j) * (∑' j : ℕ, a j * A j))) :=
-    haw_summ.hasSum.tendsto_sum_nat.mul hA_summ.hasSum.tendsto_sum_nat
-  have hlim := le_of_tendsto_of_tendsto htend1 htend2
-    (Filter.Eventually.of_forall fun n =>
-      finite_weighted_chebyshev_le (Finset.range n) ha0 hwmono hAanti)
-  simpa [ha_one] using hlim
 
 
 lemma Aold_Hold_bounds {ρ : ℝ} (hρ : 0 < ρ) {ν : PMF ℕ} {e : ℕ → ℝ}

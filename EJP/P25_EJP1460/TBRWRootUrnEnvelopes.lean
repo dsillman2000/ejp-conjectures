@@ -1,11 +1,13 @@
 module
 
 public import EJP.P25_EJP1460.TBRWTypeGrowth
+public import EJP.Lib.Probability.Concentration
 
 public section
 
 namespace EJP.P25_EJP1460
 
+open EJP.Lib.Probability
 open MeasureTheory Filter Topology
 open scoped BigOperators ENNReal
 
@@ -1055,8 +1057,6 @@ lemma goodMass_le_linear {ρ : ℝ} (hρ : 0 < ρ) (ν : PMF ℕ) {m : ℝ}
 private noncomputable def colorInc (x : ℕ → UrnState × ℕ) (s : ℕ) : ℕ :=
   (x (s + 1)).1.colors - (x s).1.colors
 
-private noncomputable def truncInc (B j : ℕ) : ℝ :=
-  (min j B : ℕ)
 
 private noncomputable def incTruncSum (B : ℕ) (x : ℕ → UrnState × ℕ) (N : ℕ) : ℝ :=
   ∑ s ∈ Finset.range N, truncInc B (colorInc x s)
@@ -1091,17 +1091,6 @@ private lemma measurable_incTruncSum (B N : ℕ) :
   rw [← hcomp]
   exact hfun.comp hpre
 
-private lemma truncInc_nonneg (B j : ℕ) : 0 ≤ truncInc B j := by
-  unfold truncInc
-  exact Nat.cast_nonneg _
-
-private lemma truncInc_le_self (B j : ℕ) : truncInc B j ≤ (j : ℝ) := by
-  unfold truncInc
-  exact_mod_cast Nat.min_le_left j B
-
-private lemma truncInc_le_B (B j : ℕ) : truncInc B j ≤ (B : ℝ) := by
-  unfold truncInc
-  exact_mod_cast Nat.min_le_right j B
 
 private lemma incTruncSum_nonneg (B N : ℕ) (x : ℕ → UrnState × ℕ) :
     0 ≤ incTruncSum B x N := by
@@ -1139,38 +1128,6 @@ private lemma incTruncSum_le_colorC {B N : ℕ} {x : ℕ → UrnState × ℕ}
             rfl
 
 
-private noncomputable def pmfTruncMGF (ν : PMF ℕ) (B : ℕ) (θ : ℝ) : ℝ :=
-  ∑' j : ℕ, (ν j).toReal * Real.exp (θ * truncInc B j)
-
-private lemma summable_pmfTruncMGF (ν : PMF ℕ) (B : ℕ) (θ : ℝ) :
-    Summable fun j : ℕ => (ν j).toReal * Real.exp (θ * truncInc B j) := by
-  let C : ℝ := Real.exp (|θ| * (B : ℝ))
-  have hCpos : 0 < C := Real.exp_pos _
-  refine Summable.of_nonneg_of_le
-    (fun j => mul_nonneg ENNReal.toReal_nonneg (Real.exp_pos _).le) ?_
-    ((summable_pmf_toReal ν).mul_right C)
-  intro j
-  refine mul_le_mul_of_nonneg_left ?_ ENNReal.toReal_nonneg
-  refine Real.exp_le_exp.mpr ?_
-  have hg0 : 0 ≤ truncInc B j := truncInc_nonneg B j
-  have hgB : truncInc B j ≤ (B : ℝ) := truncInc_le_B B j
-  have hθle : θ ≤ |θ| := le_abs_self θ
-  have hB0 : 0 ≤ (B : ℝ) := Nat.cast_nonneg B
-  by_cases hθ : 0 ≤ θ
-  · have h1 : θ * truncInc B j ≤ |θ| * truncInc B j :=
-      mul_le_mul_of_nonneg_right (le_abs_self θ) hg0
-    have h2 : |θ| * truncInc B j ≤ |θ| * (B : ℝ) :=
-      mul_le_mul_of_nonneg_left hgB (abs_nonneg θ)
-    linarith
-  · have hθneg : θ ≤ 0 := le_of_not_ge hθ
-    have h1 : θ * truncInc B j ≤ 0 := mul_nonpos_of_nonpos_of_nonneg hθneg hg0
-    have h2 : 0 ≤ |θ| * (B : ℝ) := mul_nonneg (abs_nonneg θ) hB0
-    linarith
-
-private lemma pmfTruncMGF_nonneg (ν : PMF ℕ) (B : ℕ) (θ : ℝ) :
-    0 ≤ pmfTruncMGF ν B θ := by
-  unfold pmfTruncMGF
-  exact tsum_nonneg fun j => mul_nonneg ENNReal.toReal_nonneg (Real.exp_pos _).le
 
 private lemma pmfTruncMGF_ENNReal (ν : PMF ℕ) (B : ℕ) (θ : ℝ) :
     (∑' j : ℕ, ν j * ENNReal.ofReal (Real.exp (θ * truncInc B j)))
@@ -1304,112 +1261,7 @@ private lemma lintegral_exp_incTruncSum (ρ : ℝ) (hρ : 0 < ρ) (ν : PMF ℕ)
       rw [hstep_sum, pow_succ']
 
 
-noncomputable def pmfTruncMean (ν : PMF ℕ) (B : ℕ) : ℝ :=
-  ∑' j : ℕ, (ν j).toReal * truncInc B j
 
-private lemma summable_pmfTruncMean (ν : PMF ℕ) (B : ℕ) :
-    Summable fun j : ℕ => (ν j).toReal * truncInc B j := by
-  refine Summable.of_nonneg_of_le
-    (fun j => mul_nonneg ENNReal.toReal_nonneg (truncInc_nonneg B j)) ?_
-    ((summable_pmf_toReal ν).mul_right (B : ℝ))
-  intro j
-  exact mul_le_mul_of_nonneg_left (truncInc_le_B B j) ENNReal.toReal_nonneg
-
-private lemma pmfTruncMGF_exp_le {ν : PMF ℕ} {B : ℕ} (s : ℝ) :
-    pmfTruncMGF ν B s ≤
-      Real.exp (s * pmfTruncMean ν B + s ^ 2 * (B : ℝ) ^ 2 / 8) := by
-  classical
-  let μ := ν.toMeasure
-  let g : ℕ → ℝ := fun j => truncInc B j
-  let E : ℝ := pmfTruncMean ν B
-  have hEeq : (∫ j, g j ∂μ) = E := by
-    have hint_g : Integrable g μ := by
-      refine Integrable.of_bound ?_ (B : ℝ) ?_
-      · exact Measurable.of_discrete.aestronglyMeasurable
-      · filter_upwards with j
-        have hg0 : 0 ≤ g j := truncInc_nonneg B j
-        have hgB : g j ≤ (B : ℝ) := truncInc_le_B B j
-        rw [Real.norm_eq_abs, abs_of_nonneg hg0]
-        exact hgB
-    rw [PMF.integral_eq_tsum ν g hint_g]
-    simp only [smul_eq_mul]
-    rfl
-  have hmeasg : AEMeasurable g μ :=
-    (Measurable.of_discrete (f := g)).aemeasurable
-  have hbg : ∀ᵐ j ∂μ, g j ∈ Set.Icc (0 : ℝ) (B : ℝ) := by
-    filter_upwards with j
-    exact ⟨truncInc_nonneg B j, truncInc_le_B B j⟩
-  have hSub0 := ProbabilityTheory.hasSubgaussianMGF_of_mem_Icc hmeasg hbg
-  have hSub : ProbabilityTheory.HasSubgaussianMGF (fun j => g j - E)
-      ((‖(B : ℝ) - 0‖₊ / 2) ^ 2) μ := by
-    simpa [hEeq] using hSub0
-  have hmgf_bound := hSub.mgf_le s
-  have hint_exp : Integrable (fun j => Real.exp (s * g j)) μ := by
-    refine Integrable.of_bound ?_ (Real.exp (|s| * (B : ℝ))) ?_
-    · exact (Real.measurable_exp.comp (measurable_const.mul
-        (Measurable.of_discrete (f := g)))).aestronglyMeasurable
-    · filter_upwards with j
-      have hg0 : 0 ≤ g j := truncInc_nonneg B j
-      have hgB : g j ≤ (B : ℝ) := truncInc_le_B B j
-      rw [Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
-      refine Real.exp_le_exp.mpr ?_
-      have hB0 : 0 ≤ (B : ℝ) := Nat.cast_nonneg B
-      by_cases hs : 0 ≤ s
-      · have h1 : s * g j ≤ |s| * g j := mul_le_mul_of_nonneg_right (le_abs_self s) hg0
-        have h2 : |s| * g j ≤ |s| * (B : ℝ) := mul_le_mul_of_nonneg_left hgB (abs_nonneg s)
-        linarith
-      · have hsneg : s ≤ 0 := le_of_not_ge hs
-        have h1 : s * g j ≤ 0 := mul_nonpos_of_nonpos_of_nonneg hsneg hg0
-        have h2 : 0 ≤ |s| * (B : ℝ) := mul_nonneg (abs_nonneg s) hB0
-        linarith
-  have hcenter : ProbabilityTheory.mgf (fun j => g j - E) μ s =
-      Real.exp (-(s * E)) * pmfTruncMGF ν B s := by
-    unfold ProbabilityTheory.mgf
-    calc
-      (∫ j, Real.exp (s * (g j - E)) ∂μ)
-          = ∫ j, Real.exp (-(s * E)) * Real.exp (s * g j) ∂μ := by
-            refine integral_congr_ae (ae_of_all _ fun j => ?_)
-            dsimp only
-            rw [← Real.exp_add]
-            congr 1
-            ring
-      _ = Real.exp (-(s * E)) * ∫ j, Real.exp (s * g j) ∂μ :=
-            integral_const_mul _ _
-      _ = Real.exp (-(s * E)) * pmfTruncMGF ν B s := by
-            congr 1
-            rw [PMF.integral_eq_tsum ν (fun j => Real.exp (s * g j)) hint_exp]
-            unfold pmfTruncMGF
-            refine tsum_congr fun j => ?_
-            simp only [smul_eq_mul]
-            rfl
-  have hSub' : ProbabilityTheory.mgf (fun j => g j - E) μ s ≤
-      Real.exp ((B : ℝ) ^ 2 * s ^ 2 / 8) := by
-    have hnorm : ‖(B : ℝ) - 0‖₊ = (B : NNReal) := by
-      rw [sub_zero]
-      exact Real.nnNorm_natCast B
-    have h := hmgf_bound
-    rw [hnorm] at h
-    refine h.trans_eq ?_
-    congr 1
-    norm_num
-    ring
-  have hMGF_eq : pmfTruncMGF ν B s =
-      Real.exp (s * E) * ProbabilityTheory.mgf (fun j => g j - E) μ s := by
-    calc
-      pmfTruncMGF ν B s
-          = Real.exp (s * E) * (Real.exp (-(s * E)) * pmfTruncMGF ν B s) := by
-              rw [← mul_assoc, ← Real.exp_add, add_neg_cancel, Real.exp_zero, one_mul]
-      _ = Real.exp (s * E) * ProbabilityTheory.mgf (fun j => g j - E) μ s := by
-              rw [hcenter]
-  rw [hMGF_eq]
-  calc
-    Real.exp (s * E) * ProbabilityTheory.mgf (fun j => g j - E) μ s
-        ≤ Real.exp (s * E) * Real.exp ((B : ℝ) ^ 2 * s ^ 2 / 8) :=
-          mul_le_mul_of_nonneg_left hSub' (Real.exp_pos _).le
-    _ = Real.exp (s * E + s ^ 2 * (B : ℝ) ^ 2 / 8) := by
-          rw [← Real.exp_add]
-          congr 1
-          ring
 
 
 private lemma measurable_real_exp_incTruncSum (B N : ℕ) (θ : ℝ) :

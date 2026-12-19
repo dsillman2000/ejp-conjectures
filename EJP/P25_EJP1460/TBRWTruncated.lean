@@ -3,6 +3,7 @@ module
 public import EJP.P25_EJP1460.TBRWLyapunov
 public import EJP.P25_EJP1460.BranchingProcess
 public import EJP.Lib.Probability.PMF
+public import EJP.Lib.Probability.Concentration
 
 public section
 
