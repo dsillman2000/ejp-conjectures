@@ -681,16 +681,7 @@ theorem question_1_5_walker_depth_proved : Question_1_5_walker_depth := by
   have htsum_eq : (∑' j : ℕ, (j : ℝ) * (ν j).toReal) = m := by
     simpa [mul_comm] using tsum_pmf_mul_natCast_eq ν hmean
   have hm_pos : 0 < m := by
-    have hex : ∃ j : ℕ, j ≠ 0 ∧ 0 < ν j := by
-      by_contra h
-      push Not at h
-      have hzero : ∀ j : ℕ, j ≠ 0 → ν j = 0 := fun j hj =>
-        le_antisymm (h j hj) bot_le
-      have hsum : (∑' j : ℕ, ν j) = ν 0 := by
-        exact tsum_eq_single 0 (fun j hj => hzero j hj)
-      rw [ν.tsum_coe] at hsum
-      exact ne_of_lt hν0 hsum.symm
-    obtain ⟨j0, hj0ne, hνj0⟩ := hex
+    obtain ⟨j0, hj0ne, hνj0⟩ := exists_pos_apply_of_ne_one hν0
     have hνj0R : 0 < (ν j0).toReal :=
       ENNReal.toReal_pos hνj0.ne' (PMF.apply_ne_top _ _)
     have hj0R : 0 < (j0 : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hj0ne
