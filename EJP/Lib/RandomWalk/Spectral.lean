@@ -17,7 +17,7 @@ The discrete Dirichlet sine modes form an orthogonal basis for functions on the
 interior $\{1,\dots,N-1\}$. This module expands the interior indicator in that
 basis and propagates the expansion through iterates of `step`. Everything here
 is a finite sum of real trigonometric values: there is no measure theory, no
-Brownian motion, and no paper-specific constant.
+Brownian motion, and no problem-specific constant.
 -/
 
 /-- `step` sends the zero function to zero. -/

@@ -12,19 +12,19 @@ public section
 namespace EJP.Lib.FinGraph.Cycle
 
 /-!
-# The double-barbell family (attack scaffolding for Question 2.4)
+# The double-barbell conductance family
 
-Neon's proposed extremal family for Moumeni's Question 2.4: two antipodal heavy
-arcs at conductance `(1/2) t^alpha`, joined by two light bridges at `1/2`. Interior
-vertices of an arc have mass exactly `t^alpha`, while bridge vertices have
-`(1/2) t^alpha + 1/2 <= t^alpha`, so `phi(t) = t^alpha` as the question requires.
+Two antipodal heavy arcs at conductance `(1/2) * heavyWeight t alpha`, joined by
+two light bridges at `1/2`. Interior vertices of an arc have mass exactly
+`heavyWeight t alpha`, while bridge vertices have
+`(1/2) * heavyWeight t alpha + 1/2 <= heavyWeight t alpha` for `heavyWeight >= 1`.
 
-For `N < 12` every vertex is declared heavy, which keeps the growth condition true
-on degenerate cycles; those sizes are absorbed by the constant `b`, since
+For `N < 12` every vertex is declared heavy, keeping the growth condition true on
+degenerate cycles; those sizes are absorbed by the constant `b`, since
 `b * N^(2/(1-alpha)) <= 1` empties the time window apart from `t = 0`.
 
-This file proves the structural hypotheses only. The excursion lower bound that
-would close Question 2.4 is not formalized here.
+This file proves the structural hypotheses; the drift and excursion estimates are
+developed downstream.
 -/
 
 /-- The conductance weight on a heavy edge at time `t`: `max 1 (t^alpha)`, so the

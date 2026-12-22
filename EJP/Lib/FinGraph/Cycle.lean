@@ -24,9 +24,9 @@ edge weight $c_t(x,y)$. The associated reversible measure is
 $\pi_t(x) = \sum_y c_t(x,y)$, and the lazy chain is
 $K_t = \tfrac12(I + P_t)$ with $P_t(x,y) = c_t(x,y)/\pi_t(x)$.
 
-This layer states nothing about any particular paper: it only provides the cycle,
-its conductance families, the resulting laws and their support hypotheses. No
-paper-specific constant appears here.
+This layer contains only generic cycle definitions: the cycle, its conductance
+families, the resulting laws and their support hypotheses, with no
+problem-specific constants.
 -/
 
 /-- A time-indexed conductance family on the cycle $\mathbb{Z}/N\mathbb{Z}$. -/
@@ -42,9 +42,9 @@ abbrev CondFamily (N : ℕ) := ℕ → ZMod N → ZMod N → ℝ
   (if x = y then 1 / 2 else 0) + c t x y / (2 * mass c t x)
 
 /-- The law at time $t$ of the chain started at `x`, obtained from the generic
-time-inhomogeneous iteration applied to the lazy kernels `K_1, K_2, ...`. This is the
-paper's indexing: step `t -> t + 1` uses `K_(t+1)`, so after `t` steps the chain has
-been driven by `K_1 ... K_t` (Moumeni, p. 2). -/
+time-inhomogeneous iteration applied to the lazy kernels `K_1, K_2, ...`. Step
+`t -> t + 1` uses `K_(t+1)`, so after `t` steps the chain has been driven by
+`K_1 ... K_t`. -/
 @[expose] noncomputable def lawAt {N : ℕ} [NeZero N] (c : CondFamily N) :
     ℕ → ZMod N → ZMod N → ℝ :=
   timeInhomogLaw (fun t => lazyKernel c (t + 1))

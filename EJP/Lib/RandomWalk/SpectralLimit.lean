@@ -25,7 +25,7 @@ $\{1,\dots,2M-1\}$, started at the midpoint $M$ and observed after
 $\lfloor 4M^2x\rfloor$ steps, converges to an alternating sine series. Only
 elementary real analysis is used: Dirichlet's sine limit, Jordan's inequality,
 and dominated convergence on $\mathbb{N}$. No Brownian motion, measure theory
-or paper-specific constant appears here.
+or problem-specific constant appears here.
 -/
 
 /-- The half-angle $\theta_{M,j}=(2j+1)\pi/(4M)$. -/

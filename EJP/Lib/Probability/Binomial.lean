@@ -16,7 +16,7 @@ namespace EJP.Lib.Probability
 
 Elementary facts about the binomial distribution on $\{0,\dots,n\}$, proved
 with the binomial theorem and finite sums only. The lower-tail bound is a
-finite Chebyshev inequality used to control deletion counts in the voter model.
+finite Chebyshev inequality for binomial random variables.
 -/
 
 /-- The binomial mass at $k$. -/

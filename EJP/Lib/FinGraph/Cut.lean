@@ -10,15 +10,12 @@ namespace EJP.Lib.FinGraph
 /-!
 # Walk-crossing lemmas (generic library layer)
 
-Reusable facts about `SimpleGraph` that mention nothing about the offended voter model: if a
-walk starts at a vertex satisfying a predicate $p$ and ends at one that does not, some edge on
-the walk crosses from $p$ to $\neg p$.
+Reusable facts about `SimpleGraph`: if a walk starts at a vertex satisfying a
+predicate $p$ and ends at one that does not, some edge on the walk crosses from
+$p$ to $\neg p$.
 
-In the EJP paper (Eichhorn–Hermann–Seiler, "The offended voter model", arXiv:2502.18619) this is
-the combinatorial fact behind "an absorbed state with both opinions present is disconnected":
-take $p$ to be "has opinion 1" and the crossing edge is discordant. That paper-specific
-instantiation lives in `EJP.P25_EJP1465.Events`
-(`not_connected_of_absorbed_of_zMin_pos`); the lemmas here are the generic **Lib** versions.
+These are the generic **Lib** versions; problem-specific instantiations live in
+the corresponding application modules.
 -/
 
 /-- The set of edges of `G` with exactly one endpoint in `S`. -/
@@ -178,7 +175,7 @@ theorem connected_of_forall_cutEdges_nonempty {V : Type*} [Fintype V] [Decidable
 
 /-- **Generic (Lib).** Any walk from a vertex satisfying $p$ to one failing $p$ crosses an edge
 $x \sim y$ with $p(x)$ and $\neg p(y)$. This is mathlib's `Walk.exists_boundary_dart` with
-the boundary set $\{x \mid p x\}$; the paper's discordant edge is $p = (\cdot \in Z)$. -/
+the boundary set $\{x \mid p x\}$. -/
 theorem exists_adj_crossing_walk {V : Type*} (G : SimpleGraph V) (p : V → Prop)
     {u v : V} (w : G.Walk u v) (hu : p u) (hv : ¬ p v) :
     ∃ x y : V, G.Adj x y ∧ p x ∧ ¬ p y := by

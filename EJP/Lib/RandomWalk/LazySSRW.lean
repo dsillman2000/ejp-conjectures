@@ -13,9 +13,9 @@ Reusable finite-dimensional facts about the walk on $\{1,\dots,N-1\}$ with absor
 boundaries $0$ and $N$. The laziness parameter $\alpha \in [0,1]$ is the probability of
 staying put; $(1-\alpha)/2$ is the probability of moving to each neighbour.
 
-This layer mentions nothing about the offended voter model and defines no paper-specific
-constants. No Brownian motion or Donsker invariance principle is used: the discrete sine
-modes below are the elementary substitute.
+This layer defines no problem-specific constants. No Brownian motion or Donsker
+invariance principle is used: the discrete sine modes below are the elementary
+substitute.
 -/
 
 /-- Indicator of the interior $\{1,\dots,N-1\}$: the survival state at time zero. -/

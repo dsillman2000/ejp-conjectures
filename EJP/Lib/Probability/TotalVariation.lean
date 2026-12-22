@@ -16,7 +16,7 @@ namespace EJP.Lib.Probability
 For two real-valued functions on a finite type, `tvDist` is half the $\ell^1$
 distance. On probability vectors this is the total variation distance. The
 definition needs no measure theory and no measurability, which keeps it usable in
-statements about finite Markov chains. No paper-specific constants appear here.
+statements about finite Markov chains. No problem-specific constants appear here.
 -/
 
 /-- Half the $\ell^1$ distance between two real-valued functions on a finite type. -/

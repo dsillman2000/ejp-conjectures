@@ -18,7 +18,7 @@ A time-inhomogeneous kernel is a family `K : ℕ → V → V → ℝ` of transit
 weights. `timeInhomogLaw K t x` is the law after `t` steps started at `x`. The
 definition is a finite recursion over `t` and needs no measure theory.
 
-Nothing here mentions conductances, cycles or any paper-specific object; the
+Nothing here mentions conductances, cycles or any problem-specific object; the
 cycle layer in `EJP.Lib.FinGraph.Cycle` instantiates it.
 -/
 
