@@ -1,0 +1,40 @@
+EJP/Lib/RandomWalk/Spectral.lean
+  s_556d125f221cf4::t_8108930aadf059 20
+EJP/Lib/Probability/Binomial.lean
+  s_556d125f221cf4::t_78fe51beb3d317 19
+EJP/Lib/RandomWalk/SpectralLimit.lean
+  s_556d125f221cf4::t_f3e9151410619c 28
+EJP/Lib/Probability/TimeInhomogeneous.lean
+  s_556d125f221cf4::t_83206f2a3543e4 21
+EJP/Lib/FinGraph/Cycle.lean
+  s_556d125f221cf4::t_e7a93e60f14008 27-29,45-47
+EJP/Lib/RandomWalk/LazySSRW.lean
+  s_556d125f221cf4::t_4eaed753196d45 16-18
+EJP/Lib/Probability/TotalVariation.lean
+  s_556d125f221cf4::t_35bd6c671723ef 19
+EJP/Lib/FinGraph/Cut.lean
+  s_556d125f221cf4::t_b155974af1d2ac 13-18,178
+EJP/Lib/FinGraph/DoubleBarbell.lean
+  s_556d125f221cf4::t_7ebbc9a7243ce1 15,17-20,22-23,26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61e56585e73f62086cdc018276be3516851e227c",
+  "prompts": {},
+  "humans": {
+    "h_4cc74772b10fd4": {
+      "author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  },
+  "sessions": {
+    "s_556d125f221cf4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65eaa349ffdweX4uAF4GtifMB",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "dsillman2000 <dsillman2000@yahoo.com>"
+    }
+  }
+}
